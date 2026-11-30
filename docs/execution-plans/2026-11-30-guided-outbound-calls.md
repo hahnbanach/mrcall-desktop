@@ -1,5 +1,5 @@
 ---
-status: active
+status: completed
 ---
 
 # Guided outbound calls from Desktop

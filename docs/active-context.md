@@ -1,6 +1,6 @@
 ---
-doc_baseline_commit: 50ee8316e1d9b793e2bbbc9a7520ef088c1f6b10
-doc_baseline_date: 2026-11-25
+doc_baseline_commit: f6b212deb4e9227548fb83b171662a5ecd3c46ad
+doc_baseline_date: 2026-11-30
 ---
 
 # Active Context — Cross-cutting
