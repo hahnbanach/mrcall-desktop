@@ -41,7 +41,7 @@ Apple agreement prevents notarization. Native Mac execution is unverified.
 The original 17-target cleanup has zero remaining targets in Drafts. Fourteen
 originals are in recoverable Trash and the whereabouts of three are unknown.
 
-The [guided outbound call acceptance](execution-plans/2026-11-30-guided-outbound-calls.md) covers two real calls between team assistants on TEST. Desktop engine chat approves each assignment, the calling voice follows it, and Vonage enforces the duration after answer.
+The [guided outbound call acceptance](execution-plans/2026-11-30-guided-outbound-calls.md) covers two real calls between team assistants on TEST. The operator approves each assignment in Desktop chat. The calling voice follows it, and Vonage enforces the duration after answer.
 
 Desktop configures accounts, services and client access. Daily operator work
 uses the remote MCP. Ordinary opted-in rule changes are direct revisioned chat
