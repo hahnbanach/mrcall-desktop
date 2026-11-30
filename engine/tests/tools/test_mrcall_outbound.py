@@ -228,3 +228,133 @@ async def test_real_call_tool_is_gated_before_http(decision):
     ):
         await agent._execute_tools([block], callback)
     assert factory.call_count == (1 if decision else 0)
+
+
+GUIDED_INPUT = {
+    "instructions": "Ask for the test phrase.",
+    "objective": "Confirm the phrase.",
+    "end_condition": "After confirmation, thank the recipient and hang up.",
+    "max_duration_seconds": 45,
+}
+
+
+@pytest.mark.asyncio
+async def test_approved_guidance_reaches_distinct_authenticated_atom():
+    from zylch.assistant.core import ZylchAIAgent
+    from zylch.services.task_executor import format_approval_preview
+
+    requests = []
+    receipt = {"uuid": "test-leg", "conversation_uuid": "test-conversation"}
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json=receipt)
+
+    tool = InitiateCallTool()
+    with patch("zylch.assistant.core.make_llm_client", return_value=MagicMock()):
+        agent = ZylchAIAgent(tools=[tool])
+    args = {"phone_number": "+390289040671", "business_id": "test-caller", **GUIDED_INPUT}
+    block = MagicMock(type="tool_use", input=args)
+    block.name = "initiate_call"
+    block.id = "guided-call"
+
+    async def approve(tool_id, name, data):
+        assert data == args
+        preview = format_approval_preview(name, data)
+        assert all(str(value) in preview for value in data.values())
+        return True, {**data, "objective": "Verify the edited phrase."}
+
+    client = await client_for(handler)
+    with patch(
+        "zylch.tools.mrcall.outbound_tool.make_starchat_client_from_firebase_session",
+        return_value=client,
+    ):
+        results, _ = await agent._execute_tools([block], approve)
+    assert len(requests) == 1
+    request = requests[0]
+    assert request.url.path == "/mrcall/v1/test-realm/atom/test-caller/guided_outbound"
+    assert request.headers["auth"] == "test-token"
+    assert json.loads(request.content) == {
+        "toNumber": "390289040671",
+        "instructions": GUIDED_INPUT["instructions"],
+        "objective": "Verify the edited phrase.",
+        "endCondition": GUIDED_INPUT["end_condition"],
+        "maxDurationSeconds": 45,
+    }
+    assert "test-conversation" in results[0]["content"]
+    assert client.client.is_closed
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "guidance",
+    [
+        {"instructions": None},
+        {"objective": "One field only."},
+        {**GUIDED_INPUT, "instructions": "  "},
+        {**GUIDED_INPUT, "objective": 1},
+        {**GUIDED_INPUT, "end_condition": "x" * 1201},
+        {**GUIDED_INPUT, "max_duration_seconds": 601},
+        {**GUIDED_INPUT, "max_duration_seconds": 0},
+        {**GUIDED_INPUT, "max_duration_seconds": True},
+        {**GUIDED_INPUT, "max_duration_seconds": "45"},
+        {"variables": {}},
+    ],
+)
+async def test_malformed_guidance_cannot_downgrade_to_ordinary_call(guidance):
+    transport = MagicMock()
+    client = await client_for(transport)
+    with patch(
+        "zylch.tools.mrcall.outbound_tool.make_starchat_client_from_firebase_session",
+        return_value=client,
+    ):
+        result = await InitiateCallTool().execute("+390289040671", "caller", **guidance)
+    assert result.status == ToolStatus.ERROR
+    transport.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(404),
+        httpx.Response(503),
+        httpx.Response(200, json={"accepted": True}),
+    ],
+)
+async def test_guided_failure_never_retries_on_ordinary_endpoint(response):
+    transport = MagicMock(return_value=response)
+    client = await client_for(transport)
+    with patch(
+        "zylch.tools.mrcall.outbound_tool.make_starchat_client_from_firebase_session",
+        return_value=client,
+    ):
+        result = await InitiateCallTool().execute("+390289040671", "caller", **GUIDED_INPUT)
+    assert result.status == ToolStatus.ERROR
+    if response.status_code in (200, 503):
+        assert result.data == {"status": "unknown"}
+    transport.assert_called_once()
+    assert transport.call_args.args[0].url.path.endswith("/guided_outbound")
+
+
+@pytest.mark.asyncio
+async def test_uncertain_guided_receipt_keeps_provider_ids():
+    receipt = {
+        "status": "unknown",
+        "error": "prepare failed",
+        "uuid": "test-leg",
+        "conversation_uuid": "test-conversation",
+    }
+    client = await client_for(lambda request: httpx.Response(200, json=receipt))
+    with patch(
+        "zylch.tools.mrcall.outbound_tool.make_starchat_client_from_firebase_session",
+        return_value=client,
+    ):
+        result = await InitiateCallTool().execute("+390289040671", "caller", **GUIDED_INPUT)
+    assert result.status == ToolStatus.ERROR
+    assert result.data == {
+        "status": "unknown",
+        "uuid": "test-leg",
+        "conversation_uuid": "test-conversation",
+    }
+    assert "Do not retry" in result.error

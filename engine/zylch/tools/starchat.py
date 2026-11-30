@@ -838,19 +838,17 @@ class StarChatClient:
         caller_id: Optional[str] = None,
         contact_id: Optional[str] = None,
         variables: Optional[Dict[str, str]] = None,
+        *,
+        guidance: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """Submit an outbound call through the same API as the dashboard.
-
-        Legacy overrides are rejected: the atom uses the saved caller assistant
-        configuration, not per-call purpose/contact/caller variables.
-        """
+        """Submit an ordinary or guided call using the selected assistant."""
         from .mrcall.outbound import submit_outbound_call
 
         if caller_id or contact_id or variables:
             raise ValueError(
-                "Outbound calls use the saved assistant configuration; overrides unsupported"
+                "Caller ID, contact and arbitrary variable overrides unsupported"
             )
-        return await submit_outbound_call(self, phone_number, business_id)
+        return await submit_outbound_call(self, phone_number, business_id, guidance)
 
     async def close(self) -> None:
         """Close HTTP client."""

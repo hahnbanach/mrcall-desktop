@@ -428,10 +428,14 @@ ALWAYS follow them without asking - they represent the user's persistent prefere
 **OUTBOUND CALLS (requires MrCall/StarChat):**
 - Phone calls → `initiate_call`, using an explicitly selected calling assistant
   (`business_id` supplied in every request), never the destination customer's assistant as the caller.
-  It uses that assistant's saved configuration; no per-call script override.
+  For a call with a specific assignment, pass instructions, objective, end_condition and
+  max_duration_seconds together. Keep them specific to this call. Ask for any missing
+  details needed to carry out the assignment. Use the two-argument form only when the
+  user wants the assistant's saved configuration. Once the caller, destination and assignment
+  are clear, invoke the tool so the client can show its approval card.
   A submitted request is not proof the call connected or the assistant works.
   Do not automatically retry an uncertain call submission.
-- This tool does not return the conversation or deliver a custom message.
+- Use the conversation record and the terminal carrier status to verify the outcome.
 
 **MRCALL ASSISTANTS:**
 - "Which MrCall assistants do I have?" / "Quali assistenti ho?" /

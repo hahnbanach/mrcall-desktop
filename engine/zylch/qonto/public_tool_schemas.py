@@ -16,7 +16,7 @@ PUBLIC_TOOL_SCHEMA_FINGERPRINTS = MappingProxyType({
     'get_pipedrive_deals': frozenset(['4f9ee2340fc251748f9f2296c31f6cb8e3824fcce7415cc2057833cf1ce32047']),
     'get_tasks': frozenset(['790fa192f8ad78a4d38d1847c368286539da835d3b06161973ac13c8e7ac7c9d']),
     'get_whatsapp_conversation': frozenset(['96ee458105b42f5106dabff85c63f3969c87d0371832fcbdd62aa9caff61b696']),
-    'initiate_call': frozenset(['033831270da57162c6a6be268d12765d5208df72b5589b274a52c7c24ad985d7']),
+    'initiate_call': frozenset(['033831270da57162c6a6be268d12765d5208df72b5589b274a52c7c24ad985d7', 'bfa8d7ba9c1313a6fc6fe22e6b32b547f0f6c4432a9da126ce3ccfe52d155501']),
     'list_drafts': frozenset(['91883f59c2a99ce81f29d272f943de14f414b7b6ca975121b10472f09e1fc67c']),
     'list_mrcall_assistants': frozenset(['e29617a4d3880dcca6d5a2f9750c5dc71b9dc418743b4a6f9035b0dd816f48a0']),
     'qonto_accounts': frozenset(['7a77a0afa712d862dc00df9ea7260a8016c773de89ec7f995d022c9f681b2010']),

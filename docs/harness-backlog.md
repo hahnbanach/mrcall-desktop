@@ -216,6 +216,9 @@ split indexes.**
 | docs/execution-plans/2026-09-29-toward-sandbox.md | 3947 | split — prune obsolete rollout narrative and separate distinct operational subjects deliberately | 2026-10-04 |
 | docs/remote-backend.md | 511 | keep whole — host operations index, read by section | 2026-10-04 |
 | docs/execution-plans/2026-09-30-pec-net-mailbox-integration.md | 410 | keep whole — one mailbox-integration workstream and its acceptance record, read by section | 2026-10-07 |
+| docs/sessions/60548d5d-5dd8-47d2-bdf0-0e2f21dce821-archive-mailboxes.md | 509 | keep whole — single historical work record, retrieved by section | 2026-11-30 |
+| docs/execution-plans/2026-11-23-mailbox-drafts.md | 480 | keep whole — single historical work record, retrieved by section | 2026-11-30 |
+
 
 | docs/briefs/2026-09-08-shared-company-memory-implementation.md | 598 | keep whole — one company-memory design argument, read by section | 2026-09-10 |
 | docs/execution-plans/2026-09-23-gpt-live-engine-integration.md | 449 | keep whole — one bounded four-milestone plan and its acceptance evidence, read by section | 2026-09-24 |

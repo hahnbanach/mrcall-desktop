@@ -33,40 +33,15 @@ source headers are normalized; ambiguous sources remain held. The
 compatible recovery without restoring discarded internal text. All seven actual
 databases have completed internal draft retirement with zero provider mutations.
 
-Packaged Linux Desktop 0.1.57 retains hosted sign-in and full-restart proof.
-Dev16's original model preparation has an approved 197-byte Italian body with
-reference and total 254. Its old native handle is now absent. Read-only recovery
-retains the same operation, reservation and body hash without recreation, with
-changed instruction metadata. A distinct explicit RPC fixture creates one
-threaded draft with that controlled text, zero inference and zero SMTP. Current
-packaged Desktop opens its exact handle; lead visual review and the closed-home
-ID-token scan pass. Earlier same-object MCP/Desktop proof retains its time scope.
-Gmail A has one MCP send, original-key replay, one Sent/received, zero drafts
-and the exact 223-byte saved body. Its operator-reported Gmail body edit is
-independently read; the engine corrects the sole test recipient with one update.
-An independent review approves composed recipient verification through the common
-native MIME reader; the uninterrupted Gmail-recipient-edit-to-SMTP case remains
-unestablished. The delivery plan retains the approved report and qualification.
-B has one exact unflagged draft in recoverable Trash and zero Sent/received.
-C external send has one Sent/received, zero drafts and typed old-handle refusal
-without recreation. Browser actions remain operator-reported.
-All cases preserve old rows and generation/accounting. The old canonical send
-retains historical delivery and current exact recoverable Trash proof.
-Published immutable `v0.1.57` binds release source `50ee8316`. Its publication
-service pull verifies that head with all seven dev16 PIDs unchanged. Later
-documentation-only main descendants are tracked by actual pull receipts. Public
-tag workflow `45617312164` succeeds in all four jobs. The exact sidecar, complete
-installer ZIP digest/CRC and anonymous public ARM64 DMG size/hash pass. Actual
-runner signing passes; Apple agreement HTTP 403 leaves the package unnotarized.
-Native Mac execution remains unverified. The
-[delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) binds all evidence.
+Linux Desktop 0.1.57 has hosted sign-in and restart acceptance. The
+[mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) owns
+the exact native draft, Gmail and publication receipts, including the saved-body
+and recipient-edit qualifications. The ARM64 installer is signed. An outstanding
+Apple agreement prevents notarization. Native Mac execution is unverified.
+The original 17-target cleanup has zero remaining targets in Drafts. Fourteen
+originals are in recoverable Trash and the whereabouts of three are unknown.
 
-The original 17-target order has zero remaining targets in Drafts at its first
-new-route execution; the unrelated later draft is preserved. Exact read-only
-reconciliation locates 14 originals in recoverable Trash and leaves three
-unlocated. The command moves zero messages and does not establish the cause of
-their earlier disappearance. The HB November 23 plan and November 24 IMAP/auth
-amendments own installed acceptance and release. No Gmail OAuth grant is required.
+The [guided outbound call acceptance](execution-plans/2026-11-30-guided-outbound-calls.md) covers two real calls between team assistants on TEST. Desktop engine chat approves each assignment, the calling voice follows it, and Vonage enforces the duration after answer.
 
 Desktop configures accounts, services and client access. Daily operator work
 uses the remote MCP. Ordinary opted-in rule changes are direct revisioned chat
