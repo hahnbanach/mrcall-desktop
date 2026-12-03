@@ -1122,14 +1122,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-10-12T18:09:59Z",
-      "detail": "",
-      "metadata_sha256": "c30e035b636a9f847ca679f67e6aae8d443e6910ecfed85b7bba87578803435b",
-      "model": "x-ai/grok-4.7",
-      "outcome": "passed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T18:38:40Z",
       "detail": "",
       "metadata_sha256": "b5be9ffaf081ebaa56cc52a69e1de627e72380bd3a257a73497d886e483257e7",
@@ -1830,6 +1822,14 @@
       "detail": "",
       "metadata_sha256": "091267a59ecb160f1c8c938cece6d310fab436b7030c6b0d8997e24bfbaacd3c",
       "model": "z-ai/glm-5.3",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T21:02:48Z",
+      "detail": "",
+      "metadata_sha256": "0141ccb89b663d464fe28776acceb2176684affa1b3a2a457ff0c1ea7d42b82b",
+      "model": "x-ai/grok-4.7",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     }
