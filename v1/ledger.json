@@ -2516,10 +2516,21 @@
             "role": null,
             "spent_usd": "0.00004",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:32Z",
+            "bound_usd": "0.2",
+            "check": "smoke thinkingmachines/inkling-2-small",
+            "kind": "smoke",
+            "model": "thinkingmachines/inkling-2-small",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000104",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.460845",
+        "reserved_usd": "1.260949",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

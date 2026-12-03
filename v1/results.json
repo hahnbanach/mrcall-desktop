@@ -1630,6 +1630,14 @@
       "model": "deepseek/deepseek-v4.1-flash-1017",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:32Z",
+      "detail": "",
+      "metadata_sha256": "5d8e7af5722d46d9efcc3489bc472c34758079ace534a05df9d93914ce8e1cc3",
+      "model": "thinkingmachines/inkling-2-small",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
