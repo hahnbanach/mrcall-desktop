@@ -1,12 +1,12 @@
 ---
 date: 2026-12-03
 kind: execution-plan
-status: planned
+status: active
 brief: ../briefs/2026-12-03-memory-quality.md
 owner: Product memory implementation session
 ---
 
-# Verify and repair product memory quality
+# Deliver reliable company memory on the installed engine
 
 ## Scope and starting point
 
@@ -16,10 +16,41 @@ Use the current intended upstream and installed product. The old M10 working
 trees and unrelated mailbox, Stripe or bootstrap work are not starting points.
 Do not resume an abandoned merge merely because an older handoff mentions it.
 
-This plan is proposed, not implementation approval. Obtain fresh brief and plan
+This plan is active for coordination. Its expanded implementation scope awaits review. Obtain fresh brief and plan
 reviews under the owning repository protocol, then publish the reviewed plan in
 a separate commit before source implementation. Reconcile observed scope changes
 in the plan and repeat the applicable review rather than silently enlarging it.
+
+## Current decision and next check
+
+This is the single active plan for model selection, M10 runtime recovery and
+product memory quality. The HB model-selection record on branch `m10a-plan`
+(commit `4516315`) preserves the measured role rankings, corpus and billing
+contracts. The October 15 Desktop plan at `f7e24802` closes the reviewed source
+candidate only. The [November recovery record](2026-11-10-m10-current-runtime-recovery.md)
+is superseded. Preserve its frozen inputs, interrupted merge and failure receipts.
+
+The Cafe124 December 3 sample has 2,725 blobs. Six inspected records describe
+one contact. Eleven rows in three exact-text groups are empty or truncated.
+A sender address indexes 187 rows across distinct businesses. Shared addresses
+alone cannot authorize merging them.
+
+The 17:27 UTC write failed with HTTP 429 before commit. Its CLI exited zero
+and its USD 0.177749 reservation remains unresolved in the observed ledger.
+At 17:54 UTC K3 served a minimal request and the normal client stored the
+synthetic entity at `6567082f-cc22-43bc-89fd-063cc4b69b1d`. Independent SQLite
+readback confirmed `ALFA_17`. The two settled amounts are USD 0.001168 and
+USD 0.020717. The original provider reason remains unknown. Evidence for the
+first attempt is in the operator's private `memory-quality-20261203-8vo8nn7r`
+bundle. The second result is independently identifiable by its blob ID and
+the two settled profile ledger entries.
+
+**Next check:** read the existing synthetic entity through the authenticated
+client, correct its value on the same ID, repeat the observation, then reopen
+the client and ask for the current value. Check versions and history for
+duplicate effects. Follow with two *distinct* source messages about the same
+subject to test recognition across sources. Record the first divergence from
+source through extraction, candidates, decision, committed state and answer.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
@@ -70,7 +101,7 @@ Mocked decisions alone cannot close acceptance of the real model's behavior.
 1. Verify current live source and isolate clearly labelled synthetic test data
    through the normal authenticated client. Preserve unrelated production data,
    stored controls and actual consumers. Keep real customer facts out of probes.
-2. Record pre-state and the operation request before dispatch. Create one test
+2. Record pre-state and the operation request before dispatch. Reuse the December test entity for the first correction. On the integrated release, create one test
    entity, then verify its committed receipt and actual destination independently.
    Use normal client readback and read-only physical-store inspection together.
 3. Correct it through the normal path; verify the same blob ID, changed current
@@ -87,6 +118,37 @@ Mocked decisions alone cannot close acceptance of the real model's behavior.
 
 M3 review requires actual write/correction/retrieval evidence. A failed initial
 write leaves correction and persistence acceptance unmet, even if unit tests pass.
+
+## M4 - Integrate M10 and accept the installed release
+
+- Compare current main, actual loaded packages and the reviewed M10 inputs by
+  component. Reuse verified measurements where prompt, request and case hashes
+  match. Identify installed, missing and superseded fixes, including context
+  admission on large search results and accounting for definitive refusals.
+  Preserve current mailbox, assignment, MCP, finance, voice, privacy, model
+  overrides and preparation controls on both target profiles.
+- Verify all role/preset selections, packaging of the model JSON, snapshot
+  freshness, protected publication and a successful CI refresh. Check current
+  billing-server capabilities, generation receipts and interrupted-charge
+  recovery. Verify compatibility with released clients before the Desktop
+  rollout. Record current outcomes for the original HB acceptance criteria,
+  including direct Anthropic and business-funded credits on their real routes.
+- Reconcile the original USD 5 acceptance ledger before dispatch: production
+  USD 2, Mario USD 2, direct USD 0.50, credits USD 0.50. Count prior spend
+  and uncertain liabilities against their own allocations. Preserve the
+  separate daily-job, headless and classifier controls.
+- Preserve the strict ordinary two-clone case on the installed candidate.
+  Grade 20 independent authenticated company answers: five original cases,
+  twice on each of production and Mario. Check current source revisions for
+  production method, filing versus grant and disputed dates, certification,
+  and current versus historical offers; include the original October 4 thread.
+  Record incorrect answers, uncertainty, source access failures and truncation.
+- Verify staged package contents, actual imports, protected backups, writer
+  drain, per-profile canary and rollback to the current accepted package and
+  controls. Deliver the reviewed candidate through the normal release path.
+  Check the running artifact and repeat the native read/write and source-based
+  acceptance on the installed version. Record the final release, restoration
+  and remaining liabilities. Track cross-repo dependencies here until resolved.
 
 ## Legacy data, closure and delivery
 

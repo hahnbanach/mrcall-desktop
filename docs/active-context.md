@@ -1,5 +1,5 @@
 ---
-doc_baseline_commit: 24b0300324e5c7c5cfe07dbdf3b62973628f3e30
+doc_baseline_commit: b12914adf750d3e1c8fd9b631dd797ef149f7d91
 doc_baseline_date: 2026-12-03
 ---
 
@@ -102,6 +102,8 @@ The old failed support generation stays fenced.
   and mnemonic corpus/model acceptance remain separate verification boundaries.
 
 ## Next
+
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns M10 and blob quality through deployment. Its next check corrects the existing synthetic Cafe124 entity and verifies its identity and history across a fresh client read.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,

@@ -20,14 +20,16 @@ same person with overlapping information. Another internal sender address
 indexes187 blobs, including unrelated businesses. The latter is evidence for an
 identity-provenance investigation, not authority to merge those businesses.
 
-The121 existing focused regressions pass with controlled model responses and
-disposable stores. One actual normal authenticated `/memory store` attempt
-fails with provider HTTP429 while the CLI exits0. Independent SQLite readback finds no test blob;
-the operation is terminal `failed` with outcome `retryable_failure`. All existing
-blob IDs/content remain unchanged. The engine reports zero settled usage and
-USD0.177749 reserved; that reservation is not a confirmed provider charge.
-Free account metadata reports a remaining key allowance, not wallet balance
-or inference endpoint availability. The underlying429 cause is unestablished.
+The 121 focused regressions pass with controlled responses and disposable
+stores. On December 3 at 17:27 UTC an authenticated write received HTTP 429
+and exited zero. Readback for that attempt found no blob or changed content.
+The journal marked it failed and retryable; observed settled usage was zero
+and USD 0.177749 remained reserved. Its underlying provider cause is unknown.
+
+At 17:54 UTC the same profile and K3 served a minimal request and then a real
+memory write. SQLite readback confirmed the synthetic entity and its initial
+value. Correction, replay, recognition across distinct sources and fresh-client
+retrieval remain open in the [delivery plan](../execution-plans/2026-12-03-memory-quality.md).
 
 Private evidence: `/home/mal/.local/state/codex-evidence/memory-quality-20261203-8vo8nn7r/`.
 Start with `result-summary.json`, `audit-summary.json`,
@@ -72,13 +74,9 @@ belongs in the product implementation.
 
 ## Delivery boundaries
 
-The next implementation session owns diagnosis, reviewed repair, focused checks,
-native acceptance and delivery under repository lifecycle rules. Publish its
-reviewed plan before implementation. This request produces planning artifacts
-and a handoff prompt; it does not resume the old M10 integration, change
-providers, deploy code or modify company blobs now.
-
-Legacy cleanup is a separate controlled consequence of a proven repair. Retain
-original sources/versions and independently verify each proposed merge. A mass
-reset, re-extraction or deleting the dirty fixture cannot establish prevention.
-Use the operator's applicable spending limit; this brief creates no new allowance.
+The December delivery plan owns the open M10 model-selection, runtime integration,
+source-grounded answer and installed-release obligations alongside blob correctness.
+Historical approvals and fixtures remain reusable at their verified scope.
+The existing funding limits and uncertain reservations carry forward. The current
+scope decision consolidates planning; implementation follows review of the revised
+brief and plan. Legacy cleanup follows proof of prevention.
