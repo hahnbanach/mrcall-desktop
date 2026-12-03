@@ -1999,10 +1999,21 @@
             "role": null,
             "spent_usd": "0.000028",
             "why": "pick of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-03T20:18:53Z",
+            "bound_usd": "2",
+            "check": "DEDUP on google/gemma-4-26b-a4b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-26b-a4b-it",
+            "outcome": "DEDUP: failed",
+            "role": "DEDUP",
+            "spent_usd": "0.001208",
+            "why": "pick of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.091426",
+        "reserved_usd": "0.092634",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
