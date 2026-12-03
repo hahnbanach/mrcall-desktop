@@ -2296,10 +2296,21 @@
             "role": "NARRATION",
             "spent_usd": "0.000128",
             "why": "pick of economy / NARRATION / ranking"
+          },
+          {
+            "at": "2026-12-03T20:40:39Z",
+            "bound_usd": "0.2",
+            "check": "smoke anthropic/claude-opus-5.5",
+            "kind": "smoke",
+            "model": "anthropic/claude-opus-5.5",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.00534",
+            "why": "pick of balanced / NARRATION / anthropic_ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "0.377803",
+        "reserved_usd": "0.183143",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
