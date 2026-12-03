@@ -61,12 +61,40 @@ first attempt is in the operator's private `memory-quality-20261203-8vo8nn7r`
 bundle. The second result is independently identifiable by its blob ID and
 the two settled profile ledger entries.
 
-**Next check:** read the existing synthetic entity through the authenticated
-client, correct its value on the same ID, repeat the observation, then reopen
-the client and ask for the current value. Check versions and history for
-duplicate effects. Follow with two *distinct* source messages about the same
-subject to test recognition across sources. Record the first divergence from
-source through extraction, candidates, decision, committed state and answer.
+### Verified progress and next action
+
+Both expanded scope reviews passed. The reviewed plan was published separately
+at `b4ff9e7b`. The current runtime is dev16 from `626d303d`; the 492 installed
+product files match. The disposable baseline passes 121 focused regressions.
+Private evidence for this delivery is under
+`~/.local/state/codex-evidence/mq-dec-delivery/`.
+
+On dev16 the authenticated correction changed the original entity to BETA_23.
+The old version matches the entire prior content. Repeating the observation
+returned an explicit skip, preserving content, history and version count.
+A new client found BETA_23 in the current description. Two separate synthetic
+chat messages then converged on one person ID `5e6159f7-fab8-416a-bc8a-fed57db8d53b`.
+Both source references are distinct in committed journal receipts. Planned work,
+negation and both compatible facts survived. All unrelated blob content hashes
+match the pre-test manifest. Four paid probes settled USD 0.095454 in total,
+with zero incremental holds. Both synthetic rows remain available for acceptance.
+Originals: `before.json`, `post-correct.json`, `repeat-snapshot.json`, `fresh.log`,
+`distinct-operations.json`, `distinct-b-snapshot.json`, `after-m1-budget.json`.
+These two chat sources do not establish ingestion of two different emails.
+
+M1 review approved two independent repairs. The historical extraction log
+shows a 25-character heading accepted as a second entity, then stored and the
+source marked processed. The dev16 parser and validator admit all eleven
+fragments with a controlled normal stop. See `offline-trace/historical-summary.json`
+and `offline-trace/reconstructed.json`. The CLI branch loses a retryable failure
+when the handler converts the result to text. The installed client already exits
+4 for a typed RPC error. The old 429 liability remains outstanding.
+
+Next integrate the reviewed malformed-entity and error-propagation repairs
+after their isolated checks. Keep matching unchanged on the evidence of the
+two-chat test. Complete source-level mail cases, operation-identity replay,
+M10 functional disposition, final installed acceptance and rollout. No canary
+or deployment has occurred in this delivery.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
