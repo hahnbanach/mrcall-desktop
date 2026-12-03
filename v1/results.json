@@ -1702,6 +1702,14 @@
       "model": "nvidia/nemotron-3-ultra-550b-a55b",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:56:44Z",
+      "detail": "",
+      "metadata_sha256": "df5e0bcccb4a955bacaf4fd69f79bbd0e5a88fb5a41ec66504b3732a52396ec4",
+      "model": "qwen/qwen3.8-27b",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
