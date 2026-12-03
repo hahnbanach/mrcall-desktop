@@ -2725,10 +2725,21 @@
             "role": null,
             "spent_usd": "0.001697",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:57:22Z",
+            "bound_usd": "2",
+            "check": "TASK_DETECTION on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "TASK_DETECTION: failed",
+            "role": "TASK_DETECTION",
+            "spent_usd": "0.002077",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "3.274743",
+        "reserved_usd": "1.27682",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
