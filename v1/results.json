@@ -1646,6 +1646,14 @@
       "model": "qwen/qwen3.8-flash",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:41Z",
+      "detail": "",
+      "metadata_sha256": "f7ddf12eadf4ed2c19fde31f2f4d95f732131716de53b978cc6ae97e4613e759",
+      "model": "nvidia/nemotron-3.5-super-vl",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
