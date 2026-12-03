@@ -130,10 +130,32 @@ Record the metric and its provenance in regenerated results; verify the
 protected job and rebind packaged resources before release. Review this plan
 change before implementing it.
 
-The staging review reproduced a separate SQLite schema error when another
-company role attaches a guarded profile. Verify the repaired spending triggers
-with the real installed attach path, contention, frozen control identity and
-release recovery on disposable files before canary. The strict launcher proof
+The measured ranking amendment was approved and published in `ad2741de`.
+The guard repair in `f7742609` passed independent review on installed dev17.
+A second connection observes committed assignments under active guards. Full
+and interrupted guard activation and removal preserve the existing liability.
+Originals: `/tmp/mrcall-ai-kit/mq-dec-staged-review/{compat-fixed,guard-fixed}.log`.
+
+The dev17 worker with controlled model proposals reproduces two independent
+wrong-person updates. In company A a shared switchboard and identical names
+override differing personal email addresses. In company B a team mailbox
+overrides distinct names; retaining the old header in the proposed update
+admits another person's order. Both reject a valid CREATE. The same fixtures
+verify same-person two-email convergence and unchanged operation replay with
+zero extra inference or billing. Originals: `installed-identity/{summary,a,b-team-identity}.json`.
+
+Repair the existing PERSON identity checks for CREATE, UPDATE and dependent
+merge decisions using the observation's structured subject and the candidate's
+own identifiers. Distinguish shared contact routes from evidence of personal
+identity and conflicting person evidence from mere lack of a match. Keep
+independently evidenced distinct people separate; leave genuinely ambiguous
+writes reviewable. Preserve supported explicit corrections, alias/name variation,
+same-person retrieval, both source links, exact replay and authority boundaries.
+Do not classify free-form statements using keyword rules. Review the reproduced
+repair scope before implementation, then check both outcomes on the repaired
+package and repeat actual enrolled-client acceptance.
+
+The strict launcher proof
 also needs isolation from unrelated recipients and cumulative bounds on all
 paid clients. The `ordinary-runner/` directory retains the negative controls. Funding uses
 USD 36 at a conservative EUR 1.10 per USD, with four engine allocations totaling
