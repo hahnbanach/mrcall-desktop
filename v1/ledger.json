@@ -2032,10 +2032,21 @@
             "role": "DEDUP",
             "spent_usd": "0.002491",
             "why": "pick of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-03T20:19:37Z",
+            "bound_usd": "2",
+            "check": "REPLY_NEED on nvidia/nemotron-3.5-lightning",
+            "kind": "measure",
+            "model": "nvidia/nemotron-3.5-lightning",
+            "outcome": "REPLY_NEED: passed",
+            "role": "REPLY_NEED",
+            "spent_usd": "0.001912",
+            "why": "pick of economy / REPLY_NEED / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.095183",
+        "reserved_usd": "0.097095",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
