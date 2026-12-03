@@ -2285,10 +2285,21 @@
             "role": "NARRATION",
             "spent_usd": "0.000152",
             "why": "pick of economy / NARRATION / ranking"
+          },
+          {
+            "at": "2026-12-03T20:40:31Z",
+            "bound_usd": "2",
+            "check": "NARRATION on google/gemma-4-26b-a4b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-26b-a4b-it",
+            "outcome": "NARRATION: passed",
+            "role": "NARRATION",
+            "spent_usd": "0.000128",
+            "why": "pick of economy / NARRATION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.177675",
+        "reserved_usd": "0.177803",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
