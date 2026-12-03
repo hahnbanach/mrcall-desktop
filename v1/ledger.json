@@ -2131,10 +2131,21 @@
             "role": "TRAIN",
             "spent_usd": "0.00635",
             "why": "pick of economy / TRAIN / ranking"
+          },
+          {
+            "at": "2026-12-03T20:29:57Z",
+            "bound_usd": "2",
+            "check": "TRAIN on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "TRAIN: passed",
+            "role": "TRAIN",
+            "spent_usd": "0.00337",
+            "why": "pick of economy / TRAIN / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.153514",
+        "reserved_usd": "0.156884",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
