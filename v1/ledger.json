@@ -1922,10 +1922,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.011197",
             "why": "pick of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-03T20:00:29Z",
+            "bound_usd": "2",
+            "check": "TASK_DETECTION on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "TASK_DETECTION: passed",
+            "role": "TASK_DETECTION",
+            "spent_usd": "0.003945",
+            "why": "pick of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.062987",
+        "reserved_usd": "0.066932",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
