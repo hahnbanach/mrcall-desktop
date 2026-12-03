@@ -2494,10 +2494,21 @@
             "role": null,
             "spent_usd": "0.000138",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:23Z",
+            "bound_usd": "0.2",
+            "check": "smoke tencent/hy4",
+            "kind": "smoke",
+            "model": "tencent/hy4",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.00074",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.460065",
+        "reserved_usd": "1.260805",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

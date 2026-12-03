@@ -1614,6 +1614,14 @@
       "model": "meta/muse-ember",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:23Z",
+      "detail": "",
+      "metadata_sha256": "99db31cc68376dbf7a83aab6cc773c39849c2c18ac454129dcbac482eb52f7c9",
+      "model": "tencent/hy4",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
