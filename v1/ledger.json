@@ -2758,10 +2758,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.006893",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-03T20:58:53Z",
+            "bound_usd": "2",
+            "check": "TASK_DETECTION on qwen/qwen3.8-flash",
+            "kind": "measure",
+            "model": "qwen/qwen3.8-flash",
+            "outcome": "TASK_DETECTION: failed",
+            "role": "TASK_DETECTION",
+            "spent_usd": "0.007339",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "3.28679",
+        "reserved_usd": "1.294129",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
