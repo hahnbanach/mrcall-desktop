@@ -2109,10 +2109,21 @@
             "role": "TASK_SOLVE",
             "spent_usd": "0.028344",
             "why": "pick of balanced / TASK_SOLVE / ranking"
+          },
+          {
+            "at": "2026-12-03T20:28:07Z",
+            "bound_usd": "2",
+            "check": "TRAIN on nvidia/nemotron-3.5-lightning",
+            "kind": "measure",
+            "model": "nvidia/nemotron-3.5-lightning",
+            "outcome": "TRAIN: failed",
+            "role": "TRAIN",
+            "spent_usd": "0.005277",
+            "why": "pick of economy / TRAIN / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.141887",
+        "reserved_usd": "0.147164",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
