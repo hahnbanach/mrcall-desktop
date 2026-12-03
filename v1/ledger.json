@@ -2087,10 +2087,21 @@
             "role": "TASK_SOLVE",
             "spent_usd": "0.008098",
             "why": "pick of balanced / TASK_SOLVE / ranking"
+          },
+          {
+            "at": "2026-12-03T20:27:29Z",
+            "bound_usd": "0.2",
+            "check": "smoke google/gemini-3.5-flash-lite",
+            "kind": "smoke",
+            "model": "google/gemini-3.5-flash-lite",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000144",
+            "why": "pick of balanced / TASK_SOLVE / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "0.313399",
+        "reserved_usd": "0.113543",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

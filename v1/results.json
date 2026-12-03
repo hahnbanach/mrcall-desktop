@@ -984,6 +984,14 @@
       "model": "google/gemma-4-31b-it",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:27:29Z",
+      "detail": "",
+      "metadata_sha256": "69aed3824f0885f4a10a5b533d0f2530358915e38bde08eb7df1a3b31a5a95af",
+      "model": "google/gemini-3.5-flash-lite",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
