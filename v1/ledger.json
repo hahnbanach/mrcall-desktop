@@ -2142,10 +2142,21 @@
             "role": "TRAIN",
             "spent_usd": "0.00337",
             "why": "pick of economy / TRAIN / ranking"
+          },
+          {
+            "at": "2026-12-03T20:33:09Z",
+            "bound_usd": "2",
+            "check": "COMPACTION on nvidia/nemotron-3.5-lightning",
+            "kind": "measure",
+            "model": "nvidia/nemotron-3.5-lightning",
+            "outcome": "COMPACTION: failed",
+            "role": "COMPACTION",
+            "spent_usd": "0.00287",
+            "why": "pick of economy / COMPACTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.156884",
+        "reserved_usd": "0.159754",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
