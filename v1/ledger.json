@@ -1955,10 +1955,21 @@
             "role": "REANALYZE",
             "spent_usd": "0.005328",
             "why": "pick of economy / REANALYZE / ranking"
+          },
+          {
+            "at": "2026-12-03T20:07:14Z",
+            "bound_usd": "2",
+            "check": "DEDUP on liquid/lfm-3-1.7b",
+            "kind": "measure",
+            "model": "liquid/lfm-3-1.7b",
+            "outcome": "DEDUP: failed",
+            "role": "DEDUP",
+            "spent_usd": "0.005862",
+            "why": "pick of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.07883",
+        "reserved_usd": "0.084692",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
