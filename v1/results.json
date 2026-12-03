@@ -499,14 +499,6 @@
       "run": "2026-10-16T12:36:59Z"
     },
     {
-      "at": "2026-10-16T12:37:48Z",
-      "detail": "",
-      "metadata_sha256": "cb23e11ad92a6a1d96ed0e3ac4572c1fb02689ae7fecb87a3a8f95c8d28b94a0",
-      "model": "z-ai/glm-5.3-flash",
-      "outcome": "passed",
-      "run": "2026-10-16T12:36:59Z"
-    },
-    {
       "at": "2026-10-16T12:37:55Z",
       "detail": "",
       "metadata_sha256": "146d9787514d14f1c04dc4903ff9d147540af4fdd0e2676c169e3b87ecea0271",
@@ -535,6 +527,14 @@
       "detail": "",
       "metadata_sha256": "c406d9dd44add8d2f21858ab272a3b923f288e8f11ba68c73c40ff616b6160a7",
       "model": "xiaomi/mimo-v2.6-flash",
+      "outcome": "passed",
+      "run": "2026-12-03T19:38:03Z"
+    },
+    {
+      "at": "2026-12-03T19:38:25Z",
+      "detail": "",
+      "metadata_sha256": "cb23e11ad92a6a1d96ed0e3ac4572c1fb02689ae7fecb87a3a8f95c8d28b94a0",
+      "model": "z-ai/glm-5.3-flash",
       "outcome": "passed",
       "run": "2026-12-03T19:38:03Z"
     }

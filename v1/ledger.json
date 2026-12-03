@@ -1792,10 +1792,21 @@
             "role": null,
             "spent_usd": "0.000069",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-03T19:38:25Z",
+            "bound_usd": "0.2",
+            "check": "smoke z-ai/glm-5.3-flash",
+            "kind": "smoke",
+            "model": "z-ai/glm-5.3-flash",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.00006",
+            "why": "metadata changed (models parameters)"
           }
         ],
         "opened_at": "2026-12-03T19:38:18Z",
-        "reserved_usd": "0.200069",
+        "reserved_usd": "0.000129",
         "run": "2026-12-03T19:38:03Z",
         "settled_at": null,
         "spent_usd": null
