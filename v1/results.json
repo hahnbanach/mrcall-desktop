@@ -1040,14 +1040,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-10-12T18:09:55Z",
-      "detail": "BudgetError: OpenRouter request failed (HTTP 403); no automatic retry.",
-      "metadata_sha256": "9953a3708c7ecd7b6fcafb960a79b4a647bb5e4281794824fa0b0449100d096d",
-      "model": "meta/muse-spark-1.3",
-      "outcome": "failed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T18:09:59Z",
       "detail": "",
       "metadata_sha256": "c30e035b636a9f847ca679f67e6aae8d443e6910ecfed85b7bba87578803435b",
@@ -1604,6 +1596,14 @@
       "detail": "",
       "metadata_sha256": "94cb9842cebec26669051d2fbd26456843d918b41e24bcc3c7646a38b4f31263",
       "model": "qwen/qwen4-max",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:12Z",
+      "detail": "",
+      "metadata_sha256": "77c8f6be8e2dc9ed7c54877069af9e3b1793afe3a9d7c20988186bfbf6842f37",
+      "model": "meta/muse-spark-1.3",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     }

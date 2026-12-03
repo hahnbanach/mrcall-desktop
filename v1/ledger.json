@@ -2472,10 +2472,21 @@
             "role": null,
             "spent_usd": "0.00088",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:12Z",
+            "bound_usd": "0.2",
+            "check": "smoke meta/muse-spark-1.3",
+            "kind": "smoke",
+            "model": "meta/muse-spark-1.3",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.001712",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.458215",
+        "reserved_usd": "1.259927",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
