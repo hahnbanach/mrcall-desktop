@@ -592,6 +592,14 @@
       "model": "nvidia/nemotron-3.5-lightning",
       "outcome": "passed",
       "run": "2026-12-03T19:38:03Z"
+    },
+    {
+      "at": "2026-12-03T19:45:15Z",
+      "detail": "",
+      "metadata_sha256": "36bb3f6910e0a74be2981f044893044f7323b09c387239c41d7f10ab042c480d",
+      "model": "liquid/lfm-3-1.7b",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [

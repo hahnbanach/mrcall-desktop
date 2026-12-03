@@ -1845,10 +1845,21 @@
             "role": "MEMORY_EXTRACT",
             "spent_usd": "0.010993",
             "why": "pick of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T19:45:15Z",
+            "bound_usd": "0.2",
+            "check": "smoke liquid/lfm-3-1.7b",
+            "kind": "smoke",
+            "model": "liquid/lfm-3-1.7b",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000056",
+            "why": "pick of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "0.210993",
+        "reserved_usd": "0.011049",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
