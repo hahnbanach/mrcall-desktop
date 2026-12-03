@@ -36,8 +36,11 @@ SHA = hashlib.sha256(b"synthetic").hexdigest()
 
 
 def requirements() -> dict:
-    """The committed requirements.json, as a fresh copy."""
-    return json.loads((ROLES / "requirements.json").read_text(encoding="utf-8"))
+    """The October capture uses its historical role indices."""
+    req = json.loads((ROLES / "requirements.json").read_text(encoding="utf-8"))
+    for role in ("CHAT", "TASK_SOLVE"):
+        req["roles"][role]["index"] = "agentic"
+    return req
 
 
 def raw(where: Path = FIXTURE) -> dict:

@@ -200,6 +200,7 @@ class Checks:
         for role, result in out["results"].items():
             if role not in self.ctx["req"]["roles"]:
                 continue
+            result = {**result, "index": self.ctx["req"]["roles"][role]["index"]}
             hashes = self.ctx["hashes"][role] or measured_of.key(
                 self.ctx["measured"]["roles"][role]
             )

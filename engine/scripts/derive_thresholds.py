@@ -158,7 +158,8 @@ def fill_scores(rows: list[dict], scores: dict, rules: dict) -> list[dict]:
     out = []
     for row in rows:
         if row.get("arm_score") is None and row["role"] in rules:
-            score = scores.get((row["arm"], rules[row["role"]]["index"]))
+            index = row.get("arm_index") or rules[row["role"]]["index"]
+            score = scores.get((row["arm"], index))
             if score is not None:
                 row = {**row, "arm_score": score}
         out.append(row)
@@ -281,6 +282,9 @@ def role_entry(role: str, rows: list[dict], cases: list[str], rule: dict, refere
     if not yardsticks:
         why = incomplete.get(reference, "no results")
         raise Refused(f"{role}: the reference {reference} is not completely measured: {why}")
+    indices = {r.get("arm_index") or rule["index"] for r in rows if r.get("arm_score") is not None}
+    if len(indices) > 1:
+        raise Refused(f"{role}: incompatible benchmark indices: {', '.join(sorted(indices))}")
     results = judge_runs(per_run, yardsticks, incomplete)
     threshold, measured_only = threshold_of(rule["rule"], results)
     versions = sorted({str(r.get("snapshot_version")) for r in rows})
@@ -288,7 +292,7 @@ def role_entry(role: str, rows: list[dict], cases: list[str], rule: dict, refere
     return {
         **entry,
         "rule": rule["rule"],
-        "index": rule["index"],
+        "index": next(iter(indices), rule["index"]),
         "threshold": threshold,
         "measured_only": measured_only,
         "results": results,

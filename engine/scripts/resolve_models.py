@@ -173,7 +173,9 @@ def dollars(value) -> str:
 
 def scored(candidate: dict, index: str) -> str:
     """A candidate's score on `index`, with its deviation when imputed."""
-    value = f"{index} {candidate['scores'][index]:.1f}"
+    number = candidate["scores"][index]
+    shown = str(number) if index == resolver.impute.AIRLINE_ACCURACY else f"{number:.1f}"
+    value = f"{index} {shown}"
     if index in candidate["imputed"]:
         value += f" (imputed, sd {candidate['imputed'][index]:.2f})"
     return value
@@ -232,9 +234,10 @@ def arms_json(req: dict, sources: dict, arms: dict) -> dict:
             row = {"id": arm["id"], "why": arm["why"]}
             if c is not None:
                 row.update(direct_id=c["direct_id"], output_price=snapshot.text(c["price"]))
-                row.update(
-                    score=round(c["scores"][index], 2) if c["scores"][index] is not None else None
-                )
+                value = c["scores"][index]
+                if value is not None and index != resolver.impute.AIRLINE_ACCURACY:
+                    value = round(value, 2)
+                row["score"] = value
                 row.update(
                     imputed_sd=round(c["imputed"][index], 2) if index in c["imputed"] else None
                 )

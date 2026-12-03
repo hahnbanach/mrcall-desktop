@@ -81,11 +81,11 @@
     },
     "CHAT": {
       "rule": "maximise",
-      "index": "agentic"
+      "index": "openrouter_tau_bench_verified_airline_accuracy"
     },
     "TASK_SOLVE": {
       "rule": "maximise",
-      "index": "agentic"
+      "index": "openrouter_tau_bench_verified_airline_accuracy"
     },
     "TRAIN": {
       "rule": "satisfice",

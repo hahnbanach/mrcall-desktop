@@ -258,8 +258,11 @@ class Run(checks.Checks, publish.Publish):
         self._recover(rec)
         req = rec["req"]
         sources = rm.resolver.read(req, self.edges.sources(req))
-        result = rm.resolver.pool(req, sources)
         self.s.update(read_at=sources["read_at"], benchmarks_as_of=sources["benchmarks_as_of"])
+        for index in sorted({rule["index"] for rule in req["roles"].values()}):
+            roles = [role for role, rule in req["roles"].items() if rule["index"] == index]
+            self.s["notes"].append(f"Ranking metric for {', '.join(roles)}: {index}")
+        result = rm.resolver.pool(req, sources)
         self.s["unscored"] = result["unscored"]
         rules = rm.candidates.policy(req)
         snap = rm.snapshot.build(

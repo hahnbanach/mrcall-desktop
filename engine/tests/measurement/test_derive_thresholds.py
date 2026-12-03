@@ -308,3 +308,13 @@ def test_a_corpus_record_feeds_the_three_memory_roles(tmp_path):
 def test_a_dry_corpus_record_measures_no_model(tmp_path):
     with pytest.raises(derive.Refused, match="dry"):
         derive.corpus_rows(corpus_record(tmp_path, "dry"), {}, common.requirements()["roles"])
+
+
+def test_rederiving_historical_rows_preserves_the_observed_index(synthetic_role):
+    historical = [dict(row, arm_index="agentic") for row in ladder()]
+    _, role = entry(historical)
+    assert role["index"] == "agentic"
+    historical[-1]["arm_index"] = "openrouter_tau_bench_verified_airline_accuracy"
+    document, refused = derive.derive(historical, roles={ROLE: {"rule": "satisfice", "index": "x"}})
+    assert ROLE not in document["roles"]
+    assert "incompatible benchmark indices" in refused[ROLE]

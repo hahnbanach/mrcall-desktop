@@ -111,6 +111,7 @@ def test_a_changed_pick_is_published_only_after_its_smoke_and_measurement_pass(r
         "critical": False,
         "complete": True,
         "index_score": 75,
+        "index": "agentic",
         "pass": True,
         "reasons": [],
         "case_set_sha256": CS,

@@ -1,4 +1,4 @@
-"""Scores: the Artificial Analysis indices joined to the screen, imputed where one is missing.
+"""Benchmark scores keyed by canonical model slug for the resolver.
 
 Brief D2: a model with an Artificial Analysis record but no score on a
 role's index (on the 2026-10-02 read, Sonnet 5.5 and Opus 5.5 have no
@@ -33,6 +33,9 @@ INDEX_FIELDS = {
     "coding": "coding_index",
     "agentic": "agentic_index",
 }
+AIRLINE_BENCHMARK = "tau_bench_verified_airline"
+AIRLINE_ACCURACY = "openrouter_tau_bench_verified_airline_accuracy"
+ROLE_INDICES = (*INDEX_FIELDS, AIRLINE_ACCURACY)
 REGRESSOR = "intelligence"
 MIN_RECORDS = 3
 
@@ -55,6 +58,23 @@ def scores_by_slug(benchmarks: list) -> tuple[dict, set]:
     for slug in ambiguous:
         del scores[slug]
     return scores, ambiguous
+
+
+def airline_accuracy(benchmarks: list) -> dict[str, float | None]:
+    """Observed OpenRouter verified airline accuracy on its native 0–1 scale."""
+    values = {}
+    for record in benchmarks:
+        if not isinstance(record, dict) or record.get("source") != "openrouter":
+            continue
+        if record.get("benchmark_type") != AIRLINE_BENCHMARK:
+            continue
+        slug = record.get("model_permaslug")
+        if not isinstance(slug, str) or not slug:
+            continue
+        accuracy = score(record.get("accuracy"))
+        observed = accuracy if accuracy is not None and 0 <= accuracy <= 1 else None
+        values[slug] = observed if values.get(slug, observed) == observed else None
+    return values
 
 
 def fit(scores: dict[str, dict], index: str) -> dict | None:
@@ -93,10 +113,15 @@ def scored(kept: list[dict], benchmarks: list, indices: set[str], common: dict) 
     record or no required score, in catalogue order; the `fits` used; the
     `ambiguous` slugs."""
     scores, ambiguous = scores_by_slug(benchmarks)
-    fits = {index: fit(scores, index) for index in sorted(indices) if index != REGRESSOR}
+    airline = airline_accuracy(benchmarks) if AIRLINE_ACCURACY in indices else {}
+    fits = {
+        index: fit(scores, index)
+        for index in sorted(indices.intersection(INDEX_FIELDS) - {REGRESSOR})
+    }
     pool, unscored = [], {}
     for row in kept:
-        record = scores.get(row["entry"].get("canonical_slug"))
+        slug = row["entry"].get("canonical_slug")
+        record = scores.get(slug)
         if record is None:
             unscored[row["id"]] = "no Artificial Analysis record"
             continue
@@ -105,6 +130,8 @@ def scored(kept: list[dict], benchmarks: list, indices: set[str], common: dict) 
             unscored[row["id"]] = f"no {', '.join(missing)} index"
             continue
         values, imputed = dict(record), {}
+        if AIRLINE_ACCURACY in indices:
+            values[AIRLINE_ACCURACY] = airline.get(slug)
         for index, line in fits.items():
             if values[index] is None and line is not None and values[REGRESSOR] is not None:
                 values[index] = estimate(line, values[REGRESSOR])

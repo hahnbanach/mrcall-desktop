@@ -9,8 +9,8 @@ margin. What v2 changes:
 
 - **The pool** comes from `candidates.screen` (no variant, alias, announced
   expiry or excluded family; tools, context, a fixed price, an admitted
-  endpoint) and `impute.scored` (the Artificial Analysis scores, a missing
-  index imputed from intelligence, the unscored listed).
+  endpoint) and `impute.scored` (the required Artificial Analysis intelligence score
+  and the observed OpenRouter airline accuracy where applicable).
 - **No typed floor.** A role ranks only once `measured.json` covers it
   (`validate_measured`), so the first table follows the measurement.
 - **Rankings of five** per preset and role (`rank`), best first, the first
@@ -114,8 +114,8 @@ def validate_requirements(req: object, name: str = "requirements.json") -> dict:
         where = f"{name}: roles.{role}"
         if not isinstance(rule, dict) or rule.get("rule") not in RULES:
             raise ConfigError(f"{where}: rule must be one of {', '.join(RULES)}")
-        if rule.get("index") not in impute.INDEX_FIELDS:
-            raise ConfigError(f"{where}: index must be one of {', '.join(impute.INDEX_FIELDS)}")
+        if rule.get("index") not in impute.ROLE_INDICES:
+            raise ConfigError(f"{where}: index must be one of {', '.join(impute.ROLE_INDICES)}")
         if "floor" in rule:
             raise ConfigError(f"{where}: a floor is measured (measured.json), never typed")
     families = req.get("excluded_families")

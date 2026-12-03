@@ -60,8 +60,10 @@ def load_job():
 
 
 def requirements(roles=("CHAT", "TASK_DETECTION")) -> dict:
-    """The committed requirements with the roster cut to `roles`."""
+    """The October measurement fixture uses its historical agentic index."""
     req = json.loads((ENGINE / "zylch/llm/roles/requirements.json").read_text(encoding="utf-8"))
+    for role in ("CHAT", "TASK_SOLVE"):
+        req["roles"][role]["index"] = "agentic"
     req["roles"] = {role: req["roles"][role] for role in roles}
     return req
 

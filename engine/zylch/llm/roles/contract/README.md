@@ -100,7 +100,12 @@ ranked model may have) and per role two lists of at most five entries
 
 - `ranking` — over every vendor. Its first entry is the pick. A
   `maximise` role ranks the models that passed its measurement by its
-  Artificial Analysis index (imputed where the index is missing); a
+  configured benchmark. CHAT and TASK_SOLVE use observed OpenRouter
+  `tau_bench_verified_airline` accuracy (0–1), joined by canonical model slug.
+  Missing, invalid and conflicting measurements exclude the model from these
+  roles. Other roles use Artificial Analysis intelligence. New daily measurement
+  results identify their own index. Older results retain their original
+  role-level index and their per-case pass/fail qualifications. A
   `satisfice` role ranks, cheapest first, the models at or above its
   measured threshold (or, where the role accepts measured models only,
   those that passed).
