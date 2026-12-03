@@ -43,14 +43,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-10-12T18:02:45Z",
-      "detail": "",
-      "metadata_sha256": "05a8a0033046d188d903c74d761f85dc9a3ccda1099d210829cf821aeac474fc",
-      "model": "nvidia/nemotron-3.5-lightning",
-      "outcome": "passed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T18:03:31Z",
       "detail": "",
       "metadata_sha256": "75341e0d841ea9409994ba833b490515ef51c902337e0c9782ea0b179f989201",
@@ -536,6 +528,14 @@
       "metadata_sha256": "d5484e507d9861423b13d0fe600cb50f730154eb794dd5c09c8fe95a3d6bf1cd",
       "model": "mistralai/mistral-small-2603",
       "outcome": "failed",
+      "run": "2026-12-03T19:38:03Z"
+    },
+    {
+      "at": "2026-12-03T19:38:36Z",
+      "detail": "",
+      "metadata_sha256": "800add31751c3f4c70ff1c2fe2bbb5f65bdbea37e107a5745f029538f1931d8a",
+      "model": "nvidia/nemotron-3.5-lightning",
+      "outcome": "passed",
       "run": "2026-12-03T19:38:03Z"
     }
   ],

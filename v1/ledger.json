@@ -1814,10 +1814,21 @@
             "role": null,
             "spent_usd": "0.0001",
             "why": "pick of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T19:38:36Z",
+            "bound_usd": "0.2",
+            "check": "smoke nvidia/nemotron-3.5-lightning",
+            "kind": "smoke",
+            "model": "nvidia/nemotron-3.5-lightning",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000039",
+            "why": "pick of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:38:18Z",
-        "reserved_usd": "0.200229",
+        "reserved_usd": "0.000268",
         "run": "2026-12-03T19:38:03Z",
         "settled_at": null,
         "spent_usd": null
