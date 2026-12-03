@@ -1856,10 +1856,21 @@
             "role": null,
             "spent_usd": "0.000056",
             "why": "pick of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T19:45:19Z",
+            "bound_usd": "2",
+            "check": "MEMORY_EXTRACT on liquid/lfm-3-1.7b",
+            "kind": "measure",
+            "model": "liquid/lfm-3-1.7b",
+            "outcome": "MNEMONIC: failed; MEMORY_EXTRACT: failed; MEMORY_MERGE: failed",
+            "role": "MEMORY_EXTRACT",
+            "spent_usd": "0.018285",
+            "why": "pick of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.011049",
+        "reserved_usd": "0.029334",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
