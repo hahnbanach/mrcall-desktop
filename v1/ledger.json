@@ -2219,10 +2219,21 @@
             "role": "SYNC_ANALYSIS",
             "spent_usd": "0.000968",
             "why": "pick of economy / SYNC_ANALYSIS / ranking"
+          },
+          {
+            "at": "2026-12-03T20:37:32Z",
+            "bound_usd": "2",
+            "check": "WEB_SEARCH on nvidia/nemotron-3.5-lightning",
+            "kind": "measure",
+            "model": "nvidia/nemotron-3.5-lightning",
+            "outcome": "WEB_SEARCH: passed",
+            "role": "WEB_SEARCH",
+            "spent_usd": "0.001071",
+            "why": "pick of economy / WEB_SEARCH / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.16911",
+        "reserved_usd": "0.170181",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
