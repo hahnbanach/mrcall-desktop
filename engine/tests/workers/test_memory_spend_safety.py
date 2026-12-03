@@ -27,9 +27,12 @@ from tests.workers.ingestion_env import (
     LUCA,
     blobs,
     booted,
+    children_of,
     create_decision,
     extraction,
     make_worker,
+    parent_of,
+    resume,
     run,
     seed_calendar,
     seed_email,
@@ -152,6 +155,31 @@ def test_invalid_extraction_does_not_silently_complete(profile, output):
     worker = make_worker([output], [])
     assert run(worker, "process_email", mail) is False
     assert not processed(model_of(CHANNELS["email"][2]), "mail-1")
+
+
+@pytest.mark.parametrize("fragment", ["#IDENTIFIERS", "#IDENTIFIERS\nEntity type", "#IDENTIFIERS\nEntity type:"])
+def test_mixed_extraction_refuses_the_whole_source_before_deciding(profile, fragment):
+    mail = seed_email()
+    worker = make_worker([extraction(LUCA, fragment), LUCA], [create_decision(LUCA, "PERSON")])
+    assert run(worker, "process_email", mail) is False
+    assert blobs() == {}
+    assert children_of(parent_of(mail["id"])["event_id"]) == {}
+    assert worker.decision_client._client.messages.create.call_count == 0
+    assert not processed(model_of(CHANNELS["email"][2]), mail["id"])
+
+    resume(profile)
+    assert run(worker, "process_email", mail) is True
+    assert list(blobs().values()) == [LUCA]
+    assert processed(model_of(CHANNELS["email"][2]), mail["id"])
+
+
+def test_finished_decision_with_only_a_structured_header_never_writes(profile):
+    mail = seed_email()
+    fragment = "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\n#ABOUT\n#HISTORY"
+    worker = make_worker([LUCA], [create_decision(fragment, "PERSON")] * 3)
+    assert run(worker, "process_email", mail) is False
+    assert blobs() == {}
+    assert not processed(model_of(CHANNELS["email"][2]), mail["id"])
 
 
 @pytest.mark.parametrize("channel", list(CHANNELS))

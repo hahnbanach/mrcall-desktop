@@ -20,3 +20,31 @@ Value: <supported value>
 Do not output unsectioned Category/Key/Value records or explanatory prose outside
 an entity. Other entity types retain their existing identity fields.
 """
+
+
+def structured_content_error(content: str, *, allow_plain: bool = False) -> str:
+    lines = [line.strip() for line in content.strip().splitlines()]
+    if not lines or lines[0].upper() != "#IDENTIFIERS":
+        if allow_plain and all(line.upper() != "#IDENTIFIERS" for line in lines):
+            return ""
+        return "Extracted entity is missing its structured identity block"
+
+    section = "#IDENTIFIERS"
+    header = {}
+    has_body = False
+    for line in lines[1:]:
+        if line.startswith("#"):
+            section = line.upper()
+            if section == "#IDENTIFIERS":
+                return "Multiple extracted identities without an entity delimiter"
+        elif section == "#IDENTIFIERS":
+            key, delimiter, value = line.partition(":")
+            if delimiter and value.strip():
+                header[key.strip().lower()] = value.strip()
+        elif section in ("#ABOUT", "#HISTORY") and line:
+            has_body = True
+
+    fact_value = header.get("entity type", "").upper() == "FACT" and header.get("value")
+    if header and (has_body or fact_value):
+        return ""
+    return "Structured memory requires populated identity fields and content"

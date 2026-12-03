@@ -17,6 +17,7 @@ import logging
 import re
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from zylch.memory.extraction_format import structured_content_error
 from zylch.memory.response_validation import complete_memory_text
 from zylch.llm import LLMClient, make_llm_client, routed_model
 from zylch.llm.usage import call_site
@@ -750,11 +751,11 @@ class MemoryWorker:
 
         for part in parts:
             part = part.strip()
-            # Validate
-            if part and "#IDENTIFIERS" in part.upper():
+            if part:
+                error = structured_content_error(part)
+                if error:
+                    raise ValueError(error)
                 entities.append(part)
-            elif part:
-                raise ValueError("Extracted entity is missing its structured identity block")
         if not entities:
             raise ValueError("Empty extraction response; expected entities or SKIP")
         return entities

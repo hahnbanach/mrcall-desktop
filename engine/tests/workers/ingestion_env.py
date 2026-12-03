@@ -70,6 +70,7 @@ def booted(tmp_path, monkeypatch, embedder):
     module, so the generator lives here and the fixture line lives there.
     """
     stub_embedder(monkeypatch, embedder)
+    monkeypatch.setattr(mem_mod, "EmbeddingEngine", lambda *args: embedder)
     owner = boot(monkeypatch, tmp_path, OWNER_A, COMPANY_A)
     clock = [1_800_000_000.0]
     monkeypatch.setattr(preparation.time, "time", lambda: clock[0])

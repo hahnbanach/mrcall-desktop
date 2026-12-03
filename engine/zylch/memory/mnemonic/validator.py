@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Sequence, Tuple
 
 from zylch.memory.company_key import RULE_FAMILIES
+from zylch.memory.extraction_format import structured_content_error
 
 from .candidates import parse_header
 from .evidence import corroborates, duplicate_candidates
@@ -286,6 +287,9 @@ def _check_content(check: _Check) -> None:
     if not proposal.content:
         check.fail(f"{proposal.action} requires the complete resulting memory text")
         return
+    error = structured_content_error(proposal.content, allow_plain=True)
+    if error:
+        check.fail(error)
     if len(proposal.content) > MAX_CONTENT_CHARS:
         check.fail("the proposed memory exceeds the size bound")
     if proposal.scope == ACCOUNT_SCOPE and proposal.entity_type != STYLE:
