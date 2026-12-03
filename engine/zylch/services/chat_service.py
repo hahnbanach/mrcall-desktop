@@ -226,7 +226,6 @@ class ChatService:
                 "tool_calls": [],
                 "metadata": {
                     "execution_time_ms": round((time.time() - start_time) * 1000, 2),
-                    **memory_refusal(effect, "read_only", detail),
                     "blocked_by_read_only_policy": True,
                     "effect": effect,
                     "instant": True,
