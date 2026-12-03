@@ -2208,10 +2208,21 @@
             "role": "SYNC_ANALYSIS",
             "spent_usd": "0.001582",
             "why": "pick of economy / SYNC_ANALYSIS / ranking"
+          },
+          {
+            "at": "2026-12-03T20:37:13Z",
+            "bound_usd": "2",
+            "check": "SYNC_ANALYSIS on google/gemma-4-26b-a4b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-26b-a4b-it",
+            "outcome": "SYNC_ANALYSIS: passed",
+            "role": "SYNC_ANALYSIS",
+            "spent_usd": "0.000968",
+            "why": "pick of economy / SYNC_ANALYSIS / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.168142",
+        "reserved_usd": "0.16911",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
