@@ -1,3 +1,7 @@
+## 2026-12-03 — Earlier guided outbound state
+
+The [guided outbound call acceptance](execution-plans/2026-11-30-guided-outbound-calls.md) covers two real calls between team assistants on TEST. The operator approves each assignment in Desktop chat. The calling voice follows it, and Vonage enforces the duration after answer.
+
 ## 2026-11-30 — Snapshot before guided outbound acceptance
 
 ## State now

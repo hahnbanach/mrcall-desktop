@@ -22,7 +22,7 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 
 ## Index
 
-- [Guided outbound calls](../engine/docs/features/outbound-calls.md) — approval, call-specific fields and [real-call acceptance](execution-plans/2026-11-30-guided-outbound-calls.md).
+- [Guided outbound calls](../engine/docs/features/outbound-calls.md) — approval, call-specific fields and [two-voice TEST acceptance](execution-plans/2026-12-03-guided-outbound-fixes.md).
 
 - [Mailbox draft contract](mailbox-drafts.md) — shared engine operations, exact IMAP identity, SMTP sending and replay. The [brief](briefs/2026-11-23-mailbox-drafts.md) defines acceptance. The [mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) records installed evidence and remaining acceptance. [Legacy retirement](mailbox-draft-migration.md) covers migration and rollback.
 

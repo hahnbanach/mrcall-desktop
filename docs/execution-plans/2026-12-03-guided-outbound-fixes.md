@@ -23,3 +23,22 @@ owns the carrier and media milestones.
 3. Reconcile the owning feature guide, check documentation against code and
    run a separate final review. The integrated company-controlled TEST calls
    verify the positive submission path for both originating voice backends.
+
+## Verified results
+
+The reviewed plan is published in `3ac612b6`. The client revision
+`12e39606` passes 40 outbound tool cases. A loopback HTTP server confirms
+zero requests after denial and one POST per approved guided submission for
+each classified result.
+
+Two calls from the authenticated Desktop engine on December 3 reached the
+team's TEST numbers. Each had one explicit approval. The Realtime caller
+confirmed the requested name and hung up after 32.844 seconds. In the reverse
+direction the GPT-Live caller received answers to two questions. Vonage
+reported `LENGTH_TIMER` after 45.239 seconds for the 45-second assignment.
+Both pairs of transcripts and all four closed sessions were verified. The
+[StarChat acceptance record](https://github.com/hahnbanach/starchat/blob/9.34/docs/execution-plans/2026-12-03-guided-outbound-fixes.md)
+identifies the calls, TEST deployment and limitations. The temporary chat
+profile used Sonnet 4.6. The evidence covers the engine source through its
+stdio chat and approval entry points. Hosted-engine and installer versions
+are tracked separately.
