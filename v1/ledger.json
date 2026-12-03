@@ -2230,10 +2230,21 @@
             "role": "WEB_SEARCH",
             "spent_usd": "0.001071",
             "why": "pick of economy / WEB_SEARCH / ranking"
+          },
+          {
+            "at": "2026-12-03T20:37:48Z",
+            "bound_usd": "2",
+            "check": "CORRECTION_LEARNING on nvidia/nemotron-3.5-lightning",
+            "kind": "measure",
+            "model": "nvidia/nemotron-3.5-lightning",
+            "outcome": "CORRECTION_LEARNING: failed",
+            "role": "CORRECTION_LEARNING",
+            "spent_usd": "0.002378",
+            "why": "pick of economy / CORRECTION_LEARNING / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.170181",
+        "reserved_usd": "0.172559",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
