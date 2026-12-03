@@ -2461,10 +2461,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.159286",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:06Z",
+            "bound_usd": "0.2",
+            "check": "smoke qwen/qwen4-max",
+            "kind": "smoke",
+            "model": "qwen/qwen4-max",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.00088",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.457335",
+        "reserved_usd": "1.258215",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

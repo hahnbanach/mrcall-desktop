@@ -1598,6 +1598,14 @@
       "model": "moonshotai/kimi-k3.1-pro",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:06Z",
+      "detail": "",
+      "metadata_sha256": "94cb9842cebec26669051d2fbd26456843d918b41e24bcc3c7646a38b4f31263",
+      "model": "qwen/qwen4-max",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
