@@ -2560,10 +2560,21 @@
             "role": null,
             "spent_usd": "0.000043",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:50Z",
+            "bound_usd": "0.2",
+            "check": "smoke minimax/minimax-m3.1-flash",
+            "kind": "smoke",
+            "model": "minimax/minimax-m3.1-flash",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000093",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.461237",
+        "reserved_usd": "1.26133",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

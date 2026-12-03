@@ -1654,6 +1654,14 @@
       "model": "openai/gpt-6-luna",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:50Z",
+      "detail": "",
+      "metadata_sha256": "974f378b5c7cb8b2100e123394ef32058473707edb4a284ef03c1d44854ee4b1",
+      "model": "minimax/minimax-m3.1-flash",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
