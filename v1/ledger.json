@@ -1867,10 +1867,21 @@
             "role": "MEMORY_EXTRACT",
             "spent_usd": "0.018285",
             "why": "pick of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T19:49:03Z",
+            "bound_usd": "0.2",
+            "check": "smoke inclusionai/ling-3.1-flash",
+            "kind": "smoke",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000041",
+            "why": "pick of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "0.229334",
+        "reserved_usd": "0.029375",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

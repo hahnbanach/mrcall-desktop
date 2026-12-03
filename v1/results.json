@@ -654,6 +654,14 @@
       "model": "liquid/lfm-3-1.7b",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T19:49:03Z",
+      "detail": "",
+      "metadata_sha256": "463b23132d2aee4be43c27e3f6c794135f82d08d1a7c2e5473a71a06d6b0c3c6",
+      "model": "inclusionai/ling-3.1-flash",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
