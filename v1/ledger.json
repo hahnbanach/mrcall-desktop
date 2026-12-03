@@ -2010,10 +2010,21 @@
             "role": "DEDUP",
             "spent_usd": "0.001208",
             "why": "pick of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-03T20:19:17Z",
+            "bound_usd": "0.2",
+            "check": "smoke google/gemma-4-31b-it",
+            "kind": "smoke",
+            "model": "google/gemma-4-31b-it",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000058",
+            "why": "pick of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "0.292634",
+        "reserved_usd": "0.092692",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
