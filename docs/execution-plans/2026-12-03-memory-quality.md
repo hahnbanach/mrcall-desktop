@@ -96,7 +96,7 @@ valid FACT representations still persist. Controlled transport against the real
 RPC path and installed CLI gives exit 4, zero blobs and a retained hold for 429.
 A local replay/scope run has 36 passes and one skip. Main CI 47179793325 exposed
 a separate compatibility regression in the informational refusal returned by
-read-only ask; restore this contract before packaging.
+read-only ask. The repair in `1235ab8a` passes the original kernel journey.
 
 The functional M10 disposition passed review for all 118 engine paths (12
 contracts; SHA-256 `234cb1d4566e293381891770df73122eeade7489c61d3e73f6abc5371a6ca844`).
@@ -108,9 +108,23 @@ historical revision 21 and the verified original October 4 thread. See
 `grounding/verified-rubric.json`. Both credit protocols pass authenticated free
 quotes; debits and interrupted-charge recovery remain open. The ordinary clone
 targets are Cafe Production and MrCall Support; factual answer targets are Cafe
-Production and Mario. Next integrate the reviewed M10 functional groups and the
-read-only fix, review the actual staged composition, then exercise the reversible
-canary. No production switch or historical data cleanup has occurred.
+Production and Mario. The M10 integration `7bcfe55a` passed source review and all three main
+engine CI checks. The direct Anthropic adapter now retains the liability after
+a post-delivery disconnect. The immutable inactive dev17 wheel and staging
+directory contain 518 identical product files, with model resources from
+`b7e2d960`. All seven service users can import it. On disposable SQLite stores,
+dev16 rereads the candidate's correction, version, both email source links and
+outstanding liability. Originals: `package/report/` and `m10-compose/`.
+
+Refresh CI 47183734833 stopped before publishing because CHAT and TASK_SOLVE
+had no eligible candidate. The original report is in `job1/model-table-report.md`.
+Next establish the first divergence from the live catalog and benchmarks and
+resolve it before canary. The strict launcher proof also needs isolation from
+unrelated recipients and cumulative bounds on all paid clients. The
+`ordinary-runner/` directory retains the negative controls. Funding uses
+USD 36 at a conservative EUR 1.10 per USD, with four engine allocations totaling
+USD 22, USD 10 for CI and USD 4 for the separate operator paths. No production
+switch or historical data cleanup has occurred.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 

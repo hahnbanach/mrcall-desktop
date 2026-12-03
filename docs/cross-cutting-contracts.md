@@ -164,7 +164,7 @@ The engine reserves each request's maximum cost against the saved daily USD
 budget before dispatch. Uncertain requests retain their holds across restarts
 and UTC midnight. MrCall calls use the versioned bounded quote/execute/status
 contract; an older server without that contract refuses paid work. OpenRouter
-supports an explicitly priced Claude/GLM/K3 catalog with provider price caps,
+uses the validated model snapshot with endpoint and price restrictions,
 through either personal keys or MrCall credits. Payment and model selection
 are separate; `llm.models` discovers available models. Economy, balanced and
 custom presets expose effective role models; a small synthetic comparison

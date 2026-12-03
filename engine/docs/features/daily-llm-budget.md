@@ -76,15 +76,12 @@ its previously recorded estimates. Neither value should be described as an invoi
 
 ## Supported billing surface
 
-The guard uses an exact Anthropic standard-tier model-price allowlist, UTF-8
-text size plus protocol allowance, full maximum output, and conservative cache
-creation costs. Admission and pricing read that size differently: the hold
-prices one token per payload byte, which no tokenizer exceeds, while the
-context check converts bytes to tokens at the densest measured ratio and
-refuses a combined input and output above 200,000 tokens — the smallest
-window among the priced models. Unknown models, premium options, multimodal and
-provider-side tools refuse before dispatch. Ordinary client-executed function
-tools remain supported and each subsequent LLM request gets its own reservation.
+Admission reserves the full output allowance and a conservative UTF-8 input
+bound at the applicable model prices. The separate context check uses the
+route's advertised window for OpenRouter and a 200,000-token bound for direct
+Anthropic or missing window metadata. Each tool-loop request reserves separately.
+A local cancellation before network dispatch closes its hold at zero. A direct
+connection lost after handing off the request retains its possible cost.
 
 MrCall accounts with several businesses can select the billed business using the
 saved `SMS_BUSINESS_ID`. The engine forwards it on bounded quote/execute requests,
@@ -92,7 +89,7 @@ rejects a quote for another business, and invalidates existing clients when the
 saved selection changes. An unset selection leaves the server's existing sole-
 business resolution in force; it refuses an ambiguous account.
 
-MrCall credits use the additive `mrcall-bounded-v1` server contract. A free quote
+MrCall credits use the `mrcall-bounded-v2` server contract. A free quote
 binds the account, business, request and frozen tariff, including markup and
 credit rounding. Its maximum debit is reserved atomically with the quote in
 `llm_billing_authorizations` before execute. Only a matching receipt of actual
@@ -100,12 +97,11 @@ committed credit consumption can settle the reservation. Legacy proxy servers
 refuse with upgrade guidance. Lost answers can recover their billing receipt
 through read-only status without repeating inference or consumption.
 
-OpenRouter supports GLM 5.2, Kimi K3 and namespaced Claude Opus 5, Sonnet 5
-and Haiku 4.5. Legacy requests use the Messages API with thinking disabled;
-[K3 max](k3-reasoning.md) uses Chat completions with maximum reasoning. Both
-adapters send decimal price caps, disable fallbacks and validate the
-actual charge returned in `usage.cost`. Missing or invalid receipts keep holds.
-Explicit model/feature allowlists apply; this is not unlimited model routing.
+OpenRouter admission uses the published model snapshot, its supported features
+and endpoint price ceilings. K3 uses its pinned endpoint. Eligible alternatives
+for a ranked model are limited to admitted endpoints under the same price cap.
+The actual charge comes from `usage.cost`. A missing receipt or uncertain
+HTTP failure retains its hold.
 
 The limit covers this engine/profile store. Other hosts, copied databases,
 external scripts, kernel direct API calls and Codex/Claude Code subscriptions
@@ -145,11 +141,11 @@ Implementation evidence: [incident](../investigations/2026-09-11-llm-spend-incid
 `LLM_PROVIDER` selects `anthropic`, `openrouter` or `mrcall`, even when more than
 one credential is stored. Only an unset selector uses legacy saved-Anthropic-key
 routing; an ambient key cannot override an active profile. `LLM_MODEL_PRESET`
-selects economy (Haiku/GLM), balanced (Sonnet5/GLM) or custom. Saved explicit
-role models take priority; the Desktop preset gesture clears individual overrides
-when saved. Existing explicit models are preserved until such a deliberate edit.
-Unconfigured models default to inexpensive Haiku or GLM. Model choice never
-changes billing provider. Long-lived clients refuse dispatch after relevant
+selects economy, balanced or custom. Each role can have a saved explicit model.
+Economy and balanced resolve a provider-specific ranked choice from the role
+table. Custom uses the saved base model when available and otherwise resolves
+the role under economy. Credit-funded requests also require a model served by
+the billing gateway. A role without an eligible choice pauses. Long-lived clients refuse dispatch after relevant
 saved settings change; start a new run or conversation to create fresh clients.
 
 Choose a role by the work it performs, then resolve its saved model through
@@ -179,11 +175,12 @@ billing server's authenticated capability catalog; absent or malformed catalogs
 return `available=false`, never a fabricated local credit-model list. For BYOK
 it returns the engine's supported provider models, without needing a personal
 key or contacting a paid endpoint. Entries contain `id`, `label`, `provider`.
-The OpenRouter rates frozen on 2026-09-13 are GLM 0.6/2, Kimi K3
-2.648138063/13.28272425, Opus 5/25, Sonnet 2/10 and Haiku 1/5 USD per
-million input/output tokens. Each request enforces these provider ceilings;
-actual accounting still uses `usage.cost`. Anthropic models reserve twice the
-input ceiling to cover possible upstream one-hour cache writes.
+The active snapshot supplies model and endpoint pricing. The daily publishing
+job checks changed selections against the measured corpus on the protected
+model-table branch. Each profile validates downloaded tables and retains its
+last good copy. The engine includes fallback resources for offline startup.
+The release workflow verifies the embedded snapshot's freshness and checks
+the actual frozen sidecar for its model resources.
 
 Settings exposes `ANTHROPIC_MODEL`, `OPENROUTER_MODEL` and
 `MRCALL_CREDITS_MODEL` separately. Selecting a default model explicitly sets

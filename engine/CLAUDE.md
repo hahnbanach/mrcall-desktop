@@ -94,8 +94,8 @@ that process or the kernel's direct classifiers. See
 
 Saved `LLM_PROVIDER` selects Anthropic BYOK, OpenRouter BYOK or MrCall credits.
 An unset selector preserves legacy saved-key routing. All paid calls go through
-`zylch/llm/client.py` and the durable daily reservation ledger. Default models
-are inexpensive; saved explicit models remain until changed deliberately.
+`zylch/llm/client.py` and the durable daily reservation ledger. Role rankings supply defaults for the selected preset and billing route.
+Saved explicit models remain until changed deliberately.
 
 - `llm/model_policy.py`: saved provider, economy/balanced/custom role defaults.
 - `llm/bounded_proxy.py`: quoted maximum debit and actual receipt protocol;
@@ -104,7 +104,7 @@ are inexpensive; saved explicit models remain until changed deliberately.
   [K3 reasoning](docs/features/k3-reasoning.md).
 - `rpc/usage_queries.py`: spending, effective models, `llm.models` catalog and paged receipt recovery.
 - `MRCALL_PROXY_URL`: default `https://zylch.mrcall.ai`.
-- `MRCALL_CREDITS_MODEL`: explicit custom model; unset defaults to Haiku.
+- `MRCALL_CREDITS_MODEL`: explicit custom base model. Without a saved model, the role uses its economy ranking.
 
 [Spending protection](docs/features/daily-llm-budget.md) specifies scope,
 pricing, uncertainty and recovery. [Bounded preparation](docs/features/bounded-preparation.md)
