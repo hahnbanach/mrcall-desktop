@@ -2384,10 +2384,21 @@
             "role": "CHAT",
             "spent_usd": "0",
             "why": "pick of economy / CHAT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:47:35Z",
+            "bound_usd": "2",
+            "check": "CHAT on google/gemini-3.5-flash-lite",
+            "kind": "measure",
+            "model": "google/gemini-3.5-flash-lite",
+            "outcome": "not completed: CHAT on google/gemini-3.5-flash-lite: refused: CHAT: requests.json is stale; run build_measurement_requests.py",
+            "role": "CHAT",
+            "spent_usd": "0",
+            "why": "pick of economy / CHAT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.886008",
+        "reserved_usd": "0.886008",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
