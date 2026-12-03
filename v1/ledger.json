@@ -2582,10 +2582,21 @@
             "role": null,
             "spent_usd": "0.000151",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:59Z",
+            "bound_usd": "0.2",
+            "check": "smoke kt/midm-k-3.0-pro",
+            "kind": "smoke",
+            "model": "kt/midm-k-3.0-pro",
+            "outcome": "failed: no lookup_order call (stop_reason=max_tokens)",
+            "role": null,
+            "spent_usd": "0.001333",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.461481",
+        "reserved_usd": "1.262814",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

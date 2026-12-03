@@ -1662,6 +1662,14 @@
       "model": "upstage/solar-pro4",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:59Z",
+      "detail": "no lookup_order call (stop_reason=max_tokens)",
+      "metadata_sha256": "dce9414480192a3b5152db71264cc72772eace83a9320efe6a92433e3cb9e09b",
+      "model": "kt/midm-k-3.0-pro",
+      "outcome": "failed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
