@@ -2439,10 +2439,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.02745",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:51:06Z",
+            "bound_usd": "0.2",
+            "check": "smoke moonshotai/kimi-k3.1-pro",
+            "kind": "smoke",
+            "model": "moonshotai/kimi-k3.1-pro",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.001923",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.296126",
+        "reserved_usd": "1.098049",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

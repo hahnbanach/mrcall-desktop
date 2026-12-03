@@ -1536,6 +1536,14 @@
       "model": "openai/gpt-6.1-terra",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:51:06Z",
+      "detail": "",
+      "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
