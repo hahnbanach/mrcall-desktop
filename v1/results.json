@@ -1726,6 +1726,14 @@
       "model": "deepseek/deepseek-v4-pro-0813",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:57:14Z",
+      "detail": "",
+      "metadata_sha256": "be70cda7fdee4bc5db8d288d1f794167cd179da722cd708b10691d08d981cbe3",
+      "model": "thinkingmachines/inkling",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [

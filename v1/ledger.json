@@ -2703,10 +2703,21 @@
             "role": null,
             "spent_usd": "0.000128",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:57:14Z",
+            "bound_usd": "0.2",
+            "check": "smoke thinkingmachines/inkling",
+            "kind": "smoke",
+            "model": "thinkingmachines/inkling",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000341",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.472705",
+        "reserved_usd": "1.273046",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
