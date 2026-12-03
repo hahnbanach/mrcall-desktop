@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zylch"
-version = "0.1.57.dev16+mailboximap20261125.mrcall"
+version = "0.1.57.dev17+memory20261203.mrcall"
 description = "Intelligent sales agent"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -82,8 +82,8 @@ include = ["zylch*"]
     "table.json",
     "snapshot.json",
     "measured.json",
-    "contract/snapshot.schema.json",
-    "contract/table.schema.json",
+    "contract/*.json",
+    "contract/*.md",
 ]
 zylch = ["migrations/add_task_items.sql", "migrations/add_triage_tables.sql", "prompts/email_thread_classify.txt", "prompts/email_triage.txt", "workflows/bundles/cs-financial-statements/PROVENANCE.md", "workflows/bundles/cs-financial-statements/SKILL.md", "workflows/bundles/cs-financial-statements/references/reconstruction.md", "workflows/bundles/cs-legal-research/PROVENANCE.md", "workflows/bundles/cs-legal-research/SKILL.md", "workflows/bundles/cs-legal-research/references/administrative-remedies.md", "workflows/bundles/cs-legal-research/references/deadlines.md", "workflows/bundles/cs-legal-research/references/evidence.md", "workflows/bundles/cs-legal-research/references/sources.md", "workflows/migration/2026-10-12/manifest.json", "workflows/migration/2026-10-12/originals/financial-global/SKILL.md", "workflows/migration/2026-10-12/originals/financial-global/references/reconstruction.md", "workflows/migration/2026-10-12/originals/legal-global/PROVENANCE.md", "workflows/migration/2026-10-12/originals/legal-global/SKILL.md", "workflows/migration/2026-10-12/originals/legal-global/agents/openai.yaml", "workflows/migration/2026-10-12/originals/legal-global/references/administrative-remedies.md", "workflows/migration/2026-10-12/originals/legal-global/references/deadlines.md", "workflows/migration/2026-10-12/originals/legal-global/references/evidence.md", "workflows/migration/2026-10-12/originals/legal-global/references/sources.md", "workflows/migration/2026-10-12/originals/legal-kernel/PROVENANCE.md.j2", "workflows/migration/2026-10-12/originals/legal-kernel/SKILL.md.j2", "workflows/migration/2026-10-12/originals/legal-kernel/references/administrative-remedies.md.j2", "workflows/migration/2026-10-12/originals/legal-kernel/references/deadlines.md.j2", "workflows/migration/2026-10-12/originals/legal-kernel/references/evidence.md.j2", "workflows/migration/2026-10-12/originals/legal-kernel/references/sources.md.j2", "workflows/migration/2026-10-12/originals/legal-kernel/scripts/count_days.py.j2"]
 

@@ -320,7 +320,8 @@ def test_actual_chat_gate_drops_unchanged_hydrated_fields(journey, monkeypatch, 
     from zylch.assistant.core import ZylchAIAgent
     from zylch.tools.gmail_tools import SendDraftTool
     draft = ordinary_draft()
-    monkeypatch.setattr("zylch.assistant.core.make_llm_client", lambda: MagicMock())
+    monkeypatch.setattr("zylch.assistant.core.routed_model", lambda key: "fixture")
+    monkeypatch.setattr("zylch.assistant.core.make_llm_client", lambda *, model: MagicMock())
     tool = SendDraftTool(None, Storage.get_instance(), OWNER)
     agent = ZylchAIAgent(tools=[tool])
     async def approve(use_id, name, card):

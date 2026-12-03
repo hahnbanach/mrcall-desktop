@@ -79,7 +79,8 @@ def scheduled(env, journey, monkeypatch):
             transport=sdk_http.MockTransport(respond))) as sdk:
         client._client = sdk
         fixture.client = client
-        monkeypatch.setattr("zylch.llm.make_llm_client", lambda: client)
+        monkeypatch.setattr("zylch.llm.routed_model", lambda role: payload["model"] if role == "MODEL_TASK_SOLVE" else None)
+        monkeypatch.setattr("zylch.llm.make_llm_client", lambda *, model: client if model == payload["model"] else None)
         monkeypatch.setattr(generation, "generate", generate)
         yield fixture
 
