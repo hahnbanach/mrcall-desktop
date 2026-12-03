@@ -2197,10 +2197,21 @@
             "role": "SYNC_ANALYSIS",
             "spent_usd": "0.004154",
             "why": "pick of economy / SYNC_ANALYSIS / ranking"
+          },
+          {
+            "at": "2026-12-03T20:35:57Z",
+            "bound_usd": "2",
+            "check": "SYNC_ANALYSIS on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "SYNC_ANALYSIS: failed",
+            "role": "SYNC_ANALYSIS",
+            "spent_usd": "0.001582",
+            "why": "pick of economy / SYNC_ANALYSIS / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.16656",
+        "reserved_usd": "0.168142",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
