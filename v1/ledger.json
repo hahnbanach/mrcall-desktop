@@ -2373,10 +2373,21 @@
             "role": "MEMORY_MERGE",
             "spent_usd": "0.328563",
             "why": "pick of balanced / MEMORY_MERGE / ranking"
+          },
+          {
+            "at": "2026-12-03T20:47:29Z",
+            "bound_usd": "2",
+            "check": "CHAT on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "not completed: CHAT on inclusionai/ling-3.1-flash: refused: CHAT: requests.json is stale; run build_measurement_requests.py",
+            "role": "CHAT",
+            "spent_usd": "0",
+            "why": "pick of economy / CHAT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.886008",
+        "reserved_usd": "0.886008",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
