@@ -116,12 +116,26 @@ directory contain 518 identical product files, with model resources from
 dev16 rereads the candidate's correction, version, both email source links and
 outstanding liability. Originals: `package/report/` and `m10-compose/`.
 
-Refresh CI 47183734833 stopped before publishing because CHAT and TASK_SOLVE
-had no eligible candidate. The original report is in `job1/model-table-report.md`.
-Next establish the first divergence from the live catalog and benchmarks and
-resolve it before canary. The strict launcher proof also needs isolation from
-unrelated recipients and cumulative bounds on all paid clients. The
-`ordinary-runner/` directory retains the negative controls. Funding uses
+Refresh CI 47183734833 stopped before publication. December's full benchmark
+read contains zero Agentic Index values and 141 observed airline τ-bench
+accuracies. Both CHAT and TASK_SOLVE consequently have zero eligible scores.
+The producer retired the index. Originals: `job1/reproduction/`.
+For those two roles only, migrate the ranking input to the explicitly named
+OpenRouter verified airline τ-bench accuracy, which its publisher classifies
+as agentic. Require a finite observed value in the provider's declared scale
+for the exact model. Keep the historical index and frozen measurements intact.
+Preserve corpus, pass/fail qualifications, price bands, preference rules,
+paid publisher checks, and fail-closed behavior on missing eligible candidates.
+Record the metric and its provenance in regenerated results; verify the
+protected job and rebind packaged resources before release. Review this plan
+change before implementing it.
+
+The staging review reproduced a separate SQLite schema error when another
+company role attaches a guarded profile. Verify the repaired spending triggers
+with the real installed attach path, contention, frozen control identity and
+release recovery on disposable files before canary. The strict launcher proof
+also needs isolation from unrelated recipients and cumulative bounds on all
+paid clients. The `ordinary-runner/` directory retains the negative controls. Funding uses
 USD 36 at a conservative EUR 1.10 per USD, with four engine allocations totaling
 USD 22, USD 10 for CI and USD 4 for the separate operator paths. No production
 switch or historical data cleanup has occurred.
