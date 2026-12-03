@@ -81,11 +81,11 @@ def frozen_schema_admission():
             f"CREATE TRIGGER {name} BEFORE {operation} ON {PREFIX}objects BEGIN SELECT RAISE(ABORT,'{reason}'); END",
         )
     checks = [
-        f"NOT EXISTS(SELECT 1 FROM main.sqlite_master WHERE name={literal(name)} AND type={literal(kind)} AND sql={literal(sql)})"
+        f"NOT EXISTS(SELECT 1 FROM sqlite_master WHERE name={literal(name)} AND type={literal(kind)} AND sql={literal(sql)})"
         for name, (kind, sql) in bindings.items()
     ]
     checks.append(
-        f"EXISTS(SELECT 1 FROM main.{PREFIX}objects o LEFT JOIN main.sqlite_master s ON s.name=o.name WHERE s.sql IS NOT o.sql OR s.type IS NOT o.kind)"
+        f"EXISTS(SELECT 1 FROM {PREFIX}objects o LEFT JOIN sqlite_master s ON s.name=o.name WHERE s.sql IS NOT o.sql OR s.type IS NOT o.kind)"
     )
     return (
         f"SELECT CASE WHEN {' OR '.join(checks)} "

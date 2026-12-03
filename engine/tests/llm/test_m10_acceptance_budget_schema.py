@@ -1,8 +1,12 @@
 """Independent frozen-schema checks precede replaceable accounting views."""
 
 import sqlite3
+from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import create_engine
+
+from zylch.services.task_assignment_store import attach_profile
 
 from .test_m10_acceptance_budget import active, guard, reserve, sql, state
 from .test_m10_acceptance_budget import manifest as manifest
@@ -78,3 +82,29 @@ def test_binding_indirection_cannot_hide_changed_views(manifest, mutation):
     with pytest.raises(sqlite3.DatabaseError, match="frozen schema refused"):
         reserve(manifest, "hidden-drift", 0)
     assert sql(manifest, "SELECT SUM(reserved_micro_usd) FROM llm_reservations") == [(2_000_000,)]
+
+
+def test_assignment_writer_attaches_guarded_profile(manifest, tmp_path):
+    profile = manifest["allocations"][0]
+    actor = SimpleNamespace(binding=(None, None, profile["path"]))
+    sql(manifest, "CREATE TABLE emails(id TEXT PRIMARY KEY)")
+    active(manifest)
+    company = create_engine(f"sqlite:///{tmp_path / 'company.db'}")
+    try:
+        with company.begin() as writer:
+            assert attach_profile(actor, writer) == "assignment_profile"
+            writer.exec_driver_sql("INSERT INTO assignment_profile.emails VALUES ('draft')")
+        assert sql(manifest, "SELECT id FROM emails") == [("draft",)]
+        reserve(manifest, "full", profile["micro_usd"])
+        with pytest.raises(sqlite3.IntegrityError, match="allocation or integrity refused"):
+            reserve(manifest, "excess", 1)
+        assert state(manifest)["remaining_micro_usd"] == 0
+        guard.deactivate(manifest, "allocation-0", apply=True, intake_stopped=True)
+        company.dispose()
+        with company.begin() as writer:
+            assert attach_profile(actor, writer) == "assignment_profile"
+            assert writer.exec_driver_sql(
+                "SELECT id FROM assignment_profile.llm_reservations"
+            ).all() == [("full",)]
+    finally:
+        company.dispose()
