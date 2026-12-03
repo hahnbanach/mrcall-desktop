@@ -166,9 +166,10 @@ def blob_table_digest(db_path: Path) -> str:
 def stub_embedder(monkeypatch, embedder) -> None:
     import zylch.memory as memory_pkg
     import zylch.memory.embeddings as emb_mod
+    from zylch.workers import memory, task_creation
 
-    monkeypatch.setattr(memory_pkg, "EmbeddingEngine", lambda *a, **k: embedder)
-    monkeypatch.setattr(emb_mod, "EmbeddingEngine", lambda *a, **k: embedder)
+    for module in (memory_pkg, emb_mod, memory, task_creation):
+        monkeypatch.setattr(module, "EmbeddingEngine", lambda *a, **k: embedder)
 
 
 # ─── The provider seam ────────────────────────────────────────────────

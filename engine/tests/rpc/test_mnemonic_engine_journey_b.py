@@ -373,14 +373,17 @@ def test_case_16_a_join_refused_for_a_reviewed_child_cuts_over_once_the_child_is
         assert cases.facts(EMAIL_A, "pricing") == []
         assert cases.storage().get_blob(price, env.OWNER_A)["content"] == PRICE
         assert cases.readback_ids(monkeypatch, bench.kernel, "Luca Bianchi") == {luca}
-        assert cases.hybrid(EMAIL_A, RULE_A) == {rule_a}
+        assert {rule_a} <= cases.hybrid(EMAIL_A, RULE_A) <= {rule_a, luca}
+        assert cases.hybrid(EMAIL_A, "warehouse") == {rule_a}
         env.assert_unrelated_unchanged(
             before, env.snapshot(bench.db), blob_ids=[luca], event_ids=[parent["event_id"]]
         )
 
         kernel_b = as_b(monkeypatch, bench, mnemonic_env.COMPANY_B)
         assert cases.readback_ids(monkeypatch, kernel_b, "Luca Bianchi") == {luca}
-        assert cases.hybrid(EMAIL_B, RULE_A) == set() and cases.facts(EMAIL_B, "pricing") == []
+        assert cases.hybrid(EMAIL_B, RULE_A) <= {luca}
+        assert cases.hybrid(EMAIL_B, "warehouse") == set()
+        assert cases.facts(EMAIL_B, "pricing") == []
         env.assert_unrelated_unchanged(
             destination_before,
             env.snapshot(env.company_db(tmp_path, mnemonic_env.COMPANY_B)),

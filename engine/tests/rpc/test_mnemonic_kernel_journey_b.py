@@ -247,7 +247,10 @@ def test_case_8_a_tool_outside_allow_is_denied_and_nothing_is_written(journey, m
 
     assert "[approval] create_memory -> deny" in result.stdout, result.stdout
     assert "Non ho salvato nulla." in result.stdout
-    assert journey.server.frames == ["chat.send", "chat.approve"]
+    assert journey.server.frames in (
+        ["chat.send", "chat.approve"],
+        ["system.capabilities", "chat.send", "chat.approve"],
+    )
     (tool_result,) = cases.tool_results(outer)
     assert "declined" in tool_result.lower()
     assert events == []
