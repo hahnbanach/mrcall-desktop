@@ -68,6 +68,19 @@ The old `store_blob` and `update_blob` methods remain defined in
 `blob_storage.py` but have no production callers. Join, migrations and repair
 scripts still have their separate direct paths.
 
+### Incomplete extraction and write failures
+
+The worker validates every entity in a structured extraction before it journals
+the first child. A heading without populated identity fields and content fails
+the batch. A structured business fact needs its category, key and current value.
+The source stays eligible for a later attempt. The decision validator applies
+the same format check before committing structured content.
+
+An approved interactive store returns the committed entity ID and readback.
+A repeated observation can produce an explicit skip. A failed decision returns
+a typed error in the chat response, so the authenticated CLI exits unsuccessfully.
+The read-only client reports a refused mutation without starting a decision.
+
 ### The installed-client journey (milestone 9)
 
 The write path above is exercised end to end by the *installed* kernel: the
