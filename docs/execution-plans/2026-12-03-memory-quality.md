@@ -115,7 +115,10 @@ match. The original focused baseline passes 121 cases.
   one-off verifier cannot read. CI 47187026261 recorded four smoke receipts
   totaling USD 0.000268 before a remote Git push failure. Settlement
   `eb2e3047` and the dry-run confirm all four receipts are reused. CI
-  47187791039 owns the continuing protected refresh. `job2/`, `job3/`.
+  47187791039 succeeded and published protected data `ce4dea13`. Its 90
+  checks settled USD 1.308973. The preceding checkpoint reproduces the 59
+  measurements in the December publication byte for byte. `job2/`,
+  `job3/{completion-native.json,published-ledger.json,actual-final-derivation.log}`.
 - **Desktop.** Installed sandboxed Linux 0.1.58 reads the synthetic budget
   and saves USD 7 through the native sidecar. Six model selectors were
   disabled although native RPC returned 25 OpenRouter models. The approved
@@ -144,7 +147,7 @@ match. The original focused baseline passes 121 cases.
   The original four allocations and the 429 liability remain accounted for.
   `funding.json`, `/tmp/mrcall-ai-kit/mq-dec-ordinaryfunding/facts.json`.
 
-The measured-resource verifier on main `f654ff1a` derives the bootstrap from
+The measured-resource verifier on main `c80f0ccc` derives the bootstrap from
 the frozen source and replays each protected checkpoint. It reconstructs the
 55 and 45 historical measurements byte for byte. It rejects a contradictory
 same-time result and verifies a changed-prompt reference both while staged
@@ -152,8 +155,8 @@ and after promotion. Missing history produces a distinct exit status. The
 reviewed implementation passes 117 tests. Originals:
 `/tmp/mrcall-ai-kit/mq-dec-measuredreview/repair-{cli,tests,stage}.log`.
 
-**Next action.** Check the result of protected CI run 47187791039 and reproduce
-its published measurements. Bind the integrated candidate to the protected JSON and obtain staged
+**Next action.** Bind the integrated candidate to the three published JSON
+resources from `ce4dea13` and obtain staged
 composition review. The lead then drains writers and installs the guarded
 canary, checks its artifacts and performs each admitted live test serially.
 Rollback, final review, publication, fleet verification and legacy assessment
