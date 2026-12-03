@@ -2362,10 +2362,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.303987",
             "why": "pick of balanced / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:44:43Z",
+            "bound_usd": "2",
+            "check": "MEMORY_MERGE on google/gemini-4-neon",
+            "kind": "measure",
+            "model": "google/gemini-4-neon",
+            "outcome": "not completed: the corpus runner wrote no record: warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))",
+            "role": "MEMORY_MERGE",
+            "spent_usd": "0.328563",
+            "why": "pick of balanced / MEMORY_MERGE / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.557445",
+        "reserved_usd": "0.886008",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
