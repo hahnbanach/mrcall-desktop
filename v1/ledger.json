@@ -2791,10 +2791,21 @@
             "role": null,
             "spent_usd": "0.000312",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-03T21:02:43Z",
+            "bound_usd": "0.2",
+            "check": "smoke z-ai/glm-5.3",
+            "kind": "smoke",
+            "model": "z-ai/glm-5.3",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000261",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.506588",
+        "reserved_usd": "1.306849",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

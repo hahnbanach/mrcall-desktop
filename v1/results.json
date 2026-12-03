@@ -1066,14 +1066,6 @@
   "schema": 1,
   "smokes": [
     {
-      "at": "2026-10-12T17:44:55Z",
-      "detail": "",
-      "metadata_sha256": "ae42c12f5fff0fc41e4b7e78189430b37ee7672081f1c7467527d478f4a89d60",
-      "model": "z-ai/glm-5.3",
-      "outcome": "passed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T17:48:03Z",
       "detail": "",
       "metadata_sha256": "3096669cd59cd122cf79b3f9b85e1a23948769711da40019d8d00ed6e5bfa748",
@@ -1830,6 +1822,14 @@
       "detail": "",
       "metadata_sha256": "3496f9da850aaf4832fe4a0d4ad16ef4fe574b0075c5c6953a457dd3747f0074",
       "model": "google/gemini-3.8-flash",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T21:02:43Z",
+      "detail": "",
+      "metadata_sha256": "091267a59ecb160f1c8c938cece6d310fab436b7030c6b0d8997e24bfbaacd3c",
+      "model": "z-ai/glm-5.3",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     }
