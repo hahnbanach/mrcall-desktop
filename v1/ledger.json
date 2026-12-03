@@ -2780,10 +2780,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.012147",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-03T21:02:37Z",
+            "bound_usd": "0.2",
+            "check": "smoke google/gemini-3.8-flash",
+            "kind": "smoke",
+            "model": "google/gemini-3.8-flash",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000312",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.506276",
+        "reserved_usd": "1.306588",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

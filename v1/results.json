@@ -1154,14 +1154,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-10-12T18:50:42Z",
-      "detail": "",
-      "metadata_sha256": "3496f9da850aaf4832fe4a0d4ad16ef4fe574b0075c5c6953a457dd3747f0074",
-      "model": "google/gemini-3.8-flash",
-      "outcome": "passed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T18:59:48Z",
       "detail": "",
       "metadata_sha256": "3496f9da850aaf4832fe4a0d4ad16ef4fe574b0075c5c6953a457dd3747f0074",
@@ -1830,6 +1822,14 @@
       "detail": "",
       "metadata_sha256": "415583808ad782959b2008a1db2aa4564e8b032ee0d39f4658b1fd02f5806b72",
       "model": "meta/muse-spark-open",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T21:02:37Z",
+      "detail": "",
+      "metadata_sha256": "3496f9da850aaf4832fe4a0d4ad16ef4fe574b0075c5c6953a457dd3747f0074",
+      "model": "google/gemini-3.8-flash",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     }
