@@ -358,3 +358,30 @@ async def test_uncertain_guided_receipt_keeps_provider_ids():
         "conversation_uuid": "test-conversation",
     }
     assert "Do not retry" in result.error
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "reason", "message"),
+    [
+        ("failed", "submission_setup_failed", "No request was sent to the carrier"),
+        ("rejected", "carrier_rejected", "The carrier rejected the call request"),
+        ("rejected", "untrusted-carrier-detail", "MrCall reported a failed call submission"),
+    ],
+)
+async def test_guided_refusal_reaches_operator_once(status, reason, message):
+    payload = {"status": status, "error": reason, "message": "untrusted-carrier-detail"}
+    transport = MagicMock(return_value=httpx.Response(200, json=payload))
+    client = await client_for(transport)
+    with patch(
+        "zylch.tools.mrcall.outbound_tool.make_starchat_client_from_firebase_session",
+        return_value=client,
+    ):
+        result = await InitiateCallTool().execute("+390289040671", "caller", **GUIDED_INPUT)
+    assert result.status == ToolStatus.ERROR
+    assert message in result.error
+    assert "untrusted-carrier-detail" not in result.error
+    assert result.data == (
+        None if reason == "untrusted-carrier-detail" else {"status": status, "error": reason}
+    )
+    transport.assert_called_once()

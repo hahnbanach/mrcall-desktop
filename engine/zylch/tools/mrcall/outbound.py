@@ -26,6 +26,14 @@ MAX_GUIDANCE_CHARS = 1200
 MAX_DURATION_SECONDS = 600
 
 
+class DefiniteCallFailure(ValueError):
+    """StarChat knows whether it stopped before dispatch or the carrier refused."""
+
+    def __init__(self, status: str, reason: str, message: str):
+        self.data = {"status": status, "error": reason}
+        super().__init__(message)
+
+
 class UnknownCallOutcome(Exception):
     """The carrier may already have placed this call."""
 
@@ -81,7 +89,7 @@ async def submit_outbound_call(
     endpoint = (
         f"/mrcall/v1/{quote(client.realm, safe='')}/atom/{quote(business_id, safe='')}/{atom}"
     )
-    logger.debug("[initiate_call] submit business_id=%s destination=%s", business_id, number)
+    logger.debug("[initiate_call] submit business_id=%s", business_id)
     response = await client.client.post(endpoint, json=body)
     if guidance is not None and response.is_server_error:
         raise UnknownCallOutcome()
@@ -94,8 +102,16 @@ async def submit_outbound_call(
             payload = response.json()
         except ValueError:
             payload = response.text
-    if guidance is not None and isinstance(payload, dict) and payload.get("status") == "unknown":
-        raise UnknownCallOutcome(payload)
+    if guidance is not None and isinstance(payload, dict):
+        outcome = (payload.get("status"), payload.get("error"))
+        if payload.get("status") == "unknown":
+            raise UnknownCallOutcome(payload)
+        if outcome == ("failed", "submission_setup_failed"):
+            raise DefiniteCallFailure(
+                *outcome, "MrCall could not prepare the call. No request was sent to the carrier."
+            )
+        if outcome == ("rejected", "carrier_rejected"):
+            raise DefiniteCallFailure(*outcome, "The carrier rejected the call request.")
     if isinstance(payload, dict) and (
         payload.get("success") is False
         or payload.get("status") in ("error", "failed", "rejected")

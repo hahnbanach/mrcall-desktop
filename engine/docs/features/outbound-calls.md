@@ -37,6 +37,13 @@ and `maxDurationSeconds`. A guided request requires a StarChat deployment that
 supports this endpoint. Desktop sends it once. Missing call or conversation
 identifiers, a server failure, or an explicit uncertain receipt leave the guided outcome unknown. Desktop preserves identifiers from an uncertain receipt for reconciliation.
 
+For a known pre-dispatch setup failure, chat displays that no request reached
+the carrier and returns `failed/submission_setup_failed`. A definite carrier
+refusal returns `rejected/carrier_rejected`. The client uses fixed messages
+for those status and reason pairs. An unrecognized provider error receives
+the generic failure message. An uncertain submission carries `status=unknown`
+and any available carrier identifiers. None of these results triggers a retry.
+
 A successful HTTP response with the expected receipt yields `status=submitted`, HTTP status and the provider response. It does not establish connection, audio quality, conversation completion or customer-line forwarding. No fabricated call ID is returned. Transport failures report an unknown outcome and prohibit automatic retry because the call may already have started. HTTP or explicit provider failures are not reported as success.
 
 Verify guided calls by correlating the provider identifiers with the conversation and the terminal carrier record. The submission tool returns its receipt only.

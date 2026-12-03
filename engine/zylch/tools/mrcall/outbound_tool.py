@@ -9,6 +9,7 @@ from zylch.tools.base import Tool, ToolResult, ToolStatus
 from .outbound import (
     MAX_DURATION_SECONDS,
     MAX_GUIDANCE_CHARS,
+    DefiniteCallFailure,
     UnknownCallOutcome,
     normalize_destination,
 )
@@ -49,6 +50,8 @@ class InitiateCallTool(Tool):
             )
         except NoActiveSession:
             return ToolResult(ToolStatus.ERROR, None, error="Sign in to MrCall before calling")
+        except DefiniteCallFailure as exc:
+            return ToolResult(ToolStatus.ERROR, exc.data, error=str(exc))
         except ValueError as exc:
             return ToolResult(ToolStatus.ERROR, None, error=str(exc))
         except httpx.HTTPStatusError as exc:
