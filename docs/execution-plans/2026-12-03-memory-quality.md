@@ -119,9 +119,12 @@ match. The original focused baseline passes 121 cases.
 - **Desktop.** Installed sandboxed Linux 0.1.58 reads the synthetic budget
   and saves USD 7 through the native sidecar. Six model selectors were
   disabled although native RPC returned 25 OpenRouter models. The approved
-  repair scope in `dd332afa` covers subscription replay, early-ready ordering
-  and actual selection/save/restart. The repaired build awaits installed
-  confirmation and integration. Original: `desktop/installed-linux/`.
+  repair in `f28957a9` delivers the catalog on first opening and discards a
+  previous provider's late response. Two installed Linux processes selected
+  then retained `openai/gpt-6.1-sol` across a restart. Independent sidecar RPC
+  confirmed the saved selection and zero spend or reserves. The review matched
+  all 73 installed package files. Authentication used a disposable emulator.
+  Original: `desktop/installed-linux/4469d96e/`. The public installer remains open.
 - **Live acceptance.** Source grading uses current revision 38, historical
   revision 21 and the actual October 4 thread (`grounding/verified-rubric.json`).
   Still owed: 20 fresh company answers on Production and Mario, two real
@@ -156,8 +159,8 @@ inconsistent evidence must fail. Preserve the published data and runtime
 decisions. Verify against original protected commits and deliberate negative
 fixtures without remeasuring any model.
 
-**Next action.** Complete the native Settings retest and protected model
-refresh. Bind the integrated candidate to the protected JSON and obtain staged
+**Next action.** Verify the measured-data checker and the result of protected
+CI run 47187791039. Bind the integrated candidate to the protected JSON and obtain staged
 composition review. The lead then drains writers and installs the guarded
 canary, checks its artifacts and performs each admitted live test serially.
 Rollback, final review, publication, fleet verification and legacy assessment
