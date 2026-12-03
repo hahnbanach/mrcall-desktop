@@ -1734,6 +1734,14 @@
       "model": "thinkingmachines/inkling",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:57:18Z",
+      "detail": "",
+      "metadata_sha256": "415583808ad782959b2008a1db2aa4564e8b032ee0d39f4658b1fd02f5806b72",
+      "model": "meta/muse-spark-open",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
