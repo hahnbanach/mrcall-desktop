@@ -2252,10 +2252,21 @@
             "role": "CORRECTION_LEARNING",
             "spent_usd": "0.003018",
             "why": "pick of economy / CORRECTION_LEARNING / ranking"
+          },
+          {
+            "at": "2026-12-03T20:39:06Z",
+            "bound_usd": "2",
+            "check": "CORRECTION_LEARNING on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "CORRECTION_LEARNING: passed",
+            "role": "CORRECTION_LEARNING",
+            "spent_usd": "0.000853",
+            "why": "pick of economy / CORRECTION_LEARNING / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.175577",
+        "reserved_usd": "0.17643",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
