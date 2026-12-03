@@ -135,8 +135,10 @@ succeeds on the December data; the publishing dry-run retains all paid gates.
 The reviewer independently reproduced all 100 dated incremental corpus verdicts
 whose run label the historical one-off checker cannot read. Original:
 `/tmp/mrcall-ai-kit/mq-dec-rankingreview/verify.json`. Protected workflow
-47187026261 owns the single refresh attempt against this source and its USD 10
-monthly limit.
+47187026261 persisted four smoke receipts totaling USD 0.000268 before a
+remote Git server error on reservation push. Remote settlement `eb2e3047`
+and an offline replay prove all four outcomes are cached. Workflow
+47187791039 resumes from those receipts under the same USD 10 monthly limit.
 The guard repair in `f7742609` passed independent review on installed dev17.
 A second connection observes committed assignments under active guards. Full
 and interrupted guard activation and removal preserve the existing liability.
@@ -165,7 +167,12 @@ The strict launcher proof
 also needs isolation from unrelated recipients and cumulative bounds on all
 paid clients. The `ordinary-runner/` directory retains the negative controls. Funding uses
 USD 36 at a conservative EUR 1.10 per USD, with four engine allocations totaling
-USD 22, USD 10 for CI and USD 4 for the separate operator paths. No production
+USD 16 (7.50 each company, 0.50 each private), USD 10 for CI and USD 10
+cumulative for both ordinary launchers, fallback and classifiers. The last three
+successful native ticks per clone establish that USD 4 cannot cover an observed
+pair. Only the two incremental company allocations changed before activation.
+The original four allocations remain intact. Evidence:
+`/tmp/mrcall-ai-kit/mq-dec-ordinaryfunding/facts.json`. No production
 switch or historical data cleanup has occurred.
 
 ## M1 - Reproduce and establish the actual failure boundaries
