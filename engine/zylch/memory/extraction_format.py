@@ -1,5 +1,8 @@
 """Runtime serialization contract for saved extraction prompts of any vintage."""
 
+from zylch.services.facts_store import parse_value
+
+
 SERIALIZATION_CONTRACT = """
 
 OUTPUT SERIALIZATION CONTRACT (format only):
@@ -22,7 +25,7 @@ an entity. Other entity types retain their existing identity fields.
 """
 
 
-def structured_content_error(content: str, *, allow_plain: bool = False) -> str:
+def structured_content_error(content: str, *, allow_plain: bool = False, entity_type: str = "") -> str:
     lines = [line.strip() for line in content.strip().splitlines()]
     if not lines or lines[0].upper() != "#IDENTIFIERS":
         if allow_plain and all(line.upper() != "#IDENTIFIERS" for line in lines):
@@ -31,7 +34,8 @@ def structured_content_error(content: str, *, allow_plain: bool = False) -> str:
 
     section = "#IDENTIFIERS"
     header = {}
-    has_body = False
+    about_lines = []
+    has_history = False
     for line in lines[1:]:
         if line.startswith("#"):
             section = line.upper()
@@ -41,10 +45,18 @@ def structured_content_error(content: str, *, allow_plain: bool = False) -> str:
             key, delimiter, value = line.partition(":")
             if delimiter and value.strip():
                 header[key.strip().lower()] = value.strip()
-        elif section in ("#ABOUT", "#HISTORY") and line:
-            has_body = True
+        elif section == "#ABOUT" and line:
+            about_lines.append(line)
+        elif section == "#HISTORY" and line:
+            has_history = True
 
-    fact_value = header.get("entity type", "").upper() == "FACT" and header.get("value")
-    if header and (has_body or fact_value):
+    if (header.get("entity type") or entity_type or "").upper() == "FACT":
+        about = "\n".join(about_lines)
+        labelled = any(line.lower().startswith("value:") for line in about_lines)
+        value = parse_value(about) if labelled else about
+        if not (header.get("category") and header.get("key") and (header.get("value") or value)):
+            return "Structured FACT requires a populated Category, Key and current value"
+        return ""
+    if header and (about_lines or has_history):
         return ""
     return "Structured memory requires populated identity fields and content"

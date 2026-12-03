@@ -287,7 +287,7 @@ def _check_content(check: _Check) -> None:
     if not proposal.content:
         check.fail(f"{proposal.action} requires the complete resulting memory text")
         return
-    error = structured_content_error(proposal.content, allow_plain=True)
+    error = structured_content_error(proposal.content, allow_plain=True, entity_type=proposal.entity_type)
     if error:
         check.fail(error)
     if len(proposal.content) > MAX_CONTENT_CHARS:

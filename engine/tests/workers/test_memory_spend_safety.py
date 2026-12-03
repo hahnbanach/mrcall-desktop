@@ -24,6 +24,7 @@ from zylch.workers.memory_candidates import merge_shortlist
 
 from tests.memory.mnemonic_env import COMPANY_A, OWNER_A, BagOfWordsEmbedder, text_response
 from tests.workers.ingestion_env import (
+    FACT_ENTITY,
     LUCA,
     blobs,
     booted,
@@ -157,7 +158,13 @@ def test_invalid_extraction_does_not_silently_complete(profile, output):
     assert not processed(model_of(CHANNELS["email"][2]), "mail-1")
 
 
-@pytest.mark.parametrize("fragment", ["#IDENTIFIERS", "#IDENTIFIERS\nEntity type", "#IDENTIFIERS\nEntity type:"])
+@pytest.mark.parametrize("fragment", [
+    "#IDENTIFIERS",
+    "#IDENTIFIERS\nEntity type",
+    "#IDENTIFIERS\nEntity type:",
+    "#IDENTIFIERS\nEntity type: FACT\n#ABOUT\nValue:\n#HISTORY",
+    "#IDENTIFIERS\nEntity type: FACT\nCategory: availability\nKey: window\n#ABOUT\nValue:\n#HISTORY\nReceived today.",
+])
 def test_mixed_extraction_refuses_the_whole_source_before_deciding(profile, fragment):
     mail = seed_email()
     worker = make_worker([extraction(LUCA, fragment), LUCA], [create_decision(LUCA, "PERSON")])
@@ -173,13 +180,29 @@ def test_mixed_extraction_refuses_the_whole_source_before_deciding(profile, frag
     assert processed(model_of(CHANNELS["email"][2]), mail["id"])
 
 
-def test_finished_decision_with_only_a_structured_header_never_writes(profile):
+@pytest.mark.parametrize(("entity_type", "fragment"), [
+    ("PERSON", "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\n#ABOUT\n#HISTORY"),
+    ("FACT", "#IDENTIFIERS\nEntity type: FACT\nCategory: stock\nKey: total\n#ABOUT\nValue:\n#HISTORY"),
+])
+def test_finished_decision_with_only_a_structured_header_never_writes(profile, entity_type, fragment):
     mail = seed_email()
-    fragment = "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\n#ABOUT\n#HISTORY"
-    worker = make_worker([LUCA], [create_decision(fragment, "PERSON")] * 3)
+    suggestion = FACT_ENTITY if entity_type == "FACT" else LUCA
+    worker = make_worker([suggestion], [create_decision(fragment, entity_type)] * 3)
     assert run(worker, "process_email", mail) is False
     assert blobs() == {}
     assert not processed(model_of(CHANNELS["email"][2]), mail["id"])
+
+
+@pytest.mark.parametrize("fact", [
+    FACT_ENTITY,
+    "#IDENTIFIERS\nEntity type: FACT\nCategory: pricing\nKey: list\nValue: EUR 120 per unit\n#ABOUT\n#HISTORY",
+])
+def test_populated_fact_values_survive_extraction_and_commit(profile, fact):
+    mail = seed_email(body="The list price is EUR 120 per unit.")
+    worker = make_worker([fact], [create_decision(fact, "FACT")])
+    assert run(worker, "process_email", mail) is True
+    assert list(blobs().values()) == [fact]
+    assert processed(model_of(CHANNELS["email"][2]), mail["id"])
 
 
 @pytest.mark.parametrize("channel", list(CHANNELS))
