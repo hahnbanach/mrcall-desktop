@@ -2098,10 +2098,21 @@
             "role": null,
             "spent_usd": "0.000144",
             "why": "pick of balanced / TASK_SOLVE / ranking"
+          },
+          {
+            "at": "2026-12-03T20:27:35Z",
+            "bound_usd": "2",
+            "check": "TASK_SOLVE on google/gemini-3.5-flash-lite",
+            "kind": "measure",
+            "model": "google/gemini-3.5-flash-lite",
+            "outcome": "TASK_SOLVE: failed",
+            "role": "TASK_SOLVE",
+            "spent_usd": "0.028344",
+            "why": "pick of balanced / TASK_SOLVE / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.113543",
+        "reserved_usd": "0.141887",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
