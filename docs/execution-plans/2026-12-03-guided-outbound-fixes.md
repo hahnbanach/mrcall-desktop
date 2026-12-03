@@ -1,5 +1,5 @@
 ---
-status: active
+status: completed
 ---
 
 # Show the operator the outcome of guided call submission
