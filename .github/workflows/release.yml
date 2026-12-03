@@ -200,6 +200,7 @@ jobs:
         shell: bash
         run: |
           pyinstaller --noconfirm zylch.spec
+          python scripts/model_table_release.py --sidecar "dist/${{ matrix.sidecar_name }}"
           ls -la dist/
 
       - name: Upload sidecar artifact
