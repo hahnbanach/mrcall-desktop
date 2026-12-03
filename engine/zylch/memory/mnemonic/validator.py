@@ -22,7 +22,13 @@ from zylch.memory.company_key import RULE_FAMILIES
 from zylch.memory.extraction_format import structured_content_error
 
 from .candidates import parse_header
-from .evidence import corroborates, duplicate_candidates
+from .evidence import (
+    PersonIdentity,
+    PersonMatch,
+    conflicting_creates,
+    corroborates,
+    same_person_pair,
+)
 from .contracts import (
     ACCOUNT_SCOPE,
     AUTOMATIC_OBSERVATION,
@@ -31,6 +37,7 @@ from .contracts import (
     FACT,
     MAX_CONTENT_CHARS,
     MERGE,
+    PERSON,
     REQUIRED_FAMILY,
     REQUIRED_SCOPE,
     REVIEW,
@@ -287,7 +294,9 @@ def _check_content(check: _Check) -> None:
     if not proposal.content:
         check.fail(f"{proposal.action} requires the complete resulting memory text")
         return
-    error = structured_content_error(proposal.content, allow_plain=True, entity_type=proposal.entity_type)
+    error = structured_content_error(
+        proposal.content, allow_plain=True, entity_type=proposal.entity_type
+    )
     if error:
         check.fail(error)
     if len(proposal.content) > MAX_CONTENT_CHARS:
@@ -327,9 +336,19 @@ def _check_write_set(check: _Check) -> None:
             return
         if not proposal.declared_effects:
             check.fail("a MERGE must declare the alias and reference effects it relies on")
+        first, second = check.by_id.get(keeper.blob_id), check.by_id.get(donor.blob_id)
+        if proposal.entity_type == PERSON and first and second:
+            if not same_person_pair(first, second):
+                check.fail(
+                    "the two person records lack compatible identifying evidence for a merge"
+                )
+            if check.event.source_kind == "consolidation":
+                return
         for role, target in (("keeper", keeper), ("donor", donor)):
             candidate = check.by_id.get(target.blob_id)
-            if candidate is not None and not corroborates(check.event, candidate, proposal.entity_type):
+            if candidate is not None and not corroborates(
+                check.event, candidate, proposal.entity_type
+            ):
                 check.fail(
                     f"the {role} carries no identity evidence tying it to this observation; "
                     "similarity, a shared company or a shared switchboard cannot authorize a merge"
@@ -343,7 +362,12 @@ def _check_duplicate_create(check: _Check) -> None:
     company — lives in :mod:`zylch.memory.mnemonic.evidence`; this is the
     check that applies it to a CREATE, the mirror of the merge gate.
     """
-    for candidate in duplicate_candidates(check.event, check.proposal, check.by_id.values()):
+    for candidate, match in conflicting_creates(check.event, check.proposal, check.by_id.values()):
+        if match is PersonMatch.AMBIGUOUS:
+            check.fail(
+                "the shared contact route cannot distinguish a duplicate from another person; review this observation"
+            )
+            continue
         check.fail(
             f"{candidate.blob_id} already shares identifying evidence with this "
             "observation; update it or return REVIEW rather than creating a second "
@@ -425,6 +449,27 @@ def _check_subject_preserved(check: _Check, candidate: Candidate) -> None:
         return
     body = proposal.content.lower()
     header = parse_header(candidate.content)
+    hint = check.event.subject_hint
+    if proposal.entity_type == PERSON:
+        prior = PersonIdentity.from_content(candidate.content)
+        if hint and (hint.name or hint.email or hint.phone or hint.identifiers):
+            if PersonIdentity.from_event(check.event).compare(prior) is not PersonMatch.SAME:
+                check.fail(
+                    "the observation does not identify this person; an UPDATE may only modify the same subject"
+                )
+        if header.get("name"):
+            current_name = " ".join(
+                parse_header(proposal.content).get("name", "").casefold().split()
+            )
+            if current_name in prior.names:
+                return
+            if not (
+                check.event.human_authority and hint and hint.target_blob_id == candidate.blob_id
+            ):
+                check.fail(
+                    "the update drops the target's stated name; an UPDATE may only modify the same subject"
+                )
+                return
     anchors = [(key, (header.get(key) or "").strip()) for key in ("name", "key")]
     anchors = [(key, value) for key, value in anchors if value]
     if anchors:

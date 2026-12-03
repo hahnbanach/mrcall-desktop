@@ -4,15 +4,10 @@ Checked against the actual inputs, never against a proposal's own claim of
 confidence or evidence. What counts depends on the family, because the same
 overlap means different things:
 
-- a PERSON is judged on identity tokens alone — emails, phones, lids — and
-  needs a shared email address, or a shared phone or lid *plus* the same
-  stated name. A shared name is never evidence that two people are one person
-  (an ingestion child states its name, and two Luca Bianchi with different
-  addresses are two people), a shared company name is not either, and neither
-  is a number two colleagues both answer. That is the shared-switchboard
-  incident exactly: retrieval legitimately found the reception number and the
-  company in common, and merging Sara Conti into Marco Blu on that basis is
-  the failure this rule exists to stop.
+- a PERSON uses contact identifiers from the structured subject and each
+  candidate's own header. Conflicting personal addresses override a shared
+  phone. A common mailbox with conflicting names cannot establish identity.
+  Where the interpretation is ambiguous, a new duplicate also needs review.
 - a COMPANY or FACT may rely on any shared structured identifier — the
   retrieval tokens, names included: a name, a domain or a switchboard
   genuinely does identify the company, and that is what keeps the
@@ -26,53 +21,97 @@ candidate sharing only a name shows a count of one and is not corroborated.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from enum import Enum
 from typing import Iterable, List, Optional
 
-from .candidates import (
-    event_identifiers,
-    identity_tokens,
-    identity_tokens_of,
-    is_email_token,
-    parse_header,
-    parse_identifiers,
-)
+from .candidates import event_identifiers, lid_token, parse_header, parse_identifiers
 from .contracts import COMPANY, PERSON, REQUIRED_FAMILY, Candidate, MemoryEvent
+from .wiring import parse_identifiers_block, typed_identifiers
+
+
+class PersonMatch(Enum):
+    SAME = "same"
+    NO_MATCH = "no_match"
+    AMBIGUOUS = "ambiguous"
+
+
+@dataclass(frozen=True)
+class PersonIdentity:
+    names: frozenset[str]
+    emails: frozenset[str]
+    numbers: frozenset[tuple[str, str]]
+
+    @classmethod
+    def from_fields(
+        cls, names: Iterable[Optional[str]], identifiers: Iterable[tuple[str, str]]
+    ) -> PersonIdentity:
+        from zylch.workers.memory import _normalise_phone
+
+        emails = set()
+        numbers = set()
+        for kind, value in identifiers:
+            if kind == "email":
+                emails.add(value.strip().casefold())
+            elif kind in ("lid", "phone"):
+                normal = lid_token(value) if kind == "lid" else _normalise_phone(value)
+                if normal:
+                    numbers.add((kind, normal))
+        return cls(
+            frozenset(" ".join(n.casefold().split()) for n in names if n and n.strip()),
+            frozenset(emails),
+            frozenset(numbers),
+        )
+
+    @classmethod
+    def from_content(cls, content: str) -> PersonIdentity:
+        header = parse_header(content)
+        aliases = (header.get("aliases") or header.get("alias") or "").split(",")
+        return cls.from_fields([header.get("name"), *aliases], parse_identifiers_block(content))
+
+    @classmethod
+    def from_event(cls, event: MemoryEvent) -> PersonIdentity:
+        name = event.subject_hint.name if event.subject_hint else None
+        return cls.from_fields([name], typed_identifiers(event))
+
+    def compare(self, other: PersonIdentity) -> PersonMatch:
+        same_name = bool(self.names & other.names)
+        shared_email = bool(self.emails & other.emails)
+        shared_number = bool(self.numbers & other.numbers)
+        if shared_email:
+            if self.names and other.names and not same_name:
+                kinds = {kind for kind, _ in self.numbers} & {kind for kind, _ in other.numbers}
+                if kinds and not shared_number:
+                    return PersonMatch.NO_MATCH
+                return PersonMatch.AMBIGUOUS
+            return PersonMatch.SAME
+        if shared_number and same_name and not (self.emails and other.emails):
+            return PersonMatch.SAME
+        return PersonMatch.NO_MATCH
+
+
+def person_match(event: MemoryEvent, candidate: Candidate) -> PersonMatch:
+    return PersonIdentity.from_event(event).compare(PersonIdentity.from_content(candidate.content))
+
+
+def same_person_pair(first: Candidate, second: Candidate) -> bool:
+    left = PersonIdentity.from_content(first.content)
+    right = PersonIdentity.from_content(second.content)
+    return left.compare(right) is PersonMatch.SAME
 
 
 def corroborates(event: MemoryEvent, candidate: Candidate, entity_type: Optional[str]) -> bool:
     """Is there real identity evidence between this observation and this row?"""
     if entity_type == PERSON:
-        shared = identity_tokens(event) & identity_tokens_of(candidate.content)
-        if not shared:
-            return False
-        # Only an email identifies a person on its own; a phone or a lid is
-        # shared by whoever answers it, and needs the same stated name.
-        if any(is_email_token(value) for value in shared):
-            return True
-        stated = (parse_header(candidate.content).get("name") or "").strip().lower()
-        hinted = ((event.subject_hint.name if event.subject_hint else "") or "").strip().lower()
-        return bool(stated and hinted and stated == hinted)
+        return person_match(event, candidate) is PersonMatch.SAME
     shared = event_identifiers(event) & parse_identifiers(candidate.content)
     return bool(shared)
 
 
-def duplicate_candidates(
+def conflicting_creates(
     event: MemoryEvent, proposal, candidates: Iterable[Candidate]
-) -> List[Candidate]:
-    """The shown candidates a CREATE of this proposal would duplicate.
-
-    The role saw a candidate sharing identity evidence with this observation
-    and chose to make a second one anyway. That is the duplicate-CREATE
-    fallback the brief rules out — "never create a fourth Andrea" — and it is
-    the mirror of the merge gate: the same evidence that would authorize
-    folding two rows together forbids splitting them apart.
-
-    Only entities, and only against candidates of the same family: a FACT in
-    the retrieval set says nothing about whether this person is new. Where the
-    evidence is absent — a similar name, a shared switchboard, a shared
-    company — nothing fires, which is exactly the unrelated-namesakes and
-    shared-switchboard incidents, and they stay CREATE.
-    """
+) -> List[tuple[Candidate, PersonMatch]]:
+    """Existing entities for which a second row would be duplicate or ambiguous."""
     if proposal.entity_type not in (PERSON, COMPANY):
         return []
     family = REQUIRED_FAMILY[proposal.entity_type]
@@ -82,9 +121,30 @@ def duplicate_candidates(
         stated = (candidate.entity_type or "").strip().upper()
         if not same_family or (stated and stated != proposal.entity_type):
             continue
-        if corroborates(event, candidate, proposal.entity_type):
-            found.append(candidate)
+        if proposal.entity_type == PERSON:
+            match = person_match(event, candidate)
+            if match in (PersonMatch.SAME, PersonMatch.AMBIGUOUS):
+                found.append((candidate, match))
+        elif corroborates(event, candidate, proposal.entity_type):
+            found.append((candidate, PersonMatch.SAME))
     return found
 
 
-__all__ = ["corroborates", "duplicate_candidates"]
+def duplicate_candidates(
+    event: MemoryEvent, proposal, candidates: Iterable[Candidate]
+) -> List[Candidate]:
+    return [
+        candidate
+        for candidate, match in conflicting_creates(event, proposal, candidates)
+        if match is PersonMatch.SAME
+    ]
+
+
+__all__ = [
+    "PersonIdentity",
+    "PersonMatch",
+    "corroborates",
+    "conflicting_creates",
+    "duplicate_candidates",
+    "same_person_pair",
+]

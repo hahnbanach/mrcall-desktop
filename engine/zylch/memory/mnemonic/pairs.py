@@ -50,7 +50,7 @@ from .contracts import (
     MnemonicContractError,
     SubjectHint,
 )
-from .evidence import corroborates
+from .evidence import corroborates, same_person_pair
 from .turn import turn_cancellation
 from .wiring import CommitContext, parse_identifiers_block
 
@@ -230,6 +230,8 @@ def has_evidence(event: MemoryEvent, first: Candidate, second: Candidate) -> boo
     kind = next(iter(stated), COMPANY)
     if kind not in (PERSON, COMPANY):
         return False
+    if kind == PERSON:
+        return same_person_pair(first, second)
     return corroborates(event, first, kind) and corroborates(event, second, kind)
 
 
