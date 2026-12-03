@@ -9,13 +9,13 @@ from sqlalchemy import create_engine
 from zylch.storage.models import LlmBillingAuthorization, LlmReservation, LlmUsage
 
 from .test_m10_acceptance_budget import guard, make_manifest, reserve
-from .test_m10_acceptance_budget_controls import capture, ctl, dbrow, setup
+from .test_m10_acceptance_budget_controls import capture, ctl, dbrow, control_fixture
 
 
 def guarded_setup(tmp_path, budget="20"):
     folder = tmp_path / "profile"
     folder.mkdir()
-    values = setup(folder)
+    values = control_fixture(folder)
     path, database, directory, lease = values
     path.write_text(
         f"LLM_DAILY_BUDGET_USD={budget}\nAUTO_UPDATE_ENABLED=y\nMODEL_CHAT=original-custom\nLLM_PROVIDER=anthropic\n"

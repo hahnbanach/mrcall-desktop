@@ -11,9 +11,10 @@ this build's `requirements.json`) or whose snapshot was read more than 14
 days ago. The age is the snapshot's `read_at`: the job republishes the
 snapshot on every run that publishes, while it stamps the table again only
 when a decision changes, so an old snapshot means the job has stopped
-publishing. Standard library only.
+publishing. After freezing the sidecar, the release uses PyInstaller to check
+each model resource against its input bytes.
 
-    python engine/scripts/model_table_release.py [--roles DIR] [--max-age-days 14]
+    python engine/scripts/model_table_release.py [--roles DIR] [--max-age-days 14] [--sidecar FILE]
 """
 
 from __future__ import annotations
@@ -52,11 +53,28 @@ def problems(table, snapshot, requirements: dict, now: datetime, max_age_days: i
     return []
 
 
+def sidecar_problems(sidecar: Path, roles: Path) -> list[str]:
+    from PyInstaller.archive.readers import CArchiveReader
+
+    archive = CArchiveReader(str(sidecar))
+    entries = {name.replace("\\", "/"): name for name in archive.toc}
+    errors = []
+    for resource in sorted(roles.rglob("*.json")):
+        name = "zylch/llm/roles/" + resource.relative_to(roles).as_posix()
+        entry = entries.get(name)
+        if entry is None or archive.extract(entry) != resource.read_bytes():
+            errors.append(f"{sidecar.name} is missing the exact build resource {name}")
+    return errors
+
+
 def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     """Check the embedded copies; see the module docstring."""
     ap = argparse.ArgumentParser(description="Refuse a stale or failing embedded model table.")
     ap.add_argument("--roles", type=Path, default=rm.ROLES, help="where the copies are")
     ap.add_argument("--max-age-days", type=int, default=MAX_AGE_DAYS)
+    ap.add_argument(
+        "--sidecar", type=Path, help="verify the frozen executable contains the exact role JSON files"
+    )
     args = ap.parse_args(argv)
     if not 0 < args.max_age_days <= MAX_AGE_DAYS:
         ap.error(f"the age limit is at most {MAX_AGE_DAYS} days")
@@ -68,6 +86,8 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     table, snapshot = docs["table.json"], docs["snapshot.json"]
     when = now or datetime.now(timezone.utc)
     found = problems(table, snapshot, docs["requirements.json"], when, args.max_age_days)
+    if args.sidecar is not None:
+        found.extend(sidecar_problems(args.sidecar, args.roles))
     for problem in found:
         print(f"::error::model table refused: {problem}")
     if found:

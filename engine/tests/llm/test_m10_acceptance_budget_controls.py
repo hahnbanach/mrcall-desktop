@@ -34,7 +34,7 @@ def lease_for(*paths, writers=()):
     )
 
 
-def setup(tmp_path, *, env=True, table=True, row=True, paused=0):
+def control_fixture(tmp_path, *, env=True, table=True, row=True, paused=0):
     path, database, directory = tmp_path / ".env", tmp_path / "profile.db", tmp_path / "controls"
     if env:
         path.write_bytes(
@@ -67,7 +67,7 @@ def dbrow(database):
 
 
 def test_exact_roundtrip_preserves_bytes_modes_owner_and_permanent_choices(tmp_path):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, database, directory, lease = values
     before, content = ctl.files.snapshot(str(path))
     oldrow = dbrow(database)
@@ -108,7 +108,7 @@ def test_exact_roundtrip_preserves_bytes_modes_owner_and_permanent_choices(tmp_p
 @pytest.mark.parametrize("table,row", [(False, False), (True, False), (True, True)])
 @pytest.mark.parametrize("env", [False, True])
 def test_original_presence_is_restored(tmp_path, table, row, env):
-    values = setup(tmp_path, env=env, table=table, row=row, paused=1)
+    values = control_fixture(tmp_path, env=env, table=table, row=row, paused=1)
     path, database, directory, lease = values
     before = ctl.files.snapshot(str(path))
     with sqlite3.connect(database) as conn:
@@ -138,7 +138,7 @@ def test_original_presence_is_restored(tmp_path, table, row, env):
     ],
 )
 def test_malformed_duplicate_settings_refuse_before_any_write(tmp_path, content):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, _, directory, _ = values
     path.write_bytes(content)
     with pytest.raises(ctl.Refused):
@@ -149,7 +149,7 @@ def test_malformed_duplicate_settings_refuse_before_any_write(tmp_path, content)
 @pytest.mark.parametrize("phase", ["apply", "restore"])
 @pytest.mark.parametrize("drift", ["bytes", "mode", "database", "preparation"])
 def test_foreign_drift_refuses_without_overwrite(tmp_path, phase, drift):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, database, directory, lease = values
     capture(values)
     if phase == "restore":
@@ -172,7 +172,7 @@ def test_foreign_drift_refuses_without_overwrite(tmp_path, phase, drift):
 
 
 def test_preparation_metadata_drift_retains_saved_cap_zero(tmp_path):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, database, directory, lease = values
     capture(values)
     ctl.pause(str(directory), lease, apply=True)
@@ -185,7 +185,7 @@ def test_preparation_metadata_drift_retains_saved_cap_zero(tmp_path):
 
 
 def test_missing_row_with_new_statistics_is_not_deleted(tmp_path):
-    values = setup(tmp_path, row=False)
+    values = control_fixture(tmp_path, row=False)
     path, database, directory, lease = values
     capture(values)
     ctl.pause(str(directory), lease, apply=True)
@@ -198,7 +198,7 @@ def test_missing_row_with_new_statistics_is_not_deleted(tmp_path):
 
 
 def test_failed_helper_resumes_same_original_journal_without_rebaseline(tmp_path, monkeypatch):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, _, directory, lease = values
     original = path.read_bytes()
     capture(values)
@@ -227,7 +227,7 @@ def test_restoration_never_invokes_preparation_resume_or_model(tmp_path, monkeyp
 
     monkeypatch.setattr(preparation, "preparation_resume", forbidden)
     monkeypatch.setattr(LLMClient, "create_message_sync", forbidden)
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     capture(values)
     _, _, directory, lease = values
     ctl.pause(str(directory), lease, apply=True)
@@ -235,7 +235,7 @@ def test_restoration_never_invokes_preparation_resume_or_model(tmp_path, monkeyp
 
 
 def test_running_writer_and_missing_external_exclusion_refuse(tmp_path):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, database, _, lease = values
     writer = subprocess.Popen(
         [
@@ -267,7 +267,7 @@ def test_running_writer_and_missing_external_exclusion_refuse(tmp_path):
 
 
 def test_actual_nonowner_file_refuses_identity_change(tmp_path):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, _, directory, lease = values
     if os.geteuid() == 0:
         pytest.skip("Requires a non-root executor to prove ownership refusal")
@@ -290,7 +290,7 @@ def test_actual_nonowner_file_refuses_identity_change(tmp_path):
     "problem", ["dead-holder", "wrong-start", "missing-writers", "missing-scope", "cron-not-paused"]
 )
 def test_lease_failures_refuse_before_target_changes(tmp_path, problem):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, _, directory, lease = values
     if problem == "dead-holder":
         lease["holder"] = dict(pid=999999999, start=None)
@@ -309,7 +309,7 @@ def test_lease_failures_refuse_before_target_changes(tmp_path, problem):
 
 
 def test_interrupted_restore_recovers_without_restarting_work(tmp_path, monkeypatch):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, database, directory, lease = values
     original = path.read_bytes()
     capture(values)
@@ -329,7 +329,7 @@ def test_interrupted_restore_recovers_without_restarting_work(tmp_path, monkeypa
 
 
 def test_corrupted_backup_never_overwrites_controls(tmp_path):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, _, directory, lease = values
     capture(values)
     ctl.pause(str(directory), lease, apply=True)
@@ -341,7 +341,7 @@ def test_corrupted_backup_never_overwrites_controls(tmp_path):
 
 
 def test_repeated_restore_detects_preparation_drift_without_overwrite(tmp_path):
-    values = setup(tmp_path)
+    values = control_fixture(tmp_path)
     path, database, directory, lease = values
     capture(values)
     ctl.pause(str(directory), lease, apply=True)
