@@ -2604,10 +2604,21 @@
             "role": null,
             "spent_usd": "0.000127",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:56:12Z",
+            "bound_usd": "0.2",
+            "check": "smoke openai/gpt-5.6-luna",
+            "kind": "smoke",
+            "model": "openai/gpt-5.6-luna",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.00009",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.462941",
+        "reserved_usd": "1.263031",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

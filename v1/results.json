@@ -1248,14 +1248,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-10-12T19:04:02Z",
-      "detail": "",
-      "metadata_sha256": "4134d27f8356493c50ce13123311b504d418e4ecf9db987c43737f2d51addcaf",
-      "model": "openai/gpt-5.6-luna",
-      "outcome": "passed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T19:04:08Z",
       "detail": "",
       "metadata_sha256": "860334dbaa2590d0a72353251ffedbe6ee1a8fcf01dfc6b46c332f83b518e873",
@@ -1668,6 +1660,14 @@
       "detail": "",
       "metadata_sha256": "93806568dbf0a35c13f192c8337f30c18cdfc8589a895909c09bb71c8969bf0a",
       "model": "xiaomi/mimo-v2.6-pro",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:56:12Z",
+      "detail": "",
+      "metadata_sha256": "4134d27f8356493c50ce13123311b504d418e4ecf9db987c43737f2d51addcaf",
+      "model": "openai/gpt-5.6-luna",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     }
