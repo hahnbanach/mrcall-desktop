@@ -16,10 +16,9 @@ Use the current intended upstream and installed product. The old M10 working
 trees and unrelated mailbox, Stripe or bootstrap work are not starting points.
 Do not resume an abandoned merge merely because an older handoff mentions it.
 
-This plan is active for coordination. Its expanded implementation scope awaits review. Obtain fresh brief and plan
-reviews under the owning repository protocol, then publish the reviewed plan in
-a separate commit before source implementation. Reconcile observed scope changes
-in the plan and repeat the applicable review rather than silently enlarging it.
+The expanded brief and plan passed separate fresh reviews and were published
+before implementation. Reconcile observed scope changes here and repeat the
+applicable review before changing the implementation.
 
 ## Coordination and funding
 
@@ -130,7 +129,14 @@ Record the metric and its provenance in regenerated results; verify the
 protected job and rebind packaged resources before release. Review this plan
 change before implementing it.
 
-The measured ranking amendment was approved and published in `ad2741de`.
+The ranking plan amendment was approved and published in `ad2741de`. The
+implementation in `1aaafe9d` passed independent review. Offline resolution
+succeeds on the December data; the publishing dry-run retains all paid gates.
+The reviewer independently reproduced all 100 dated incremental corpus verdicts
+whose run label the historical one-off checker cannot read. Original:
+`/tmp/mrcall-ai-kit/mq-dec-rankingreview/verify.json`. Protected workflow
+47187026261 owns the single refresh attempt against this source and its USD 10
+monthly limit.
 The guard repair in `f7742609` passed independent review on installed dev17.
 A second connection observes committed assignments under active guards. Full
 and interrupted guard activation and removal preserve the existing liability.

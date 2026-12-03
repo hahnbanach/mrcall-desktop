@@ -103,7 +103,7 @@ The old failed support generation stays fenced.
 
 ## Next
 
-The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns M10 and blob quality through deployment. Its next check corrects the existing synthetic Cafe124 entity and verifies its identity and history across a fresh client read.
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns the source-grounded memory release. The installed dev16 client preserves the synthetic correction across a fresh session. The staged successor still needs the shared-contact identity repair, current model resources and canary acceptance.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,
