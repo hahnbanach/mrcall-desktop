@@ -2626,10 +2626,21 @@
             "role": null,
             "spent_usd": "0.000258",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:56:23Z",
+            "bound_usd": "0.2",
+            "check": "smoke reflection/beam-1.0-501b-a23b",
+            "kind": "smoke",
+            "model": "reflection/beam-1.0-501b-a23b",
+            "outcome": "failed: OpenRouterHTTPError: OpenRouter request failed (HTTP 400); no automatic retry.",
+            "role": null,
+            "spent_usd": "0.007192",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.463289",
+        "reserved_usd": "1.270481",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

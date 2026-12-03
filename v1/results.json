@@ -1670,6 +1670,14 @@
       "model": "minimax/minimax-m3",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:56:23Z",
+      "detail": "OpenRouterHTTPError: OpenRouter request failed (HTTP 400); no automatic retry.",
+      "metadata_sha256": "7c6eb2018bf5b0d8b2b3c2a03c630cf1c35a981e967585ba31f600e11965db1a",
+      "model": "reflection/beam-1.0-501b-a23b",
+      "outcome": "failed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
