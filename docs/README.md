@@ -22,6 +22,8 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 
 ## Index
 
+- [Product memory quality](briefs/2026-12-03-memory-quality.md) — [verification and repair plan](execution-plans/2026-12-03-memory-quality.md); generic memory correctness, with Cafe124 as an operational fixture.
+
 - [Guided outbound calls](../engine/docs/features/outbound-calls.md) — approval, call-specific fields and [real-call acceptance](execution-plans/2026-11-30-guided-outbound-calls.md).
 
 - [Mailbox draft contract](mailbox-drafts.md) — shared engine operations, exact IMAP identity, SMTP sending and replay. The [brief](briefs/2026-11-23-mailbox-drafts.md) defines acceptance. The [mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) records installed evidence and remaining acceptance. [Legacy retirement](mailbox-draft-migration.md) covers migration and rollback.
