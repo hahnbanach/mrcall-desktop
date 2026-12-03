@@ -205,6 +205,21 @@ A genuine evidenced duplicate must still merge. Verify both directions from
 authenticated chat to real SQLite, process restart, consolidation and readback
 on the repaired package. Verify legacy-reader compatibility before canary.
 
+The packaged Linux Desktop 0.1.58 starts with Chromium sandboxing, a disposable
+authenticated account and the installed native dev17 sidecar. The budget saves
+and rereads USD 7, while the six custom model selectors remain disabled despite
+25 available OpenRouter models returned by the real RPC. The older 0.1.57 UI
+also reproduces invalidation with a fast controlled sidecar. Original:
+`desktop/installed-linux/save-journey.log`.
+
+Repair the existing Settings catalog subscription and local ready-state ordering
+at the first demonstrated divergence. Preserve genuine disconnect, reconnect,
+account/provider change, saved-versus-pending choice and rejection of stale
+responses. Keep the existing RPC contract. Verify first opening and actual model
+selection/save/restart in an installed sandboxed Desktop with a disposable
+profile, plus the fast-sidecar ordering case. This Settings repair is scoped
+to normal model/budget configuration for the M10 release.
+
 The strict launcher proof
 also needs isolation from unrelated recipients and cumulative bounds on all
 paid clients. The `ordinary-runner/` directory retains the negative controls. Funding uses
