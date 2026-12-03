@@ -1911,10 +1911,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.009592",
             "why": "pick of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-03T19:58:28Z",
+            "bound_usd": "2",
+            "check": "TASK_DETECTION on liquid/lfm-3-1.7b",
+            "kind": "measure",
+            "model": "liquid/lfm-3-1.7b",
+            "outcome": "TASK_DETECTION: failed",
+            "role": "TASK_DETECTION",
+            "spent_usd": "0.011197",
+            "why": "pick of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.05179",
+        "reserved_usd": "0.062987",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
