@@ -2241,10 +2241,21 @@
             "role": "CORRECTION_LEARNING",
             "spent_usd": "0.002378",
             "why": "pick of economy / CORRECTION_LEARNING / ranking"
+          },
+          {
+            "at": "2026-12-03T20:38:18Z",
+            "bound_usd": "2",
+            "check": "CORRECTION_LEARNING on liquid/lfm-3-1.7b",
+            "kind": "measure",
+            "model": "liquid/lfm-3-1.7b",
+            "outcome": "CORRECTION_LEARNING: failed",
+            "role": "CORRECTION_LEARNING",
+            "spent_usd": "0.003018",
+            "why": "pick of economy / CORRECTION_LEARNING / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.172559",
+        "reserved_usd": "0.175577",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

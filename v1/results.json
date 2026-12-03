@@ -647,6 +647,24 @@
       },
       "role": "CORRECTION_LEARNING",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "case_set_sha256": "801ace2db488587b6d5ad21b6789ff80d018c3e15be2fc0cdbeb7a49c5a4f184",
+      "measured_at": "2026-12-03T20:38:18Z",
+      "model": "liquid/lfm-3-1.7b",
+      "prompt_sha256": "3e6e88fecfeb96673b98b1d65243229c0f873778e53bb3e26e7fcb246160717d",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 6,
+        "n": 14,
+        "passes": 11,
+        "score": 0.785714
+      },
+      "role": "CORRECTION_LEARNING",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "schema": 1,
