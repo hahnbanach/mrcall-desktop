@@ -2615,10 +2615,21 @@
             "role": null,
             "spent_usd": "0.00009",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:56:16Z",
+            "bound_usd": "0.2",
+            "check": "smoke minimax/minimax-m3",
+            "kind": "smoke",
+            "model": "minimax/minimax-m3",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000258",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.463031",
+        "reserved_usd": "1.263289",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
