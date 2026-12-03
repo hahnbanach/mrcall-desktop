@@ -21,6 +21,22 @@ reviews under the owning repository protocol, then publish the reviewed plan in
 a separate commit before source implementation. Reconcile observed scope changes
 in the plan and repeat the applicable review rather than silently enlarging it.
 
+## Coordination and funding
+
+The lead owns integration, all live dispatch and final acceptance. The revised brief
+passed fresh review at SHA-256 `42ab29147d0e976602685e18a6844a981a0d018e74274b7346bcdd478cc19dc8`.
+The debugger traces one historical case offline. Independent verification binds
+the synthetic row, installed code and all four funding ledgers. Both tasks cost
+USD 0. Implementation uses execute in isolated worktrees after milestone review.
+The two-message test requires one entity, both source references and both compatible facts.
+
+The operator authorizes EUR 40 total, inclusive of prior settled spend and
+uncertain liabilities. Preserve the four original allocations as separate
+ledger lines. Charge any incremental authorization explicitly to its route.
+Before each dispatch record actual remaining headroom, a conservative EUR
+conversion and the maximum exposure of the entire probe, including nested calls.
+Serialize probes and retain their original request, receipt and independent readback.
+
 ## Current decision and next check
 
 This is the single active plan for model selection, M10 runtime recovery and
@@ -89,6 +105,8 @@ the basis; avoid a parallel memory store, company-specific filter or new writer.
 3. Run focused semantic tests on real disposable stores and actual client/SDK
    adapters with controlled transport. Check each resulting blob ID/content,
    namespace, version, identifier/source links, operation state and allowance.
+   Independently replay the same supported operation identity. Compare the returned
+   receipt, committed IDs, versions, history and ledger before and after replay.
 4. Verify the same behavior on independent synthetic companies and contacts.
    Inspect changed source and normal retrieval after correction. Use targeted
    package/native import checks when the repair changes packaged behavior.
@@ -143,6 +161,9 @@ write leaves correction and persistence acceptance unmet, even if unit tests pas
   production method, filing versus grant and disputed dates, certification,
   and current versus historical offers; include the original October 4 thread.
   Record incorrect answers, uncertainty, source access failures and truncation.
+- Obtain a fresh composition review against the actual installed runtime before
+  the reversible canary. The canary supplies installed evidence for final review.
+  Promote to definitive deployment only after final approval, then verify every target.
 - Verify staged package contents, actual imports, protected backups, writer
   drain, per-profile canary and rollback to the current accepted package and
   controls. Deliver the reviewed candidate through the normal release path.
@@ -162,4 +183,4 @@ obtain separate final review and deliver the tested product through its normal
 release path. Retain source/artifact/installed bindings, native receipts,
 spend/holds, remaining limitations and test-data cleanup evidence. Rollback uses
 verified version/control restoration; never discard uncertain liabilities or
-replace a company corpus to hide failures. No paid budget is added by this plan.
+replace a company corpus to hide failures. The operator’s explicit EUR 40 ceiling governs all probes.

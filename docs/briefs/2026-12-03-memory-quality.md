@@ -60,6 +60,8 @@ belongs in the product implementation.
 - Repeating an unchanged observation does not add another entity blob or repeat
   the same history paragraph. Replay of a supported operation identity preserves
   its result without duplicate effects or charging for the same completed work.
+- Two distinct source messages about the same person converge on one entity ID.
+  Both sources remain traceable and their compatible facts survive the update.
 - Homonyms, shared switchboards and source-envelope senders do not conflate
   unrelated subjects. Two independent company fixtures verify general behavior.
 - Source-grounded cases retain amounts, dates, negation, uncertainty and
