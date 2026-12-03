@@ -53,5 +53,8 @@ the stored custom model inactive. Choosing a default changes policy to custom;
 saved job overrides remain active. Overrides live under a collapsed Advanced
 section, with a visible warning whenever saved overrides take priority.
 The daily spending card continues to show the currently saved effective models.
-Pending model selections take effect only on Save. Disconnect/account changes
-invalidate in-flight catalog responses; reload settings before selecting again.
+Pending model selections take effect on Save. The catalog belongs to the ready
+Settings snapshot, account and provider that requested it. Reopening or reloading
+Settings obtains a fresh catalog even if the saved values match. A real
+disconnect, account change or provider change discards outstanding replies.
+The initial replay of an already-ready connection preserves its first request.

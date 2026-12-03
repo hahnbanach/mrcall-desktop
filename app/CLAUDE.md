@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-MrCall Desktop — Electron + React frontend that embeds the Python sidecar (`zylch`) over JSON-RPC on stdio. Runs on macOS arm64 (Apple Silicon) and Windows x64; macOS Intel x64 is opt-in (paid runner). All user data lives under `~/.zylch/profiles/<email>/` — nothing syncs to a cloud.
+MrCall Desktop — Electron + React frontend that embeds the Python sidecar (`zylch`) over JSON-RPC on stdio. Runs on macOS arm64 (Apple Silicon) and Windows x64; macOS Intel x64 is opt-in (paid runner). Local engine profiles use the immutable Firebase UID under `~/.zylch/profiles/<firebase_uid>/`. Hosted sessions connect to the selected remote engine.
 
 ## Sibling code in this monorepo
 
@@ -46,7 +46,7 @@ Windows requires running on Windows (or `windows-latest` in CI); cross-build via
 
 `.github/workflows/release.yml` (in the repo root, not `app/`) drives every install:
 
-- **Tag push `v*`** → builds macOS arm64 + Windows x64. Installers attached to a GitHub Release.
+- **Tag push `v*`** → builds macOS arm64 and attaches the default installer to a GitHub Release. Windows x64 is opt-in via `-win` or the workflow input.
 - **Tag push `v*-intel`** (e.g. `v0.1.25-intel`) → also builds macOS Intel x64 on `macos-13-large` (paid larger runner; "Larger runners" must be enabled in repo settings).
 - **`workflow_dispatch`** with input `include_intel: true|false` → manual build with the same toggle, artifacts only (no Release attached).
 
@@ -58,7 +58,7 @@ The workflow builds the sidecar in `engine/` via PyInstaller in the same run and
 | macOS Intel (x64) — opt-in | `MrCall Desktop-<ver>-x64.dmg` |
 | Windows x64 | `MrCall Desktop-Setup-<ver>-x64.exe` (NSIS) |
 
-**macOS installers are code-signed and notarized** (Developer ID Application cert + notarytool) — no Gatekeeper warning. **Windows installers are not code-signed**; SmartScreen will warn on first launch — `README.md` documents the bypass for testers, and the marketing site (`mrcall-website`) needs the same instructions in its download page.
+**macOS packaging uses Developer ID signing and attempts notarization.** The release workflow records Apple acceptance or its signed-only fallback. **Windows installers are not code-signed**; SmartScreen will warn on first launch — `README.md` documents the bypass for testers, and the marketing site (`mrcall-website`) needs the same instructions in its download page.
 
 ## Architecture notes
 

@@ -65,6 +65,12 @@ exact public artifact hashes. Current artifact, hosted deployment and model stat
 live in the
 [cross-cutting context](../../docs/active-context.md).
 
+The staged sandboxed Linux 0.1.58 package opens all six model selectors on
+first entry, saves a different extraction model and reads it after a full
+Electron restart. An independent native RPC reads the saved value. The
+[delivery plan](../../docs/execution-plans/2026-12-03-memory-quality.md)
+binds the installed ASAR and reports its emulated authentication scope.
+
 ## Unresolved
 
 - Native Mac execution and independent Mac signature validation remain open. Historical ordinary support,
@@ -73,8 +79,6 @@ live in the
   proof; their historical Sent observations remain separate.
 - Fresh-device Mac sign-in, personal-key entry, live PEC and the packaged Qonto
   provider comparison retain their existing acceptance owners.
-- Reopen Settings after a connection change to reload its catalog. Reloading
-  identical settings does not refetch it; stale choices remain disabled.
 
 ## Next
 

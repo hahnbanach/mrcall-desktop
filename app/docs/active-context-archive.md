@@ -1,3 +1,8 @@
+## 2026-12-03 — Settings catalog before connection replay repair
+
+- Reopen Settings after a connection change to reload its catalog. Reloading
+  identical settings does not refetch it; stale choices remain disabled.
+
 ## 2026-11-25 — Snapshot before explicit client fixture acceptance
 
 ``````markdown
