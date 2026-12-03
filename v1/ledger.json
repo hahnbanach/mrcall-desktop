@@ -2043,10 +2043,21 @@
             "role": "REPLY_NEED",
             "spent_usd": "0.001912",
             "why": "pick of economy / REPLY_NEED / ranking"
+          },
+          {
+            "at": "2026-12-03T20:20:01Z",
+            "bound_usd": "2",
+            "check": "INTENT on nvidia/nemotron-3.5-lightning",
+            "kind": "measure",
+            "model": "nvidia/nemotron-3.5-lightning",
+            "outcome": "INTENT: failed",
+            "role": "INTENT",
+            "spent_usd": "0.003698",
+            "why": "pick of economy / INTENT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.097095",
+        "reserved_usd": "0.100793",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
