@@ -2659,10 +2659,21 @@
             "role": null,
             "spent_usd": "0.000413",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:56:39Z",
+            "bound_usd": "0.2",
+            "check": "smoke nvidia/nemotron-3-ultra-550b-a55b",
+            "kind": "smoke",
+            "model": "nvidia/nemotron-3-ultra-550b-a55b",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000378",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.471253",
+        "reserved_usd": "1.271631",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

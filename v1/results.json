@@ -1694,6 +1694,14 @@
       "model": "mistralai/mistral-large-4-0",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:56:39Z",
+      "detail": "",
+      "metadata_sha256": "7b7118b81acb8c6a1fa1e672e8ef9d7339b7abb712e2de0a093c77dea3afbee0",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
