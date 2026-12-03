@@ -1686,6 +1686,14 @@
       "model": "google/gemini-3.1-flash-lite-preview",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:56:32Z",
+      "detail": "",
+      "metadata_sha256": "b27919af05ef1eead6f0b270e8bd574668641c75367054c36d2b8d60ec948bb4",
+      "model": "mistralai/mistral-large-4-0",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [

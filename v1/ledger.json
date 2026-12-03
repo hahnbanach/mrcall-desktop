@@ -2648,10 +2648,21 @@
             "role": null,
             "spent_usd": "0.000359",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:56:32Z",
+            "bound_usd": "0.2",
+            "check": "smoke mistralai/mistral-large-4-0",
+            "kind": "smoke",
+            "model": "mistralai/mistral-large-4-0",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000413",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.47084",
+        "reserved_usd": "1.271253",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
