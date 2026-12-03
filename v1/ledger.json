@@ -1977,10 +1977,21 @@
             "role": "DEDUP",
             "spent_usd": "0.006302",
             "why": "pick of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-03T20:18:47Z",
+            "bound_usd": "0.2",
+            "check": "smoke tencent/hy4-flash",
+            "kind": "smoke",
+            "model": "tencent/hy4-flash",
+            "outcome": "failed: OpenRouterHTTPError: OpenRouter request failed (HTTP 404); no automatic retry.",
+            "role": null,
+            "spent_usd": "0.000404",
+            "why": "pick of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "0.290994",
+        "reserved_usd": "0.091398",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

@@ -860,6 +860,14 @@
       "model": "inclusionai/ling-3.1-flash",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:18:47Z",
+      "detail": "OpenRouterHTTPError: OpenRouter request failed (HTTP 404); no automatic retry.",
+      "metadata_sha256": "56497076e76b2bb53192395a57ed8174ba3ee33998a9169f5684c18fc7829080",
+      "model": "tencent/hy4-flash",
+      "outcome": "failed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
