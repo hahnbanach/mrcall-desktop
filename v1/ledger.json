@@ -2065,10 +2065,21 @@
             "role": "INTENT",
             "spent_usd": "0.003661",
             "why": "pick of economy / INTENT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:21:29Z",
+            "bound_usd": "2",
+            "check": "INTENT on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "INTENT: passed",
+            "role": "INTENT",
+            "spent_usd": "0.000847",
+            "why": "pick of economy / INTENT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.104454",
+        "reserved_usd": "0.105301",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
