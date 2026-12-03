@@ -2483,10 +2483,21 @@
             "role": null,
             "spent_usd": "0.001712",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:17Z",
+            "bound_usd": "0.2",
+            "check": "smoke meta/muse-ember",
+            "kind": "smoke",
+            "model": "meta/muse-ember",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000138",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.459927",
+        "reserved_usd": "1.260065",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
