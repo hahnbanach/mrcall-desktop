@@ -2395,10 +2395,21 @@
             "role": "CHAT",
             "spent_usd": "0",
             "why": "pick of economy / CHAT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:47:41Z",
+            "bound_usd": "0.2",
+            "check": "smoke google/gemini-4-hydrogen",
+            "kind": "smoke",
+            "model": "google/gemini-4-hydrogen",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.001269",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.086008",
+        "reserved_usd": "0.887277",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
