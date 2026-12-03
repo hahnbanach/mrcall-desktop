@@ -186,6 +186,25 @@ wrong-target and positive cases on the actual client route, through the journal
 and independent store reads. Verify every additional inference has an admitted
 reservation and that replay dispatches none.
 
+The source-only interactive repair in candidate `da563f72` passes the original
+chat failure, normal corrections and terminal replay. Joint M2 review found
+a loss of identity evidence across transactions. Creating two namesakes with
+different personal contacts and a common group mailbox produces two correct
+rows. The subsequent ordinary consolidation combines them. The journal and
+SQLite confirm two rows before, one after. Original:
+`/tmp/mrcall-ai-kit/mq-dec-m2joint-r2/continuity.json`.
+
+Retain the distinction between shared and personal endpoints when committing
+a PERSON write, using the existing canonical representation, versioning and
+index transaction. Preserve shared endpoints for discovery and source fidelity.
+Use only appropriately attributed personal evidence to establish identity.
+Carry that distinction through later updates, new sessions, pair discovery,
+MERGE validation and the resulting merged record. For historical unclassified
+contacts, hold ambiguous or conflicting pairs without rewriting the corpus.
+A genuine evidenced duplicate must still merge. Verify both directions from
+authenticated chat to real SQLite, process restart, consolidation and readback
+on the repaired package. Verify legacy-reader compatibility before canary.
+
 The strict launcher proof
 also needs isolation from unrelated recipients and cumulative bounds on all
 paid clients. The `ordinary-runner/` directory retains the negative controls. Funding uses
