@@ -2076,10 +2076,21 @@
             "role": "INTENT",
             "spent_usd": "0.000847",
             "why": "pick of economy / INTENT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:22:05Z",
+            "bound_usd": "2",
+            "check": "TASK_SOLVE on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "not completed: TASK_SOLVE: not every case was scored",
+            "role": "TASK_SOLVE",
+            "spent_usd": "0.008098",
+            "why": "pick of balanced / TASK_SOLVE / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.105301",
+        "reserved_usd": "0.113399",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
