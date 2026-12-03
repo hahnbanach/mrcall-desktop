@@ -1889,10 +1889,21 @@
             "role": "MEMORY_EXTRACT",
             "spent_usd": "0.005748",
             "why": "pick of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T19:54:18Z",
+            "bound_usd": "2",
+            "check": "MEMORY_EXTRACT on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MEMORY_EXTRACT",
+            "spent_usd": "0.007075",
+            "why": "pick of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.035123",
+        "reserved_usd": "0.042198",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
