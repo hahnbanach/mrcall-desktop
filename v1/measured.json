@@ -641,6 +641,42 @@
           "reasons": [],
           "score": 1.0
         },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "5aca578fb06e00d2a8526510ea1dc6da3de65f5e660bc4658ae9cb803bcaa69b",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T20:34:01Z",
+          "n": 5,
+          "pass": false,
+          "passes": 5,
+          "prompt_sha256": "f99a21dda12f11c4d22961fe8bfdec5a4fdadc63fa6bc3cffcc94dea0ebdb860",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 1.0
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "5aca578fb06e00d2a8526510ea1dc6da3de65f5e660bc4658ae9cb803bcaa69b",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:33:40Z",
+          "n": 5,
+          "pass": false,
+          "passes": 0,
+          "prompt_sha256": "f99a21dda12f11c4d22961fe8bfdec5a4fdadc63fa6bc3cffcc94dea0ebdb860",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.0
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": true,
           "case_set_sha256": "5aca578fb06e00d2a8526510ea1dc6da3de65f5e660bc4658ae9cb803bcaa69b",
@@ -664,6 +700,40 @@
           "n": 5,
           "pass": true,
           "passes": 5,
+          "reasons": [],
+          "score": 1.0
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": false,
+          "case_set_sha256": "5aca578fb06e00d2a8526510ea1dc6da3de65f5e660bc4658ae9cb803bcaa69b",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:33:09Z",
+          "n": 5,
+          "pass": false,
+          "passes": 4,
+          "prompt_sha256": "f99a21dda12f11c4d22961fe8bfdec5a4fdadc63fa6bc3cffcc94dea0ebdb860",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.8
+        },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "5aca578fb06e00d2a8526510ea1dc6da3de65f5e660bc4658ae9cb803bcaa69b",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 27,
+          "measured_at": "2026-12-03T20:34:29Z",
+          "n": 5,
+          "pass": true,
+          "passes": 5,
+          "prompt_sha256": "f99a21dda12f11c4d22961fe8bfdec5a4fdadc63fa6bc3cffcc94dea0ebdb860",
           "reasons": [],
           "score": 1.0
         },
@@ -781,6 +851,39 @@
           ],
           "score": 0.928571
         },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "801ace2db488587b6d5ad21b6789ff80d018c3e15be2fc0cdbeb7a49c5a4f184",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T20:39:06Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "3e6e88fecfeb96673b98b1d65243229c0f873778e53bb3e26e7fcb246160717d",
+          "reasons": [],
+          "score": 1.0
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "801ace2db488587b6d5ad21b6789ff80d018c3e15be2fc0cdbeb7a49c5a4f184",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:38:18Z",
+          "n": 14,
+          "pass": false,
+          "passes": 11,
+          "prompt_sha256": "3e6e88fecfeb96673b98b1d65243229c0f873778e53bb3e26e7fcb246160717d",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.785714
+        },
         "mistralai/ministral-14b-2512": {
           "bars_ok": true,
           "case_set_sha256": "801ace2db488587b6d5ad21b6789ff80d018c3e15be2fc0cdbeb7a49c5a4f184",
@@ -840,6 +943,24 @@
           "prompt_sha256": "3e6e88fecfeb96673b98b1d65243229c0f873778e53bb3e26e7fcb246160717d",
           "reasons": [],
           "score": 1.0
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": false,
+          "case_set_sha256": "801ace2db488587b6d5ad21b6789ff80d018c3e15be2fc0cdbeb7a49c5a4f184",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:37:48Z",
+          "n": 14,
+          "pass": false,
+          "passes": 13,
+          "prompt_sha256": "3e6e88fecfeb96673b98b1d65243229c0f873778e53bb3e26e7fcb246160717d",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.928571
         },
         "upstage/solar-mini4": {
           "bars_ok": true,
@@ -983,6 +1104,39 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-03T20:18:53Z",
+          "n": 14,
+          "pass": false,
+          "passes": 13,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.928571
+        },
+        "google/gemma-4-31b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-03T20:19:21Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [],
+          "score": 1.0
+        },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
           "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
@@ -1011,6 +1165,24 @@
           "passes": 14,
           "reasons": [],
           "score": 1.0
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:07:14Z",
+          "n": 14,
+          "pass": false,
+          "passes": 9,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.642857
         },
         "mistralai/ministral-14b-2512": {
           "bars_ok": true,
@@ -1353,6 +1525,39 @@
           "reasons": [],
           "score": 1.0
         },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T20:21:29Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+          "reasons": [],
+          "score": 1.0
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:20:42Z",
+          "n": 14,
+          "pass": false,
+          "passes": 10,
+          "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.714286
+        },
         "moonshotai/kimi-k3": {
           "bars_ok": true,
           "complete": true,
@@ -1419,6 +1624,24 @@
             }
           },
           "score": 1.0
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": false,
+          "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:20:01Z",
+          "n": 14,
+          "pass": false,
+          "passes": 11,
+          "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.785714
         },
         "upstage/solar-pro4": {
           "bars_ok": false,
@@ -1625,6 +1848,21 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemini-4-hydrogen": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 54,
+          "measured_at": "2026-12-03T20:47:47Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
+        },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -1656,6 +1894,43 @@
           ],
           "score": 0.5
         },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T19:49:10Z",
+          "n": 6,
+          "pass": false,
+          "passes": 1,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.166667
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T19:45:19Z",
+          "n": 6,
+          "pass": false,
+          "passes": 0,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.0
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": false,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -1685,6 +1960,40 @@
           "passes": 6,
           "reasons": [],
           "score": 1.0
+        },
+        "moonshotai/kimi-k3.1-pro": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 47,
+          "measured_at": "2026-12-03T20:51:12Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T19:42:45Z",
+          "n": 6,
+          "pass": false,
+          "passes": 0,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.0
         },
         "openai/gpt-5.6-sol": {
           "bars_ok": true,
@@ -1738,6 +2047,36 @@
           "n": 6,
           "pass": true,
           "passes": 6,
+          "reasons": [],
+          "score": 1.0
+        },
+        "openai/gpt-6.1-terra": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 51,
+          "measured_at": "2026-12-03T20:50:01Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
+        },
+        "openai/gpt-6.2-sol": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 57,
+          "measured_at": "2026-12-03T20:41:02Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
           "reasons": [],
           "score": 1.0
         },
@@ -1803,6 +2142,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.833333
+        },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 27,
+          "measured_at": "2026-12-03T19:54:18Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
         },
         "z-ai/glm-5.3": {
           "bars_ok": false,
@@ -1984,6 +2338,21 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemini-4-hydrogen": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 54,
+          "measured_at": "2026-12-03T20:47:47Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2018,6 +2387,43 @@
           ],
           "score": 0.571429
         },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T19:49:10Z",
+          "n": 7,
+          "pass": false,
+          "passes": 2,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.285714
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T19:45:19Z",
+          "n": 7,
+          "pass": false,
+          "passes": 0,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.0
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": false,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2047,6 +2453,40 @@
           "passes": 7,
           "reasons": [],
           "score": 1.0
+        },
+        "moonshotai/kimi-k3.1-pro": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 47,
+          "measured_at": "2026-12-03T20:51:12Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T19:42:45Z",
+          "n": 7,
+          "pass": false,
+          "passes": 1,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.142857
         },
         "openai/gpt-5.6-sol": {
           "bars_ok": true,
@@ -2100,6 +2540,36 @@
           "n": 7,
           "pass": true,
           "passes": 7,
+          "reasons": [],
+          "score": 1.0
+        },
+        "openai/gpt-6.1-terra": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 51,
+          "measured_at": "2026-12-03T20:50:01Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
+        "openai/gpt-6.2-sol": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 57,
+          "measured_at": "2026-12-03T20:41:02Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
           "reasons": [],
           "score": 1.0
         },
@@ -2165,6 +2635,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.857143
+        },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 27,
+          "measured_at": "2026-12-03T19:54:18Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
         },
         "z-ai/glm-5.3": {
           "bars_ok": false,
@@ -2349,6 +2834,21 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemini-4-hydrogen": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 54,
+          "measured_at": "2026-12-03T20:47:47Z",
+          "n": 10,
+          "pass": true,
+          "passes": 10,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2382,6 +2882,43 @@
           ],
           "score": 0.4
         },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T19:49:10Z",
+          "n": 10,
+          "pass": false,
+          "passes": 4,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.4
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T19:45:19Z",
+          "n": 10,
+          "pass": false,
+          "passes": 2,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.2
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": false,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2411,6 +2948,42 @@
           "passes": 10,
           "reasons": [],
           "score": 1.0
+        },
+        "moonshotai/kimi-k3.1-pro": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 47,
+          "measured_at": "2026-12-03T20:51:12Z",
+          "n": 10,
+          "pass": false,
+          "passes": 9,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "below the reference less its standard error"
+          ],
+          "score": 0.9
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": false,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T19:42:45Z",
+          "n": 10,
+          "pass": false,
+          "passes": 1,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.1
         },
         "openai/gpt-5.6-sol": {
           "bars_ok": true,
@@ -2468,6 +3041,38 @@
           "passes": 10,
           "reasons": [],
           "score": 1.0
+        },
+        "openai/gpt-6.1-terra": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 51,
+          "measured_at": "2026-12-03T20:50:01Z",
+          "n": 10,
+          "pass": true,
+          "passes": 10,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
+        "openai/gpt-6.2-sol": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 57,
+          "measured_at": "2026-12-03T20:41:02Z",
+          "n": 10,
+          "pass": false,
+          "passes": 9,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "below the reference less its standard error"
+          ],
+          "score": 0.9
         },
         "qwen/qwen3.8-2.4t-a95b": {
           "bars_ok": true,
@@ -2532,6 +3137,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.9
+        },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 27,
+          "measured_at": "2026-12-03T19:54:18Z",
+          "n": 10,
+          "pass": true,
+          "passes": 10,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
         },
         "z-ai/glm-5.3": {
           "bars_ok": false,
@@ -2600,6 +3220,21 @@
         }
       },
       "results": {
+        "anthropic/claude-opus-5.5": {
+          "bars_ok": true,
+          "case_set_sha256": "6ff98e4da9d148b3d534d977a8f6723b6ba644904e11e77acefe21d63fd9ab43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 59,
+          "measured_at": "2026-12-03T20:40:45Z",
+          "n": 5,
+          "pass": true,
+          "passes": 5,
+          "prompt_sha256": "e073f77edfa189bbf21f8069ad691b6754043d105c45204724a30fb1103249ca",
+          "reasons": [],
+          "score": 1.0
+        },
         "anthropic/claude-sonnet-4.5": {
           "bars_ok": true,
           "case_set_sha256": "6ff98e4da9d148b3d534d977a8f6723b6ba644904e11e77acefe21d63fd9ab43",
@@ -2754,6 +3389,21 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "6ff98e4da9d148b3d534d977a8f6723b6ba644904e11e77acefe21d63fd9ab43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-03T20:40:31Z",
+          "n": 5,
+          "pass": true,
+          "passes": 5,
+          "prompt_sha256": "e073f77edfa189bbf21f8069ad691b6754043d105c45204724a30fb1103249ca",
+          "reasons": [],
+          "score": 1.0
+        },
         "inception/mercury-2.5": {
           "bars_ok": true,
           "case_set_sha256": "6ff98e4da9d148b3d534d977a8f6723b6ba644904e11e77acefe21d63fd9ab43",
@@ -2815,6 +3465,41 @@
             "mechanical bar"
           ],
           "score": 1.0
+        },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "6ff98e4da9d148b3d534d977a8f6723b6ba644904e11e77acefe21d63fd9ab43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T20:40:21Z",
+          "n": 5,
+          "pass": false,
+          "passes": 5,
+          "prompt_sha256": "e073f77edfa189bbf21f8069ad691b6754043d105c45204724a30fb1103249ca",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 1.0
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "6ff98e4da9d148b3d534d977a8f6723b6ba644904e11e77acefe21d63fd9ab43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:39:58Z",
+          "n": 5,
+          "pass": false,
+          "passes": 0,
+          "prompt_sha256": "e073f77edfa189bbf21f8069ad691b6754043d105c45204724a30fb1103249ca",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.0
         },
         "mistralai/ministral-14b-2512": {
           "bars_ok": false,
@@ -3124,6 +3809,24 @@
           "reasons": [],
           "score": 1.0
         },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:03:31Z",
+          "n": 15,
+          "pass": false,
+          "passes": 0,
+          "prompt_sha256": "67387d06d4a0a2759c85f01038885a93bc31e9c640017ad835beb95654ff1769",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.0
+        },
         "mistralai/ministral-14b-2512": {
           "bars_ok": true,
           "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
@@ -3380,6 +4083,21 @@
           ],
           "score": 0.928571
         },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": true,
+          "case_set_sha256": "2f927825d4cd22052a5e72efe4945dc037b665f6f0340940f954352f8798c977",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:19:37Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "40a0042bd314c25258bbcb9110d0912e9c86f8f32f2b37f5f9ee6d9b77370f0d",
+          "reasons": [],
+          "score": 1.0
+        },
         "z-ai/glm-5.3-flash": {
           "bars_ok": true,
           "complete": true,
@@ -3459,6 +4177,21 @@
           "reasons": [],
           "score": 0.928571
         },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "c350923ac7d44a1e89a69caf74a993133c975c48c0bf971366d7b228b84a4e06",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-03T20:37:13Z",
+          "n": 14,
+          "pass": true,
+          "passes": 13,
+          "prompt_sha256": "baa23965f58f7353b4d676e4e4d00e104a22350e69a2674ba77278e4ac704bdb",
+          "reasons": [],
+          "score": 0.928571
+        },
         "inception/mercury-2.5": {
           "bars_ok": false,
           "case_set_sha256": "c350923ac7d44a1e89a69caf74a993133c975c48c0bf971366d7b228b84a4e06",
@@ -3522,6 +4255,43 @@
           "prompt_sha256": "baa23965f58f7353b4d676e4e4d00e104a22350e69a2674ba77278e4ac704bdb",
           "reasons": [
             "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.642857
+        },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "c350923ac7d44a1e89a69caf74a993133c975c48c0bf971366d7b228b84a4e06",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T20:35:57Z",
+          "n": 14,
+          "pass": false,
+          "passes": 10,
+          "prompt_sha256": "baa23965f58f7353b4d676e4e4d00e104a22350e69a2674ba77278e4ac704bdb",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.714286
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "c350923ac7d44a1e89a69caf74a993133c975c48c0bf971366d7b228b84a4e06",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:35:01Z",
+          "n": 14,
+          "pass": false,
+          "passes": 9,
+          "prompt_sha256": "baa23965f58f7353b4d676e4e4d00e104a22350e69a2674ba77278e4ac704bdb",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
             "below the reference less its standard error"
           ],
           "score": 0.642857
@@ -3711,6 +4481,36 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-03T20:57:48Z",
+          "n": 16,
+          "pass": true,
+          "passes": 16,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [],
+          "score": 1.0
+        },
+        "google/gemma-4-31b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-03T20:58:21Z",
+          "n": 16,
+          "pass": true,
+          "passes": 16,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [],
+          "score": 1.0
+        },
         "inception/mercury-2.5": {
           "bars_ok": false,
           "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
@@ -3781,6 +4581,39 @@
           ],
           "score": 0.9375
         },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T20:00:29Z",
+          "n": 16,
+          "pass": true,
+          "passes": 16,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [],
+          "score": 1.0
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T19:58:28Z",
+          "n": 16,
+          "pass": false,
+          "passes": 6,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.375
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": true,
           "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
@@ -3806,6 +4639,78 @@
           "passes": 16,
           "reasons": [],
           "score": 1.0
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": false,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T19:56:50Z",
+          "n": 16,
+          "pass": false,
+          "passes": 11,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.6875
+        },
+        "nvidia/nemotron-3.5-super-vl": {
+          "bars_ok": true,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 14,
+          "measured_at": "2026-12-03T21:00:03Z",
+          "n": 16,
+          "pass": false,
+          "passes": 15,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.9375
+        },
+        "qwen/qwen3.8-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-03T20:58:53Z",
+          "n": 16,
+          "pass": false,
+          "passes": 15,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.9375
+        },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 27,
+          "measured_at": "2026-12-03T20:57:22Z",
+          "n": 16,
+          "pass": false,
+          "passes": 15,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.9375
         },
         "z-ai/glm-5.3-flash": {
           "bars_ok": false,
@@ -3870,6 +4775,23 @@
           "pass": true,
           "passes": 11,
           "reasons": [],
+          "score": 1.0
+        },
+        "google/gemini-3.5-flash-lite": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.793333,
+          "measured_at": "2026-12-03T20:27:35Z",
+          "n": 11,
+          "pass": false,
+          "passes": 11,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar"
+          ],
           "score": 1.0
         },
         "moonshotai/kimi-k3": {
@@ -4056,6 +4978,39 @@
           "reasons": [],
           "score": 1.0
         },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "d0e55fbbe9945264e0819d449a2c4003428b690fc49fb4edcfd35d63c09f4f55",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-03T20:29:57Z",
+          "n": 5,
+          "pass": true,
+          "passes": 5,
+          "prompt_sha256": "6d3996452d7e3d138fa237322655e89b04527fdb1252b60e2140ac95f16cf627",
+          "reasons": [],
+          "score": 1.0
+        },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "d0e55fbbe9945264e0819d449a2c4003428b690fc49fb4edcfd35d63c09f4f55",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:28:47Z",
+          "n": 5,
+          "pass": false,
+          "passes": 0,
+          "prompt_sha256": "6d3996452d7e3d138fa237322655e89b04527fdb1252b60e2140ac95f16cf627",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.0
+        },
         "moonshotai/kimi-k3": {
           "bars_ok": true,
           "complete": true,
@@ -4122,6 +5077,24 @@
             }
           },
           "score": 1.0
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": false,
+          "case_set_sha256": "d0e55fbbe9945264e0819d449a2c4003428b690fc49fb4edcfd35d63c09f4f55",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:28:07Z",
+          "n": 5,
+          "pass": false,
+          "passes": 3,
+          "prompt_sha256": "6d3996452d7e3d138fa237322655e89b04527fdb1252b60e2140ac95f16cf627",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.6
         },
         "openai/gpt-6-luna": {
           "bars_ok": true,
@@ -4306,6 +5279,21 @@
               "score": 1.0
             }
           },
+          "score": 1.0
+        },
+        "nvidia/nemotron-3.5-lightning": {
+          "bars_ok": true,
+          "case_set_sha256": "4767cdb13895a5a64098342593c76099fa363898be9b79bef0d2c1553c50ae3c",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-03T20:37:32Z",
+          "n": 5,
+          "pass": true,
+          "passes": 5,
+          "prompt_sha256": "df56242761939a6ce8e2d0c24fa5a406ac9dc37745f788ed0cb4cde5d1597219",
+          "reasons": [],
           "score": 1.0
         },
         "xiaomi/mimo-v2.6-flash": {
