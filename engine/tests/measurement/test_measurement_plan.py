@@ -1,9 +1,7 @@
 """The committed derivation: plan, exclusions and stale-shape supersession (milestone 10, S4b10).
 
-- the committed ``roles/measured.json`` is, byte for byte, what
-  ``derive_thresholds.py --plan`` derives from the committed records in
-  ``tests/fixtures/measurement/records/2026-10-11/``: no row selection outside
-  the repo decides a result;
+- the original source and plan derive the protected bootstrap. Every subsequent
+  publication reproduces from its parent journal, through to the packaged file;
 - an exclusion is applied only when its claim holds: ``prompt`` refuses a
   row measured on today's prompt; ``denied`` needs a cell refused before
   inference and the arm answered in full in ``superseded_by``; an entry
@@ -17,7 +15,6 @@
 from __future__ import annotations
 
 import copy
-import json
 import sys
 from pathlib import Path
 
@@ -27,20 +24,16 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-import derive_thresholds as derive  # noqa: E402
 import measurement_common as common  # noqa: E402
 import measurement_plan as plan  # noqa: E402
+import measurement_provenance as provenance  # noqa: E402
 import measurement_runs as runs  # noqa: E402
 
-PLAN = common.ENGINE / "tests/fixtures/measurement/records/2026-10-11/plan.json"
 OPUS, K3 = "anthropic/claude-opus-5.5", "moonshotai/kimi-k3"
 
 
 def test_the_committed_measured_json_is_derived_from_the_committed_plan():
-    document, unmeasured = derive.build(plan.from_plan(PLAN))
-    assert unmeasured == {}
-    text = json.dumps(document, indent=1, sort_keys=True) + "\n"
-    assert text == common.MEASURED.read_text(encoding="utf-8")
+    provenance.verify(common.MEASURED.read_bytes())
 
 
 def chat_rows(run, arm, prompt, statuses=("scored",) * 3, error=None):
@@ -167,3 +160,101 @@ def test_only_a_refusal_before_inference_counts_as_denied():
     denied = entry(run="r3", arms=[OPUS], kind="denied", superseded_by="r4")
     with pytest.raises(plan.ExclusionRefused, match="refused before inference"):
         plan.apply_exclusions(cut + later, [denied], today)
+
+
+def test_replay_rejects_an_ambiguous_checkpoint_and_bad_measurement_inputs():
+    import json
+
+    repo = common.ENGINE.parent
+    parent = "37171080eb8229e84b24b728cff411465eeaa956"
+    checkpoint = json.loads(provenance.git(repo, "show", f"{parent}:{provenance.RESULTS}"))
+    before = json.loads(provenance.git(repo, "show", f"{parent}:{provenance.MEASURED}"))
+    entry = checkpoint["results"][0]
+    for entries, error in (
+        ([entry, entry], "Duplicate measurement"),
+        ([{**entry, "result": {**entry["result"], "passes": -1}}], "Invalid measurement"),
+        ([{**entry, "prompt_sha256": "0" * 64}], "no matching published case and prompt"),
+    ):
+        with pytest.raises(ValueError, match=error):
+            provenance.replay(before, {**checkpoint, "results": entries}, common.requirements())
+
+
+def test_next_protected_publication_and_tampered_checkpoint(tmp_path):
+    import json
+
+    import model_table_measured as daily
+    import model_table_records as records
+    import model_table_results as journal
+
+    repo = common.ENGINE.parent
+    clone = tmp_path / "data"
+    provenance.git(repo, "clone", "--quiet", "--shared", "--no-checkout", ".", str(clone))
+    provenance.git(
+        clone, "checkout", "--quiet", "--detach", "3e1273597ae74fe10c7e121c8a73996204113c9d"
+    )
+    requirements = common.requirements()
+    measured_file = clone / provenance.MEASURED
+    before = json.loads(measured_file.read_bytes())
+    role, body = next(iter(before["roles"].items()))
+    raw = {
+        "n": 11,
+        "passes": 10,
+        "score": round(10 / 11, 6),
+        "index_score": None,
+        "complete": True,
+        "critical": False,
+        "bars_ok": True,
+    }
+    at, model = "2026-12-03T19:00:00Z", "synthetic/model"
+    pending = journal.add(journal.empty(), at, model, role, daily.key(body), at, raw)
+    (clone / provenance.RESULTS).write_text(records.dump(pending))
+
+    def commit(*paths):
+        provenance.git(clone, "add", "--", *paths)
+        provenance.git(
+            clone,
+            "-c",
+            "user.name=Measurement Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "Record synthetic evidence",
+        )
+
+    commit(provenance.RESULTS)
+    daily.record(
+        before,
+        role,
+        model,
+        raw,
+        daily.key(body),
+        at,
+        requirements["roles"][role],
+        requirements["reference"],
+    )
+    published = records.dump(before).encode()
+    measured_file.write_bytes(published)
+    (clone / provenance.RESULTS).write_text(records.dump(journal.empty()))
+    commit(provenance.MEASURED, provenance.RESULTS)
+    provenance.git(clone, "update-ref", provenance.PROTECTED, "HEAD")
+    receipts = provenance.verify(published, "HEAD", clone)
+    assert receipts[-1] == (
+        provenance.revision(clone, "HEAD^"),
+        provenance.revision(clone, "HEAD"),
+        1,
+    )
+    with pytest.raises(provenance.HistoryUnavailable, match="Missing Git history"):
+        provenance.verify(published, "refs/heads/absent", clone)
+    body["results"][model]["measured_at"] = "2026-12-03T19:00:01Z"
+    altered = records.dump(before).encode()
+    with pytest.raises(ValueError, match="Packaged measured.json differs"):
+        provenance.verify(altered, "HEAD", clone)
+    measured_file.write_bytes(altered)
+    commit(provenance.MEASURED)
+    with pytest.raises(ValueError, match="outside the protected"):
+        provenance.verify(altered, "HEAD", clone)
+    provenance.git(clone, "update-ref", provenance.PROTECTED, "HEAD")
+    with pytest.raises(ValueError, match="does not reproduce"):
+        provenance.verify(altered, "HEAD", clone)

@@ -62,7 +62,7 @@ class RescoreRefused(RuntimeError):
 def committed_version(rel: str, wanted) -> bytes | None:
     """The newest committed bytes of ``engine/<rel>`` that ``wanted(bytes)`` accepts."""
     log = subprocess.run(
-        ["git", "-C", str(common.ENGINE), "log", "--format=%H", "--", rel],
+        ["git", "-C", str(common.ENGINE), "log", "--full-history", "--format=%H", "--", rel],
         capture_output=True,
         text=True,
         check=True,

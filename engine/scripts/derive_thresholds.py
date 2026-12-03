@@ -62,8 +62,8 @@ rules derive from its own results.
 **The plan** (``--plan PATH``, ``measurement_plan``): the committed inputs
 of a derivation (runs, corpus records, arms, re-score, shape check) and its
 exclusions, each a claim the code verifies. ``roles/measured.json`` is
-derived from ``tests/fixtures/measurement/records/2026-10-11/plan.json``,
-and ``test_measurement_plan`` checks it byte for byte.
+bootstrapped from ``tests/fixtures/measurement/records/2026-10-11/plan.json``.
+``measurement_provenance`` reproduces the bootstrap and the later daily publications.
 
 **Runs** (``--run ID@COMMIT=PATH``, ``--corpus RUN=MANIFEST``,
 ``measurement_runs``): every arm is judged against the reference from its
@@ -329,6 +329,8 @@ def derive(rows: list[dict], *, roles: dict | None = None) -> tuple[dict, dict]:
 
 def check_measured(document: dict) -> list[str]:
     """Why ``document`` is not a measured.json this script would write today (empty: it is)."""
+    import model_table_measured as daily
+
     common.importable()
     from zylch.llm.roles import resolver
 
@@ -346,20 +348,42 @@ def check_measured(document: dict) -> list[str]:
             continue
         if (body["case_set_sha256"], body["prompt_sha256"]) != today:
             problems.append(f"{role}: its hashes are not today's case set and prompt")
-        reference = (body.get("reference") or {}).get("id")
+        reference = body.get("reference")
+        reference = reference.get("id") if isinstance(reference, dict) else None
         results = body["results"]
-        if reference not in results:
-            problems.append(f"{role}: no reference result")
+        if reference != requirements["reference"] or reference not in results:
+            problems.append(f"{role}: no result for the configured reference")
             continue
-        own = results[reference]  # each run's yardstick is the reference's own result there
+        invalid = [
+            f"{role}: {arm}: {problem}"
+            for arm, result in results.items()
+            if (problem := runs.result_problem(result, today))
+        ]
+        if invalid:
+            problems.extend(invalid)
+            continue
+        own = results[reference]
+        refreshed = "measured_at" in own
         own_runs = own.get("runs") or {own.get("judged_by", ""): own}
         yardsticks = {run: runs.yardstick_of(result) for run, result in own_runs.items()}
-        if body["reference"] != reference_entry(reference, yardsticks):
+        expected = (
+            daily.yardstick(reference, own) if refreshed else reference_entry(reference, yardsticks)
+        )
+        if body["reference"] != expected:
             problems.append(f"{role}: the reference's yardsticks are not its own results")
+        case_counts = {r["n"] for r in own_runs.values()}
         for arm, result in results.items():
+            if "measured_at" in result and case_counts != {result["n"]}:
+                problems.append(f"{role}: {arm}'s case count differs from the reference run")
             if result.get("complete") is False:
                 problems.append(f"{role}: {arm} is incomplete; it belongs under incomplete")
-            problems += runs.pass_problems(role, arm, result, yardsticks)
+            if refreshed or "measured_at" in result:
+                if (result["pass"], result.get("reasons")) != judged(result, own):
+                    problems.append(
+                        f"{role}: {arm}'s qualification differs from the daily recorder"
+                    )
+            else:
+                problems += runs.pass_problems(role, arm, result, yardsticks)
         rule = requirements["roles"][role]["rule"]
         if (body["threshold"], body["measured_only"]) != threshold_of(rule, results):
             problems.append(f"{role}: threshold not derived from its results")

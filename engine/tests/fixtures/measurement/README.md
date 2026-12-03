@@ -219,11 +219,32 @@ MiMo v2.6 row stale this way.
 
 ## The committed derivation (S4b10)
 
-`roles/measured.json` is derived from committed data only:
+Run the offline proof for the packaged measurement from `engine/` in a full
+clone with both source and protected data history.
 
 ```bash
-python scripts/derive_thresholds.py --plan tests/fixtures/measurement/records/2026-10-11/plan.json --write
+git fetch origin refs/heads/model-table:refs/remotes/origin/model-table
+python scripts/measurement_provenance.py
 ```
+
+The verifier reconstructs the bootstrap in a temporary checkout of the original
+source at `08858d1f4b83e822eca35094834ad88961715fc5`. It runs that revision's
+derivation plan on its recorded inputs and snapshot, then compares the output
+byte for byte with `v1/measured.json` at protected commit
+`8087fbf29eedd6b9861e4e8dd237f377b7f7f910`.
+
+For each later change to `v1/measured.json`, the verifier replays the preceding
+commit's `v1/results.json` through the daily recorder and checks the published
+bytes. Historical qualifications use the reference from the same run. Daily
+results carry their measurement date and case and prompt hashes and use the
+role's aggregate reference. The proof compares its final bytes with the
+packaged file and checks the qualifications against the current case sets
+and prompts. It reports missing Git history separately from mismatched evidence.
+
+Use `--data-ref COMMIT --measured FILE` to verify an artifact against a fixed
+publication on that protected branch. For example, the October 16 publication
+is `3e1273597ae74fe10c7e121c8a73996204113c9d` and its measured artifact is
+`v1/measured.json` at that commit.
 
 `records/2026-10-11/` holds the following, copied byte for byte:
 
@@ -264,6 +285,6 @@ Two attempts wrote no record at all: the 2026-10-03 K3 corpus run
 omitted records stay out of the repo; their figures are in the measurement
 record's spend table.
 
-`tests/measurement/test_measurement_plan.py` derives the plan and requires
-the committed `measured.json` byte for byte. Its record is
+`tests/measurement/test_measurement_plan.py` exercises both derivation and
+publication replay. The original measurement record is
 `docs/evaluations/2026-10-11-role-measurement.md` at the monorepo root.

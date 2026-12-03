@@ -36,6 +36,7 @@ names a corpus record's run). Per role:
 from __future__ import annotations
 
 import math
+from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
@@ -253,6 +254,67 @@ def reference_entry(reference: str, yardsticks: dict) -> dict:
         only = next(iter(runs.values()))
         entry.update(score=only["score"], se=only["se"])
     return entry
+
+
+DAILY_FIELDS = {"measured_at", "case_set_sha256", "prompt_sha256"}
+
+
+def valid_score(result: dict) -> bool:
+    """Check the inputs to qualification and the reported fraction before judging."""
+    n, passes = result.get("n"), result.get("passes")
+    index = result.get("index_score")
+    score = result.get("score")
+    misses = result.get("bar_misses", [])
+    return (
+        type(n) is int
+        and n > 0
+        and type(passes) is int
+        and 0 <= passes <= n
+        and isinstance(misses, list)
+        and all(isinstance(case, str) for case in misses)
+        and len(misses) == len(set(misses)) <= n - passes
+        and type(score) in (float, int)
+        and score == round(passes / n, 6)
+        and "index_score" in result
+        and (index is None or type(index) in (float, int) and math.isfinite(index))
+        and all(type(result.get(k)) is bool for k in ("complete", "critical", "bars_ok"))
+    )
+
+
+def valid_stamp(result: dict, hashes: tuple) -> bool:
+    """A daily result has a complete publisher stamp and no historical run tags."""
+    from model_table_records import STAMP
+
+    if "judged_by" in result or "runs" in result:
+        return False
+    if (result.get("case_set_sha256"), result.get("prompt_sha256")) != hashes:
+        return False
+    try:
+        stamp = result.get("measured_at")
+        return datetime.strptime(stamp, STAMP).strftime(STAMP) == stamp
+    except (ValueError, TypeError):
+        return False
+
+
+def result_problem(result: dict, hashes: tuple) -> str | None:
+    if not valid_score(result):
+        return "invalid measurement counts or scores"
+    if DAILY_FIELDS.intersection(result) and not valid_stamp(result, hashes):
+        return "invalid daily measurement stamp"
+    if "runs" in result:
+        named = result["runs"]
+        if not isinstance(named, dict) or not named or result.get("judged_by") != sorted(named):
+            return "inconsistent run identities"
+        for run, sub in named.items():
+            if not isinstance(sub, dict) or sub.get("judged_by", "") != run:
+                return "inconsistent run identities"
+            if "runs" in sub or DAILY_FIELDS.intersection(sub) or not valid_score(sub):
+                return "invalid historical run"
+        if any(sum(r[k] for r in named.values()) != result[k] for k in ("n", "passes")):
+            return "inconsistent run counts"
+    elif not isinstance(result.get("judged_by", ""), str):
+        return "invalid run identity"
+    return None
 
 
 def pass_problems(role: str, arm: str, result: dict, yardsticks: dict) -> list[str]:

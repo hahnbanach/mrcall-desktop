@@ -176,3 +176,50 @@ def test_a_row_without_its_run_commit_is_refused():
     row = {"role": "NARRATION", "arm": MIMO, "case_id": "narration-01", "status": "scored"}
     with pytest.raises(shape.ShapeRefused, match="no run commit"):
         shape.mark_stale([{**row, "snapshot_version": RUN_SNAPSHOT}], {})
+
+
+@pytest.mark.usefixtures("synthetic_role")
+def test_daily_qualification_uses_the_raw_aggregate_reference():
+    import model_table_measured as daily
+
+    document, role = two_runs()
+    candidate = {
+        k: v
+        for k, v in role["results"]["sonnet"].items()
+        if k not in ("pass", "reasons", "judged_by")
+    }
+    candidate.update(passes=20, score=round(20 / 22, 6))
+    daily.record(
+        document, ROLE, "daily", candidate, daily.key(role), "2026-10-16T12:00:00Z", role, K3
+    )
+    result = role["results"]["daily"]
+    assert result["pass"] == derive.judged(candidate, role["results"][K3])[0]
+    assert derive.check_measured(document) == []
+    for changes in (
+        {"pass": not result["pass"]},
+        {"reasons": ["altered"]},
+        {"prompt_sha256": "0" * 64},
+        {"passes": 23},
+        {"n": False},
+        {"judged_by": "B"},
+        {"measured_at": "yesterday"},
+    ):
+        role["results"]["daily"] = {**result, **changes}
+        assert any("daily" in problem for problem in derive.check_measured(document)), changes
+    role["results"]["daily"] = result
+    del result["case_set_sha256"]
+    assert any("daily" in problem for problem in derive.check_measured(document))
+
+
+@pytest.mark.usefixtures("synthetic_role")
+def test_daily_reference_refresh_rejudges_each_aggregate():
+    import model_table_measured as daily
+
+    document, role = two_runs()
+    reference = role["results"][K3]["runs"]["B"]
+    raw = {k: v for k, v in reference.items() if k not in ("pass", "reasons", "judged_by")}
+    daily.record(document, ROLE, K3, raw, daily.key(role), "2026-10-16T12:00:00Z", role, K3)
+    assert role["results"]["opus"]["pass"]
+    assert derive.check_measured(document) == []
+    role["reference"]["id"] = "opus"
+    assert derive.check_measured(document)
