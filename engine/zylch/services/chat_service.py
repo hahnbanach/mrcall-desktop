@@ -214,12 +214,19 @@ class ChatService:
         # memory boundary binds its observation here and not downstream.
         set_turn_observation(user_message)
 
+        def memory_refusal(effect, reason, detail):
+            if effect == "memory_write":
+                return {"error": f"memory_{reason}", "error_detail": detail}
+            return {}
+
         def read_only_refusal(effect: str) -> Dict[str, Any]:
+            detail = read_only_refusal_text(effect)
             return {
-                "response": read_only_refusal_text(effect),
+                "response": detail,
                 "tool_calls": [],
                 "metadata": {
                     "execution_time_ms": round((time.time() - start_time) * 1000, 2),
+                    **memory_refusal(effect, "read_only", detail),
                     "blocked_by_read_only_policy": True,
                     "effect": effect,
                     "instant": True,
@@ -425,7 +432,7 @@ class ChatService:
 
             # INTERCEPT SLASH COMMANDS - NEVER SEND TO ANTHROPIC
             if user_message.strip().startswith("/"):
-                from zylch.services.command_handlers import COMMAND_HANDLERS, COMMAND_HELP
+                from zylch.services.command_handlers import COMMAND_HANDLERS, COMMAND_HELP, MemoryStoreError
 
                 # Use shlex to properly handle quoted strings
                 # e.g. /memory store "hello world" → args = ['store', 'hello world']
@@ -479,14 +486,16 @@ class ChatService:
 
                         if not is_command_allowed_in_sandbox(cmd, args, sandbox_mode):
                             logger.info(f"[Sandbox:{sandbox_mode}] Blocked command: {cmd} {args}")
+                            detail = get_sandbox_blocked_response(sandbox_mode)
                             return {
-                                "response": get_sandbox_blocked_response(sandbox_mode),
+                                "response": detail,
                                 "tool_calls": [],
                                 "metadata": {
                                     "execution_time_ms": round(
                                         (time.time() - start_time) * 1000, 2
                                     ),
                                     "command": cmd,
+                                    **memory_refusal(command_effect(cmd, args), "sandbox_refusal", detail),
                                     "blocked_by_sandbox": True,
                                     "sandbox_mode": sandbox_mode,
                                     "instant": True,
@@ -518,6 +527,7 @@ class ChatService:
                             "metadata": {
                                 "execution_time_ms": round((time.time() - start_time) * 1000, 2),
                                 "command": cmd,
+                                **memory_refusal(command_effect(cmd, args), "approval_refused", refusal),
                                 "blocked_by_approval": True,
                                 "instant": True,
                             },
@@ -565,6 +575,11 @@ class ChatService:
                         "command": cmd,
                         "instant": True,
                     }
+                    if isinstance(response_text, MemoryStoreError):
+                        metadata.update(
+                            error=f"memory_{response_text.outcome}", error_detail=response_text.detail
+                        )
+                        response_text = str(response_text)
                     # Surface any pending_changes a handler stashed in context.
                     pending_changes = context.pop("_pending_changes", None) if context else None
                     if pending_changes:

@@ -306,3 +306,31 @@ def test_unpriced_output_options_stay_closed_and_schema_bytes_raise_the_hold(tra
                     {"format": {**form, "extra": True}}, {"format": form, "unpriced": True}):
         with pytest.raises(BudgetError):
             bound({**payload, "output_config": {**config, **invalid}}, transport)
+
+
+def test_router_http_status_survives_without_assuming_zero_charge(ledger):
+    from zylch.llm.openrouter_client import OpenRouterHTTPError
+
+    with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(429))) as http:
+        c = LLMClient("openrouter", api_key="fixture", model=k3.MODEL)
+        c._client = OpenRouterClient("fixture", http_client=http)
+        with pytest.raises(OpenRouterHTTPError) as error:
+            c.create_message_sync(messages=[{"role": "user", "content": "fixture"}])
+    assert error.value.status_code == 429
+    assert budget_snapshot("fixture")["reserved_usd"] > 0
+
+
+def test_router_local_revocation_before_http_settles_zero(ledger, monkeypatch):
+    from zylch.memory.mnemonic.authorization import MnemonicAuthorizationError
+
+    def revoke():
+        raise MnemonicAuthorizationError("grant revoked")
+
+    monkeypatch.setattr("zylch.services.preparation.record_dispatch", revoke)
+    c = LLMClient("openrouter", api_key="fixture", model=k3.MODEL)
+    with httpx.Client(transport=httpx.MockTransport(lambda r: pytest.fail("HTTP reached"))) as http:
+        c._client = OpenRouterClient("fixture", http_client=http)
+        with pytest.raises(MnemonicAuthorizationError):
+            c.create_message_sync(messages=[{"role": "user", "content": "fixture"}])
+    assert budget_snapshot("fixture")["reserved_usd"] == 0
+    assert budget_snapshot("fixture")["spent_usd"] == 0

@@ -240,3 +240,50 @@ def test_a_read_only_turn_reaching_the_verb_directly_writes_nothing(profile, mon
     assert "Not stored" in answer, answer
     assert calls(llm) == 0 and blobs() == {}
     assert [r["state"] for r in rows()] == ["review"]
+
+
+def test_retryable_store_refusal_reaches_chat_rpc_with_hold_intact(profile, monkeypatch):
+    import httpx
+
+    from zylch.llm.budget import budget_snapshot
+    from zylch.llm.client import LLMClient
+    from zylch.llm.openrouter_client import OpenRouterClient
+    from zylch.rpc import methods
+
+    requests = []
+
+    def refuse(request):
+        requests.append(request.url.path)
+        return httpx.Response(429)
+
+    def notify(method, params):
+        if method == "chat.pending_approval":
+            assert params["name"] == "create_memory"
+            asyncio.create_task(methods.chat_approve(
+                {"tool_use_id": params["tool_use_id"], "mode": "once"}, notify
+            ))
+
+    llm = LLMClient("openrouter", api_key="fixture", model="moonshotai/kimi-k3")
+    with httpx.Client(transport=httpx.MockTransport(refuse)) as http:
+        llm._client = OpenRouterClient("fixture", http_client=http)
+        with_client(monkeypatch, llm)
+        monkeypatch.setattr(methods, "_owner_id", lambda: OWNER_A)
+        response = asyncio.run(methods.chat_send({"message": "/memory store " + TYPED}, notify))
+
+    assert requests == ["/api/v1/chat/completions"]
+    assert response["metadata"]["error"] == "memory_retryable_failure"
+    assert "HTTP 429" in response["metadata"]["error_detail"]
+    assert blobs() == {}
+    (operation,) = rows()
+    assert operation["state"] == "failed"
+    assert operation["result"]["outcome"] == "retryable_failure"
+    assert budget_snapshot(OWNER_A)["reserved_usd"] > 0
+
+
+def test_store_without_approval_reports_refusal_and_opens_no_operation(profile, monkeypatch):
+    from zylch.services.chat_service import ChatService
+
+    response = asyncio.run(ChatService().process_message("/memory store fixture", OWNER_A))
+    assert response["metadata"]["blocked_by_approval"]
+    assert response["metadata"]["error"] == "memory_approval_refused"
+    assert blobs() == {} and rows() == []

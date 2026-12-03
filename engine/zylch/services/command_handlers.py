@@ -433,6 +433,14 @@ Your sync is running in the background. You'll be notified when complete.
         return f"❌ **Sync failed:** {str(e)}"
 
 
+class MemoryStoreError(str):
+    def __new__(cls, message: str, outcome: str, detail: str):
+        result = super().__new__(cls, message)
+        result.outcome = outcome
+        result.detail = detail
+        return result
+
+
 def _store_memory(owner_id: str, content: str, blob_storage, force_new: bool) -> str:
     """``/memory store`` as one memory event on this turn, answered by its outcome.
 
@@ -476,7 +484,8 @@ def _store_memory(owner_id: str, content: str, blob_storage, force_new: bool) ->
         blob_id, _version = result.committed_ids[0]
         stored = blob_storage.get_blob(blob_id, owner_id)
         if stored is None:
-            return "❌ **Not confirmed**: the memory was committed but cannot be read back"
+            detail = "the memory was committed but cannot be read back"
+            return MemoryStoreError(f"❌ **Not confirmed**: {detail}", "unconfirmed", detail)
         if result.proposal is not None and result.proposal.action == UPDATE:
             return f"""✅ **Memory updated** (ID: {blob_id})
 
@@ -491,8 +500,10 @@ Memory will be searchable via hybrid search."""
     if result.outcome == "skipped":
         return f"**Nothing new to store**: {result.reason}"
     if result.outcome == "review_needed":
-        return f"❌ **Not stored**: {result.reason}"
-    return f"❌ **Not stored, retry later**: {result.reason}"
+        return MemoryStoreError(f"❌ **Not stored**: {result.reason}", result.outcome, result.reason)
+    return MemoryStoreError(
+        f"❌ **Not stored, retry later**: {result.reason}", result.outcome, result.reason
+    )
 
 
 async def handle_memory(args: List[str], config: ToolConfig, owner_id: str) -> str:
@@ -583,7 +594,11 @@ Use `/agent process` to extract facts from synced data:
             args_content = [a for a in args[1:] if a != "--force"]
 
             if not args_content:
-                return "❌ Missing content\n\nUsage: `/memory store <content>` or `/memory store --force <content>`"
+                return MemoryStoreError(
+                    "❌ Missing content\n\nUsage: `/memory store <content>` or `/memory store --force <content>`",
+                    "invalid_request",
+                    "Missing memory content",
+                )
 
             content = " ".join(args_content)
             return await asyncio.to_thread(_store_memory, owner_id, content, blob_storage, force_new)
@@ -732,6 +747,8 @@ Run `/agent process` to rebuild memory from your synced data."""
 
     except Exception as e:
         logger.error(f"Error in /memory command: {e}", exc_info=True)
+        if args and args[0].lstrip("-") == "store":
+            return MemoryStoreError(f"**❌ Error:** {e}", "failed", str(e))
         return f"**❌ Error:** {str(e)}\n\n{help_text}"
 
 

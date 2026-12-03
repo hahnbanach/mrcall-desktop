@@ -35,6 +35,12 @@ def _without_cache(request):
     return body
 
 
+class OpenRouterHTTPError(BudgetError):
+    def __init__(self, operation, status_code):
+        super().__init__(f"{operation} request failed (HTTP {status_code}); no automatic retry.")
+        self.status_code = status_code
+
+
 class OpenRouterClient:
     def __init__(self, api_key, *, http_client=None):
         if not api_key or not api_key.strip():
@@ -70,9 +76,7 @@ class OpenRouterClient:
             with httpx.Client(timeout=180, follow_redirects=False) as client:
                 response = dispatch(client)
         if response.status_code != 200:
-            raise BudgetError(
-                f"OpenRouter request failed (HTTP {response.status_code}); no automatic retry."
-            )
+            raise OpenRouterHTTPError("OpenRouter", response.status_code)
         # Keep normal JSON types in tool arguments/public responses, but never
         # pass monetary literals through binary float before micro-USD rounding.
         exact = response.json(parse_float=Decimal)
@@ -116,7 +120,5 @@ class OpenRouterClient:
             with httpx.Client(timeout=600, follow_redirects=False) as client:
                 response = dispatch(client)
         if response.status_code != 200:
-            raise BudgetError(
-                f"K3 request failed (HTTP {response.status_code}); no automatic retry."
-            )
+            raise OpenRouterHTTPError("K3", response.status_code)
         return decode_chat_response(response)

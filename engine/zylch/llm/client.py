@@ -377,7 +377,7 @@ class LLMClient:
         if self.transport == "proxy":
             return
         try:
-            settle(reservation, {"input_tokens": 0, "output_tokens": 0})
+            settle(reservation, {"input_tokens": 0, "output_tokens": 0, "cost": 0})
         except Exception as exc:  # noqa: BLE001 - never mask the real refusal
             logger.warning(f"[llm] could not release an undispatched reservation: {exc}")
 
@@ -542,6 +542,10 @@ _NO_WORK_STATUSES = frozenset({400, 401, 403, 404, 413, 422, 429})
 
 def _rejected_before_inference(exc: BaseException) -> bool:
     """True only when the provider demonstrably did no billable work."""
+    from .openrouter_client import OpenRouterHTTPError
+
+    if isinstance(exc, OpenRouterHTTPError):
+        return False
     try:
         import anthropic
     except Exception:  # noqa: BLE001 — the predicate must never mask the real error
