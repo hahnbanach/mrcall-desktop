@@ -449,6 +449,24 @@
       },
       "role": "TRAIN",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "case_set_sha256": "d0e55fbbe9945264e0819d449a2c4003428b690fc49fb4edcfd35d63c09f4f55",
+      "measured_at": "2026-12-03T20:28:47Z",
+      "model": "liquid/lfm-3-1.7b",
+      "prompt_sha256": "6d3996452d7e3d138fa237322655e89b04527fdb1252b60e2140ac95f16cf627",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 6,
+        "n": 5,
+        "passes": 0,
+        "score": 0.0
+      },
+      "role": "TRAIN",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "schema": 1,
