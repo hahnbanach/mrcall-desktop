@@ -2571,10 +2571,21 @@
             "role": null,
             "spent_usd": "0.000093",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:54Z",
+            "bound_usd": "0.2",
+            "check": "smoke upstage/solar-pro4",
+            "kind": "smoke",
+            "model": "upstage/solar-pro4",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000151",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.46133",
+        "reserved_usd": "1.261481",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
