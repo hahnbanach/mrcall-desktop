@@ -1944,10 +1944,21 @@
             "role": "REANALYZE",
             "spent_usd": "0.00657",
             "why": "pick of economy / REANALYZE / ranking"
+          },
+          {
+            "at": "2026-12-03T20:04:56Z",
+            "bound_usd": "2",
+            "check": "REANALYZE on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "not completed: REANALYZE: not every case was scored",
+            "role": "REANALYZE",
+            "spent_usd": "0.005328",
+            "why": "pick of economy / REANALYZE / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.073502",
+        "reserved_usd": "0.07883",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
