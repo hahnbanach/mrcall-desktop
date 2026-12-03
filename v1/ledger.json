@@ -2406,10 +2406,21 @@
             "role": null,
             "spent_usd": "0.001269",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:47:47Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on google/gemini-4-hydrogen",
+            "kind": "measure",
+            "model": "google/gemini-4-hydrogen",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.180977",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.887277",
+        "reserved_usd": "1.068254",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
