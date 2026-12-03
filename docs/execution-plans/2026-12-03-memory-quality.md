@@ -155,12 +155,25 @@ and after promotion. Missing history produces a distinct exit status. The
 reviewed implementation passes 117 tests. Originals:
 `/tmp/mrcall-ai-kit/mq-dec-measuredreview/repair-{cli,tests,stage}.log`.
 
-**Next action.** Bind the integrated candidate to the three published JSON
-resources from `ce4dea13` and obtain staged
-composition review. The lead then drains writers and installs the guarded
-canary, checks its artifacts and performs each admitted live test serially.
-Rollback, final review, publication, fleet verification and legacy assessment
-remain open. No live switch or historical repair has occurred.
+**Staging decision.** The installed, inactive r2 release from `b2930c3e`
+matches all 519 Git and wheel files and the three protected resources.
+Seven service-user imports pass. The explicit-model rollback fixture and the
+two-company old-reader fixture pass. Fresh composition review returned REVISE.
+On three real Anthropic economy profiles, including Mario, dev16 can run
+extraction, merge and mnemonic decisions. R2 pauses those same roles. All three
+profiles enable automatic updates and have settled memory usage. Two used the
+old model on December 3. The other four profiles retain their memory models.
+Kernel journey CI 47203196386 fails case 15. The native Linux and signed Mac
+packaging checks are distinct from the installed memory outcome. Originals:
+`package-r2/report/`, `job3/journey-current.log`,
+`/tmp/mrcall-ai-kit/mq-dec-{rolecompat,r2stagegate}/`.
+
+**Next action.** Trace the missing model coverage from the protected source
+through the publisher and native resolver. Review the repair against actual
+qualification, provider, pricing and budget rules before changing code.
+Bind the repaired package and check all seven profiles before another staging
+review. All seven live services remain on dev16. Canary, rollback, final
+review, publication, fleet verification and legacy assessment remain open.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
