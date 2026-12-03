@@ -2417,10 +2417,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.180977",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:49:56Z",
+            "bound_usd": "0.2",
+            "check": "smoke openai/gpt-6.1-terra",
+            "kind": "smoke",
+            "model": "openai/gpt-6.1-terra",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000422",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.268254",
+        "reserved_usd": "1.068676",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

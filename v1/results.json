@@ -1474,6 +1474,14 @@
       "model": "google/gemini-4-hydrogen",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:49:56Z",
+      "detail": "",
+      "metadata_sha256": "68b6dc5414a42372eb65f0bea0904d91fd10d6015dfae7b04c7a5a3db22901a4",
+      "model": "openai/gpt-6.1-terra",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
