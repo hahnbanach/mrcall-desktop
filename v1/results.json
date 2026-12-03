@@ -1168,14 +1168,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-10-12T19:02:04Z",
-      "detail": "",
-      "metadata_sha256": "4134d27f8356493c50ce13123311b504d418e4ecf9db987c43737f2d51addcaf",
-      "model": "openai/gpt-6-luna",
-      "outcome": "passed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T19:02:11Z",
       "detail": "",
       "metadata_sha256": "1017fc478a555d6cc5e49a0059d5e1f710a091067693c8d69c08791010a9ede8",
@@ -1652,6 +1644,14 @@
       "detail": "",
       "metadata_sha256": "f7ddf12eadf4ed2c19fde31f2f4d95f732131716de53b978cc6ae97e4613e759",
       "model": "nvidia/nemotron-3.5-super-vl",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:46Z",
+      "detail": "",
+      "metadata_sha256": "4134d27f8356493c50ce13123311b504d418e4ecf9db987c43737f2d51addcaf",
+      "model": "openai/gpt-6-luna",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     }
