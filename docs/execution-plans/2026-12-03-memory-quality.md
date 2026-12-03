@@ -141,6 +141,21 @@ match. The original focused baseline passes 121 cases.
   The original four allocations and the 429 liability remain accounted for.
   `funding.json`, `/tmp/mrcall-ai-kit/mq-dec-ordinaryfunding/facts.json`.
 
+The committed-resource verifier currently treats each dated daily measurement as
+an unnamed historical run. Replaying the 55 and 45 incremental results from
+the two original protected checkpoints through the daily recorder reproduces
+both published documents byte for byte. Original:
+`/tmp/mrcall-ai-kit/mq-dec-measurecause/replay.log`. Extend the evidence
+verifier to recognize the original daily format using its actual reference,
+case/prompt identity and qualification rules. Keep the historical per-run
+yardsticks and the frozen-source derivation check. Reproduce the original plan
+against its original immutable snapshot and compare its output with the original
+bootstrap, then replay each protected incremental checkpoint to the current
+resource. Distinguish missing history from mismatched evidence. Malformed, ambiguous or
+inconsistent evidence must fail. Preserve the published data and runtime
+decisions. Verify against original protected commits and deliberate negative
+fixtures without remeasuring any model.
+
 **Next action.** Complete the native Settings retest and protected model
 refresh. Bind the integrated candidate to the protected JSON and obtain staged
 composition review. The lead then drains writers and installs the guarded
