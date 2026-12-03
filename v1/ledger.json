@@ -2747,10 +2747,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.003077",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-03T20:58:21Z",
+            "bound_usd": "2",
+            "check": "TASK_DETECTION on google/gemma-4-31b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-31b-it",
+            "outcome": "TASK_DETECTION: passed",
+            "role": "TASK_DETECTION",
+            "spent_usd": "0.006893",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "3.279897",
+        "reserved_usd": "1.28679",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
