@@ -2175,10 +2175,21 @@
             "role": "COMPACTION",
             "spent_usd": "0.000498",
             "why": "pick of economy / COMPACTION / ranking"
+          },
+          {
+            "at": "2026-12-03T20:34:29Z",
+            "bound_usd": "2",
+            "check": "COMPACTION on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "COMPACTION: passed",
+            "role": "COMPACTION",
+            "spent_usd": "0.000535",
+            "why": "pick of economy / COMPACTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.161871",
+        "reserved_usd": "0.162406",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
