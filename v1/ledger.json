@@ -2329,10 +2329,21 @@
             "role": null,
             "spent_usd": "0.000844",
             "why": "pick of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:41:02Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on openai/gpt-6.2-sol",
+            "kind": "measure",
+            "model": "openai/gpt-6.2-sol",
+            "outcome": "MNEMONIC: failed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.054282",
+            "why": "pick of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.196719",
+        "reserved_usd": "0.251001",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
