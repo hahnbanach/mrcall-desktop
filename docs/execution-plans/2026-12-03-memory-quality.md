@@ -90,11 +90,27 @@ and `offline-trace/reconstructed.json`. The CLI branch loses a retryable failure
 when the handler converts the result to text. The installed client already exits
 4 for a typed RPC error. The old 429 liability remains outstanding.
 
-Next integrate the reviewed malformed-entity and error-propagation repairs
-after their isolated checks. Keep matching unchanged on the evidence of the
-two-chat test. Complete source-level mail cases, operation-identity replay,
-M10 functional disposition, final installed acceptance and rollout. No canary
-or deployment has occurred in this delivery.
+The two repairs passed their M2 reviews and are integrated through `6e1e3dc2`.
+The mixed-extraction source remains retryable with zero child writes; the two
+valid FACT representations still persist. Controlled transport against the real
+RPC path and installed CLI gives exit 4, zero blobs and a retained hold for 429.
+A local replay/scope run has 36 passes and one skip. Main CI 47179793325 exposed
+a separate compatibility regression in the informational refusal returned by
+read-only ask; restore this contract before packaging.
+
+The functional M10 disposition passed review for all 118 engine paths (12
+contracts; SHA-256 `234cb1d4566e293381891770df73122eeade7489c61d3e73f6abc5371a6ca844`).
+The four December probes did not reproduce cross-chat duplication. Keep matching
+unchanged on that evidence. The two-source mail case and same-identity replay
+remain separate acceptance checks. A same-company client reads BETA_23 and the
+external-company search excludes its ID. Current factual grading uses revision 38,
+historical revision 21 and the verified original October 4 thread. See
+`grounding/verified-rubric.json`. Both credit protocols pass authenticated free
+quotes; debits and interrupted-charge recovery remain open. The ordinary clone
+targets are Cafe Production and MrCall Support; factual answer targets are Cafe
+Production and Mario. Next integrate the reviewed M10 functional groups and the
+read-only fix, review the actual staged composition, then exercise the reversible
+canary. No production switch or historical data cleanup has occurred.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
