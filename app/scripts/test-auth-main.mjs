@@ -218,6 +218,15 @@ await check('logout clears tailer/scrollback; relogin and close leave no old pol
   assert.equal(f.main.windowEntries.has(actualWindow.id), false)
   assert.equal((await f.handles.get('logs:tail')(next.event)).length, 0)
 })
+await check('an early engine.ready remains the latest local startup status', async () => {
+  const f = fixture(), old = f.makeWindow(1)
+  const transport = f.main.makeStdioClient('account-A', old.window)
+  f.main.windowEntries.set(1, { profile: 'account-A', window: old.window, sidecar: transport })
+  transport.alive = true
+  transport.emit('notification', { method: 'engine.ready' })
+  await new Promise(resolve => setTimeout(resolve, 125))
+  assert.deepEqual(f.sent.filter(e => e.channel === 'sidecar:status').map(e => e.payload.ready), [true])
+})
 await check('retired local transport cannot send late stderr, readiness or notifications', async () => {
   const f = fixture(), old = f.makeWindow(1)
   const transport = f.main.makeStdioClient('account-A', old.window)

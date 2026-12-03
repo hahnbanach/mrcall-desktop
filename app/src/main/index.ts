@@ -310,9 +310,6 @@ function profileExistsById(id: string): boolean {
 }
 
 // Build the LOCAL stdio client (the default, privacy-first transport).
-// This body is the pre-Phase-2 `spawnSidecar` verbatim — wiring, status
-// synthesis, and timers are deliberately unchanged so a local session
-// behaves byte-identically to before the transport abstraction landed.
 function makeStdioClient(profile: string, window: BrowserWindow): RpcClient {
   // Reuse the "Continue with Google" Desktop OAuth client as the
   // default Calendar client ID. Same Cloud project (`talkmeapp-e696c`),
@@ -347,10 +344,12 @@ function makeStdioClient(profile: string, window: BrowserWindow): RpcClient {
   // `engine.ready` arrives. Useful telemetry — "first boot of a new
   // profile" stretches into tens of seconds.
   const spawnedAtMs = Date.now()
+  let ready = false
   sidecar.on('notification', (msg) => {
     if (window.isDestroyed() || windowEntries.get(window.id)?.sidecar !== sidecar) return
     console.log(`[main][w${window.id}] notification method=${msg.method}`)
     if (msg.method === 'engine.ready') {
+      ready = true
       const bootMs = Date.now() - spawnedAtMs
       console.log(`[main][w${window.id}] engine.ready (boot ${bootMs} ms)`)
       if (!window.isDestroyed()) {
@@ -399,7 +398,7 @@ function makeStdioClient(profile: string, window: BrowserWindow): RpcClient {
   // Push an "alive" status as soon as the child is spawned so the banner
   // can clear any prior error after a successful restart.
   setTimeout(() => {
-    if (!window.isDestroyed() && windowEntries.get(window.id)?.sidecar === sidecar && sidecar.isAlive()) {
+    if (!ready && !window.isDestroyed() && windowEntries.get(window.id)?.sidecar === sidecar && sidecar.isAlive()) {
       window.webContents.send('sidecar:status', { alive: true, profile })
     }
   }, 100)

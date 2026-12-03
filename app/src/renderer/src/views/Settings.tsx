@@ -311,7 +311,7 @@ export default function Settings(): JSX.Element {
                 refreshKey={JSON.stringify(loaded)}
               />
             )}
-            {group === 'LLM' && <ModelPolicy provider={selectedProvider} values={{ ...loaded, ...edits }} refreshKey={JSON.stringify(loaded)} onChange={handleChange} />}
+            {group === 'LLM' && <ModelPolicy provider={selectedProvider} values={{ ...loaded, ...edits }} snapshot={loading || contextStale ? null : loaded} onChange={handleChange} />}
             {group === 'LLM' && edits.LLM_MODEL_PRESET && edits.LLM_MODEL_PRESET !== 'custom' && <p className="text-xs text-brand-grey-80">Saving this preset replaces individual job model overrides. The billing provider stays as selected.</p>}
             {items.filter(f => !MODEL_FIELDS.has(f.key)).filter(f => f.key === 'ANTHROPIC_API_KEY' ? selectedProvider === 'anthropic' : f.key === 'OPENROUTER_API_KEY' ? selectedProvider === 'openrouter' : true).map((f) => (
               <FieldRow

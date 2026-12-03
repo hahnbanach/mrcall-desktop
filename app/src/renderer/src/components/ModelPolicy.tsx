@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { auth } from '../firebase/config'
 import { SETTINGS_ROLES, roleLabel } from '../lib/modelRoles'
 
 const BASE_KEYS: Record<string, string> = {
@@ -9,25 +10,30 @@ const ROLES: Record<string, string> = Object.fromEntries(SETTINGS_ROLES.map(key 
 export const MODEL_FIELDS = new Set([...Object.values(BASE_KEYS), ...Object.keys(ROLES)])
 type Model = { id: string; label: string; provider: string }
 
-export default function ModelPolicy({ provider, values, refreshKey, onChange }: {
-  provider: string; values: Record<string, string>; refreshKey: string
+type Snapshot = Record<string, string>
+type Catalog = { provider: string; snapshot: Snapshot; uid: string; models: Model[]; reason: string }
+
+export default function ModelPolicy({ provider, values, snapshot, onChange }: {
+  provider: string; values: Record<string, string>; snapshot: Snapshot | null
   onChange: (key: string, value: string) => void
 }): JSX.Element {
-  const [models, setModels] = useState<Model[]>([])
-  const [reason, setReason] = useState('Loading available models…')
+  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const uid = auth.currentUser?.uid
   useEffect(() => {
+    if (!snapshot || !uid) return
     let active = true
-    setModels([])
-    setReason('Loading available models…')
-    const invalidate = () => { active = false; setModels([]); setReason('Connection changed. Reload settings to select a model.') }
-    const unsubscribe = window.zylch.onSidecarStatus(invalidate)
+    const accept = (models: Model[], reason: string) => {
+      if (active && uid === auth.currentUser?.uid) setCatalog({ provider, snapshot, uid, models, reason })
+    }
     window.zylch.llm.models(provider).then(result => {
-      if (!active) return
-      setModels(result.models)
-      setReason(result.available ? '' : result.reason)
-    }).catch(() => { if (active) setReason('Model catalog unavailable. Check the connection or update the engine.') })
-    return () => { active = false; unsubscribe() }
-  }, [provider, refreshKey])
+      accept(result.models, result.available ? '' : result.reason)
+    }).catch(() => accept([], 'Model catalog unavailable. Check the connection or update the engine.'))
+    return () => { active = false }
+  }, [provider, snapshot, uid])
+  const current = catalog && catalog.provider === provider && catalog.snapshot === snapshot && catalog.uid === uid
+    ? catalog : null
+  const models = current?.models ?? []
+  const reason = !snapshot || !uid ? 'Waiting for verified engine settings.' : current?.reason ?? 'Loading available models…'
   const base = BASE_KEYS[provider]
   const preset = values.LLM_MODEL_PRESET || 'custom'
   const overrides = Object.keys(ROLES).filter(key => values[key])

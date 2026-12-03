@@ -113,8 +113,14 @@ console.log('Spending UI: saved billing, top-up URL, stale balances, saved model
 
 const Models = load('components/ModelPolicy.tsx').default
 let catalogs = [], modelEdits = []
+const subscribe = window.zylch.onSidecarStatus
+window.zylch.onSidecarStatus = callback => {
+  const unsubscribe = subscribe(callback)
+  callback({ alive: true, ready: true })
+  return unsubscribe
+}
 window.zylch.llm = { models: provider => new Promise(resolve => catalogs.push({ provider, resolve })) }
-const modelProps = { provider: 'mrcall', values: { LLM_MODEL_PRESET: 'balanced', MRCALL_CREDITS_MODEL: 'claude-opus-5', MODEL_MEMORY_MERGE: 'claude-opus-5' }, refreshKey: 'A', onChange: (key, value) => modelEdits.push([key, value]) }
+const modelProps = { provider: 'mrcall', values: { LLM_MODEL_PRESET: 'balanced', MRCALL_CREDITS_MODEL: 'claude-opus-5', MODEL_MEMORY_MERGE: 'claude-opus-5' }, snapshot: {}, onChange: (key, value) => modelEdits.push([key, value]) }
 await render(React.createElement(Models, modelProps))
 assert.match(text(), /no personal API key is needed/)
 // The preset is a price ceiling the engine resolves each job within: the app names
@@ -143,9 +149,23 @@ assert.deepEqual(modelEdits.slice(2), [['MODEL_MEMORY_EXTRACT', 'moonshotai/kimi
 // Choosing a model does not clear role overrides or alter credentials/payment.
 await act(async () => view.update(React.createElement(Models, { ...modelProps, provider: 'openrouter' })))
 assert.equal(catalogs[1].provider, 'openrouter')
-await reconnect()
-await act(async () => catalogs[1].resolve({ available: true, models: [{ id: 'stale-model', label: 'Wrong account model', provider: 'openrouter' }] }))
+const newProvider = { ...modelProps, provider: 'openrouter' }
+await act(async () => view.update(React.createElement(Models, { ...newProvider, snapshot: null })))
+assert.ok(view.root.findAllByType('select').every(control => control.props.disabled))
+assert.doesNotMatch(text(), /Kimi K3/)
+await act(async () => view.update(React.createElement(Models, { ...newProvider, snapshot: {} })))
+assert.equal(catalogs.length, 3)
+await act(async () => catalogs[2].resolve({ available: true, models: [{ id: 'new-model', label: 'New connection model', provider: 'openrouter' }] }))
+await act(async () => catalogs[1].resolve({ available: true, models: [{ id: 'stale-model', label: 'Stale connection model', provider: 'openrouter' }] }))
+assert.match(text(), /New connection model/)
+assert.doesNotMatch(text(), /Stale connection model/)
+const reconnectSnapshot = {}
+await act(async () => view.update(React.createElement(Models, { ...newProvider, snapshot: reconnectSnapshot })))
+auth.currentUser = { uid: 'account-C' }
+await act(async () => catalogs[3].resolve({ available: true, models: [{ id: 'wrong-account', label: 'Wrong account model', provider: 'openrouter' }] }))
 assert.doesNotMatch(text(), /Wrong account model/)
-assert.match(text(), /Connection changed/)
+await act(async () => view.update(React.createElement(Models, { ...newProvider, snapshot: reconnectSnapshot })))
+await act(async () => catalogs[4].resolve({ available: true, models: [{ id: 'correct-account', label: 'Correct account model', provider: 'openrouter' }] }))
+assert.match(text(), /Correct account model/)
 unmount()
-console.log('Model selection: payment separation, explicit custom policy, role/key preservation and stale catalog rejection passed.')
+console.log('Model selection: payment separation, explicit custom policy, role/key preservation, reconnect and stale catalog rejection passed.')
