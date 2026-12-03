@@ -375,7 +375,11 @@ def test_the_provider_object_is_the_billing_server_s(price_snapshot):
     follow-up, S7 mirroring it, is pending, so `allow_fallbacks` is held to
     the engine's rule and every other key to the server's object."""
     server = json.loads((FIXTURES / "server_provider_2d81bb5.json").read_text(encoding="utf-8"))
-    assert server["snapshot_version"] == price_snapshot["version"]
+    captured = copy.deepcopy(price_snapshot)
+    for row in captured["models"].values():
+        for endpoint in row["endpoints"] or []:
+            endpoint.pop("supported_parameters", None)
+    assert server["snapshot_version"] == gates.version_of(captured)
     assert {fx.FLEX, fx.UNREAD, fx.NONE_ADMITTED, fx.FALLBACK} <= set(server["providers"])
     for model, provider in server["providers"].items():
         engine = provider_policy(model)

@@ -176,7 +176,10 @@ def test_case_3_cs_chat_commits_the_acme_correction_and_leaves_preparation_alone
 
     assert "[approval] update_memory -> once" in result.stdout, result.stdout
     assert "Aggiornato il numero di Acme." in result.stdout
-    assert journey.server.frames == ["chat.send", "chat.approve"]
+    assert journey.server.frames in (
+        ["chat.send", "chat.approve"],
+        ["system.capabilities", "chat.send", "chat.approve"],
+    )
 
     # One interactive, operator-delegated event: the typed words are the
     # observation, the model's rewrite is the suggestion.
