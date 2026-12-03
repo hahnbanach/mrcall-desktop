@@ -2351,10 +2351,21 @@
             "role": null,
             "spent_usd": "0.002457",
             "why": "pick of balanced / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:42:08Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on google/gemini-4-neon",
+            "kind": "measure",
+            "model": "google/gemini-4-neon",
+            "outcome": "not completed: the corpus runner wrote no record: warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))",
+            "role": "MNEMONIC",
+            "spent_usd": "0.303987",
+            "why": "pick of balanced / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.253458",
+        "reserved_usd": "0.557445",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
