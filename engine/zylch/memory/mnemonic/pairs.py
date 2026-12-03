@@ -133,7 +133,7 @@ def common_hint(first_content: str, second_content: str) -> SubjectHint:
 
     def comparable(content: str) -> set:
         return {
-            (kind, lid_token(value) if kind == "lid" else value)
+            (kind, lid_token(value) if kind in ("lid", "shared_lid") else value)
             for kind, value in parse_identifiers_block(content)
         }
 

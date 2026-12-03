@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from .associations import discovery_key
+
 
 def entity_family(
     company_key: str, *, exclude: Iterable[str] = ()
@@ -126,7 +128,7 @@ def _build_dedup_clusters(
             key_to_blobs.setdefault(("name", name), []).append(bid)
         # Identifier keys (Phase 1a/1b)
         for kind, value in blob_identifiers.get(bid, set()):
-            key_to_blobs.setdefault(("id", kind, value), []).append(bid)
+            key_to_blobs.setdefault(("id", *discovery_key(kind, value)), []).append(bid)
 
     # Union every blob set sharing a key
     for bids in key_to_blobs.values():

@@ -234,3 +234,33 @@ def test_a_long_source_is_extracted_in_full_and_shown_bounded(profile):
     assert "[observation truncated:" in shown["observation"]
     full = worker._format_email_data(mail, "mario@acme.test")
     assert shown["source"]["revision"] == ingestion.Source("email", "mail-1", full, "memory:email").revision
+
+
+def test_distinct_source_messages_preserve_shared_mailbox_on_one_person(profile):
+    from tests.workers.ingestion_env import resume
+
+    first = LUCA.replace("#ABOUT", "Shared email: team@alpha.example\n#ABOUT")
+    flat = first.replace("\nShared email: ", ", ")
+    mail = seed_email(
+        body="Luca Bianchi at luca@alpha.example also uses our team mailbox team@alpha.example."
+    )
+    worker = make_worker([extraction(first)], [create_decision(flat, "PERSON")])
+    assert run(worker, "process_email", mail)
+    (key,) = blobs()
+    assert blobs()[key] == first
+    resume(profile)
+    store = BlobStorage(get_session, profile.embedder)
+    version = store.get_blob(key, OWNER_A)["updated_at"]
+    second = first + "\n- requested four boxes"
+    mail = seed_email("mail-2", "Luca Bianchi at luca@alpha.example requests four boxes.")
+    worker = make_worker(
+        [extraction(LUCA + "\n- requested four boxes")],
+        [update_decision(key, version, second.replace("\nShared email: ", ", "), "PERSON")],
+    )
+    assert run(worker, "process_email", mail)
+    assert blobs() == {key: second}
+    assert identifiers() == {
+        (key, "email", "luca@alpha.example"),
+        (key, "shared_email", "team@alpha.example"),
+    }
+    assert links(EmailBlob, "email_id", "mail-1") == links(EmailBlob, "email_id", "mail-2") == {key}

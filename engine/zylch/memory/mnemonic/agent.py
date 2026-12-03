@@ -42,6 +42,7 @@ from .contracts import (
     MemoryEvent,
     MnemonicContractError,
 )
+from .evidence import retain_attribution
 from .interactive_person import PersonAttribution, UnresolvedPerson, needs_attribution
 from .proposals import MnemonicResult, Proposal, Reclassification, WriteTarget
 from .validator import Validation, review_reason, validate
@@ -277,6 +278,18 @@ def decide(
                     return _failure(
                         event, attempts, f"source identity unavailable: {exc}", proposal, exc
                     )
+            try:
+                proposal = retain_attribution(
+                    event, proposal, candidates, attribution.observed if observed_header else None
+                )
+            except MnemonicContractError as exc:
+                return MnemonicDecision(
+                    event_id=event.event_id,
+                    result=MnemonicResult.review_needed(
+                        event.event_id, str(exc), attempts=attempts
+                    ),
+                    attempts=attempts,
+                )
             validation = validate(validation_event, proposal, candidates, observed_header=observed_header)
             if validation.ok:
                 break

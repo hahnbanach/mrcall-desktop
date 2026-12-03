@@ -182,6 +182,13 @@ def record_alias(session: Session, *, merged_id: str, keeper_id: str) -> None:
     session.flush()
 
 
+def discovery_key(kind: str, value: str) -> Tuple[str, str]:
+    kind = kind.removeprefix("shared_")
+    if kind == "lid":
+        value = value.removesuffix("@lid")
+    return kind, value
+
+
 def identifiers_from(pairs: Iterable[Tuple[str, str]]) -> Tuple[Tuple[str, str], ...]:
     """Normalize ``(kind, value)`` pairs, dropping the empty ones."""
     return tuple(

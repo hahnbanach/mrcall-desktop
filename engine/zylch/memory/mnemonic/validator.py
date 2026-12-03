@@ -292,8 +292,13 @@ def _check_person_result(check: _Check, observed_header: PersonIdentity | None) 
             extraction = PersonIdentity.from_content(check.event.suggestion)
             extracted_name = " ".join(extracted_header.get("name", "").casefold().split())
             if extracted_name in observed.names:
-                observed = PersonIdentity(extraction.names, observed.emails, observed.numbers)
-        if not observed.combined(previous).supports_result(result, complete=complete):
+                observed = PersonIdentity(
+                    extraction.names, observed.emails, observed.numbers, observed.shared
+                )
+        known = observed.combined(previous)
+        if (known.shared & result.contacts) - result.shared or not known.supports_result(
+            result, complete=complete
+        ):
             check.fail(
                 "the proposed person header must preserve the observed subject and use supported identifiers"
             )
@@ -377,8 +382,9 @@ def _check_write_set(check: _Check) -> None:
             known = PersonIdentity.from_content(first.content).combined(
                 PersonIdentity.from_content(second.content)
             )
-            if not known.supports_result(
-                PersonIdentity.from_content(proposal.content), complete=True
+            result = PersonIdentity.from_content(proposal.content)
+            if not known.shared <= result.shared or not known.supports_result(
+                result, complete=True
             ):
                 check.fail(
                     "the resulting person header must belong to the two records being merged"

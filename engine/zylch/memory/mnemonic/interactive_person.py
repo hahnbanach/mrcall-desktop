@@ -65,7 +65,8 @@ class ObservedPerson:
     @property
     def supported_header(self) -> PersonIdentity:
         return PersonIdentity.from_fields(
-            [self.name], self.personal + self.shared + self.replacement
+            [self.name],
+            self.personal + self.replacement + tuple(("shared_" + k, v) for k, v in self.shared),
         )
 
     def validation_event(self, event: MemoryEvent, proposal: Proposal, candidates) -> MemoryEvent:

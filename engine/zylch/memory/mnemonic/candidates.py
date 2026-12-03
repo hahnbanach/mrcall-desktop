@@ -53,7 +53,9 @@ _IDENTIFIER_LINE = re.compile(
 # ``@lid`` so it can never equal somebody's number. The line is read in every
 # form the hint side's parser reads (``workers/memory.py``, ``_LID_LABEL_RE``):
 # indented or bulleted, with ``:`` or ``=``.
-_LID_LINE = re.compile(r"^[ \t]*[-*•]?[ \t]*lid[ \t]*[:=][ \t]*(.+)$", re.IGNORECASE | re.MULTILINE)
+_LID_LINE = re.compile(
+    r"^[ \t]*[-*•]?[ \t]*(?:shared[ \t]+)?lid[ \t]*[:=][ \t]*(.+)$", re.IGNORECASE | re.MULTILINE
+)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 # A phone is a run of digits with separators. The lookarounds keep it from
 # reading the local part of an email or of a WhatsApp ``<digits>@lid`` as a
@@ -185,7 +187,8 @@ def _hint_identity(event: MemoryEvent) -> Set[str]:
     if hint is None:
         return set()
     found = {
-        lid_token(value) if kind == "lid" else _normalize(value) for kind, value in hint.identifiers
+        lid_token(value) if kind in ("lid", "shared_lid") else _normalize(value)
+        for kind, value in hint.identifiers
     }
     for value in (hint.email, hint.phone):
         if value:

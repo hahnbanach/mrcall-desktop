@@ -21,7 +21,10 @@ Value: <supported value>
 #HISTORY
 <source and date supported by the input>
 Do not output unsectioned Category/Key/Value records or explanatory prose outside
-an entity. Other entity types retain their existing identity fields.
+an entity. In a PERSON header, use Email, Phone and LID for the individual's own
+contacts. Use Shared email, Shared phone and Shared lid for routes explicitly
+shared by multiple people, such as a team mailbox or switchboard. Leave contacts
+whose owner is unclear out of the identity header.
 """
 
 

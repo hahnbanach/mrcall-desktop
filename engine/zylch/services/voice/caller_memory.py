@@ -175,6 +175,7 @@ class CallerMemory(Tool):
             bound.owner_uid,
             [("phone", phone)],
             raise_errors=True,
+            personal_only=True,
         )
         # Count all company matches before consulting the selection. An allowed
         # customer sharing a number with an unselected one is still ambiguous.

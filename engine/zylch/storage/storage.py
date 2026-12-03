@@ -1190,6 +1190,7 @@ class Storage:
         identifiers: List[tuple],
         *,
         raise_errors: bool = False,
+        personal_only: bool = False,
     ) -> List[str]:
         """Look up blob ids that share at least one identifier with the
         given set.
@@ -1206,23 +1207,21 @@ class Storage:
         """
         if not (owner_id and identifiers):
             return []
+        from zylch.memory.associations import discovery_key
         from zylch.storage.models import PersonIdentifier
 
         # Normalise input the same way add_person_identifiers does so a
         # value written as 'Email: Foo@Bar.com' matches 'foo@bar.com'.
-        norm: List[tuple] = []
-        seen = set()
+        norm = set()
         for kind, value in identifiers:
             if not kind or not value:
                 continue
-            k = str(kind).strip().lower()
-            v = str(value).strip()
-            if not k or not v:
+            base, value = discovery_key(str(kind).strip().lower(), str(value).strip())
+            if not base or not value:
                 continue
-            if (k, v) in seen:
-                continue
-            seen.add((k, v))
-            norm.append((k, v))
+            values = (value, value + "@lid") if base == "lid" else (value,)
+            for spelling in values:
+                norm.update(((base, spelling), ("shared_" + base, spelling)))
         if not norm:
             return []
 
@@ -1236,7 +1235,9 @@ class Storage:
                     for k, v in norm
                 ]
                 rows = (
-                    session.query(PersonIdentifier.blob_id)
+                    session.query(
+                        PersonIdentifier.blob_id, PersonIdentifier.kind, PersonIdentifier.value
+                    )
                     .filter(
                         PersonIdentifier.company_key == _company_key(),
                         or_(*clauses),
@@ -1244,7 +1245,15 @@ class Storage:
                     .distinct()
                     .all()
                 )
-                return [str(r[0]) for r in rows]
+                if personal_only:
+                    shared = {discovery_key(k, v) for _, k, v in rows if k.startswith("shared_")}
+                    rows = [
+                        r
+                        for r in rows
+                        if not r[1].startswith("shared_")
+                        and discovery_key(r[1], r[2]) not in shared
+                    ]
+                return list(dict.fromkeys(str(r[0]) for r in rows))
         except Exception as e:
             if raise_errors:
                 raise

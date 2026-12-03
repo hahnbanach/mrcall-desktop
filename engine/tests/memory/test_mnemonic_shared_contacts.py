@@ -168,3 +168,27 @@ def test_a_merge_cannot_replace_both_people_with_another_subject():
     assert pairs.has_evidence(event, first, second)
     assert validate(event, merge, [first, second]).ok
     assert not validate(event, replace(merge, content=stranger.content), [first, second]).ok
+
+
+def test_unclassified_common_mailbox_with_conflicting_personal_contacts_cannot_merge():
+    first = _person_candidate(
+        "first", "Eden Cook", "Email: one@elm.example, desk@elm.example", "Phone: +12025550187"
+    )
+    second = _person_candidate(
+        "second", "Eden Cook", "Email: two@elm.example, desk@elm.example", "Phone: +12025550199"
+    )
+    members = [
+        dict(id=c.blob_id, content=c.content, updated_at=c.updated_at) for c in (first, second)
+    ]
+    event = pairs.pair_event("owner", "company", *members)
+    assert not pairs.has_evidence(event, first, second)
+
+
+def test_unclassified_common_number_with_other_conflicting_numbers_cannot_merge():
+    first = _person_candidate("first", "Eden Cook", "Phone: +12025550180, +12025550181")
+    second = _person_candidate("second", "Eden Cook", "Phone: +12025550180, +12025550182")
+    members = [
+        dict(id=c.blob_id, content=c.content, updated_at=c.updated_at) for c in (first, second)
+    ]
+    event = pairs.pair_event("owner", "company", *members)
+    assert not pairs.has_evidence(event, first, second)

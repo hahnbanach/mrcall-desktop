@@ -161,7 +161,11 @@ def test_an_independently_identified_person_can_be_created(profile, monkeypatch)
     with_client(monkeypatch, client(proposal(new, "CREATE"), json.dumps(TAYLOR)))
     answer = rpc_store(SOURCE)
     assert "Memory stored" in answer["response"]
-    assert len(blobs()) == 2 and blobs()[key] == EDEN and new in blobs().values()
+    assert (
+        len(blobs()) == 2
+        and blobs()[key] == EDEN
+        and new.replace("Email: team@", "Shared email: team@") in blobs().values()
+    )
 
 
 @pytest.mark.parametrize("extraction", [{"ambiguous": True}, {**TAYLOR, "name": "Invented Name"}])
@@ -223,4 +227,108 @@ def test_shared_team_mailbox_cannot_turn_distinct_namesakes_into_duplicates(prof
     with_client(monkeypatch, client(proposal(new, "CREATE"), json.dumps(who)))
     answer = rpc_store(said)
     assert "Memory stored" in answer["response"]
-    assert len(blobs()) == 2 and blobs()[key] == earlier and new in blobs().values()
+    assert (
+        len(blobs()) == 2
+        and blobs()[key] == earlier
+        and new.replace(", team@", "\nShared email: team@") in blobs().values()
+    )
+
+
+def test_shared_endpoints_survive_update_restart_and_genuine_consolidation(profile, monkeypatch):
+    from tests.memory import consolidation_env as consolidation
+    from tests.memory.mnemonic_env import reboot
+    from zylch.memory.blob_storage import BlobStorage
+    from zylch.storage.storage import Storage
+
+    store = BlobStorage(database.get_session, profile)
+    first = EDEN.replace("Email: team@", "Email: first@elm.example, team@")
+    first_id = consolidation.seed(store, first, ("email", "team@elm.example"))
+    second = first.replace("first@elm", "second@elm").replace("0187", "0199")
+    observation = (
+        "Another Eden Cook uses second@elm.example and +1 202 555 0199 personally. "
+        "Both use the shared team@elm.example."
+    )
+    person = dict(
+        name="Eden Cook",
+        personal=[["email", "second@elm.example"], ["phone", "+1 202 555 0199"]],
+        shared=[["email", "team@elm.example"]],
+        replacement=[],
+        target_id=None,
+    )
+    with monkeypatch.context() as chat:
+        with_client(chat, client(proposal(second, "CREATE"), json.dumps(person)))
+        assert "Memory stored" in rpc_store(observation)["response"]
+    second_id = (blobs().keys() - {first_id}).pop()
+    canonical = second.replace(", team@", "\nShared email: team@")
+    assert blobs() == {first_id: first, second_id: canonical}
+    version = store.get_blob(second_id, OWNER_A)["updated_at"]
+    update = second.replace(", team@elm.example", "") + "\nEden buys green crates."
+    who = dict(
+        name="Eden Cook",
+        personal=[["email", "second@elm.example"]],
+        shared=[],
+        replacement=[],
+        target_id=None,
+    )
+    with monkeypatch.context() as chat:
+        with_client(chat, client(proposal(update, "UPDATE", second_id, version), json.dumps(who)))
+        assert (
+            "Memory updated"
+            in rpc_store("Eden Cook at second@elm.example buys green crates.")["response"]
+        )
+    reboot()
+    assert versions(second_id) == [canonical]
+    assert "Shared email: team@elm.example" in blobs()[second_id]
+    assert consolidation.identifiers_of(second_id) == {
+        ("email", "second@elm.example"),
+        ("phone", "+12025550199"),
+        ("shared_email", "team@elm.example"),
+    }
+    query = [("email", "team@elm.example")]
+    assert set(Storage.find_blobs_by_identifiers(OWNER_A, query)) == {first_id, second_id}
+    assert Storage.find_blobs_by_identifiers(OWNER_A, query, personal_only=True) == []
+    consolidation.healthy(monkeypatch)
+    model = consolidation.scripted(monkeypatch)
+    assert consolidation.sweep()["blobs_merged"] == model.call_count == 0
+    assert blobs().keys() == {first_id, second_id}
+
+    duplicate = second.replace(
+        "Email: second@elm.example, team@elm.example",
+        "Email: second@elm.example\nShared phone: +12025550180",
+    )
+    donor = consolidation.seed(store, duplicate, ("email", "second@elm.example"))
+
+    def flat_merge():
+        answer = json.loads(consolidation.merge_answer(store, second_id, donor)())
+        answer["content"] = answer["content"].replace("Shared email:", "Email:")
+        return json.dumps(answer)
+
+    model = consolidation.scripted(monkeypatch, flat_merge)
+    assert consolidation.sweep()["blobs_merged"] == model.call_count == 1
+    reboot()
+    assert blobs().keys() == {first_id, second_id}
+    assert "Shared email: team@elm.example" in blobs()[second_id]
+    assert "Shared phone: +12025550180" in blobs()[second_id]
+    assert ("shared_phone", "+12025550180") in consolidation.identifiers_of(second_id)
+    assert (
+        Storage.find_blobs_by_identifiers(OWNER_A, [("phone", "+12025550180")], personal_only=True)
+        == []
+    )
+    assert Storage.find_blobs_by_identifiers(
+        OWNER_A, [("email", "second@elm.example")], personal_only=True
+    ) == [second_id]
+
+
+def test_group_lid_in_either_stored_spelling_remains_discoverable_only(profile):
+    from tests.memory import consolidation_env as consolidation
+    from zylch.memory.blob_storage import BlobStorage
+    from zylch.storage.storage import Storage
+
+    store = BlobStorage(database.get_session, profile)
+    digits = "123456789012"
+    first = consolidation.seed(store, EDEN, ("lid", digits))
+    second = consolidation.seed(store, EDEN, ("shared_lid", digits + "@lid"))
+    for value in (digits, digits + "@lid"):
+        query = [("lid", value)]
+        assert set(Storage.find_blobs_by_identifiers(OWNER_A, query)) == {first, second}
+        assert Storage.find_blobs_by_identifiers(OWNER_A, query, personal_only=True) == []

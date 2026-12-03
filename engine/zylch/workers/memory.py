@@ -133,78 +133,103 @@ def _entity_type(entity_content: str) -> str:
     return ""
 
 
-def _parse_identifiers_block(entity_content: str) -> List[Tuple[str, str]]:
-    """Parse the `#IDENTIFIERS` block of a blob into (kind, value) tuples.
+def _contact_line(line: str):
+    if line.strip().startswith("**"):
+        return None
+    label = line.strip().lstrip("-*•").strip()
+    shared = label.casefold().startswith("shared ")
+    if shared:
+        label = label[7:].lstrip()
+    for kind, pattern in (
+        ("email", _EMAIL_LABEL_RE),
+        ("phone", _PHONE_LABEL_RE),
+        ("lid", _LID_LABEL_RE),
+    ):
+        match = pattern.match(label)
+        if match:
+            return kind, shared, match.groups()[-1].split(",")
+    return None
 
-    Returns kinds in {'email', 'phone', 'lid'}. Multi-value lines (e.g.
-    ``Phone: +39 339 ..., +39 392 ...``) split on commas. Returns an
-    empty list when the block is missing — callers fall back to no-op
-    (a blob without structured identifiers cannot be cross-channel
-    matched in v1; the harness's cosine candidates still run).
-    """
-    if not entity_content:
-        return []
-    lines = entity_content.splitlines()
+
+def _contact_value(kind: str, piece: str):
+    value = piece.strip().lower()
+    if kind == "email":
+        value = value.strip("<>")
+        if "@" in value and "." in value.split("@", 1)[-1]:
+            return kind, value
+    elif "@lid" in value or kind == "lid":
+        if "@lid" in value or (value.isdigit() and len(value) >= 6):
+            return "lid", value
+    else:
+        phone = _normalise_phone(piece)
+        if phone:
+            return kind, phone
+    return None
+
+
+def _identifier_lines(content: str):
     in_block = False
-    out: List[Tuple[str, str]] = []
-    for raw in lines:
-        s = raw.strip()
-        if s.startswith("#IDENTIFIERS"):
+    for index, line in enumerate(content.splitlines()):
+        if line.strip().startswith("#IDENTIFIERS"):
             in_block = True
-            continue
-        if in_block and s.startswith("#"):
-            break
-        if not in_block or not s:
-            continue
-        if s.startswith("**") or s.lower().startswith("reminder:"):
-            continue
+        elif in_block:
+            if line.strip().startswith("#"):
+                break
+            yield index, line
 
-        m = _EMAIL_LABEL_RE.match(s)
-        if m:
-            for piece in m.group(1).split(","):
-                v = piece.strip().strip("<>").lower()
-                # Defensive: an email must contain '@' and at least one '.'
-                # in the domain; placeholders like "(none)" / "unknown" fail.
-                if "@" in v and "." in v.split("@", 1)[-1]:
-                    out.append(("email", v))
-            continue
 
-        m = _PHONE_LABEL_RE.match(s)
-        if m:
-            for piece in m.group(2).split(","):
-                p = piece.strip()
-                # Recovery path: the legacy email-only prompt sometimes
-                # writes a WhatsApp LID into the Phone: field. Reroute
-                # anything that looks like a JID (contains '@lid') to
-                # the LID kind so cross-channel match still gets the
-                # signal.
-                if "@lid" in p.lower():
-                    out.append(("lid", p.lower()))
-                    continue
-                norm = _normalise_phone(p)
-                if norm:
-                    out.append(("phone", norm))
-            continue
+def _parse_identifiers_block(entity_content: str) -> List[Tuple[str, str]]:
+    """Read typed contacts, including shared routes, from the structured header."""
+    contacts = {}
+    for _, line in _identifier_lines(entity_content or ""):
+        parsed = _contact_line(line)
+        if parsed:
+            kind, shared, pieces = parsed
+            for piece in pieces:
+                entry = _contact_value(kind, piece)
+                if entry:
+                    contacts[entry] = shared or contacts.get(entry, False)
+    return [("shared_" + k if shared else k, v) for (k, v), shared in contacts.items()]
 
-        m = _LID_LABEL_RE.match(s)
-        if m:
-            for piece in m.group(1).split(","):
-                v = piece.strip().lower()
-                if v and "@lid" in v:
-                    out.append(("lid", v))
-                elif v.isdigit() and len(v) >= 6:
-                    out.append(("lid", v))
-            continue
 
-    # Stable de-dup preserving order
-    seen = set()
-    deduped: List[Tuple[str, str]] = []
-    for k, v in out:
-        if (k, v) in seen:
+def retain_shared_contacts(content: str, shared_contacts, required) -> str:
+    """Keep source and prior contact attribution in the versioned PERSON header."""
+    from zylch.memory.mnemonic.candidates import lid_token
+
+    def key(kind, value):
+        return (kind, lid_token(value) if kind == "lid" else value)
+
+    shared = {key(kind, value) for kind, value in shared_contacts}
+    if not shared:
+        return content
+    lines = content.splitlines(keepends=True)
+    last = None
+    for index, line in _identifier_lines(content):
+        last = index
+        parsed = _contact_line(line)
+        if not parsed:
             continue
-        seen.add((k, v))
-        deduped.append((k, v))
-    return deduped
+        kind, already_shared, pieces = parsed
+        if already_shared:
+            continue
+        ordinary, group = [], []
+        for piece in pieces:
+            entry = _contact_value(kind, piece)
+            (group if entry and key(*entry) in shared else ordinary).append(piece.strip())
+        if group:
+            ending = lines[index][len(line) :]
+            fields = [f"{kind.capitalize()}: {', '.join(ordinary)}"] if ordinary else []
+            fields.append(f"Shared {kind}: {', '.join(group)}")
+            lines[index] = (ending or "\n").join(fields) + ending
+    missing = required - {
+        key(kind.removeprefix("shared_"), value)
+        for kind, value in _parse_identifiers_block(content)
+    }
+    if last is not None and missing:
+        ending = "\n" if lines[last].endswith("\n") else ""
+        additions = "\n".join(f"Shared {kind}: {value}" for kind, value in sorted(missing))
+        lines[last] = lines[last].rstrip("\r\n") + "\n" + additions + ending
+    return "".join(lines)
 
 
 def _shared_self_notion() -> Optional[str]:

@@ -21,12 +21,21 @@ candidate sharing only a name shows a count of one and is not corroborated.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Iterable, List, Optional
 
 from .candidates import event_identifiers, lid_token, parse_header, parse_identifiers
-from .contracts import COMPANY, PERSON, REQUIRED_FAMILY, Candidate, MemoryEvent
+from .contracts import (
+    COMPANY,
+    CREATE,
+    MERGE,
+    PERSON,
+    REQUIRED_FAMILY,
+    UPDATE,
+    Candidate,
+    MemoryEvent,
+)
 from .wiring import parse_identifiers_block, typed_identifiers
 
 
@@ -41,6 +50,7 @@ class PersonIdentity:
     names: frozenset[str]
     emails: frozenset[str]
     numbers: frozenset[tuple[str, str]]
+    shared: frozenset[tuple[str, str]] = frozenset()
 
     @classmethod
     def from_fields(
@@ -50,17 +60,26 @@ class PersonIdentity:
 
         emails = set()
         numbers = set()
-        for kind, value in identifiers:
+        shared = set()
+        for typed_kind, value in identifiers:
+            kind = typed_kind.removeprefix("shared_")
             if kind == "email":
-                emails.add(value.strip().casefold())
+                normal = value.strip().casefold()
+                emails.add(normal)
             elif kind in ("lid", "phone"):
                 normal = lid_token(value) if kind == "lid" else _normalise_phone(value)
-                if normal:
-                    numbers.add((kind, normal))
+                if not normal:
+                    continue
+                numbers.add((kind, normal))
+            else:
+                continue
+            if typed_kind != kind:
+                shared.add((kind, normal))
         return cls(
             frozenset(" ".join(n.casefold().split()) for n in names if n and n.strip()),
             frozenset(emails),
             frozenset(numbers),
+            frozenset(shared),
         )
 
     @classmethod
@@ -74,9 +93,16 @@ class PersonIdentity:
         name = event.subject_hint.name if event.subject_hint else None
         return cls.from_fields([name], typed_identifiers(event))
 
+    @property
+    def contacts(self):
+        return self.numbers | {("email", address) for address in self.emails}
+
     def combined(self, other: PersonIdentity) -> PersonIdentity:
         return PersonIdentity(
-            self.names | other.names, self.emails | other.emails, self.numbers | other.numbers
+            self.names | other.names,
+            self.emails | other.emails,
+            self.numbers | other.numbers,
+            self.shared | other.shared,
         )
 
     def supports_result(self, result: PersonIdentity, *, complete: bool) -> bool:
@@ -93,18 +119,57 @@ class PersonIdentity:
 
     def compare(self, other: PersonIdentity) -> PersonMatch:
         same_name = bool(self.names & other.names)
-        shared_email = bool(self.emails & other.emails)
-        shared_number = bool(self.numbers & other.numbers)
+        excluded = self.shared | other.shared
+        excluded_emails = {value for kind, value in excluded if kind == "email"}
+        left_emails, right_emails = self.emails - excluded_emails, other.emails - excluded_emails
+        left_numbers, right_numbers = self.numbers - excluded, other.numbers - excluded
+        shared_number = bool(left_numbers & right_numbers)
+        shared_email = bool(left_emails & right_emails)
+        number_kinds = {k for k, _ in left_numbers} & {k for k, _ in right_numbers}
         if shared_email:
             if self.names and other.names and not same_name:
-                kinds = {kind for kind, _ in self.numbers} & {kind for kind, _ in other.numbers}
-                if kinds and not shared_number:
+                if number_kinds and not shared_number:
                     return PersonMatch.NO_MATCH
                 return PersonMatch.AMBIGUOUS
+            if not shared_number and (
+                number_kinds or (left_emails - right_emails and right_emails - left_emails)
+            ):
+                return PersonMatch.AMBIGUOUS
             return PersonMatch.SAME
-        if shared_number and same_name and not (self.emails and other.emails):
-            return PersonMatch.SAME
+        if shared_number and same_name and not (left_emails and right_emails):
+            left_extra = {kind for kind, _ in left_numbers - right_numbers}
+            right_extra = {kind for kind, _ in right_numbers - left_numbers}
+            return PersonMatch.AMBIGUOUS if left_extra & right_extra else PersonMatch.SAME
+        common_group = (self.emails & other.emails & excluded_emails) or (
+            self.numbers & other.numbers & excluded
+        )
+        if common_group and not (left_emails and right_emails) and not number_kinds:
+            return PersonMatch.AMBIGUOUS
         return PersonMatch.NO_MATCH
+
+
+def retain_attribution(event, proposal, candidates, observed):
+    if proposal.entity_type != PERSON or proposal.action not in (CREATE, UPDATE, MERGE):
+        return proposal
+    from zylch.workers.memory import retain_shared_contacts
+
+    source = observed.supported_header if observed else PersonIdentity.from_event(event)
+    required = set(source.shared)
+    shared = set(required)
+    replaced = set()
+    if observed and observed.replacement:
+        replacement_kinds = {kind for kind, _ in observed.replacement}
+        previous = PersonIdentity.from_fields([], observed.personal)
+        replaced = {(kind, value) for kind, value in previous.contacts if kind in replacement_kinds}
+    targets = {target.blob_id for target in proposal.write_set}
+    for candidate in candidates:
+        prior = PersonIdentity.from_content(candidate.content).shared
+        shared.update(prior)
+        if candidate.blob_id in targets:
+            required.update(prior - replaced)
+    shared.update(PersonIdentity.from_content(proposal.content).shared)
+    content = retain_shared_contacts(proposal.content, shared, required)
+    return replace(proposal, content=content) if content != proposal.content else proposal
 
 
 def person_match(event: MemoryEvent, candidate: Candidate) -> PersonMatch:
