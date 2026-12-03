@@ -1933,10 +1933,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.003945",
             "why": "pick of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-03T20:03:31Z",
+            "bound_usd": "2",
+            "check": "REANALYZE on liquid/lfm-3-1.7b",
+            "kind": "measure",
+            "model": "liquid/lfm-3-1.7b",
+            "outcome": "REANALYZE: failed",
+            "role": "REANALYZE",
+            "spent_usd": "0.00657",
+            "why": "pick of economy / REANALYZE / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.066932",
+        "reserved_usd": "0.073502",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
