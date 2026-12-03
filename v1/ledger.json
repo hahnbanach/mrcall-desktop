@@ -2164,10 +2164,21 @@
             "role": "COMPACTION",
             "spent_usd": "0.001619",
             "why": "pick of economy / COMPACTION / ranking"
+          },
+          {
+            "at": "2026-12-03T20:34:01Z",
+            "bound_usd": "2",
+            "check": "COMPACTION on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "COMPACTION: failed",
+            "role": "COMPACTION",
+            "spent_usd": "0.000498",
+            "why": "pick of economy / COMPACTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.161373",
+        "reserved_usd": "0.161871",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
