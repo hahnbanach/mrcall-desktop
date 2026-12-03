@@ -1048,14 +1048,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-10-12T18:18:23Z",
-      "detail": "",
-      "metadata_sha256": "ac6f1cc3c678d2054e866065e4c15886f6ae5b0613b3d62181bcccbac1b87741",
-      "model": "xiaomi/mimo-v2.6-pro",
-      "outcome": "passed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T18:38:40Z",
       "detail": "",
       "metadata_sha256": "b5be9ffaf081ebaa56cc52a69e1de627e72380bd3a257a73497d886e483257e7",
@@ -1669,6 +1661,14 @@
       "metadata_sha256": "dce9414480192a3b5152db71264cc72772eace83a9320efe6a92433e3cb9e09b",
       "model": "kt/midm-k-3.0-pro",
       "outcome": "failed",
+      "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:56:08Z",
+      "detail": "",
+      "metadata_sha256": "93806568dbf0a35c13f192c8337f30c18cdfc8589a895909c09bb71c8969bf0a",
+      "model": "xiaomi/mimo-v2.6-pro",
+      "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     }
   ],

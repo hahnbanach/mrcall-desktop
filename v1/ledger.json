@@ -2593,10 +2593,21 @@
             "role": null,
             "spent_usd": "0.001333",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:56:08Z",
+            "bound_usd": "0.2",
+            "check": "smoke xiaomi/mimo-v2.6-pro",
+            "kind": "smoke",
+            "model": "xiaomi/mimo-v2.6-pro",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000127",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.462814",
+        "reserved_usd": "1.262941",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
