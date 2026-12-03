@@ -2692,10 +2692,21 @@
             "role": null,
             "spent_usd": "0.000823",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-03T20:57:08Z",
+            "bound_usd": "0.2",
+            "check": "smoke deepseek/deepseek-v4-pro-0813",
+            "kind": "smoke",
+            "model": "deepseek/deepseek-v4-pro-0813",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000128",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.472577",
+        "reserved_usd": "1.272705",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

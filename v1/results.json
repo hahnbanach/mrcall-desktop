@@ -1718,6 +1718,14 @@
       "model": "deepseek/deepseek-v4-pro",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:57:08Z",
+      "detail": "",
+      "metadata_sha256": "afd039ed81648e25b31158ebe8f5332c314016d4d0a1c797c8d40d7ead0a0550",
+      "model": "deepseek/deepseek-v4-pro-0813",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
