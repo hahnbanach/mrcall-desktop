@@ -54,7 +54,16 @@ def verify_bootstrap(repo, frozen):
         git(repo, "clone", "--quiet", "--local", "--shared", "--no-checkout", ".", str(clone))
         git(clone, "checkout", "--quiet", "--detach", SOURCE)
         subprocess.run(
-            [sys.executable, "scripts/derive_thresholds.py", "--plan", PLAN, "--out", str(output)],
+            [
+                sys.executable,
+                "-E",
+                "-c",
+                "import runpy; runpy.run_path('scripts/derive_thresholds.py', run_name='__main__')",
+                "--plan",
+                PLAN,
+                "--out",
+                str(output),
+            ],
             check=True,
             cwd=clone / "engine",
             stdout=subprocess.PIPE,

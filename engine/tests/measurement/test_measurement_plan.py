@@ -32,7 +32,11 @@ import measurement_runs as runs  # noqa: E402
 OPUS, K3 = "anthropic/claude-opus-5.5", "moonshotai/kimi-k3"
 
 
-def test_the_committed_measured_json_is_derived_from_the_committed_plan():
+def test_the_committed_measured_json_is_derived_from_the_committed_plan(tmp_path, monkeypatch):
+    foreign = tmp_path / "zylch"
+    foreign.mkdir()
+    (foreign / "__init__.py").write_text('raise RuntimeError("loaded caller package")')
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
     provenance.verify(common.MEASURED.read_bytes())
 
 
