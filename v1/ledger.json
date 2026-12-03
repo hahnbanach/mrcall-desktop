@@ -1966,10 +1966,21 @@
             "role": "DEDUP",
             "spent_usd": "0.005862",
             "why": "pick of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-03T20:08:43Z",
+            "bound_usd": "2",
+            "check": "DEDUP on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "not completed: DEDUP on inclusionai/ling-3.1-flash: stopped at its time limit of 10 min",
+            "role": "DEDUP",
+            "spent_usd": "0.006302",
+            "why": "pick of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.084692",
+        "reserved_usd": "0.090994",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
