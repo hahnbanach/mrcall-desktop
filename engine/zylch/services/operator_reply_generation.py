@@ -33,10 +33,10 @@ def _unique_object(pairs):
 
 async def generate(context, request_text):
     from anthropic import APIError
-    from zylch.llm import make_llm_client
+    from zylch.llm import make_llm_client, routed_model
     from zylch.llm.budget_pricing import BudgetError
     from zylch.llm.usage import call_site
-    client = make_llm_client()
+    client = make_llm_client(model=routed_model("MODEL_TASK_SOLVE"))
     prompt_context = dict(context)
     if context.get("correspondence") is not None:
         prompt_context["source"] = {key: context["source"].get(key) for key in ("id", "thread_id", "from_email", "subject")}

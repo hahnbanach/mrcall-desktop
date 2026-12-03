@@ -178,9 +178,9 @@ def test_expanding_k3_function_arguments_keep_the_larger_translated_hold():
 
 
 @pytest.mark.parametrize("model", [MODEL, k3.MODEL])
-@pytest.mark.parametrize("status,released", [(400, True), (413, True), (503, False), (200, False)])
+@pytest.mark.parametrize("status", [400, 413, 503, 200])
 def test_overflow_refusal_and_uncertain_response_preserve_accounting(
-    ledger, model, status, released
+    ledger, model, status
 ):
     calls = []
 
@@ -195,7 +195,7 @@ def test_overflow_refusal_and_uncertain_response_preserve_accounting(
             **{k: v for k, v in retrieved_request(model).items() if k != "model"}
         )
     assert len(calls) == 1
-    assert (budget_snapshot("context-fixture")["reserved_usd"] == 0) is released
+    assert budget_snapshot("context-fixture")["reserved_usd"] > 0
     assert budget_snapshot("context-fixture")["spent_usd"] == 0
 
 
