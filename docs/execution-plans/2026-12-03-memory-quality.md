@@ -144,23 +144,16 @@ match. The original focused baseline passes 121 cases.
   The original four allocations and the 429 liability remain accounted for.
   `funding.json`, `/tmp/mrcall-ai-kit/mq-dec-ordinaryfunding/facts.json`.
 
-The committed-resource verifier currently treats each dated daily measurement as
-an unnamed historical run. Replaying the 55 and 45 incremental results from
-the two original protected checkpoints through the daily recorder reproduces
-both published documents byte for byte. Original:
-`/tmp/mrcall-ai-kit/mq-dec-measurecause/replay.log`. Extend the evidence
-verifier to recognize the original daily format using its actual reference,
-case/prompt identity and qualification rules. Keep the historical per-run
-yardsticks and the frozen-source derivation check. Reproduce the original plan
-against its original immutable snapshot and compare its output with the original
-bootstrap, then replay each protected incremental checkpoint to the current
-resource. Distinguish missing history from mismatched evidence. Malformed, ambiguous or
-inconsistent evidence must fail. Preserve the published data and runtime
-decisions. Verify against original protected commits and deliberate negative
-fixtures without remeasuring any model.
+The measured-resource verifier on main `f654ff1a` derives the bootstrap from
+the frozen source and replays each protected checkpoint. It reconstructs the
+55 and 45 historical measurements byte for byte. It rejects a contradictory
+same-time result and verifies a changed-prompt reference both while staged
+and after promotion. Missing history produces a distinct exit status. The
+reviewed implementation passes 117 tests. Originals:
+`/tmp/mrcall-ai-kit/mq-dec-measuredreview/repair-{cli,tests,stage}.log`.
 
-**Next action.** Verify the measured-data checker and the result of protected
-CI run 47187791039. Bind the integrated candidate to the protected JSON and obtain staged
+**Next action.** Check the result of protected CI run 47187791039 and reproduce
+its published measurements. Bind the integrated candidate to the protected JSON and obtain staged
 composition review. The lead then drains writers and installs the guarded
 canary, checks its artifacts and performs each admitted live test serially.
 Rollback, final review, publication, fleet verification and legacy assessment
