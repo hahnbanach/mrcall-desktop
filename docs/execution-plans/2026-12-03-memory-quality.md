@@ -163,6 +163,29 @@ Do not classify free-form statements using keyword rules. Review the reproduced
 repair scope before implementation, then check both outcomes on the repaired
 package and repeat actual enrolled-client acceptance.
 
+The ingestion and consolidation repair through `2759befa` passed independent
+review on two disposable companies, including an attempted CREATE with another
+person's header, an UPDATE with a namesake's contacts and a MERGE into a third
+identity. The joint M2 review then reproduced a different result on the normal
+authenticated chat path. With a correct human observation and a wrong generated
+UPDATE, `chat.send` committed the other person's order. The client had the
+original text but supplied no independent person identity to the validator.
+Original: `/tmp/mrcall-ai-kit/mq-dec-m2joint/result.json`.
+
+Extend the same writer's identity check to interactive PERSON writes through
+both memory tools, the store command and the existing task-solve adapter. Place any
+source-only extraction after journal replay/claim under the existing event
+dispatch allowance. Derive subject evidence from the
+original observation independently of the proposed mutation and caller-selected
+target. When the evidence cannot resolve a subject, preserve the current records
+and return a reviewable outcome. Preserve legitimate new people, documented
+aliases and explicit corrections, including corrections of a known identifier.
+Keep approvals, operation identity, terminal replay, budget admission, provider
+failure propagation and non-PERSON behavior on their existing paths. Verify
+wrong-target and positive cases on the actual client route, through the journal
+and independent store reads. Verify every additional inference has an admitted
+reservation and that replay dispatches none.
+
 The strict launcher proof
 also needs isolation from unrelated recipients and cumulative bounds on all
 paid clients. The `ordinary-runner/` directory retains the negative controls. Funding uses
