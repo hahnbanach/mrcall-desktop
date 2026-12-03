@@ -168,12 +168,53 @@ packaging checks are distinct from the installed memory outcome. Originals:
 `package-r2/report/`, `job3/journey-current.log`,
 `/tmp/mrcall-ai-kit/mq-dec-{rolecompat,r2stagegate}/`.
 
-**Next action.** Trace the missing model coverage from the protected source
-through the publisher and native resolver. Review the repair against actual
-qualification, provider, pricing and budget rules before changing code.
-Bind the repaired package and check all seven profiles before another staging
-review. All seven live services remain on dev16. Canary, rollback, final
-review, publication, fleet verification and legacy assessment remain open.
+### Preserve verified provider coverage in the daily publication
+
+The immediate predecessor of protected publication `ce4dea13` contains an
+Anthropic economy pick for each of the three memory roles. The December
+catalogue still exposes exactly the same dated model release, direct endpoint
+and USD 10-per-million price at the preset limit. The current provider feed
+omits the Artificial Analysis record for that precise release. The original
+benchmark capture contains its observed intelligence score of 38.2. The
+protected corpus records compatible prompt and case hashes, the same observed
+score, and passing results of 10/10, 6/6 and 7/7. The newer Sonnet fails the
+memory corpus; the qualifying Opus exceeds the economy ceiling.
+
+Extend the existing daily resolver, checks and publication records to preserve
+a **previously published, same-provider incumbent** when the current ranking
+for that provider would otherwise be empty solely because its benchmark
+record disappeared. This applies to verified models and roles generally.
+Use exact release identity and verifiable retained evidence. Bind the value,
+source and date of an earlier observation to its original benchmark record.
+Require a matching, complete, currently qualified corpus result, matching case
+and prompt hashes and the existing ceiling and endpoint/tool/availability
+rules. Apply the native smoke policy to the current metadata. Retain the
+previous incumbent only in its affected provider ranking. The general
+ranking continues to use the current scores. The publication report must
+identify its evidence and why the slot is retained. Refuse ambiguous identity,
+a conflicting observation, an applicable exclusion or known failure, changed
+or missing qualification, an expired endpoint or an over-ceiling model.
+Keep intentional pauses when there is no eligible incumbent. Leave customer
+settings and runtime routing intact.
+
+Use the actual protected history to recover the prior occupied cells of the
+already-published December regression. Bind the evidence to the last applicable
+published decision and its exact model release. A new measurement, model
+revision or later disqualification supersedes earlier evidence. Verify
+repeated daily runs, missed or ambiguous history, conflicting inputs,
+failure of current smoke, price change and hard caps. Replay the before/after
+publisher on the captured December inputs, compare every unaffected ranking,
+and reproduce CI case 15 on the normal public-kernel path. Compare all
+required roles on the seven saved policies and preserve all current active
+routes. Reuse existing paid receipts. Review the delta and the dry-run
+before one funded native job. Rebuild the immutable release on protected
+published bytes and obtain a fresh composition verdict before touching a
+live process.
+
+**Next action.** Review this coverage repair, publish the approved plan, then
+implement it in an isolated worktree. All seven live services remain on dev16.
+Canary, rollback, final review, publication, fleet verification and legacy
+assessment remain open.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
