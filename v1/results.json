@@ -1342,6 +1342,14 @@
       "model": "anthropic/claude-opus-5.5",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:40:57Z",
+      "detail": "",
+      "metadata_sha256": "d05a57d47c2f849021d005fb5eeb9c1434434b84af60049890113a088d534611",
+      "model": "openai/gpt-6.2-sol",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [

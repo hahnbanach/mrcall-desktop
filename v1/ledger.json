@@ -2318,10 +2318,21 @@
             "role": "NARRATION",
             "spent_usd": "0.012732",
             "why": "pick of balanced / NARRATION / anthropic_ranking"
+          },
+          {
+            "at": "2026-12-03T20:40:57Z",
+            "bound_usd": "0.2",
+            "check": "smoke openai/gpt-6.2-sol",
+            "kind": "smoke",
+            "model": "openai/gpt-6.2-sol",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000844",
+            "why": "pick of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "0.395875",
+        "reserved_usd": "0.196719",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
