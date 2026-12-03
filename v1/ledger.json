@@ -2527,10 +2527,21 @@
             "role": null,
             "spent_usd": "0.000104",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:36Z",
+            "bound_usd": "0.2",
+            "check": "smoke qwen/qwen3.8-flash",
+            "kind": "smoke",
+            "model": "qwen/qwen3.8-flash",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000133",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.460949",
+        "reserved_usd": "1.261082",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

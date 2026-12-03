@@ -1638,6 +1638,14 @@
       "model": "thinkingmachines/inkling-2-small",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:36Z",
+      "detail": "",
+      "metadata_sha256": "0bd701dcf9bb24f31bdf25a949211f8bbd46b8d7291fd935a4612b8d412c8d0f",
+      "model": "qwen/qwen3.8-flash",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
