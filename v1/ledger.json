@@ -2813,10 +2813,21 @@
             "role": null,
             "spent_usd": "0.001242",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-03T21:05:11Z",
+            "bound_usd": "0.2",
+            "check": "smoke qwen/qwen3.8-max-0902",
+            "kind": "smoke",
+            "model": "qwen/qwen3.8-max-0902",
+            "outcome": "failed: no lookup_order call (stop_reason=end_turn)",
+            "role": null,
+            "spent_usd": "0.000882",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.508091",
+        "reserved_usd": "1.308973",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
