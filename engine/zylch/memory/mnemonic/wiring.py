@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence, Tuple
 
 from .candidates import gather, identity_pairs_of, mines_observation, pinned
-from .contracts import MAX_CANDIDATES, Candidate, MemoryEvent
+from .contracts import MAX_CANDIDATES, PERSON, Candidate, MemoryEvent
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ def typed_identifiers(event: MemoryEvent) -> list:
         if hint.phone:
             pairs.append(("phone", hint.phone.strip()))
         return pairs
-    if not mines_observation(event):
+    if (hint and hint.entity_type == PERSON) or not mines_observation(event):
         return []
     return identity_pairs_of(event.observation)
 

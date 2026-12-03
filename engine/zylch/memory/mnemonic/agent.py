@@ -42,6 +42,7 @@ from .contracts import (
     MemoryEvent,
     MnemonicContractError,
 )
+from .interactive_person import PersonAttribution, UnresolvedPerson, needs_attribution
 from .proposals import MnemonicResult, Proposal, Reclassification, WriteTarget
 from .validator import Validation, review_reason, validate
 
@@ -190,6 +191,7 @@ def decide(
     candidates: Sequence[Candidate],
     *,
     client: Any = None,
+    attribution: Optional[PersonAttribution] = None,
 ) -> MnemonicDecision:
     """Authorize, dispatch, adapt and validate — at most three bounded rounds.
 
@@ -255,9 +257,37 @@ def decide(
                 conversation = _retry_turn(conversation, response, errors)
                 continue
 
-            validation = validate(event, proposal, candidates)
+            validation_event = event
+            observed_header = None
+            if attribution is not None and needs_attribution(event, proposal):
+                try:
+                    validation_event = attribution.validation_event(
+                        client, grant, event, proposal, candidates
+                    )
+                    observed_header = attribution.observed.supported_header
+                except (UnresolvedPerson, MnemonicAuthorizationError) as exc:
+                    return MnemonicDecision(
+                        event_id=event.event_id,
+                        result=MnemonicResult.review_needed(
+                            event.event_id, str(exc), attempts=attempts
+                        ),
+                        attempts=attempts,
+                    )
+                except (BudgetError, MemoryResponseError) as exc:
+                    return _failure(
+                        event, attempts, f"source identity unavailable: {exc}", proposal, exc
+                    )
+            validation = validate(validation_event, proposal, candidates, observed_header=observed_header)
             if validation.ok:
                 break
+            if validation_event is not event:
+                return MnemonicDecision(
+                    event_id=event.event_id,
+                    result=MnemonicResult.review_needed(
+                        event.event_id, review_reason(validation), attempts=attempts
+                    ),
+                    attempts=attempts,
+                )
             errors = validation.errors
             logger.info(
                 f"[mnemonic] rejected event={event.event_id} action={proposal.action} "

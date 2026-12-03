@@ -79,6 +79,19 @@ role to answer MERGE when the inputs prove they are one subject, SKIP with a
 reason when they are different subjects, REVIEW when identity cannot be
 decided, and never CREATE or UPDATE for it.
 
+For an interactive PERSON create or update from chat, CLI, RPC or task solve,
+the commit requests one additional identity extraction from the mnemonic model.
+The extractor sees only the original observation. It identifies the person,
+their personal contacts, shared contacts, changed contacts and any memory ID
+the author explicitly designates. Returned identity values must occur in the
+source. An update requires one matching visible person or an explicitly
+designated visible target from a human instruction. A model-suggested tool ID
+only retrieves a candidate. An ambiguous source or unsupported person produces
+a review without modifying a row. A failed extraction leaves a retryable receipt.
+The extraction uses the event's dispatch allowance and ordinary reservation.
+The commit reuses the extraction on a version conflict and replays a completed
+event before any inference.
+
 ## Consolidation pairs
 
 Consolidation (`memory/consolidation.py`) asks the role about two memories at a

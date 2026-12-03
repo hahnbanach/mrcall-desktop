@@ -40,7 +40,9 @@ from typing import Any, Callable, Iterable, Optional, Sequence, Set, Tuple
 
 from zylch.workers.memory_candidates import merge_shortlist
 
-from .contracts import AUTOMATIC, MAX_CANDIDATES, Candidate, MemoryEvent
+from .contracts import AUTOMATIC, AUTOMATIC_OBSERVATION, MAX_CANDIDATES, PERSON, Candidate, MemoryEvent
+
+_BLOB_ID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.I)
 
 _IDENTIFIER_LINE = re.compile(
     r"^(?:name|email|e-mail|phone|mobile|tel|telephone|company|domain|vat|id)\s*:\s*(.+)$",
@@ -303,25 +305,35 @@ def gather(
     )
 
     hinted_id = event.subject_hint.target_blob_id if event.subject_hint else None
+    observed_ids = (
+        _BLOB_ID.findall(event.observation)
+        if event.origin != AUTOMATIC
+        and event.caller_class != AUTOMATIC_OBSERVATION
+        and event.source_kind in MINED_SOURCE_KINDS
+        else []
+    )
     ordered: list[dict] = []
-    if hinted_id:
-        hinted = next((row for row in shortlist if row["blob_id"] == hinted_id), None)
-        if hinted is None:
-            blob = get_blob(hinted_id)
-            if blob and blob.get("content"):
-                shared = wanted.intersection(parse_identifiers(blob["content"]))
-                hinted = {
-                    "blob_id": hinted_id,
-                    "content": blob["content"],
-                    "updated_at": blob.get("updated_at"),
-                    "namespace": blob.get("namespace", ""),
-                    "source": "caller-hint",
-                    "shared_identifiers": len(shared),
-                    "score": 0.0,
-                }
-        if hinted is not None:
-            ordered.append(hinted)
-            shortlist = [row for row in shortlist if row["blob_id"] != hinted_id]
+    for blob_id in dict.fromkeys([hinted_id, *observed_ids[:MAX_CANDIDATES]]):
+        if not blob_id:
+            continue
+        row = next((r for r in shortlist if r["blob_id"] == blob_id), None)
+        if row is None:
+            blob = get_blob(blob_id)
+            if not blob or not blob.get("content"):
+                continue
+            row = {
+                "blob_id": blob_id,
+                "content": blob["content"],
+                "updated_at": blob.get("updated_at"),
+                "namespace": blob.get("namespace", ""),
+                "source": "caller-hint" if blob_id == hinted_id else "observation-id",
+                "shared_identifiers": len(wanted.intersection(parse_identifiers(blob["content"]))),
+                "score": 0.0,
+            }
+        if blob_id != hinted_id and parse_header(row["content"]).get("entity type", "").upper() != PERSON:
+            continue
+        ordered.append(row)
+        shortlist = [r for r in shortlist if r["blob_id"] != blob_id]
     ordered.extend(shortlist)
 
     chosen = []

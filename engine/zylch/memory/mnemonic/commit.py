@@ -56,6 +56,7 @@ from .approval import RequestedWrite, departure_for
 from .authorization import MnemonicRefusal, authorize_request, refuse_finance_publication
 from .contracts import CREATE, FACT, MAX_DECISION_ATTEMPTS, MERGE, UPDATE, MemoryEvent
 from .fence import CompanyFenced
+from .interactive_person import PersonAttribution
 from .pairs import PAIR_CHANGED, admits_merge, intact
 from .wiring import CommitContext, candidates_for, default_context
 from .proposals import MnemonicResult, Proposal
@@ -168,6 +169,7 @@ def _decide_and_commit(
     visible ``review_needed`` rather than a silent retry loop.
     """
     result: Optional[MnemonicResult] = None
+    attribution = PersonAttribution()
     for attempt in range(MAX_DECISION_ATTEMPTS):
         candidates = candidates_for(event, context)
         if context.pinned and not intact(context.pinned, candidates):
@@ -176,7 +178,7 @@ def _decide_and_commit(
             # unpaid, and the next consolidation pairs the changed blobs afresh.
             return _settle(event, MnemonicResult.skipped(event.event_id, PAIR_CHANGED), None)
         try:
-            decision = decide(event, candidates, client=client)
+            decision = decide(event, candidates, client=client, attribution=attribution)
         except journal.JournalError as exc:
             # The durable allowance is spent at the client boundary, so a
             # journal that stops answering surfaces here, mid-dispatch.

@@ -90,6 +90,8 @@ def validate(
     event: MemoryEvent,
     proposal: Proposal,
     candidates: Sequence[Candidate],
+    *,
+    observed_header: PersonIdentity | None = None,
 ) -> Validation:
     """Judge one proposal against the event and the bounded candidate set."""
     check = _Check(event=event, proposal=proposal, by_id={c.blob_id: c for c in candidates})
@@ -99,7 +101,7 @@ def validate(
     if proposal.mutates:
         _check_family_and_scope(check)
         _check_caller_subject(check)
-        _check_person_result(check)
+        _check_person_result(check, observed_header)
         _check_automatic_rule(check)
         _check_content(check)
         _check_write_set(check)
@@ -268,7 +270,7 @@ def _check_caller_subject(check: _Check) -> None:
         )
 
 
-def _check_person_result(check: _Check) -> None:
+def _check_person_result(check: _Check, observed_header: PersonIdentity | None) -> None:
     hint = check.event.subject_hint
     proposal = check.proposal
     if (
@@ -277,7 +279,7 @@ def _check_person_result(check: _Check) -> None:
         and hint
         and (hint.name or hint.email or hint.phone or hint.identifiers)
     ):
-        observed = PersonIdentity.from_event(check.event)
+        observed = observed_header or PersonIdentity.from_event(check.event)
         extracted_header = parse_header(check.event.suggestion or "")
         complete = (
             check.event.caller_class == AUTOMATIC_OBSERVATION
@@ -286,7 +288,7 @@ def _check_person_result(check: _Check) -> None:
         prior = check.by_id.get(proposal.target.blob_id) if proposal.target else None
         previous = PersonIdentity.from_content(prior.content if prior else "")
         result = PersonIdentity.from_content(proposal.content)
-        if complete:
+        if complete and observed_header is None:
             extraction = PersonIdentity.from_content(check.event.suggestion)
             extracted_name = " ".join(extracted_header.get("name", "").casefold().split())
             if extracted_name in observed.names:

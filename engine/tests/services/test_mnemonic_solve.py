@@ -276,7 +276,7 @@ def test_a_solve_can_propose_company_wide_knowledge(profile, monkeypatch, embedd
             "scope": "company",
             "content": (
                 "#IDENTIFIERS\nEntity type: FACT\nScope: company\n"
-                "Key: opening hours\n#ABOUT\nOpen 08:00-19:00 from Monday."
+                "Category: operations\nKey: opening hours\n#ABOUT\nValue: Open 08:00-19:00 from Monday."
             ),
             "reason": "this is company-wide knowledge, not a fact about a contact",
         }
