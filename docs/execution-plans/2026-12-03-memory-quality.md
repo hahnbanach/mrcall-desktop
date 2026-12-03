@@ -60,177 +60,93 @@ first attempt is in the operator's private `memory-quality-20261203-8vo8nn7r`
 bundle. The second result is independently identifiable by its blob ID and
 the two settled profile ledger entries.
 
-### Verified progress and next action
+### Current status and decisions
 
-Both expanded scope reviews passed. The reviewed plan was published separately
-at `b4ff9e7b`. The current runtime is dev16 from `626d303d`; the 492 installed
-product files match. The disposable baseline passes 121 focused regressions.
-Private evidence for this delivery is under
-`~/.local/state/codex-evidence/mq-dec-delivery/`.
+**M1 and M2 are approved. M3 and M4 are open.** Private originals are under
+`~/.local/state/codex-evidence/mq-dec-delivery/` unless an absolute location is
+given. Customers' source material stays there. The expanded brief and plan
+passed fresh reviews and were published before implementation in `b4ff9e7b`.
+All seven live engines still run dev16 from `626d303d`; 492 package files
+match. The original focused baseline passes 121 cases.
 
-On dev16 the authenticated correction changed the original entity to BETA_23.
-The old version matches the entire prior content. Repeating the observation
-returned an explicit skip, preserving content, history and version count.
-A new client found BETA_23 in the current description. Two separate synthetic
-chat messages then converged on one person ID `5e6159f7-fab8-416a-bc8a-fed57db8d53b`.
-Both source references are distinct in committed journal receipts. Planned work,
-negation and both compatible facts survived. All unrelated blob content hashes
-match the pre-test manifest. Four paid probes settled USD 0.095454 in total,
-with zero incremental holds. Both synthetic rows remain available for acceptance.
-Originals: `before.json`, `post-correct.json`, `repeat-snapshot.json`, `fresh.log`,
-`distinct-operations.json`, `distinct-b-snapshot.json`, `after-m1-budget.json`.
-These two chat sources do not establish ingestion of two different emails.
+- **Installed dev16.** The enrolled client corrected the original entity to
+  BETA_23. Its previous version matches the original in full. An unchanged
+  observation skipped without adding history; a fresh client read BETA_23.
+  Two distinct chat sources converged on `5e6159f7-fab8-416a-bc8a-fed57db8d53b`,
+  preserving both facts, negation, planned status and the two journal source
+  references. Same-company and outsider reads enforced visibility. All other
+  blob content hashes matched. Four probes settled USD 0.095454 with zero
+  added holds. Originals: `before.json`, `post-correct.json`,
+  `repeat-snapshot.json`, `fresh.log`, `distinct-operations.json`,
+  `distinct-b-snapshot.json`, `after-m1-budget.json`.
+- **Malformed rows and errors.** An actual 25-character fragment became a
+  second entity before its source was marked processed. All eleven historical
+  fragments passed the dev16 parser under a controlled normal stop. Mixed
+  malformed input now retains the source for retry without partial writes.
+  Normal chat exits 4 on the controlled 429; read-only informational refusals
+  retain their client behavior. An uncertain direct/HTTP delivery retains its
+  liability. Source through `1235ab8a` and `7bcfe55a`; originals in
+  `offline-trace/`, `error-fix/`, `exitcause/`, `m10-compose/`.
+- **Person identity.** Main `455c0440` integrates the reviewed repairs to
+  CREATE, UPDATE and MERGE. The original chat observation supplies person
+  evidence independently of the proposed write and the caller's target.
+  Shared endpoints remain discoverable and classified across writes, versions
+  and consolidation. After restart the installed candidate keeps two namesakes
+  with a common mailbox, yet merges an evidenced duplicate. Dev16 reads the
+  resulting IDs and history. Two distinct email records converge and retain
+  both links. Replaying a terminal operation adds no model call or charge.
+  Both company fixtures use controlled inference. Joint reviews and raw
+  references: `closure/{M1,M2}.json`, `installed-identity/`,
+  `/tmp/mrcall-ai-kit/mq-dec-m2joint-r3/`.
+- **M10 recovery.** The disposition covers all 118 engine files in 12
+  contracts, digest `234cb1d4566e293381891770df73122eeade7489c61d3e73f6abc5371a6ca844`.
+  Main integration `7bcfe55a` passed the original three CI jobs. Its first
+  inactive dev17 package has 518 verified files, imports for seven service
+  users and a disposable dev17→dev16 rollback test. The guarded profile can
+  be attached by native assignments after `f7742609`. `package/report/` and
+  `/tmp/mrcall-ai-kit/mq-dec-staged-review/` hold the original receipts.
+  The final package uses its own immutable manifest in `package-r2/report/`.
+- **Model data.** CI 47183734833 stopped before publication. The provider
+  retired its Agentic Index (zero scores in 260 records). Roles CHAT and
+  TASK_SOLVE now rank by actual OpenRouter verified airline accuracy on exact
+  models, with prior qualifications and cost gates retained. Plan `ad2741de`,
+  source `1aaafe9d`, originals `job1/`. The reviewer independently
+  rederived 100/100 dated incremental qualifications that the historical
+  one-off verifier cannot read. CI 47187026261 recorded four smoke receipts
+  totaling USD 0.000268 before a remote Git push failure. Settlement
+  `eb2e3047` and the dry-run confirm all four receipts are reused. CI
+  47187791039 owns the continuing protected refresh. `job2/`, `job3/`.
+- **Desktop.** Installed sandboxed Linux 0.1.58 reads the synthetic budget
+  and saves USD 7 through the native sidecar. Six model selectors were
+  disabled although native RPC returned 25 OpenRouter models. The approved
+  repair scope in `dd332afa` covers subscription replay, early-ready ordering
+  and actual selection/save/restart. The repaired build awaits installed
+  confirmation and integration. Original: `desktop/installed-linux/`.
+- **Live acceptance.** Source grading uses current revision 38, historical
+  revision 21 and the actual October 4 thread (`grounding/verified-rubric.json`).
+  Still owed: 20 fresh company answers on Production and Mario, two real
+  billing legs including single-debit status-only recovery, actual writes
+  and rereads on the final candidate, and both ordinary clone effects on
+  Café Production and MrCall Support. Free quotes pass both billing protocols.
+  `paid/` and `email-canary/` have disposable native checks. Independent
+  review approved the two-launcher containment, recovery and budget bundle
+  `ea468a589f5deab60388d98ba413ebd5806779a387573b71c6e60ff7084cf1bf`; actual provider
+  effects remain open. See `ordinary-runner/gate.md` and `results/index.json`
+  within that directory.
+- **Funding.** The conservative operating ceiling is USD 36 at EUR 1.10/USD.
+  Gross company ledgers are USD 7.50 each; private direct and credits are
+  USD 0.50 each. Protected CI is capped at USD 10/month. The two ordinary
+  launchers, classifiers and fallback share USD 10. Only incremental funds
+  moved after measured tick costs showed USD 4 was insufficient for a pair.
+  The original four allocations and the 429 liability remain accounted for.
+  `funding.json`, `/tmp/mrcall-ai-kit/mq-dec-ordinaryfunding/facts.json`.
 
-M1 review approved two independent repairs. The historical extraction log
-shows a 25-character heading accepted as a second entity, then stored and the
-source marked processed. The dev16 parser and validator admit all eleven
-fragments with a controlled normal stop. See `offline-trace/historical-summary.json`
-and `offline-trace/reconstructed.json`. The CLI branch loses a retryable failure
-when the handler converts the result to text. The installed client already exits
-4 for a typed RPC error. The old 429 liability remains outstanding.
-
-The two repairs passed their M2 reviews and are integrated through `6e1e3dc2`.
-The mixed-extraction source remains retryable with zero child writes; the two
-valid FACT representations still persist. Controlled transport against the real
-RPC path and installed CLI gives exit 4, zero blobs and a retained hold for 429.
-A local replay/scope run has 36 passes and one skip. Main CI 47179793325 exposed
-a separate compatibility regression in the informational refusal returned by
-read-only ask. The repair in `1235ab8a` passes the original kernel journey.
-
-The functional M10 disposition passed review for all 118 engine paths (12
-contracts; SHA-256 `234cb1d4566e293381891770df73122eeade7489c61d3e73f6abc5371a6ca844`).
-The four December probes did not reproduce cross-chat duplication. Keep matching
-unchanged on that evidence. The two-source mail case and same-identity replay
-remain separate acceptance checks. A same-company client reads BETA_23 and the
-external-company search excludes its ID. Current factual grading uses revision 38,
-historical revision 21 and the verified original October 4 thread. See
-`grounding/verified-rubric.json`. Both credit protocols pass authenticated free
-quotes; debits and interrupted-charge recovery remain open. The ordinary clone
-targets are Cafe Production and MrCall Support; factual answer targets are Cafe
-Production and Mario. The M10 integration `7bcfe55a` passed source review and all three main
-engine CI checks. The direct Anthropic adapter now retains the liability after
-a post-delivery disconnect. The immutable inactive dev17 wheel and staging
-directory contain 518 identical product files, with model resources from
-`b7e2d960`. All seven service users can import it. On disposable SQLite stores,
-dev16 rereads the candidate's correction, version, both email source links and
-outstanding liability. Originals: `package/report/` and `m10-compose/`.
-
-Refresh CI 47183734833 stopped before publication. December's full benchmark
-read contains zero Agentic Index values and 141 observed airline τ-bench
-accuracies. Both CHAT and TASK_SOLVE consequently have zero eligible scores.
-The producer retired the index. Originals: `job1/reproduction/`.
-For those two roles only, migrate the ranking input to the explicitly named
-OpenRouter verified airline τ-bench accuracy, which its publisher classifies
-as agentic. Require a finite observed value in the provider's declared scale
-for the exact model. Keep the historical index and frozen measurements intact.
-Preserve corpus, pass/fail qualifications, price bands, preference rules,
-paid publisher checks, and fail-closed behavior on missing eligible candidates.
-Record the metric and its provenance in regenerated results; verify the
-protected job and rebind packaged resources before release. Review this plan
-change before implementing it.
-
-The ranking plan amendment was approved and published in `ad2741de`. The
-implementation in `1aaafe9d` passed independent review. Offline resolution
-succeeds on the December data; the publishing dry-run retains all paid gates.
-The reviewer independently reproduced all 100 dated incremental corpus verdicts
-whose run label the historical one-off checker cannot read. Original:
-`/tmp/mrcall-ai-kit/mq-dec-rankingreview/verify.json`. Protected workflow
-47187026261 persisted four smoke receipts totaling USD 0.000268 before a
-remote Git server error on reservation push. Remote settlement `eb2e3047`
-and an offline replay prove all four outcomes are cached. Workflow
-47187791039 resumes from those receipts under the same USD 10 monthly limit.
-The guard repair in `f7742609` passed independent review on installed dev17.
-A second connection observes committed assignments under active guards. Full
-and interrupted guard activation and removal preserve the existing liability.
-Originals: `/tmp/mrcall-ai-kit/mq-dec-staged-review/{compat-fixed,guard-fixed}.log`.
-
-The dev17 worker with controlled model proposals reproduces two independent
-wrong-person updates. In company A a shared switchboard and identical names
-override differing personal email addresses. In company B a team mailbox
-overrides distinct names; retaining the old header in the proposed update
-admits another person's order. Both reject a valid CREATE. The same fixtures
-verify same-person two-email convergence and unchanged operation replay with
-zero extra inference or billing. Originals: `installed-identity/{summary,a,b-team-identity}.json`.
-
-Repair the existing PERSON identity checks for CREATE, UPDATE and dependent
-merge decisions using the observation's structured subject and the candidate's
-own identifiers. Distinguish shared contact routes from evidence of personal
-identity and conflicting person evidence from mere lack of a match. Keep
-independently evidenced distinct people separate; leave genuinely ambiguous
-writes reviewable. Preserve supported explicit corrections, alias/name variation,
-same-person retrieval, both source links, exact replay and authority boundaries.
-Do not classify free-form statements using keyword rules. Review the reproduced
-repair scope before implementation, then check both outcomes on the repaired
-package and repeat actual enrolled-client acceptance.
-
-The ingestion and consolidation repair through `2759befa` passed independent
-review on two disposable companies, including an attempted CREATE with another
-person's header, an UPDATE with a namesake's contacts and a MERGE into a third
-identity. The joint M2 review then reproduced a different result on the normal
-authenticated chat path. With a correct human observation and a wrong generated
-UPDATE, `chat.send` committed the other person's order. The client had the
-original text but supplied no independent person identity to the validator.
-Original: `/tmp/mrcall-ai-kit/mq-dec-m2joint/result.json`.
-
-Extend the same writer's identity check to interactive PERSON writes through
-both memory tools, the store command and the existing task-solve adapter. Place any
-source-only extraction after journal replay/claim under the existing event
-dispatch allowance. Derive subject evidence from the
-original observation independently of the proposed mutation and caller-selected
-target. When the evidence cannot resolve a subject, preserve the current records
-and return a reviewable outcome. Preserve legitimate new people, documented
-aliases and explicit corrections, including corrections of a known identifier.
-Keep approvals, operation identity, terminal replay, budget admission, provider
-failure propagation and non-PERSON behavior on their existing paths. Verify
-wrong-target and positive cases on the actual client route, through the journal
-and independent store reads. Verify every additional inference has an admitted
-reservation and that replay dispatches none.
-
-The source-only interactive repair in candidate `da563f72` passes the original
-chat failure, normal corrections and terminal replay. Joint M2 review found
-a loss of identity evidence across transactions. Creating two namesakes with
-different personal contacts and a common group mailbox produces two correct
-rows. The subsequent ordinary consolidation combines them. The journal and
-SQLite confirm two rows before, one after. Original:
-`/tmp/mrcall-ai-kit/mq-dec-m2joint-r2/continuity.json`.
-
-Retain the distinction between shared and personal endpoints when committing
-a PERSON write, using the existing canonical representation, versioning and
-index transaction. Preserve shared endpoints for discovery and source fidelity.
-Use only appropriately attributed personal evidence to establish identity.
-Carry that distinction through later updates, new sessions, pair discovery,
-MERGE validation and the resulting merged record. For historical unclassified
-contacts, hold ambiguous or conflicting pairs without rewriting the corpus.
-A genuine evidenced duplicate must still merge. Verify both directions from
-authenticated chat to real SQLite, process restart, consolidation and readback
-on the repaired package. Verify legacy-reader compatibility before canary.
-
-The packaged Linux Desktop 0.1.58 starts with Chromium sandboxing, a disposable
-authenticated account and the installed native dev17 sidecar. The budget saves
-and rereads USD 7, while the six custom model selectors remain disabled despite
-25 available OpenRouter models returned by the real RPC. The older 0.1.57 UI
-also reproduces invalidation with a fast controlled sidecar. Original:
-`desktop/installed-linux/save-journey.log`.
-
-Repair the existing Settings catalog subscription and local ready-state ordering
-at the first demonstrated divergence. Preserve genuine disconnect, reconnect,
-account/provider change, saved-versus-pending choice and rejection of stale
-responses. Keep the existing RPC contract. Verify first opening and actual model
-selection/save/restart in an installed sandboxed Desktop with a disposable
-profile, plus the fast-sidecar ordering case. This Settings repair is scoped
-to normal model/budget configuration for the M10 release.
-
-The strict launcher proof
-also needs isolation from unrelated recipients and cumulative bounds on all
-paid clients. The `ordinary-runner/` directory retains the negative controls. Funding uses
-USD 36 at a conservative EUR 1.10 per USD, with four engine allocations totaling
-USD 16 (7.50 each company, 0.50 each private), USD 10 for CI and USD 10
-cumulative for both ordinary launchers, fallback and classifiers. The last three
-successful native ticks per clone establish that USD 4 cannot cover an observed
-pair. Only the two incremental company allocations changed before activation.
-The original four allocations remain intact. Evidence:
-`/tmp/mrcall-ai-kit/mq-dec-ordinaryfunding/facts.json`. No production
-switch or historical data cleanup has occurred.
+**Next action.** Complete the native Settings retest and protected model
+refresh. Bind the integrated candidate to the protected JSON and obtain staged
+composition review. The lead then drains writers and installs the guarded
+canary, checks its artifacts and performs each admitted live test serially.
+Rollback, final review, publication, fleet verification and legacy assessment
+remain open. No live switch or historical repair has occurred.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
