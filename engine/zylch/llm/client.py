@@ -419,13 +419,8 @@ def _rejected_before_inference(exc: BaseException) -> bool:
         import anthropic
     except Exception:  # noqa: BLE001 — the predicate must never mask the real error
         anthropic = None
-    if anthropic is not None:
-        # A timeout is a subclass of APIConnectionError and is NOT safe: the
-        # request may have been served after we gave up waiting.
-        if isinstance(exc, anthropic.APITimeoutError):
-            return False
-        if isinstance(exc, anthropic.APIConnectionError):
-            return True
+    if anthropic is not None and isinstance(exc, anthropic.APIConnectionError):
+        return False
     status = getattr(exc, "status_code", None)
     return isinstance(status, int) and status in _NO_WORK_STATUSES
 

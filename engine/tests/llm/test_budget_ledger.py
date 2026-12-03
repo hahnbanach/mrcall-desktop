@@ -467,6 +467,43 @@ def test_an_ambiguous_failure_keeps_its_hold(ledger):
     )
 
 
+def test_direct_sdk_disconnect_after_receiving_the_request_retains_its_maximum(ledger):
+    import json
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    import anthropic
+
+    from zylch.llm.client import LLMClient
+
+    received = []
+
+    class DisconnectAfterBody(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            received.append((body, budget.budget_snapshot("immutable-uid")["reserved_usd"]))
+            self.close_connection = True
+
+    client = LLMClient("direct", api_key="fixture", model=request()["model"])
+    with HTTPServer(("127.0.0.1", 0), DisconnectAfterBody) as server, client._client as sdk:
+        server.timeout = 3
+        sdk.base_url = f"http://127.0.0.1:{server.server_port}"
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            served = pool.submit(server.handle_request)
+            with pytest.raises(anthropic.APIConnectionError) as raised:
+                client.create_message_sync(messages=request()["messages"], max_tokens=100)
+            served.result(timeout=5)
+
+    assert type(raised.value.__cause__).__name__ == "RemoteProtocolError"
+    [(body, admitted)] = received
+    assert body["messages"] == request()["messages"] and admitted > 0
+    state = budget.budget_snapshot("immutable-uid")
+    assert state["reserved_usd"] == admitted and state["spent_usd"] == 0
+    with ledger.connect() as conn:
+        row = conn.execute(select(LlmReservation.reserved_micro_usd, LlmReservation.settled_at)).one()
+        assert row == (round(admitted * 1_000_000), None)
+        assert not conn.execute(select(LlmUsage.id)).first()
+
+
 def test_a_response_we_could_not_handle_is_still_settled(ledger):
     """The provider answered and charged; only our parsing failed."""
     from zylch.llm import client as llm_client
