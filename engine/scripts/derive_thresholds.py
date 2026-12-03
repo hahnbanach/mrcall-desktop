@@ -340,13 +340,41 @@ def check_measured(document: dict) -> list[str]:
     except resolver.ConfigError as err:
         return [str(err)]
     problems = []
+    stages = document.get("remeasure", {})
+    if not isinstance(stages, dict) or set(stages) - document["roles"].keys():
+        return ["invalid staged remeasurement roles"]
     for role, body in document["roles"].items():
         try:
             today = current_hashes(role)
         except (Refused, OSError) as err:
             problems.append(f"{role}: {err}")
             continue
-        if (body["case_set_sha256"], body["prompt_sha256"]) != today:
+        published = daily.key(body)
+        if role in stages:
+            stage = stages[role]
+            if (
+                not isinstance(stage, dict)
+                or (stage.get("case_set_sha256"), stage.get("prompt_sha256")) != today
+                or published == today
+            ):
+                problems.append(f"{role}: invalid staged case set or prompt")
+                continue
+            pending = stage.get("results")
+            ref = pending.get(requirements["reference"]) if isinstance(pending, dict) else None
+            if not isinstance(ref, dict) or not runs.valid_score(ref):
+                problems.append(f"{role}: staged remeasurement has no valid reference")
+                continue
+            for arm, result in pending.items():
+                if (
+                    not isinstance(result, dict)
+                    or not runs.valid_stamp(result, today)
+                    or not runs.valid_score(result)
+                    or not result["complete"]
+                    or result["n"] != ref["n"]
+                    or (result.get("pass"), result.get("reasons")) != judged(result, ref)
+                ):
+                    problems.append(f"{role}: {arm} has an invalid staged measurement")
+        elif published != today:
             problems.append(f"{role}: its hashes are not today's case set and prompt")
         reference = body.get("reference")
         reference = reference.get("id") if isinstance(reference, dict) else None
@@ -357,7 +385,7 @@ def check_measured(document: dict) -> list[str]:
         invalid = [
             f"{role}: {arm}: {problem}"
             for arm, result in results.items()
-            if (problem := runs.result_problem(result, today))
+            if (problem := runs.result_problem(result, published))
         ]
         if invalid:
             problems.extend(invalid)

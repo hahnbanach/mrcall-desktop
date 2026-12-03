@@ -237,9 +237,16 @@ For each later change to `v1/measured.json`, the verifier replays the preceding
 commit's `v1/results.json` through the daily recorder and checks the published
 bytes. Historical qualifications use the reference from the same run. Daily
 results carry their measurement date and case and prompt hashes and use the
-role's aggregate reference. The proof compares its final bytes with the
-packaged file and checks the qualifications against the current case sets
-and prompts. It reports missing Git history separately from mismatched evidence.
+role's aggregate reference. A repeated observation under the same timestamp
+and hashes must have identical raw counts, scores and flags. A change to cases
+or prompts stages a new reference and challengers. Promotion uses the native
+remeasurement gate against the preceding published rankings. Where the
+published table and catalogue leave eligibility uncertain, the verifier checks
+both bounds and reports missing pool evidence if they yield different bytes.
+
+The proof compares its final bytes with the packaged file and checks the
+qualifications against the current case sets and prompts. It reports missing
+history separately from mismatched evidence.
 
 Use `--data-ref COMMIT --measured FILE` to verify an artifact against a fixed
 publication on that protected branch. For example, the October 16 publication

@@ -258,3 +258,91 @@ def test_next_protected_publication_and_tampered_checkpoint(tmp_path):
     provenance.git(clone, "update-ref", provenance.PROTECTED, "HEAD")
     with pytest.raises(ValueError, match="does not reproduce"):
         provenance.verify(altered, "HEAD", clone)
+
+
+def test_equal_timestamp_requires_the_same_paid_observation():
+    import json
+
+    import model_table_results as journal
+
+    publication = "3e1273597ae74fe10c7e121c8a73996204113c9d"
+    before = json.loads(
+        provenance.git(common.ENGINE.parent, "show", f"{publication}:{provenance.MEASURED}")
+    )
+    role, model = "COMPACTION", "inclusionai/ling-3.0-flash"
+    held = before["roles"][role]["results"][model]
+    fields = ("n", "passes", "score", "bars_ok", "critical", "complete", "index_score")
+    raw = {field: held[field] for field in fields}
+    pair = held["case_set_sha256"], held["prompt_sha256"]
+    at = held["measured_at"]
+    pending = journal.add(journal.empty(), at, model, role, pair, at, raw)
+    original = copy.deepcopy(before)
+    provenance.replay(before, pending, common.requirements())
+    assert before == original
+    pending["results"][0]["result"].update(passes=0, score=0.0)
+    with pytest.raises(ValueError, match="Conflicting measurement"):
+        provenance.replay(before, pending, common.requirements())
+
+
+@pytest.mark.parametrize("new_cases", [False, True])
+def test_changed_prompt_stages_the_reference_then_promotes_the_measured_rankings(
+    monkeypatch, new_cases
+):
+    import json
+
+    import derive_thresholds as derive
+    import model_table_measured as daily
+    import model_table_results as journal
+
+    before = json.loads(common.MEASURED.read_bytes())
+    original = copy.deepcopy(before)
+    requirements = common.requirements()
+    role, reference, model = "COMPACTION", requirements["reference"], "synthetic/model"
+    body = before["roles"][role]
+    pair = ("e" * 64 if new_cases else body["case_set_sha256"]), "c" * 64
+    real = derive.current_hashes
+    monkeypatch.setattr(derive, "current_hashes", lambda r: pair if r == role else real(r))
+    rule = requirements["roles"][role]
+    n = 7 if new_cases else 5
+    raw = {
+        "n": n,
+        "passes": 4,
+        "score": round(4 / n, 6),
+        "bars_ok": True,
+        "critical": False,
+        "complete": True,
+        "index_score": None,
+    }
+    at = "2026-12-03T19:00:00Z"
+    table = {"presets": {"balanced": {"roles": {role: {"ranking": [{"id": model}]}}}}}
+    market = {model, reference}
+    pending = journal.add(journal.empty(), at, reference, role, pair, at, raw)
+    with pytest.raises(provenance.HistoryUnavailable, match="eligible model pool"):
+        provenance.replay(copy.deepcopy(before), pending, requirements, table, market, {reference})
+    expected = copy.deepcopy(before)
+    assert daily.record(expected, role, reference, raw, pair, at, rule, reference)[0] == "stage"
+    assert json.loads(provenance.replay(before, pending, requirements, table, market)) == expected
+    assert before["roles"] == original["roles"]
+    assert derive.check_measured(before) == []
+    tampered = copy.deepcopy(before)
+    tampered["remeasure"][role]["results"][reference]["pass"] = False
+    assert any(
+        "invalid staged measurement" in problem for problem in derive.check_measured(tampered)
+    )
+    conflict = copy.deepcopy(pending)
+    conflict["results"][0]["result"].update(passes=0, score=0.0)
+    with pytest.raises(ValueError, match="Conflicting measurement"):
+        provenance.replay(before, conflict, requirements, table, market)
+    challenger = journal.add(journal.empty(), at, model, role, pair, at, raw)
+    daily.record(expected, role, model, raw, pair, at, rule, reference)
+    daily.swap(expected, role, rule, reference)
+    assert (
+        json.loads(provenance.replay(before, challenger, requirements, table, market)) == expected
+    )
+    both = journal.add(pending, at, model, role, pair, at, raw)
+    assert (
+        json.loads(provenance.replay(original, both, requirements, table, market, {reference}))
+        == expected
+    )
+    assert "remeasure" not in before
+    assert derive.check_measured(before) == []

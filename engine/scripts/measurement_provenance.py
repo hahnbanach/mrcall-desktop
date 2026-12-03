@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from pathlib import Path
 import derive_thresholds as derive
 import measurement_common as common
 import measurement_runs as runs
+import model_table_decide as decide
 import model_table_measured as daily
 import model_table_records as records
 import model_table_results as journal
@@ -21,6 +23,7 @@ BOOTSTRAP = "8087fbf29eedd6b9861e4e8dd237f377b7f7f910"
 PROTECTED = "refs/remotes/origin/model-table"
 MEASURED = "v1/measured.json"
 RESULTS = "v1/results.json"
+RAW_FIELDS = {"n", "passes", "score", "index_score", "complete", "critical", "bars_ok"}
 PLAN = "tests/fixtures/measurement/records/2026-10-11/plan.json"
 
 
@@ -62,46 +65,99 @@ def verify_bootstrap(repo, frozen):
             )
 
 
-def replay(before, checkpoint, requirements):
-    """Replay the journal against the existing role and reference, in paid-result order."""
+def replay(before, checkpoint, requirements, table=None, possible_pool=None, ranked_pool=None):
+    """Replay the paid observations and promote complete remeasurements using the native gate."""
+    least = None
+    if ranked_pool is not None and ranked_pool != possible_pool:
+        least = replay(copy.deepcopy(before), checkpoint, requirements, table, ranked_pool)
     journal.check(checkpoint)
     keys = set()
-    hashes = {role: daily.key(body) for role, body in before["roles"].items()}
+    hashes = {}
+    reference = requirements["reference"]
     for entry in checkpoint["results"]:
         key = journal.key(entry)
         if key in keys:
             raise ValueError(f"Duplicate measurement in checkpoint: {key}")
         keys.add(key)
+        model, role = key[:2]
+        pair = key[2:]
         result = entry["result"]
         if (
-            set(result) - {"index"}
-            != {"n", "passes", "score", "index_score", "complete", "critical", "bars_ok"}
+            set(result) - {"index"} != RAW_FIELDS
             or not runs.valid_score(result)
             or not result["complete"]
-            or not runs.valid_stamp(entry, key[2:])
+            or not runs.valid_stamp(entry, pair)
+            or any(len(h) != 64 or set(h) - set("0123456789abcdef") for h in pair)
         ):
             raise ValueError(f"Invalid measurement in checkpoint: {key}")
-        if entry["role"] not in hashes or hashes[entry["role"]] != key[2:]:
-            raise ValueError(f"Checkpoint has no matching published case and prompt for {key}")
+        body = before["roles"].get(role)
+        if body is None:
+            raise ValueError(f"Unknown checkpoint role: {role}")
+        if hashes.setdefault(role, pair) != pair:
+            raise ValueError(f"Ambiguous case and prompt identities for {role}")
+        for place in (body, daily.staged(before, role, pair) or {}):
+            held = place.get("results", {}).get(model)
+            if (
+                held
+                and daily.result_key(place, held) == pair
+                and held.get("measured_at") == entry["measured_at"]
+            ):
+                raw = {k: v for k, v in held.items() if k in RAW_FIELDS or k == "index"}
+                if records.dump(raw) != records.dump(result):
+                    raise ValueError(f"Conflicting measurement at {entry['measured_at']}: {key}")
 
     def store(role, model, result, at):
-        ref = before["roles"][role]["results"][requirements["reference"]]
-        counts = {r["n"] for r in (ref.get("runs") or {"": ref}).values()}
-        if counts != {result["n"]}:
-            raise ValueError(f"{role}: {model} has a different case count from its reference")
-        daily.record(
-            before,
-            role,
-            model,
-            result,
-            hashes[role],
-            at,
-            requirements["roles"][role],
-            requirements["reference"],
-        )
+        body, pair = before["roles"][role], hashes[role]
+        stage = daily.staged(before, role, pair)
+        ref = (stage or {}).get("results", {}).get(reference)
+        if ref is None and pair[0] == body["case_set_sha256"]:
+            ref = body["results"][reference]
+        if ref is not None:
+            counts = {r["n"] for r in (ref.get("runs") or {"": ref}).values()}
+            if counts != {result["n"]}:
+                raise ValueError(f"{role}: {model} has a different case count from its reference")
+        rule = requirements["roles"][role]
+        try:
+            place, _ = daily.record(before, role, model, result, pair, at, rule, reference)
+        except daily.Unjudgeable as err:
+            raise ValueError(
+                f"no matching published case and prompt or staged reference: {err}"
+            ) from err
+        if place == "stage" and table is not None:
+            ctx = {
+                "measured": before,
+                "reference": reference,
+                "hashes": hashes,
+                "table": table,
+                "pool": [{"id": model} for model in possible_pool],
+            }
+            if decide.remeasured(ctx, role):
+                daily.swap(before, role, rule, reference)
 
     journal.replay(checkpoint, before, hashes, store)
-    return records.dump(before).encode()
+    proven = records.dump(before).encode()
+    if least is not None and least != proven:
+        raise HistoryUnavailable(
+            "The original eligible model pool is needed to prove the remeasurement gate"
+        )
+    return proven
+
+
+def publication_context(repo, parent, commit):
+    table = json.loads(git(repo, "show", f"{parent}:v1/table.json"))
+    published = json.loads(git(repo, "show", f"{commit}:v1/table.json"))
+    snapshot = json.loads(git(repo, "show", f"{commit}:v1/snapshot.json"))
+    ranked = {
+        row["id"]
+        for preset in published["presets"].values()
+        for role in preset["roles"].values()
+        for column in decide.COLUMNS
+        for row in role[column]
+    }
+    possible = snapshot["models"].keys()
+    if not ranked <= possible:
+        raise ValueError(f"{commit}: ranked models missing from the published catalogue")
+    return table, possible, ranked
 
 
 def verify(resource, data_ref=PROTECTED, repo=common.ENGINE.parent):
@@ -147,7 +203,14 @@ def verify(resource, data_ref=PROTECTED, repo=common.ENGINE.parent):
         if git(repo, "show", f"{parent}:{MEASURED}") != proven:
             raise ValueError(f"{parent}: previous publication is not the proven measurement")
         checkpoint = json.loads(git(repo, "show", f"{parent}:{RESULTS}"))
-        proven = replay(json.loads(proven), checkpoint, requirements)
+        before = json.loads(proven)
+        changed_hashes = any(
+            daily.key(before["roles"][e["role"]]) != (e["case_set_sha256"], e["prompt_sha256"])
+            for e in journal.check(checkpoint)["results"]
+            if e["role"] in before["roles"]
+        )
+        context = publication_context(repo, parent, commit) if changed_hashes else ()
+        proven = replay(before, checkpoint, requirements, *context)
         if proven != git(repo, "show", f"{commit}:{MEASURED}"):
             raise ValueError(f"{commit}: checkpoint {parent} does not reproduce the publication")
         receipts.append((parent, commit, len(checkpoint["results"])))
