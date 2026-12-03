@@ -74,6 +74,23 @@ class PersonIdentity:
         name = event.subject_hint.name if event.subject_hint else None
         return cls.from_fields([name], typed_identifiers(event))
 
+    def combined(self, other: PersonIdentity) -> PersonIdentity:
+        return PersonIdentity(
+            self.names | other.names, self.emails | other.emails, self.numbers | other.numbers
+        )
+
+    def supports_result(self, result: PersonIdentity, *, complete: bool) -> bool:
+        for supported, proposed in (
+            (self.names, result.names),
+            (self.emails, result.emails),
+            (self.numbers, result.numbers),
+        ):
+            if (complete or supported) and not proposed <= supported:
+                return False
+            if complete and supported and not proposed:
+                return False
+        return True
+
     def compare(self, other: PersonIdentity) -> PersonMatch:
         same_name = bool(self.names & other.names)
         shared_email = bool(self.emails & other.emails)

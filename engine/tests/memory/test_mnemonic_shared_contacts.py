@@ -120,3 +120,51 @@ def test_a_documented_email_change_preserves_the_person_and_an_explicit_correcti
         explicit_request=True,
     )
     assert validate(human, update(original, corrected.content), [original]).ok
+
+
+def test_create_and_update_cannot_relabel_the_observed_subject_in_the_result():
+    observed = _person_candidate(
+        "taylor", "Taylor Kane", "Email: team@elm.example", "Phone: +12025550189"
+    )
+    stranger = _person_candidate(
+        "eden", "Eden Cook", "Email: team@elm.example", "Phone: +12025550187"
+    )
+    source = _person_event(
+        c.SubjectHint(name="Taylor Kane", email="team@elm.example", phone="+12025550189"),
+        "Taylor requests a quote.",
+    )
+    source = replace(source, suggestion=observed.content)
+    for result in (
+        stranger.content,
+        stranger.content.replace("Name: Eden Cook", "Name: Taylor Kane"),
+        observed.content.replace("#ABOUT", "Alias: Eden Cook\n#ABOUT"),
+        observed.content.replace("team@elm.example", "team@elm.example, stranger@elm.example"),
+    ):
+        create = replace(_create_person("Taylor Kane"), content=result)
+        assert not validate(source, create, [stranger]).ok
+        assert not validate(source, update(observed, result), [observed, stranger]).ok
+
+
+def test_a_merge_cannot_replace_both_people_with_another_subject():
+    first = _person_candidate("first", "Taylor Kane", "Email: taylor@elm.example")
+    second = replace(first, blob_id="second")
+    stranger = _person_candidate("eden", "Eden Cook", "Email: eden@elm.example")
+    records = [
+        dict(id=row.blob_id, content=row.content, updated_at=row.updated_at)
+        for row in (first, second)
+    ]
+    event = pairs.pair_event("owner", "company", *records)
+    merge = Proposal(
+        c.MERGE,
+        c.PERSON,
+        c.ENTITY_SCOPE,
+        first.content,
+        (
+            WriteTarget("first", first.updated_at, "keeper"),
+            WriteTarget("second", second.updated_at, "donor"),
+        ),
+        declared_effects=("alias:second->first",),
+    )
+    assert pairs.has_evidence(event, first, second)
+    assert validate(event, merge, [first, second]).ok
+    assert not validate(event, replace(merge, content=stranger.content), [first, second]).ok
