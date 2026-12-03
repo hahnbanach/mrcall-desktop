@@ -1404,6 +1404,14 @@
       "model": "openai/gpt-6.2-sol",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:42:00Z",
+      "detail": "",
+      "metadata_sha256": "8aed14949f5c9947ae0b64a915c654b9fea149260623d7b159f7ac564467a9f9",
+      "model": "google/gemini-4-neon",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
