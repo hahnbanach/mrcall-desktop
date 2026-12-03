@@ -235,14 +235,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-10-12T19:02:21Z",
-      "detail": "no text answer (stop_reason=tool_use)",
-      "metadata_sha256": "d5484e507d9861423b13d0fe600cb50f730154eb794dd5c09c8fe95a3d6bf1cd",
-      "model": "mistralai/mistral-small-2603",
-      "outcome": "failed",
-      "run": "2026-10-12T17:43:39Z"
-    },
-    {
       "at": "2026-10-12T19:02:28Z",
       "detail": "",
       "metadata_sha256": "31c4466e903369fb134bf94d108edba3d9824121c2fc38b56571ba072adf20b3",
@@ -536,6 +528,14 @@
       "metadata_sha256": "cb23e11ad92a6a1d96ed0e3ac4572c1fb02689ae7fecb87a3a8f95c8d28b94a0",
       "model": "z-ai/glm-5.3-flash",
       "outcome": "passed",
+      "run": "2026-12-03T19:38:03Z"
+    },
+    {
+      "at": "2026-12-03T19:38:32Z",
+      "detail": "no text answer (stop_reason=tool_use)",
+      "metadata_sha256": "d5484e507d9861423b13d0fe600cb50f730154eb794dd5c09c8fe95a3d6bf1cd",
+      "model": "mistralai/mistral-small-2603",
+      "outcome": "failed",
       "run": "2026-12-03T19:38:03Z"
     }
   ],
