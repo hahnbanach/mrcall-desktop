@@ -1988,10 +1988,21 @@
             "role": null,
             "spent_usd": "0.000404",
             "why": "pick of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-03T20:18:49Z",
+            "bound_usd": "0.2",
+            "check": "smoke google/gemma-4-26b-a4b-it",
+            "kind": "smoke",
+            "model": "google/gemma-4-26b-a4b-it",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000028",
+            "why": "pick of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "0.291398",
+        "reserved_usd": "0.091426",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null

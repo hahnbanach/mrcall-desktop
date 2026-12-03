@@ -868,6 +868,14 @@
       "model": "tencent/hy4-flash",
       "outcome": "failed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:18:49Z",
+      "detail": "",
+      "metadata_sha256": "f95c2e6d824bc4fd6b28e9b91266653558ed010c18476f57087a737ca8f13ce7",
+      "model": "google/gemma-4-26b-a4b-it",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
