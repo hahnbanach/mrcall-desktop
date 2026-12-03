@@ -2307,10 +2307,21 @@
             "role": null,
             "spent_usd": "0.00534",
             "why": "pick of balanced / NARRATION / anthropic_ranking"
+          },
+          {
+            "at": "2026-12-03T20:40:45Z",
+            "bound_usd": "2",
+            "check": "NARRATION on anthropic/claude-opus-5.5",
+            "kind": "measure",
+            "model": "anthropic/claude-opus-5.5",
+            "outcome": "NARRATION: passed",
+            "role": "NARRATION",
+            "spent_usd": "0.012732",
+            "why": "pick of balanced / NARRATION / anthropic_ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "2.183143",
+        "reserved_usd": "0.195875",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
