@@ -1622,6 +1622,14 @@
       "model": "tencent/hy4",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:55:28Z",
+      "detail": "",
+      "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [

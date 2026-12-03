@@ -2505,10 +2505,21 @@
             "role": null,
             "spent_usd": "0.00074",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:55:28Z",
+            "bound_usd": "0.2",
+            "check": "smoke deepseek/deepseek-v4.1-flash-1017",
+            "kind": "smoke",
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.00004",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "1.460805",
+        "reserved_usd": "1.260845",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
