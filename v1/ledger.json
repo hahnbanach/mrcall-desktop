@@ -1828,10 +1828,10 @@
           }
         ],
         "opened_at": "2026-12-03T19:38:18Z",
-        "reserved_usd": "2.000268",
+        "reserved_usd": "0.000268",
         "run": "2026-12-03T19:38:03Z",
-        "settled_at": null,
-        "spent_usd": null
+        "settled_at": "2026-12-03T19:38:40Z",
+        "spent_usd": "0.000268"
       }
     ]
   },
