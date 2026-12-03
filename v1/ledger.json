@@ -2428,10 +2428,21 @@
             "role": null,
             "spent_usd": "0.000422",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-03T20:50:01Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on openai/gpt-6.1-terra",
+            "kind": "measure",
+            "model": "openai/gpt-6.1-terra",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.02745",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-03T19:42:43Z",
-        "reserved_usd": "3.068676",
+        "reserved_usd": "1.096126",
         "run": "2026-12-03T19:42:16Z",
         "settled_at": null,
         "spent_usd": null
