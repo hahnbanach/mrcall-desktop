@@ -1710,6 +1710,14 @@
       "model": "qwen/qwen3.8-27b",
       "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-03T20:57:00Z",
+      "detail": "",
+      "metadata_sha256": "e0745a48712111aa12391d216f639b63c836ce5044c950da9b9e09fb260a4331",
+      "model": "deepseek/deepseek-v4-pro",
+      "outcome": "passed",
+      "run": "2026-12-03T19:42:16Z"
     }
   ],
   "stops": [
