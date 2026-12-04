@@ -2943,10 +2943,21 @@
             "role": null,
             "spent_usd": "0.000304",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-04T08:52:40Z",
+            "bound_usd": "0.2",
+            "check": "smoke z-ai/glm-5.3-flash:tee",
+            "kind": "smoke",
+            "model": "z-ai/glm-5.3-flash:tee",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000051",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "0.212626",
+        "reserved_usd": "0.012677",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null

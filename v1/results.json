@@ -420,6 +420,14 @@
       "model": "deepseek/deepseek-v4.1-flash-1017:tee",
       "outcome": "passed",
       "run": "2026-12-04T08:50:11Z"
+    },
+    {
+      "at": "2026-12-04T08:52:40Z",
+      "detail": "",
+      "metadata_sha256": "75c8612d5512b6a5c729aaa40b99366f782f5ecc75959ead5c063202704d0ef5",
+      "model": "z-ai/glm-5.3-flash:tee",
+      "outcome": "passed",
+      "run": "2026-12-04T08:50:11Z"
     }
   ],
   "stops": [
