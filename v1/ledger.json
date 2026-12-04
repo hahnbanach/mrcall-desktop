@@ -3524,10 +3524,21 @@
             "role": "INTENT",
             "spent_usd": "0.000605",
             "why": "ranking of economy / INTENT / ranking"
+          },
+          {
+            "at": "2026-12-04T10:04:37Z",
+            "bound_usd": "2",
+            "check": "INTENT on google/gemma-4-31b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-31b-it",
+            "outcome": "INTENT: passed",
+            "role": "INTENT",
+            "spent_usd": "0.00113",
+            "why": "ranking of economy / INTENT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.608612",
+        "reserved_usd": "2.609742",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
