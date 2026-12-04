@@ -3073,10 +3073,21 @@
             "role": "CHAT",
             "spent_usd": "0.230021",
             "why": "re-measure CHAT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-04T09:13:51Z",
+            "bound_usd": "2",
+            "check": "CHAT on anthropic/claude-sonnet-5.5",
+            "kind": "measure",
+            "model": "anthropic/claude-sonnet-5.5",
+            "outcome": "CHAT: passed",
+            "role": "CHAT",
+            "spent_usd": "0.737738",
+            "why": "re-measure CHAT under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "2.230224",
+        "reserved_usd": "0.967962",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
