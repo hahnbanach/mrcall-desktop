@@ -49,12 +49,13 @@ from zylch.memory.commit_permit import (
     issue_commit_permit,
 )
 from zylch.memory.company_key import family_of, scoped_namespace
+from zylch.services.preparation import RetrievalDeferred
 
 from . import journal, references, writes
 from .agent import decide
 from .approval import RequestedWrite, departure_for
 from .authorization import MnemonicRefusal, authorize_request, refuse_finance_publication
-from .contracts import CREATE, FACT, MAX_DECISION_ATTEMPTS, MERGE, UPDATE, MemoryEvent
+from .contracts import CREATE, FACT, MAX_DECISION_ATTEMPTS, MERGE, UPDATE, Candidate, MemoryEvent
 from .fence import CompanyFenced
 from .interactive_person import PersonAttribution
 from .pairs import PAIR_CHANGED, admits_merge, intact
@@ -104,6 +105,8 @@ def submit(
     """
     try:
         return _submit(event, client, context, allow_actions, parent_event_id, requested)
+    except RetrievalDeferred as exc:
+        return MnemonicResult.retryable_failure(event.event_id, str(exc), refusal=exc)
     except Exception as exc:  # noqa: BLE001 - the public surface owes an answer
         logger.exception(f"[mnemonic] submit failed event={event.event_id}: {exc!r}")
         return MnemonicResult.retryable_failure(
@@ -135,6 +138,7 @@ def _submit(
         return opened.replay
 
     context = context or default_context(event.owner_id)
+    initial_candidates = candidates_for(event, context) if context.exact_facts_only else None
     try:
         lease = journal.claim(event.event_id)
     except journal.JournalError as exc:
@@ -150,7 +154,9 @@ def _submit(
             event.event_id, "another attempt already settled this event"
         )
 
-    return _decide_and_commit(event, lease, client, context, allow_actions, requested)
+    return _decide_and_commit(
+        event, lease, client, context, allow_actions, requested, initial_candidates
+    )
 
 
 def _decide_and_commit(
@@ -159,7 +165,8 @@ def _decide_and_commit(
     client: Any,
     context: CommitContext,
     allow_actions: Sequence[str],
-    requested: Optional[RequestedWrite] = None,
+    requested: Optional[RequestedWrite],
+    initial_candidates: Optional[Tuple[Candidate, ...]],
 ) -> MnemonicResult:
     """At most :data:`MAX_DECISION_ATTEMPTS` decide → commit rounds.
 
@@ -171,7 +178,11 @@ def _decide_and_commit(
     result: Optional[MnemonicResult] = None
     attribution = PersonAttribution()
     for attempt in range(MAX_DECISION_ATTEMPTS):
-        candidates = candidates_for(event, context)
+        candidates = (
+            initial_candidates
+            if attempt == 0 and initial_candidates is not None
+            else candidates_for(event, context)
+        )
         if context.pinned and not intact(context.pinned, candidates):
             # A consolidation pair whose member changed or vanished: its hint
             # was built from the texts it was paired at, so it is settled here,
@@ -202,7 +213,7 @@ def _decide_and_commit(
             )
             return _settle(event, settled, proposal, candidates)
 
-        refusal = _unsupported(proposal, allow_actions, event)
+        refusal = _unsupported(proposal, allow_actions, event, context.exact_facts_only)
         if refusal:
             return _settle(
                 event,
@@ -288,10 +299,20 @@ def _journal_refused(event: MemoryEvent, exc: Exception) -> MnemonicResult:
     return MnemonicResult.retryable_failure(event.event_id, str(exc), refusal=refusal)
 
 
-def _unsupported(proposal: Proposal, allow_actions: Sequence[str], event: MemoryEvent) -> str:
+def _unsupported(
+    proposal: Proposal, allow_actions: Sequence[str], event: MemoryEvent, exact_facts_only: bool
+) -> str:
     """Why this validated proposal cannot be committed on this path, or ``""``."""
     if proposal.reclassification is not None:
         return RECLASSIFY_NOT_READY
+    if exact_facts_only:
+        from zylch.services.facts_store import parse_category, parse_key
+
+        if proposal.action != UPDATE:
+            return "only updates to an exact existing fact are available while retrieval is disabled"
+        for field in (parse_category, parse_key):
+            if field(proposal.content).lower() != field(event.suggestion).lower():
+                return "an exact fact update must preserve its category and key"
     if proposal.action == MERGE:
         return admits_merge(event, proposal, allow_actions)
     if proposal.action not in allow_actions:

@@ -11,7 +11,7 @@ source. The worker marks a source processed only when that answer says every
 child is terminal.
 """
 
-from zylch.services.preparation import batch_stops, bounded_item, bounded_operation
+from zylch.services.preparation import RetrievalDeferred, batch_stops, bounded_item, bounded_operation
 
 import logging
 import re
@@ -362,15 +362,6 @@ class MemoryWorker:
         self._custom_prompt: Optional[str] = None
         self._custom_prompt_loaded: bool = False
 
-        # Merge-gate guard. When the build pipeline's merge_gate_selfcheck
-        # finds the gate broken-open (the model merges unrelated entities
-        # instead of refusing — the 2026-06 universal-"John"-sink
-        # regression), it flips this to False and the mnemonic role is shown
-        # no candidate for any entity, so it can only create or skip: every
-        # entity becomes a fresh blob, exactly as before. Consolidation folds
-        # the ones whose headers prove one subject once the gate is healthy; a
-        # universal merge is not undone. A FACT's exact-row pin survives the
-        # brake: it is mechanical dedup, not the merge model's judgment.
         self.merge_enabled: bool = True
 
         logger.info(f"MemoryWorker initialized for owner={owner_id}")
@@ -493,7 +484,7 @@ class MemoryWorker:
             logger.info(f"[memory] email {email_id} not settled: {outcome.outcome} {outcome.reason}")
             return False
 
-        except batch_stops():
+        except (RetrievalDeferred, *batch_stops()):
             raise
         except Exception as e:
             logger.error(f"Error processing email {email_id}: {e}", exc_info=True)
@@ -511,8 +502,8 @@ class MemoryWorker:
         _source, ingest, _context = _harness()
         if not self.merge_enabled:
             logger.warning(
-                f"[memory] merge gate unhealthy — the role is shown no candidate for "
-                f"{source.kind} {source.source_id}; every entity becomes a fresh blob"
+                f"[memory] merge gate unhealthy: deferring identity comparisons for "
+                f"{source.kind} {source.source_id}"
             )
         return ingest(
             source,
@@ -538,7 +529,7 @@ class MemoryWorker:
             return self.blob_storage.get_blob(blob_id, self.owner_id)
 
         if not retrieval:
-            return CommitContext(storage=self.blob_storage, get_blob=get_blob)
+            return CommitContext(storage=self.blob_storage, get_blob=get_blob, exact_facts_only=True)
         return CommitContext(
             storage=self.blob_storage,
             get_blob=get_blob,
@@ -842,7 +833,7 @@ class MemoryWorker:
             logger.info(f"[memory] WA {wa_id} not settled: {outcome.outcome} {outcome.reason}")
             return False
 
-        except batch_stops():
+        except (RetrievalDeferred, *batch_stops()):
             raise
         except Exception as e:
             logger.error(f"Error processing WhatsApp message {wa_id}: {e}", exc_info=True)
@@ -1093,7 +1084,7 @@ class MemoryWorker:
             logger.info(f"[memory] event {event_id} not settled: {outcome.outcome} {outcome.reason}")
             return False
 
-        except batch_stops():
+        except (RetrievalDeferred, *batch_stops()):
             raise
         except Exception as e:
             logger.error(f"Error processing event {event_id}: {e}", exc_info=True)
@@ -1233,7 +1224,7 @@ Output ONLY the facts as natural language prose (2-5 sentences). If no meaningfu
             logger.info(f"[memory] conversation {conv_id} not settled: {outcome.outcome} {outcome.reason}")
             return False
 
-        except batch_stops():
+        except (RetrievalDeferred, *batch_stops()):
             raise
         except Exception as e:
             logger.error(f"Error processing conversation {conv_id}: {e}", exc_info=True)

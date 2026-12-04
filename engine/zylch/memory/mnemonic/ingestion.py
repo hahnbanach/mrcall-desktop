@@ -47,6 +47,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, List, Optional, Sequence, Tuple
 
 from zylch.llm.budget import BudgetError
+from zylch.services.preparation import RetrievalDeferred
 
 from . import journal, manifest
 from .fence import CompanyFenced
@@ -278,8 +279,8 @@ def ingest(
     """Take one source through the harness. Returns an answer; raises only a refusal.
 
     ``context`` is the worker's own retrieval and storage wiring — or, under
-    an unhealthy merge gate, one whose search and identity lookups answer
-    nothing, so the role sees no candidate and can only create or skip.
+    an unhealthy merge gate, one that defers identity comparison and admits
+    only corrections to an exact existing fact.
 
     ``stop_requested`` is a background job's stop probe, consulted between a
     source's children: a stop revokes the turn every child shares, so the next
@@ -411,6 +412,8 @@ def _decide_children(
             f"[ingestion] child={child.event_id} outcome={result.outcome}"
             + (f" reason={result.reason}" if result.reason else "")
         )
+        if isinstance(result.refusal, RetrievalDeferred):
+            continue
         if result.outcome == RETRYABLE_FAILURE and result.refusal is not None:
             # The class it was — a pause, a budget refusal or a join fence —
             # so the batch stops as it always did. After a pause or a budget
@@ -458,7 +461,10 @@ def _aggregate(parent: MemoryEvent, results: Sequence[MnemonicResult]) -> Ingest
     )
     settles = parent_settlement(parent.event_id, results)
     if settles is None:
-        failed = next(r for r in results if r.outcome == RETRYABLE_FAILURE)
+        failures = [r for r in results if r.outcome == RETRYABLE_FAILURE]
+        if all(isinstance(r.refusal, RetrievalDeferred) for r in failures):
+            raise failures[0].refusal
+        failed = next(r for r in failures if not isinstance(r.refusal, RetrievalDeferred))
         return Ingestion(
             RETRYABLE_FAILURE, parent.event_id, failed.reason, tuple(results), committed_ids
         )

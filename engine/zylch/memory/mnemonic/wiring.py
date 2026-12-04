@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence, Tuple
 
 from .candidates import gather, identity_pairs_of, mines_observation, pinned
-from .contracts import MAX_CANDIDATES, PERSON, Candidate, MemoryEvent
+from .contracts import FACT, MAX_CANDIDATES, PERSON, Candidate, MemoryEvent
 
 logger = logging.getLogger(__name__)
 
@@ -40,16 +40,14 @@ class CommitContext:
     commit_guard: Callable = nullcontext
     commit_check: Callable = lambda: None
     proposal_validator: Callable = lambda _event, _proposal: ""
+    exact_facts_only: bool = False
 
 
 def default_context(owner_id: str, *, retrieval: bool = True) -> CommitContext:
     """Wire the engine's real memory surfaces for this account.
 
-    ``retrieval=False`` is the merge-gate brake: the search and the identity
-    index answer nothing, so the role is shown no candidate and can only
-    create or skip — which is what the legacy worker did under an unhealthy
-    canary by emptying its candidate set. Exact reads stay: a hinted target is
-    still read by id, so a FACT's exact-row pin survives the brake.
+    With retrieval disabled only exact reads are wired. Callers supply any
+    further restrictions required by their write path.
     """
     from zylch.memory import EmbeddingEngine, MemoryConfig
     from zylch.memory.blob_storage import BlobStorage
@@ -126,6 +124,21 @@ def candidates_for(event: MemoryEvent, context: CommitContext) -> Tuple[Candidat
     A consolidation pair's context pins its two blobs: they are re-read on
     every round and nothing else is shown — no search, no identity index.
     """
+    if context.exact_facts_only:
+        from zylch.services.preparation import RetrievalDeferred
+        from zylch.services.facts_store import exact_fact, parse_category, parse_key
+
+        hint = event.subject_hint
+        if not hint or hint.entity_type != FACT or not hint.target_blob_id:
+            raise RetrievalDeferred("merge health has disabled identity comparison")
+        category, key = parse_category(event.suggestion), parse_key(event.suggestion)
+        row = exact_fact(event.owner_id, category, key, require_unique=True)
+        if not row or row["blob_id"] != hint.target_blob_id:
+            raise RetrievalDeferred("no unique existing fact matches the requested category and key")
+        candidates = gather(event, get_blob=context.get_blob)
+        if len(candidates) == 1 and candidates[0].updated_at == row["updated_at"]:
+            return candidates
+        raise RetrievalDeferred("the pinned fact changed during retrieval")
     if context.pinned:
         return pinned(event, context.get_blob, [blob_id for blob_id, _ in context.pinned])
     typed = typed_identifiers(event)

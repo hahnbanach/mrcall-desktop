@@ -120,7 +120,9 @@ def _iso(value) -> str:
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
-def exact_fact(owner_id: str, category: str, key: str) -> Optional[Dict[str, str]]:
+def exact_fact(
+    owner_id: str, category: str, key: str, *, require_unique: bool = False
+) -> Optional[Dict[str, str]]:
     """The eligible fact row with exactly this (Category, Key), or ``None``.
 
     The exact candidate lookup facts have always used, kept as a read API: the
@@ -130,13 +132,18 @@ def exact_fact(owner_id: str, category: str, key: str) -> Optional[Dict[str, str
     want_cat, want_key = (category or "").strip().lower(), (key or "").strip().lower()
     if not want_cat or not want_key:
         return None
+    match = None
     for blob in _all_fact_blobs(owner_id):
         if (
             parse_category(blob["content"]).lower() == want_cat
             and parse_key(blob["content"]).lower() == want_key
         ):
-            return blob
-    return None
+            if not require_unique:
+                return blob
+            if match is not None:
+                return None
+            match = blob
+    return match
 
 
 def list_categories(owner_id: str) -> List[Dict[str, object]]:

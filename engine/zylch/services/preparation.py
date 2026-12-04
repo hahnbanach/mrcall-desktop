@@ -16,6 +16,10 @@ _INTERRUPTED = "Run interrupted; incomplete items remain pending."
 _BUDGET_STOP = "AI budget or billing unavailable; review spending status before resuming."
 
 
+class RetrievalDeferred(Exception):
+    """An ingestion child needs identity retrieval before its first decision."""
+
+
 class PreparationStopped(BudgetError):
     """Preparation is paused or its shared item allowance is exhausted."""
 
@@ -280,12 +284,12 @@ def _admit(owner, stage, source):
     return run_id
 
 
-def _finish(owner, stage, source, run_id, result, *, refused=False, fenced=False):
+def _finish(owner, stage, source, run_id, result, *, refused=False, preserve_after_dispatch=False):
     owner = _account(owner)
     if not run_id:
         return
     with _db() as conn:
-        if refused and not fenced:
+        if refused and not preserve_after_dispatch:
             dispatched = conn.exec_driver_sql(
                 "SELECT dispatched FROM preparation_attempts WHERE owner=? AND stage=? AND source=? AND run_id=?",
                 (owner, stage, source, run_id),
@@ -346,12 +350,15 @@ def bounded_item(stage=None):
             item_token = _in_item.set((_account(self.owner_id), key, source, admitted))
             try:
                 result = await fn(self, *args, **kwargs)
+            except RetrievalDeferred:
+                _finish(self.owner_id, key, source, admitted, False, refused=True, preserve_after_dispatch=True)
+                return None
             except BudgetError:
                 _finish(self.owner_id, key, source, admitted, False, refused=True)
                 _stop(self.owner_id, admitted, _BUDGET_STOP)
                 raise
             except company_fenced() as exc:
-                _finish(self.owner_id, key, source, admitted, False, refused=True, fenced=True)
+                _finish(self.owner_id, key, source, admitted, False, refused=True, preserve_after_dispatch=True)
                 _stop(self.owner_id, admitted, str(exc))
                 raise
             except BaseException:
