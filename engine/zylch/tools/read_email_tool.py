@@ -80,7 +80,7 @@ class ReadEmailTool(Tool):
                 return oid
         return self._owner_id
 
-    async def execute(self, email_id: str = "", **kwargs) -> ToolResult:
+    async def execute(self, email_id: str = "", source_blob_id: str = "", **kwargs) -> ToolResult:
         turn_id = get_turn_id()
         logger.debug(f"[read_email turn={turn_id}] execute(email_id={email_id!r})")
         if not email_id:
@@ -102,10 +102,33 @@ class ReadEmailTool(Tool):
             logger.debug(f"[read_email turn={turn_id}] -> status={result.status}")
             return result
 
-        # Try internal UUID first, then fall back to gmail_id
-        email = self.storage.get_email_by_supabase_id(owner_id, email_id)
-        if not email:
-            email = self.storage.get_email_by_id(owner_id, email_id)
+        if source_blob_id:
+            from zylch.memory.company_key import require_company_key
+            from zylch.memory.email_sources import linked_email_ids
+            from zylch.memory.mnemonic.session import company_transaction
+            from zylch.qonto.provenance import excluded_blob_ids
+            from zylch.storage.models import EmailBlob
+
+            with company_transaction() as company:
+                key = require_company_key()
+                link = linked_email_ids(owner_id, key, source_blob_id).where(
+                    EmailBlob.email_id == email_id
+                )
+                readable = (
+                    source_blob_id not in excluded_blob_ids(company, key)
+                    and company.scalar(link) is not None
+                )
+                email = (
+                    self.storage.get_email_by_supabase_id(
+                        owner_id, email_id, active_mailboxes_only=True
+                    )
+                    if readable
+                    else None
+                )
+        else:
+            email = self.storage.get_email_by_supabase_id(owner_id, email_id)
+            if not email:
+                email = self.storage.get_email_by_id(owner_id, email_id)
         if not email:
             result = ToolResult(
                 status=ToolStatus.ERROR,
@@ -167,6 +190,10 @@ class ReadEmailTool(Tool):
             "input_schema": {
                 "type": "object",
                 "properties": {
+                    "source_blob_id": {
+                        "type": "string",
+                        "description": "For a memory card's linked original, pass its blob_id with the email_id.",
+                    },
                     "email_id": {
                         "type": "string",
                         "description": (

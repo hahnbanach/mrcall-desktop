@@ -1707,14 +1707,15 @@ class Storage:
                 )
             return rows[0].to_dict()
 
-    def get_email_by_supabase_id(self, owner_id: str, supabase_id: str) -> Optional[Dict[str, Any]]:
+    def get_email_by_supabase_id(
+        self, owner_id: str, supabase_id: str, *, active_mailboxes_only: bool = False
+    ) -> Optional[Dict[str, Any]]:
         """Get a single email by internal UUID (id column)."""
         with get_session() as session:
-            row = (
-                session.query(Email)
-                .filter(Email.owner_id == owner_id, Email.id == supabase_id)
-                .first()
-            )
+            query = session.query(Email).filter(Email.owner_id == owner_id, Email.id == supabase_id)
+            if active_mailboxes_only:
+                query = query.filter(Email.mailbox_id.in_(_active_mailboxes(owner_id)))
+            row = query.first()
             return row.to_dict() if row else None
 
     def get_threads_in_window(self, owner_id: str, days_back: int = 30) -> List[str]:

@@ -159,6 +159,7 @@ class SearchLocalMemoryTool(Tool):
         search_engine=None,
         owner_id: str = "owner_default",
         zylch_assistant_id: str = "default_assistant",
+        session_state: Optional[SessionState] = None,
     ):
         super().__init__(
             name="search_local_memory",
@@ -175,8 +176,11 @@ class SearchLocalMemoryTool(Tool):
         self.search_engine = search_engine
         self.owner_id = owner_id
         self.zylch_assistant_id = zylch_assistant_id
+        self.session_state = session_state
 
-    async def execute(self, query: str, limit: int = 50) -> ToolResult:
+    async def execute(
+        self, query: str = "", limit: int = 50, source_blob_id: str = "", after_email_id: str = ""
+    ) -> ToolResult:
         """Search for a person in local memory.
 
         Args:
@@ -189,14 +193,24 @@ class SearchLocalMemoryTool(Tool):
         Returns:
             ToolResult with ranked person data or not_found
         """
-        if not query or not query.strip():
-            return ToolResult(
-                status=ToolStatus.ERROR,
-                data=None,
-                error="Query cannot be empty",
-            )
+        from zylch.memory.company_key import require_company_key
+        from zylch.memory.email_sources import email_source_page
+        from zylch.memory.mnemonic.session import company_transaction
+        from zylch.qonto.provenance import annotation, excluded_blob_ids
+        from zylch.storage.database import current_memory_engine, get_session
 
+        owner = (self.session_state and self.session_state.get_owner_id()) or self.owner_id
+        if not owner or not all(
+            isinstance(v, str) for v in (query, source_blob_id, after_email_id)
+        ):
+            return ToolResult(
+                status=ToolStatus.ERROR, data=None, error="Invalid memory search arguments."
+            )
         query = query.strip()
+        if bool(query) == bool(source_blob_id) or (after_email_id and not source_blob_id):
+            return ToolResult(
+                status=ToolStatus.ERROR, data=None, error="Supply a query or a source_blob_id."
+            )
         try:
             limit_i = int(limit)
         except (TypeError, ValueError):
@@ -208,6 +222,22 @@ class SearchLocalMemoryTool(Tool):
             limit_i = MAX_RESULTS
 
         try:
+            if source_blob_id:
+                with company_transaction() as company, get_session() as archive:
+                    key = require_company_key()
+                    if source_blob_id in excluded_blob_ids(company, key):
+                        page = {"messages": [], "next_after_email_id": None}
+                    else:
+                        page = email_source_page(
+                            company,
+                            archive,
+                            owner=owner,
+                            company_key=key,
+                            blob_id=source_blob_id,
+                            after_email_id=after_email_id,
+                        )
+                return ToolResult(status=ToolStatus.SUCCESS, data=page)
+
             if self.search_engine:
                 # No namespace filter: the memory worker writes blobs under
                 # `user:<owner_id>` while older code expected a
@@ -215,7 +245,7 @@ class SearchLocalMemoryTool(Tool):
                 # populated. Filtering by either one hides half the data.
                 # The LLM ranks by hybrid_score and picks a blob_id.
                 results = self.search_engine.search(
-                    owner_id=self.owner_id,
+                    owner_id=owner,
                     query=query,
                     limit=limit_i,
                 )
@@ -262,17 +292,27 @@ class SearchLocalMemoryTool(Tool):
                     " data.results:"
                 ]
                 formatted_results = []
-                from zylch.memory.company_key import require_company_key
-                from zylch.memory.mnemonic.session import company_transaction
-                from zylch.qonto.provenance import annotation, excluded_blob_ids
-
-                from zylch.storage.database import current_memory_engine
-
                 bank_roots = set()
+                sources = {}
                 company_engine = current_memory_engine()
                 if company_engine is not None:
-                    with company_transaction(engine=company_engine) as session:
-                        bank_roots = excluded_blob_ids(session, require_company_key())
+                    with (
+                        company_transaction(engine=company_engine) as company,
+                        get_session() as archive,
+                    ):
+                        key = require_company_key()
+                        bank_roots = excluded_blob_ids(company, key)
+                        for hit in results:
+                            if hit.blob_id not in bank_roots:
+                                page = email_source_page(
+                                    company,
+                                    archive,
+                                    owner=owner,
+                                    company_key=key,
+                                    blob_id=hit.blob_id,
+                                )
+                                if page["messages"]:
+                                    sources[hit.blob_id] = page
 
                 for r in results:
                     person_data = {
@@ -287,12 +327,21 @@ class SearchLocalMemoryTool(Tool):
                     }
 
                     person_data.update(annotation(r.blob_id, bank_roots))
+                    if r.blob_id in sources:
+                        person_data["email_sources"] = sources[r.blob_id]
                     formatted_results.append(person_data)
                     output.append(
                         f"- **{r.namespace}** (blob_id={r.blob_id}, score: {r.hybrid_score:.2f})"
                     )
                     if person_data.get("source_guidance"):
                         output.append(person_data["source_guidance"])
+
+                if sources:
+                    output.append(
+                        "The email sources are locators. Open the relevant originals with read_email(email_id, source_blob_id=blob_id) "
+                        "to verify attribution, dates, terms and status before answering. If a primary "
+                        "source is unavailable, identify what remains unverified."
+                    )
 
                 return ToolResult(
                     status=ToolStatus.SUCCESS,
@@ -339,6 +388,14 @@ class SearchLocalMemoryTool(Tool):
                             "Search query: email address," " phone number, or person name"
                         ),
                     },
+                    "source_blob_id": {
+                        "type": "string",
+                        "description": "Instead of a query, list the readable email originals for this card.",
+                    },
+                    "after_email_id": {
+                        "type": "string",
+                        "description": "With source_blob_id, continue from its next_after_email_id.",
+                    },
                     "limit": {
                         "type": "integer",
                         "description": (
@@ -348,7 +405,7 @@ class SearchLocalMemoryTool(Tool):
                         ),
                     },
                 },
-                "required": ["query"],
+                "required": [],
             },
         }
 
