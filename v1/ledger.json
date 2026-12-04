@@ -3282,10 +3282,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.389088",
             "why": "ranking of balanced / TASK_DETECTION / anthropic_ranking"
+          },
+          {
+            "at": "2026-12-04T09:49:26Z",
+            "bound_usd": "2",
+            "check": "REANALYZE on google/gemma-4-26b-a4b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-26b-a4b-it",
+            "outcome": "REANALYZE: passed",
+            "role": "REANALYZE",
+            "spent_usd": "0.002468",
+            "why": "ranking of economy / REANALYZE / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.130904",
+        "reserved_usd": "2.133372",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
