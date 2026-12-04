@@ -3183,10 +3183,21 @@
             "role": "MEMORY_EXTRACT",
             "spent_usd": "0.006043",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-04T09:31:31Z",
+            "bound_usd": "2",
+            "check": "MEMORY_EXTRACT on nvidia/nemotron-3.5-super-vl",
+            "kind": "measure",
+            "model": "nvidia/nemotron-3.5-super-vl",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MEMORY_EXTRACT",
+            "spent_usd": "0.051631",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.644572",
+        "reserved_usd": "1.696203",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
