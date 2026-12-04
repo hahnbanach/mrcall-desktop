@@ -3469,10 +3469,21 @@
             "role": "REPLY_NEED",
             "spent_usd": "0.00095",
             "why": "ranking of economy / REPLY_NEED / ranking"
+          },
+          {
+            "at": "2026-12-04T10:02:33Z",
+            "bound_usd": "2",
+            "check": "REPLY_NEED on google/gemma-4-26b-a4b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-26b-a4b-it",
+            "outcome": "REPLY_NEED: passed",
+            "role": "REPLY_NEED",
+            "spent_usd": "0.000631",
+            "why": "ranking of economy / REPLY_NEED / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.511268",
+        "reserved_usd": "2.511899",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
