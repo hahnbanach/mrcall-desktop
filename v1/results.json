@@ -190,14 +190,6 @@
       "run": "2026-12-03T19:42:16Z"
     },
     {
-      "at": "2026-12-03T20:55:23Z",
-      "detail": "",
-      "metadata_sha256": "99db31cc68376dbf7a83aab6cc773c39849c2c18ac454129dcbac482eb52f7c9",
-      "model": "tencent/hy4",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
       "at": "2026-12-03T20:55:28Z",
       "detail": "",
       "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
@@ -410,6 +402,14 @@
       "detail": "",
       "metadata_sha256": "97fa832ba6ea21caa914d315732432bd98b9377140146c0fba2f059b89a08915",
       "model": "amazon/ergo-1.0",
+      "outcome": "passed",
+      "run": "2026-12-04T08:50:11Z"
+    },
+    {
+      "at": "2026-12-04T08:52:29Z",
+      "detail": "",
+      "metadata_sha256": "589d019a4bf79f17964e37691cdbe87e6c2954ea90461c1403d95844964557a5",
+      "model": "tencent/hy4",
       "outcome": "passed",
       "run": "2026-12-04T08:50:11Z"
     }
