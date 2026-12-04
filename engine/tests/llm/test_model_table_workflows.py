@@ -13,6 +13,9 @@ checks it is gone before the merge.
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -59,22 +62,67 @@ def test_the_daily_job_checks_out_the_data_branch_and_uploads_its_report():
     checkouts = [
         s.get("with", {}) for s in steps if str(s.get("uses", "")).startswith("actions/checkout")
     ]
-    assert {"ref": "model-table", "path": "model-table", "fetch-depth": 0} in checkouts and len(checkouts) == 2
+    assert {"ref": "model-table", "path": "model-table", "fetch-depth": 0} in checkouts and len(
+        checkouts
+    ) == 2
     python = next(s for s in steps if str(s.get("uses", "")).startswith("actions/setup-python"))
     assert python["with"]["python-version"] == "3.11"
     run = next(s for s in steps if s.get("name") == "Resolve, verify and publish")["run"]
     assert "engine/scripts/model_table_job.py" in run and "--data model-table" in run
     assert "--dry-run" not in run
-    # No paid check may outlive the run's deadline, which leaves the setup before
-    # the job and the decisions, gates and push after it a margin under the timeout.
-    deadline = float(run.split("--deadline-minutes ")[1].split()[0])
-    timeout = load("model-resolution.yml")["jobs"]["publish"]["timeout-minutes"]
-    assert deadline == 90 and deadline + 20 <= timeout
     upload = next(s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact"))
     assert upload["if"] == "always()" and upload["with"]["path"] == "model-table-report.md"
     # The memory roles' measurement is the M9 corpus runner: a pytest module.
     install = next(s for s in steps if s.get("name") == "Install the engine")["run"]
     assert "pip install -e engine pytest pytest-asyncio" in install
+
+
+@pytest.mark.parametrize(
+    ("supplied", "expected"),
+    [
+        (None, "90"),
+        ("", "90"),
+        ("90", "90"),
+        ("12", "12"),
+        ("13", None),
+        ("12 90", None),
+        ("$(exit 15)", None),
+    ],
+)
+def test_native_publisher_deadline(tmp_path, supplied, expected):
+    doc = load("model-resolution.yml")
+    choice = doc["on"]["workflow_dispatch"]["inputs"]["deadline_minutes"]
+    assert choice["default"] == "90" and choice["type"] == "choice"
+    assert choice["options"] == ["90", "12"]
+    publish = doc["jobs"]["publish"]
+    assert max(map(int, choice["options"])) + 20 <= publish["timeout-minutes"]
+    step = next(s for s in publish["steps"] if s.get("name") == "Resolve, verify and publish")
+    assert step["env"]["DEADLINE_MINUTES"] == "${{ inputs.deadline_minutes }}"
+    assert "${{" not in step["run"]
+    script = tmp_path / "engine/scripts/model_table_job.py"
+    script.parent.mkdir(parents=True)
+    script.write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\n")
+    env = {**os.environ, "RUNNER_TEMP": str(tmp_path)}
+    env.pop("DEADLINE_MINUTES", None)
+    if supplied is not None:
+        env["DEADLINE_MINUTES"] = supplied
+    result = subprocess.run(
+        ["bash", "-e", "-c", step["run"]], env=env, cwd=tmp_path, capture_output=True, text=True
+    )
+    if expected is None:
+        assert result.returncode == 1 and "::error::" in result.stdout
+    else:
+        assert result.returncode == 0
+        assert json.loads(result.stdout) == [
+            "--data",
+            "model-table",
+            "--report",
+            "model-table-report.md",
+            "--deadline-minutes",
+            expected,
+            "--work",
+            str(tmp_path / "model-table-job"),
+        ]
 
 
 def test_a_release_embeds_the_published_table_before_bundling_and_refuses_a_stale_one():
