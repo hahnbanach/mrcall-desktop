@@ -244,10 +244,26 @@ provider path and production validation intact. Verify the previously failing
 native publisher test, its spending journal and both independent identity
 rejections. Original: `/tmp/mrcall-ai-kit/mq-dec-corpusenv/`.
 
-**Next action.** Verify the coverage implementation and native dry-run.
-Publish the reviewed repair, dispatch one budget-checked publisher and bind
-the repaired package to its result. Canary, rollback, final review, publication,
-fleet verification and legacy assessment remain open.
+The reviewed publisher at `639636fd` passed the captured-input rehearsal.
+Its funded recovery run is 47300899197. The corrected simulated corpus at
+`10df7234` passes all ten original cases with identical case and prompt
+hashes. The signed staging DMG from `b2930c3e` opened a native macOS window
+and launched its bundled sidecar in run 47300589241. Apple notarization
+remains unavailable.
+
+The native publisher records the observed model release in new direct
+measurements. The offline derivation rejects that field even on an otherwise
+valid checkpoint. Extend its existing raw result validation and same-time
+conflict comparison to cover the publisher's optional release identity.
+Preserve byte-for-byte reconstruction, unchanged handling of older records,
+and rejection of malformed identities, unexpected fields and contradictory
+same-time records. Exercise an actual historical checkpoint and a new native
+record with its original release identity. Evidence:
+`job4/resources/extended-record-verifier.log`.
+
+**Next action.** Verify the funded publication and its protected resource
+derivation, then install the inactive candidate for the composition review.
+Canary, rollback, final review, publication, fleet and legacy assessment remain open.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
