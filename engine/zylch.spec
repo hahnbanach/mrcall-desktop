@@ -5,7 +5,7 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_dyn
 
 datas = []
 binaries = []
-hiddenimports = ['zylch.cli.main']
+hiddenimports = ['zylch.cli.main', 'numpy._core._exceptions']
 tmp_ret = collect_all('zylch')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 tmp_ret = collect_all('fastembed')
