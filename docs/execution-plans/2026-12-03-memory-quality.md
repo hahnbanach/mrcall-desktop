@@ -223,6 +223,17 @@ manual publication receipts and their settlement remain the evidence for
 execution. Originals: `morning-verify/summary.json`,
 `canary-evidence/before-*-settings.json`.
 
+The December 4 input capture and network-isolated preview require one smoke
+for the retained incumbent and two for changed metadata on already-ranked
+models. They precede optional challengers. For this single recovery run use
+the existing publisher's 12-minute wall-clock admission deadline. Expose that
+shorter choice on manual dispatch and retain the current 90-minute default
+for both scheduled and ordinary manual runs. Validate the choice in the
+workflow. Normal provider timeouts, monthly limits, current metadata checks,
+qualification, refusal on missing required evidence, checkpointing and
+settlement still apply. The actual CI result determines whether publication
+succeeded. Raw inputs and original preview: `job4/`.
+
 **Next action.** Verify the coverage implementation and native dry-run.
 Publish the reviewed repair, dispatch one budget-checked publisher and bind
 the repaired package to its result. Canary, rollback, final review, publication,
