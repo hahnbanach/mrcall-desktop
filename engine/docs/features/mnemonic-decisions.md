@@ -175,10 +175,13 @@ conversation implies a changed relationship or how two histories reconcile.
   note about one.
 - MERGE takes one keeper and one donor, both visible at exact versions, with
   the alias/reference effects declared, and needs identity evidence checked
-  against the actual inputs (`mnemonic/evidence.py`). For a PERSON that means a
-  shared email address, or a shared phone or lid plus the same stated name — a
-  shared company or a shared switchboard is not evidence that two people are
-  one person. Only an email corroborates alone. A lid is never a phone: a
+  against the actual inputs (`mnemonic/evidence.py`). For a PERSON, either
+  record can identify an address or number as shared by a group. The
+  comparison excludes those group contacts. A matching personal email can
+  establish identity when the other stated names and personal contacts are
+  compatible. A matching personal phone or lid also requires a matching
+  name and compatible contact evidence. Conflicting evidence can leave the
+  pair ambiguous. A lid is never a phone: a
   `LID:` header line is read in every form the header parser reads and kept out
   of the phone scan, and a lid's comparison token always carries `@lid`. For a
   COMPANY or a FACT the shared retrieval tokens, names included, are the

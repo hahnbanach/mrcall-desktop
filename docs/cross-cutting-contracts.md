@@ -65,8 +65,8 @@ owner; `owner_id` on a company row is provenance, not a wall — the one
 predicate is `engine/zylch/memory/scope.py:blob_visible`. The key is a
 capability: `memory.join` is its controlled join path (`settings.update` refuses
 it), a key the host does not know is refused rather than turned into an
-empty store, and duplicates left by a join are united by the sweep that
-runs after each update. Design:
+empty store. The sweep after an update considers duplicates left by a join.
+It merges a pair when the two records corroborate the same identity. Design:
 [`docs/briefs/2026-09-08-shared-company-memory-implementation.md`](briefs/2026-09-08-shared-company-memory-implementation.md);
 engine detail in [`engine/docs/features/entity-memory-system.md`](../engine/docs/features/entity-memory-system.md)
 ("Scope"); host operations in [`docs/remote-backend.md`](remote-backend.md)

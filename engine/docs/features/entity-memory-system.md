@@ -205,9 +205,11 @@ button (`memory.reconsolidate_now`),
 `zylch memory-sweep` and after every update. Each run replays this account's
 pending task-reference follow-ups, applies the version-retention policy and
 reports the sinks, then clusters the entity family by shared identity-index
-rows and the stated `Name:` (`zylch/memory/clusters.py`). Each pair is decided
-by the mnemonic role and committed as one MERGE through the harness, which
-keeps the replaced and the dropped text as versions
+rows and the stated `Name:` (`zylch/memory/clusters.py`). A shared
+switchboard or team mailbox can bring two records into that search. The
+pair must also pass the identity check on the records themselves. A
+successful MERGE keeps the keeper's replaced text and the donor's final
+text as versions
 ([a merge](mnemonic-commit.md#a-merge), [retention](mnemonic-commit.md#retention),
 [consolidation pairs](mnemonic-decisions.md#consolidation-pairs)).
 
