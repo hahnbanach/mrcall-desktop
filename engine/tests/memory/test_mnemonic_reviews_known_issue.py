@@ -92,7 +92,7 @@ def test_a_source_refused_before_extraction_is_retried_and_decided_as_the_email(
     worker = make_worker([extraction(LUCA)], [create_decision(LUCA, "PERSON")], owner=EMAIL_A)
     assert run(worker, "process_email", mail) is True
     assert worker.client._client.messages.create.call_count == 1  # extracted again, paid
-    assert worker.decision_client._client.messages.create.call_count == 1
+    assert worker.decision_client._client.messages.create.call_count == 2
     parent = parent_of("mail-1")
     assert parent["state"] == journal.COMMITTED and parent["owner_id"] == EMAIL_A
     assert email_processed("mail-1") and len(blobs()) == 1

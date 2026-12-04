@@ -171,6 +171,7 @@ def test_a_second_execution_refuses_a_case_that_already_has_an_intent(live):
 
 @pytest.mark.skipif(SINGLE_CASE or RECORD_ONLY, reason="a re-run or a rewrite repeats no check")
 def test_the_canary_and_the_three_refusals_run_on_the_profile(live):
+    live.checks["source_fidelity"] = rec.corpus_fidelity.measure(live)
     live.checks["canary"] = rec.canary_check(live)
     live.checks["budget_refusal"] = rec.budget_refusal_check(live)
     live.checks["unpriced_refusal"] = rec.unpriced_refusal_check(live)

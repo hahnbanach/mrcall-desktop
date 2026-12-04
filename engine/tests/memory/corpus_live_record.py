@@ -33,6 +33,7 @@ from zylch.services.preparation import preparation_run
 from zylch.storage.database import get_session
 from zylch.storage.models import Blob, MemoryOperation
 
+from tests.memory import corpus_fidelity
 from tests.memory import corpus_live_env as env
 from tests.memory import corpus_live_provider as provider
 from tests.memory import mnemonic_cases as cases
@@ -279,6 +280,8 @@ def manifest_for(runner: env.Runner) -> dict:
         "snapshot_version": catalogue.layers()[0]["version"],
         "prompt_version_sha256": hashlib.sha256(prompts.MNEMONIC_INSTRUCTIONS.encode()).hexdigest(),
         "extraction_prompt_sha256": hashlib.sha256(env.EXTRACTION_PROMPT.encode()).hexdigest(),
+        "merge_prompt_sha256": corpus_fidelity.merge_digest(),
+        "merge_case_set_sha256": corpus_fidelity.case_digest(hashlib.sha256(incidents.read_bytes()).hexdigest()),
         "mnemonic_max_tokens": c.MNEMONIC_MAX_TOKENS,
         "cap_usd": runner.ledger.cap / 1e6,
         "engine_commit": commit_of(env.ENGINE_ROOT),

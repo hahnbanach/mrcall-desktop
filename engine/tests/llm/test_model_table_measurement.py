@@ -199,7 +199,7 @@ def test_a_memory_role_is_measured_by_the_corpus_runner_and_its_spend_charged(tm
     for role in CORPUS:
         mine = doc["roles"][role]["results"][FLASH]
         assert mine["pass"] is True and mine["complete"] and mine["index_score"] == 75
-    assert doc["roles"]["MEMORY_MERGE"]["results"][FLASH]["n"] == 7  # its cases and the canary
+    assert doc["roles"]["MEMORY_MERGE"]["results"][FLASH]["n"] == 13
     table = json.loads(fake.files["table.json"])
     assert table["presets"]["economy"]["roles"]["MNEMONIC"]["ranking"][0]["id"] == FLASH
 

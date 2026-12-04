@@ -298,7 +298,7 @@ def test_a_drain_with_preparation_free_settles_the_source_and_the_join_proceeds(
 
     assert out["ok"] is True, out
     assert worker.client._client.messages.create.call_count == 0
-    assert worker.decision_client._client.messages.create.call_count == 1
+    assert worker.decision_client._client.messages.create.call_count == 2
     assert email_processed("mail-1") and email_processed("mail-2")
     assert preparation.status(OWNER_A)["attempted"] == 2
     assert current_company_key() == COMPANY_B and phases(COMPANY_A) == [COMPLETED]

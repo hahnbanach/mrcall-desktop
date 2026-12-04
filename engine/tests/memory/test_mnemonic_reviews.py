@@ -261,7 +261,7 @@ def test_retrying_a_reviewed_child_decides_that_child_alone(profile):
     worker = make_worker([], [create_decision(ACME, "COMPANY")])
     assert run(worker, "process_email", mail) is True
     assert worker.client._client.messages.create.call_count == 0  # the manifest resumed
-    assert worker.decision_client._client.messages.create.call_count == 1  # that child alone
+    assert worker.decision_client._client.messages.create.call_count == 2  # that child alone
     rows = operations()
     assert rows[first]["state"] == rows[second]["state"] == journal.COMMITTED
     assert rows[parent]["state"] == journal.COMMITTED and rows[parent]["payload"] is None

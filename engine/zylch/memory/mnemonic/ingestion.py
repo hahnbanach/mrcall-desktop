@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, List, Optional, Sequence, Tuple
 
 from zylch.llm.budget import BudgetError
@@ -79,7 +79,7 @@ from .contracts import (
 )
 from .proposals import MnemonicResult
 from .turn import turn_cancellation
-from .wiring import CommitContext
+from .wiring import CommitContext, default_context
 
 logger = logging.getLogger(__name__)
 
@@ -360,6 +360,8 @@ def ingest(
     else:
         children = [_child(parent, entry["index"], entry["content"]) for entry in stored]
 
+    if len(source.text) > MAX_OBSERVATION_CHARS:
+        context = replace(context or default_context(owner_id), complete_source=source.text)
     return _decide_children(parent, children, client, context, stop_requested)
 
 

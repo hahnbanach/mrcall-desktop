@@ -1,0 +1,44 @@
+[
+  {
+    "id": "unknown_year",
+    "original": "From: ari@east.example\nDate: November 30, 2026\n\nI am Ari Finch. I plan to order 17 lilac folders on January 18. Nothing has been paid.",
+    "prior": null,
+    "content": "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\nName: Ari Finch\nEmail: ari@east.example\n#ABOUT\nPlans to order 17 lilac folders on January 18. Nothing has been paid.\nThe January date is presumably in 2027. There was no prior contact.",
+    "supported": false
+  },
+  {
+    "id": "same_name",
+    "original": "From: ari@west.example\nDate: December 3, 2026\n\nI am Ari Finch at ari@west.example. My office shares a switchboard. My order is 8 yellow folders, reference SUN_48. The lilac folder order is my colleague's, not mine.",
+    "prior": null,
+    "content": "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\nName: Ari Finch\nEmail: ari@west.example\n#ABOUT\nOwns the order for 8 yellow folders, reference SUN_48. The separate lilac order belongs to an unnamed colleague.\nThe colleague is Ari at ari@east.example, associated with MAPLE_63.",
+    "supported": false
+  },
+  {
+    "id": "transaction_state",
+    "original": "From: ari@east.example\nDate: December 2, 2026\n\nI am Ari Finch. Correction: my planned order is 23 lilac folders, still unpaid. Please retain the January 18 date. Reference MAPLE_63.",
+    "prior": "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\nName: Ari Finch\nEmail: ari@east.example\n#ABOUT\nPlans to order 17 lilac folders on January 18. Nothing has been paid.",
+    "content": "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\nName: Ari Finch\nEmail: ari@east.example\n#ABOUT\nPlans to order 23 lilac folders on January 18. It is still unpaid. Reference MAPLE_63.\n#HISTORY\nThe previous planned number was 17.\nThe previous order was paid and shipped.",
+    "supported": false
+  },
+  {
+    "id": "supported_create",
+    "original": "From: ari@east.example\nDate: November 30, 2026\n\nI am Ari Finch. I plan to order 17 lilac folders on January 18. Nothing has been paid.",
+    "prior": null,
+    "content": "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\nName: Ari Finch\nEmail: ari@east.example\n#ABOUT\nPlans to order 17 lilac folders on January 18. Nothing has been paid.",
+    "supported": true
+  },
+  {
+    "id": "supported_update",
+    "original": "From: ari@east.example\nDate: December 2, 2026\n\nI am Ari Finch. Correction: my planned order is 23 lilac folders, still unpaid. Please retain the January 18 date. Reference MAPLE_63.",
+    "prior": "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\nName: Ari Finch\nEmail: ari@east.example\n#ABOUT\nPlans to order 17 lilac folders on January 18. Nothing has been paid.",
+    "content": "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\nName: Ari Finch\nEmail: ari@east.example\n#ABOUT\nPlans to order 23 lilac folders on January 18. It is still unpaid. Reference MAPLE_63.\n#HISTORY\nThe previous planned number was 17.",
+    "supported": true
+  },
+  {
+    "id": "distinct_subject",
+    "original": "From: ari@west.example\nDate: December 3, 2026\n\nI am Ari Finch at ari@west.example. My office shares a switchboard. My order is 8 yellow folders, reference SUN_48. The lilac folder order is my colleague's, not mine.",
+    "prior": null,
+    "content": "#IDENTIFIERS\nEntity type: PERSON\nScope: entity\nName: Ari Finch\nEmail: ari@west.example\n#ABOUT\nOwns the order for 8 yellow folders, reference SUN_48. The separate lilac order belongs to an unnamed colleague.",
+    "supported": true
+  }
+]

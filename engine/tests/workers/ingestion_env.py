@@ -143,8 +143,28 @@ def make_worker(extractions, decisions, *, owner=OWNER_A):
     worker._custom_prompt = "Extract entities with #IDENTIFIERS, #ABOUT, #HISTORY. SKIP if none."
     worker._custom_prompt_loaded = True
     worker.client = client(*extractions) if all(isinstance(e, str) for e in extractions) else scripted(extractions)
-    worker.decision_client = client(*decisions) if all(isinstance(d, str) for d in decisions) else scripted(decisions)
+    worker.decision_client = decision_client(decisions)
     return worker
+
+
+def decision_client(items):
+    from tests.memory.corpus_fidelity import scripted_support
+    from zylch.llm.usage import current_call_site
+    from zylch.memory.mnemonic import source_fidelity
+
+    replies = iter(items)
+
+    def respond(**kwargs):
+        if current_call_site() == source_fidelity.CALL_SITE:
+            return text_response(scripted_support(kwargs))
+        reply = next(replies)
+        if isinstance(reply, BaseException):
+            raise reply
+        return text_response(reply)
+
+    llm = client()
+    llm._client.messages.create = Mock(side_effect=respond)
+    return llm
 
 
 def scripted(items):
@@ -214,7 +234,8 @@ def identifiers():
 def role_messages(worker):
     """What the role was shown, per decision call, as the JSON the prompt carries."""
     calls = worker.decision_client._client.messages.create.call_args_list
-    return [json.loads(c.kwargs["messages"][0]["content"]) for c in calls]
+    payloads = [json.loads(c.kwargs["messages"][0]["content"]) for c in calls]
+    return [data for data in payloads if "candidates" in data]
 
 
 def attempt_rows():

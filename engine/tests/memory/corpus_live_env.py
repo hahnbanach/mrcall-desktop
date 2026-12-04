@@ -113,7 +113,19 @@ class Transport:
         with patch.object(mem_mod, "make_llm_client", return_value=MagicMock()):
             worker = mem_mod.MemoryWorker(storage=Storage(), owner_id=owner)
         worker.client = provider.scripted_client(self.arm, *extractions)
+        from tests.memory.corpus_fidelity import scripted_support
+        from zylch.llm.usage import current_call_site
+        from zylch.memory.mnemonic.source_fidelity import CALL_SITE
+
         worker.decision_client = provider.scripted_client(self.arm, *decisions)
+        replies = worker.decision_client._client.messages.create.side_effect
+
+        def respond(**kwargs):
+            if current_call_site() == CALL_SITE:
+                return provider.text_response(self.arm, scripted_support(kwargs))
+            return next(replies)
+
+        worker.decision_client._client.messages.create.side_effect = respond
         return worker
 
 
@@ -417,7 +429,21 @@ class Runner:
         if intent is None or not self.ledger.is_open(intent["intent_id"]):
             raise IntentMissing("no open intent for this dispatch; refusing it")
         since = utc_now()
-        out = fn()
+        from zylch.llm import budget
+        from zylch.llm.budget_pricing import request_bound
+
+        reserve = budget.reserve
+        original = self.ledger.totals()
+
+        def reserve_bounded(request, transport, *, quote=None):
+            current = self.ledger.totals()
+            accrued = sum(current[k] - original[k] for k in ("settled", "held"))
+            if accrued + request_bound(request, transport) > intent["bound_micro_usd"]:
+                raise CapExceeded("The next native reservation exceeds the remaining case intent")
+            return reserve(request, transport, quote=quote)
+
+        with patch.object(budget, "reserve", reserve_bounded):
+            out = fn()
         usage = self.ledger.usage(since)
         cost = sum(micro_usd(r["est_cost_usd"] or 0) for r in usage)
         self.ledger.settle(intent, cost, len(usage))
