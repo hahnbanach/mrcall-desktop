@@ -18,13 +18,14 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Optional, Sequence, Tuple
 
 from zylch.llm.budget import BudgetError
+from zylch.services.preparation import RetrievalDeferred
 from zylch.memory.response_validation import (
     MemoryResponseError,
     complete_memory_text,
     strict_json_object,
 )
 
-from . import prompts
+from . import prompts, source_fidelity
 from .authorization import (
     MnemonicAuthorizationError,
     MnemonicRefusal,
@@ -193,6 +194,7 @@ def decide(
     *,
     client: Any = None,
     attribution: Optional[PersonAttribution] = None,
+    complete_source: Optional[str] = None,
 ) -> MnemonicDecision:
     """Authorize, dispatch, adapt and validate — at most three bounded rounds.
 
@@ -291,6 +293,25 @@ def decide(
                     attempts=attempts,
                 )
             validation = validate(validation_event, proposal, candidates, observed_header=observed_header)
+            if validation.ok and source_fidelity.requires_check(event, proposal):
+                try:
+                    validation = source_fidelity.check(
+                        client, grant, event, proposal, candidates, complete_source=complete_source
+                    )
+                except MnemonicAuthorizationError as exc:
+                    return MnemonicDecision(
+                        event_id=event.event_id,
+                        result=MnemonicResult.review_needed(event.event_id, str(exc), attempts=attempts),
+                        attempts=attempts,
+                    )
+                except RetrievalDeferred as exc:
+                    return MnemonicDecision(
+                        event_id=event.event_id,
+                        result=MnemonicResult.retryable_failure(event.event_id, str(exc), refusal=exc),
+                        proposal=proposal, attempts=attempts,
+                    )
+                except (BudgetError, MemoryResponseError) as exc:
+                    return _failure(event, attempts, f"source audit unavailable: {exc}", proposal, exc)
             if validation.ok:
                 break
             if validation_event is not event:

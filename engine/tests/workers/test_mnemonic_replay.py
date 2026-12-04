@@ -29,7 +29,7 @@ from zylch.storage.models import (
 )
 from zylch.storage.storage import Storage
 
-from tests.memory.mnemonic_env import COMPANY_A, COMPANY_B, OWNER_A, OWNER_B, BagOfWordsEmbedder, boot, client, text_response
+from tests.memory.mnemonic_env import COMPANY_A, COMPANY_B, OWNER_A, OWNER_B, BagOfWordsEmbedder, boot, text_response
 from tests.workers.ingestion_env import (
     ACME,
     FACT_ENTITY,
@@ -40,6 +40,7 @@ from tests.workers.ingestion_env import (
     booted,
     children_of,
     create_decision,
+    decision_client,
     email_processed,
     extraction,
     links,
@@ -110,10 +111,10 @@ def test_a_crash_between_children_resumes_only_the_unfinished_child(profile):
     assert len(blobs()) == 1 and not email_processed("mail-1")
 
     resume(profile)
-    worker.decision_client = client(create_decision(ACME, "COMPANY"))
+    worker.decision_client = decision_client([create_decision(ACME, "COMPANY")])
     assert run(worker, "process_email", mail) is True
     assert worker.client._client.messages.create.call_count == 1  # no second extraction
-    assert worker.decision_client._client.messages.create.call_count == 1  # only the unfinished child
+    assert worker.decision_client._client.messages.create.call_count == 2  # only the unfinished child
     assert len(blobs()) == 2 and email_processed("mail-1")
     assert parent_of("mail-1")["state"] == "committed"
 
@@ -139,7 +140,7 @@ def test_a_crash_after_the_commit_and_before_the_checkpoint_marks_on_resume_with
     resume(profile)
     assert run(worker, "process_email", mail) is True
     assert worker.client._client.messages.create.call_count == 1
-    assert worker.decision_client._client.messages.create.call_count == 1
+    assert worker.decision_client._client.messages.create.call_count == 2
     assert len(blobs()) == 1 and email_processed("mail-1")
 
 
@@ -160,7 +161,7 @@ def test_a_pause_between_children_arrives_as_preparation_stopped_and_keeps_the_a
     with pytest.raises(PreparationStopped):
         run(worker, "process_email", mail)
 
-    assert worker.decision_client._client.messages.create.call_count == 1
+    assert worker.decision_client._client.messages.create.call_count == 2
     parent = parent_of("mail-1")
     kids = children_of(parent["event_id"])
     assert kids[f"{parent['event_id']}:0"]["state"] == "committed"
@@ -243,7 +244,7 @@ def test_a_source_edit_is_a_new_parent_and_never_an_old_digest_reused(profile):
     # would be refused as a duplicate: the role updates it.
     (luca_id, _content), = blobs().items()
     version = BlobStorage(get_session, profile.embedder).get_blob(luca_id, OWNER_A)["updated_at"]
-    worker.decision_client = client(update_decision(luca_id, version, LUCA.replace("Purchasing", "Now sales"), "PERSON"))
+    worker.decision_client = decision_client([update_decision(luca_id, version, LUCA.replace("Purchasing", "Now sales"), "PERSON")])
 
     assert run(worker, "process_email", edited) is True
 
@@ -425,6 +426,9 @@ def test_unhealthy_fact_rechecks_the_current_eligible_row_under_the_write_lock(p
                 session.get(MemoryOperation, parent_id).restrictions = [{"blob_id": fact, "version": version}]
 
     def reply(**kwargs):
+        from tests.memory.corpus_fidelity import scripted_support
+        if "lines" in json.loads(kwargs["messages"][0]["content"]):
+            return text_response(scripted_support(kwargs))
         with ThreadPoolExecutor(max_workers=1) as pool:
             pool.submit(change).result(timeout=10)
         if decision == "UPDATE":

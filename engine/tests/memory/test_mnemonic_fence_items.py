@@ -34,6 +34,7 @@ from tests.workers.ingestion_env import (
     booted,
     children_of,
     create_decision,
+    decision_client,
     email_processed,
     extraction,
     make_worker,
@@ -137,7 +138,7 @@ def test_a_source_opened_before_the_fence_resumes_after_it_is_released(profile):
 
     fence_id = fenced_by_another_account()
     resume(profile)
-    worker.decision_client = client(create_decision(ACME, "COMPANY"))
+    worker.decision_client = decision_client([create_decision(ACME, "COMPANY")])
     with pytest.raises(CompanyFenced):
         run(worker, "process_email", mail)
     assert worker.decision_client._client.messages.create.call_count == 0
@@ -148,7 +149,7 @@ def test_a_source_opened_before_the_fence_resumes_after_it_is_released(profile):
     resume(profile)
     assert run(worker, "process_email", mail) is True
     assert worker.client._client.messages.create.call_count == 1
-    assert worker.decision_client._client.messages.create.call_count == 1
+    assert worker.decision_client._client.messages.create.call_count == 2
     assert email_processed("mail-1") and len(blobs()) == 2
     assert parent_of("mail-1")["state"] == "committed"
 

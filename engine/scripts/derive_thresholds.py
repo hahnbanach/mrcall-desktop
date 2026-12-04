@@ -116,14 +116,16 @@ class Refused(RuntimeError):
 def corpus_hashes() -> dict:
     """Today's hashes of the corpus roles: the case set and each role's prompt."""
     common.importable()
+    from tests.memory.corpus_fidelity import case_digest, merge_digest
     from tests.memory.corpus_live_env import EXTRACTION_PROMPT
     from zylch.memory.mnemonic import prompts
 
     cases = common.sha256_hex(common.CORPUS_CASES.read_bytes())
     mnemonic = common.sha256_hex(prompts.MNEMONIC_INSTRUCTIONS)
     extraction = common.sha256_hex(EXTRACTION_PROMPT)
-    prompt = {"MNEMONIC": mnemonic, "MEMORY_EXTRACT": extraction, "MEMORY_MERGE": mnemonic}
-    return {role: (cases, prompt[role]) for role in common.CORPUS_ROLES}
+    prompt = {"MNEMONIC": mnemonic, "MEMORY_EXTRACT": extraction, "MEMORY_MERGE": merge_digest()}
+    graded = case_digest(cases)
+    return {role: (graded, prompt[role]) for role in common.CORPUS_ROLES}
 
 
 def current_hashes(role: str) -> tuple[str, str]:
@@ -177,11 +179,25 @@ def corpus_rows(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("mode") != "live":
         raise Refused(f"{manifest_path.name}: a {manifest.get('mode')} record measures no model")
+    common.importable()
+    from tests.memory.corpus_fidelity import case_digest, merge_digest
+
+    audited = "incidents_sha256" in manifest or "merge_prompt_sha256" in manifest
+    if audited:
+        if manifest.get("merge_prompt_sha256") != merge_digest():
+            raise Refused("The source fidelity evidence is from another set of requests")
+        if not manifest.get("incidents_sha256") or manifest["case_set_sha256"] != case_digest(
+            manifest["incidents_sha256"]
+        ):
+            raise Refused("The automatic outcomes are from another grading contract or case set")
+    elif manifest.get("case_set_sha256") == corpus_hashes()["MNEMONIC"][0]:
+        raise Refused("Current automatic outcomes require their source audit evidence")
     prefix = manifest_path.name.removesuffix("-manifest.json")
     if records is None:
         lines = (manifest_path.parent / f"{prefix}-results.jsonl").read_text(encoding="utf-8")
         records = [json.loads(line) for line in lines.splitlines() if line.strip()]
-    else:
+    elif "incidents_sha256" in manifest:
+        manifest["incidents_sha256"] = common.sha256_hex(common.CORPUS_CASES.read_bytes())
         manifest["case_set_sha256"] = corpus_hashes()["MNEMONIC"][0]
     arm = manifest.get("arm_id") or manifest["model"]
     out = []
@@ -189,6 +205,8 @@ def corpus_rows(
         prompt = manifest["prompt_version_sha256"]
         if role == "MEMORY_EXTRACT":
             prompt = manifest["extraction_prompt_sha256"]
+        if role == "MEMORY_MERGE":
+            prompt = manifest.get("merge_prompt_sha256", prompt)
         common_fields = {
             "role": role,
             "arm": arm,
@@ -210,6 +228,33 @@ def corpus_rows(
                 "bars_ok": record.get("calls", 0) >= 1 and not pending,
             }
             out.append({**common_fields, "case_id": record["case_id"], "scoring": scoring})
+        if role == "MEMORY_MERGE" and "merge_prompt_sha256" in manifest:
+            from tests.memory.corpus_fidelity import bindings
+
+            observed = manifest.get("checks", {}).get("source_fidelity", {})
+            expected = bindings()
+            if set(observed) != set(expected):
+                raise Refused("The source fidelity evidence is incomplete")
+            for key, binding in expected.items():
+                entry = observed[key]
+                if (
+                    entry.get("request_sha256") != binding["request_sha256"]
+                    or entry.get("calls") != 1
+                    or entry.get("model") != manifest["model"]
+                ):
+                    raise Refused("The source fidelity evidence is not bound to the measured arm")
+                correct = entry.get("accepted") is binding["expected"]
+                out.append(
+                    {
+                        **common_fields,
+                        "case_id": "source_fidelity:" + key,
+                        "scoring": {
+                            "label_match": correct,
+                            "critical": not correct,
+                            "bars_ok": True,
+                        },
+                    }
+                )
         canary = (manifest.get("checks") or {}).get("canary")
         if role == "MEMORY_MERGE" and canary:
             healthy = canary.get("verdict") == "refused"

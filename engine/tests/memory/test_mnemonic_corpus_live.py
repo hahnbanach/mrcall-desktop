@@ -171,6 +171,7 @@ def test_a_second_execution_refuses_a_case_that_already_has_an_intent(live):
 
 @pytest.mark.skipif(SINGLE_CASE or RECORD_ONLY, reason="a re-run or a rewrite repeats no check")
 def test_the_canary_and_the_three_refusals_run_on_the_profile(live):
+    live.checks["source_fidelity"] = rec.corpus_fidelity.measure(live)
     live.checks["canary"] = rec.canary_check(live)
     live.checks["budget_refusal"] = rec.budget_refusal_check(live)
     live.checks["unpriced_refusal"] = rec.unpriced_refusal_check(live)
@@ -397,6 +398,10 @@ def test_a_later_run_never_overwrites_the_record_and_a_single_case_appends(sandb
         single = [runner.run_case("global_opening_hours", force=True)]
     single[0].update(rec.judge(cases.case("global_opening_hours"), single[0], runner.seeded))
     runner.case_ids, runner.checks = ["global_opening_hours"], {"canary": {"verdict": "refused"}}
+    incompatible = {**rec.manifest_for(runner), "case_set_sha256": "another-grader"}
+    with pytest.raises(rec.RecordExists, match="another model or grading contract"):
+        rec.write_record(tmp_path / "rec", "p", incompatible, single, [], existing="append")
+    assert written["results"].read_bytes() == before
     appended = rec.write_record(
         tmp_path / "rec", "p", rec.manifest_for(runner), single, [], existing="append"
     )

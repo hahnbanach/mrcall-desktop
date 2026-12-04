@@ -265,7 +265,7 @@ def corpus_record(tmp_path, mode="live"):
         "mode": mode,
         "arm_id": K3,
         "model": K3,
-        "case_set_sha256": hashes["MNEMONIC"][0],
+        "case_set_sha256": common.sha256_hex(common.CORPUS_CASES.read_bytes()),
         "prompt_version_sha256": hashes["MNEMONIC"][1],
         "extraction_prompt_sha256": hashes["MEMORY_EXTRACT"][1],
         "snapshot_version": "snap",

@@ -187,6 +187,7 @@ def corpus_arm(arm: str) -> tuple[int, Decimal, Decimal, bool]:
     common.importable()
     # The corpus bench's own modules, by their full path (as scripts/voice_m2_demo.py
     # imports its fixture): the projection reads the requests the runner admits.
+    from tests.memory.corpus_fidelity import projected_requests, requests as audit_requests
     from tests.memory.corpus_live_env import EXCLUDED, EXTRACTION_PROMPT, Seeded
     from tests.memory.corpus_live_provider import Arm, decision_request, extraction_request
     from tests.memory.corpus_live_provider import sent as client_sent
@@ -200,16 +201,25 @@ def corpus_arm(arm: str) -> tuple[int, Decimal, Decimal, bool]:
     for spec in corpus:
         requests = [(decision_request(spec["id"]), DECISION_TOKENS)]
         requests *= len(Seeded.decision_keys(spec))
+        decision_count = len(requests)
         if spec["caller_class"] == AUTOMATIC_OBSERVATION:
             requests.append((extraction_request(spec, EXTRACTION_PROMPT), EXTRACTION_TOKENS))
+            requests.extend((query, DECISION_TOKENS) for query in projected_requests(spec))
         for n, (request, answer) in enumerate(requests):
             sent = client_sent(target, request)
             bound, here = maximum_usd(arm, sent)
             fallback |= here
-            decision = n < len(requests) - (spec["caller_class"] == AUTOMATIC_OBSERVATION)
+            decision = n < decision_count
             maximum += bound * (EVENT_DISPATCH_ALLOWANCE if decision else 1)
             output = min(sent["max_tokens"], answer + reasoning_tokens(arm, sent))
             expected += expected_usd(arm, sent, input_tokens(sent), output)
+    for _, query in audit_requests():
+        sent = client_sent(target, query)
+        bound, here = maximum_usd(arm, sent)
+        fallback |= here
+        maximum += bound
+        output = min(sent["max_tokens"], DECISION_TOKENS + reasoning_tokens(arm, sent))
+        expected += expected_usd(arm, sent, input_tokens(sent), output)
     return len(corpus), maximum, expected, fallback
 
 

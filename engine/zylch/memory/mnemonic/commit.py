@@ -52,7 +52,7 @@ from zylch.memory.commit_permit import (
 from zylch.memory.company_key import family_of, scoped_namespace
 from zylch.services.preparation import RetrievalDeferred
 
-from . import journal, references, writes
+from . import journal, references, source_fidelity, writes
 from .agent import decide
 from .approval import RequestedWrite, departure_for
 from .authorization import MnemonicRefusal, authorize_request, refuse_finance_publication
@@ -194,7 +194,9 @@ def _decide_and_commit(
             # unpaid, and the next consolidation pairs the changed blobs afresh.
             return settle(MnemonicResult.skipped(event.event_id, PAIR_CHANGED), None)
         try:
-            decision = decide(event, candidates, client=client, attribution=attribution)
+            decision = decide(
+                event, candidates, client=client, attribution=attribution, complete_source=context.complete_source
+            )
         except journal.JournalError as exc:
             # The durable allowance is spent at the client boundary, so a
             # journal that stops answering surfaces here, mid-dispatch.
@@ -207,6 +209,8 @@ def _decide_and_commit(
         except journal.JournalError as exc:
             return _journal_refused(event, exc)
 
+        if decision.result and isinstance(decision.result.refusal, RetrievalDeferred):
+            raise decision.result.refusal
         proposal = decision.proposal
         if not decision.accepted or proposal is None:
             # Everything the role settles itself arrives with a result. The
@@ -438,6 +442,8 @@ def _commit(
             # door: a turn cancelled or a policy flipped while the model was
             # thinking must stop the write, not merely the next dispatch.
             authorize_request(event)
+            if proposal.action == UPDATE and source_fidelity.requires_check(event, proposal):
+                source_fidelity.require_eligible(session, event, proposal.target)
             if context.exact_facts_only:
                 require_exact_fact(event, session=session, expected_version=proposal.target.expected_version)
 
