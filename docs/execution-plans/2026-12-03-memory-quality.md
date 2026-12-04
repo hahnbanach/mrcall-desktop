@@ -464,8 +464,9 @@ using the authentic six paid checkpoints before any dispatch.
 
 The native additional Sonnet 5 CHAT projection is USD 1.084004. The
 observed replay also schedules Ling before GLM, adding USD 0.131622.
-For the newly evidenced path, the maximum one-time December increase can
-be USD 4.25 above the normal USD 10 cap, inside the existing EUR 40 total.
+The first recovery dispatch has an approved maximum of USD 4.25 above
+the normal USD 10 cap, inside the existing EUR 40 total. That dispatch
+uses USD 4.10 of additional allowance and consumes its one-use binding.
 Re-run the offline scheduling against the actual protected head before
 selecting the smallest allowance that admits the revised projection, with
 fresh review of the updated allowance and binding. Retain the single manual
@@ -494,6 +495,51 @@ and all other route allocations. Wait for the settled native ledger and
 actual case outcomes. Build R5 only after the current protected publication
 and case evidence pass. Before each subsequent paid phase pass the whole
 prospective bound to `balance.py --active --maximum-usd`.
+
+**Timed-out reference recovery.** Run `47395235501` stops the K3 corpus
+child at its own 20-minute limit. Four automatic case loops finish before
+`unrelated_same_name_people` opens. The runner retains no case grades
+from those loops. It accounts for USD 0.559101 settled and USD 0.877876
+in the open intent. One separate smoke costs USD 0.000844. Protected head
+`ab67de2f` counts USD 8.027316 for December, and retains the six prior
+CHAT results and the three K3 stop entries. The published resources and
+their 12/16 current role identities remain unchanged. The retained stop
+does not identify a provider-side cause. Originals:
+`job6/after-recovery-47395235501.json` and
+`job6/manual-47381146057/recovery-live-report/`.
+
+The measured time limit is now the demonstrated failure boundary. Extend
+the existing stop evidence to bind the effective child time limit. Its
+existing default and historical reader still retain a 20-minute corpus
+stop under unchanged conditions. Allow only a larger independently
+reviewed actual time envelope to admit another attempt for otherwise
+identical inputs. Preserve the earlier stop and every ledger row and
+liability. A normal scheduled run keeps its current limits. On a
+reviewed manual deployment ref only, use a 45-minute envelope for the
+exact K3 corpus reference. Apply it in both the deadline check and the
+child subprocess. The overall 90-minute job deadline and native USD 2
+maximum per measurement remain. Retain safe graded case counts and
+accounting as cases complete, so a later interruption identifies its
+actual progress without publishing an incomplete qualification. Exercise
+the timeout, legacy stop, same or smaller envelope, larger envelope,
+remaining job deadline and completed-result replay offline.
+
+The first manual allowance has been consumed and must stay bound to its
+original head. For this measured-time correction only, review a separate
+one-use R5 reference recovery at the new protected head. Cap the campaign
+at USD 15.55 for December, USD 1.45 above the previous manual limit.
+This amount includes all earlier use and uncertain holds. At USD
+8.027316 already counted, USD 7.522684 remains. The preceding full native
+projection of USD 7.470611 fits within that amount. Rehearse the publisher
+from `ab67de2f` with its exact retained stops and checkpoints before
+dispatch. Exercise the 45-minute child reservation under the 90-minute job
+deadline with the exact current protected input. The cost projection
+establishes affordability under the cap, while actual provider duration
+and completion remain unverified. Check the current accounting and
+aggregate ceiling at launch.
+No new amount is authorized merely because this revised run is incomplete.
+Require independent review of the revised execution and actual source
+before any further paid dispatch or publication.
 
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
