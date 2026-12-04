@@ -335,10 +335,10 @@ integration of `23c4a77c648dc693c79721c03278af6686d22ad5`, now on main. It confi
 independent focused checks. The revision's focused suite passes 45 tests.
 The controlled corpus child reports the failed test ID and counts the exact
 USD 0.312345 open intent without exposing assertion text. The original
-scheduled child failure remains unidentified. The next action is to verify the
-authorized GitHub write route, re-read the four funding allocations and
-dispatch the reviewed protected publisher. CI and installed proof are still
-open. The exact review is retained at `job6/publisher-23c4a77c-review.md`.
+scheduled child failure remains unidentified. Subsequent manual runs
+below verify the authorized write route and carry forward the rechecked
+funding allocations. The exact review is retained at
+`job6/publisher-23c4a77c-review.md`.
 
 The mnemonic kernel journey originally reports 47 passes and three failures on
 both `4602c722` and `23c4a77c`. Its RPC fixture gives the new source audit a
@@ -488,14 +488,13 @@ the replay's measurement history. Evidence:
 `job6/manual-47381146057/direct-chat-rehearsal/` and
 `job6/manual-47381146057/direct-chat-implementation/`.
 
-The one-use workflow `18a1a422` runs as `47395235501` on the separate
-reviewed manual ref. Its monthly cap for this dispatch is USD 14.10. The
-lead's pre-dispatch read allows a maximum of USD 7.510505 within the
-working aggregate ceiling. It holds the existing EUR 40 authorization
-and all other route allocations. Wait for the settled native ledger and
-actual case outcomes. Build R5 only after the current protected publication
-and case evidence pass. Before each subsequent paid phase pass the whole
-prospective bound to `balance.py --active --maximum-usd`.
+The one-use workflow `18a1a422` ran as `47395235501` on the separate
+reviewed manual ref. Its monthly cap for that dispatch was USD 14.10. The
+lead's pre-dispatch read allowed a maximum of USD 7.510505 within the
+working aggregate ceiling. It retained the existing EUR 40 authorization
+and all other route allocations. Build R5 only after the current protected
+publication and case evidence pass. Before each subsequent paid phase pass
+the whole prospective bound to `balance.py --active --maximum-usd`.
 
 **Timed-out reference recovery.** Run `47395235501` stops the K3 corpus
 child at its own 20-minute limit. Four automatic case loops finish before
@@ -547,12 +546,49 @@ review. The protected replay from `ab67de2f` retains all six CHAT
 checkpoints and the previous liabilities. Its projected case publishes
 at USD 7.470611 simulated spend. Under a clock that reaches the job
 deadline, the publisher refuses publication and retains its checkpoints.
-The live pre-dispatch read allows a maximum of USD 7.522684. The
-one-use workflow is running in `47401329736`. Keep the old publication
-and R4 canary until the current protected result and package pass.
+The live pre-dispatch read allowed a maximum of USD 7.522684. The
+one-use workflow ran as `47401329736` and consumed that dispatch binding.
 Originals: `job6/manual-47381146057/time-envelope-rehearsal/`,
 `time-paid-gate-review.md` and `time-before-paid.json` in the same
 job evidence directory.
+
+**45-minute attempt outcome.** Run `47401329736` reaches the child time
+limit after grading all ten primary K3 cases, nine of them passing. It
+does not reach the 90-minute job deadline and produces no native corpus
+record. The aggregate grades do not identify the non-passing case, its
+severity or its effect on each role. The exact native reservation on
+both protected snapshots matches the open bound only for the fifth
+source-fidelity control, `supported_update`. The first four of six
+source-fidelity intents settled, but their judgments are unavailable.
+The sixth control, the canary and the refusals had not started. The
+reconstruction does not show whether the open request reached the
+provider or why it remained unsettled. The workflow retains no native
+corpus evidence beyond the aggregate report, and no protected checkpoint
+carries the native rows. The existing record-only path cannot recover
+rows that were not saved.
+Protected head `71b0d310` changes
+only the ledger and result checkpoints. The published table and model
+resources are byte-identical to `ab67de2f`; twelve of sixteen role
+identities remain current. K3 accounts for USD 1.146468 settled and
+USD 0.162552 at the open-intent bound. The separate smoke settled
+USD 0.000068. This raises December CI accounted use to USD 9.336404,
+leaving USD 0.663596 under the normal monthly cap. The total across routes
+is USD 11.046195 spent or held, with USD 24.953805 remaining under the
+aggregate working ceiling. The USD 6.213596 reported under the consumed
+one-use cap is not available for a new dispatch. Originals:
+`job6/after-time-47401329736.json`,
+`job6/manual-47381146057/time-live-report/`,
+`job6/manual-47381146057/time-open-intent-reconstruction.json` and
+`balances/*-after-time-47401329736.json`.
+
+Keep the current protected publication and R4 canary. Do not equate
+the aggregate grades with a completed qualification or retry the same
+whole corpus on that evidence. The next recovery gate needs native,
+case-bound evidence that survives a child interruption, distinguishes
+failed grades from missing controls, and retains earlier spend. Keep
+the scoring, source-fidelity and publication requirements unchanged.
+R5 installation, live acceptance, both ordinary clones, canary, rollout
+and rollback are still open. Keep historical repair out of this window.
 
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
