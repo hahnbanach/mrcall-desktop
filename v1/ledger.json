@@ -2987,10 +2987,21 @@
             "role": null,
             "spent_usd": "0.000807",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-04T08:53:11Z",
+            "bound_usd": "0.2",
+            "check": "smoke x-ai/grok-4.6",
+            "kind": "smoke",
+            "model": "x-ai/grok-4.6",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.002472",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "0.214289",
+        "reserved_usd": "0.016761",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null
