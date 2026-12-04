@@ -18,7 +18,12 @@ def observed(tmp_path):
     measured = world.measured(**{role: world.ladder()})
     measured["roles"] = {role: measured["roles"][role]}
     result = measured["roles"][role]["results"][world.SONNET]
-    result.update(measured_at=world.READ_AT, case_set_sha256=world.CS, prompt_sha256=world.PH)
+    result.update(
+        measured_at=world.READ_AT,
+        case_set_sha256=world.CS,
+        prompt_sha256=world.PH,
+        model_permaslug=world.SONNET + "-20260101",
+    )
     rig = world.Rig(job, tmp_path, world.requirements((role,)), measured)
     assert rig.run() == 0
     rig.files = dict(rig.fake.files)
@@ -174,3 +179,76 @@ def test_unrelated_protected_history_cannot_bootstrap(tmp_path):
     )
     with pytest.raises(RuntimeError, match="exact protected decision"):
         job.coverage.historical(branch, {}, {})
+
+
+def test_legacy_measurement_cannot_acquire_a_release_from_todays_score(observed):
+    rig = observed
+    rig.world.models[world.SONNET]["scored"] = True
+    measured = json.loads(rig.files["measured.json"])
+    del measured["roles"][role]["results"][world.SONNET]["model_permaslug"]
+    rig.files["measured.json"] = json.dumps(measured).encode()
+    del rig.files[field]
+    assert rig.run() == 0
+    assert field not in rig.fake.files
+    rig.world.models[world.SONNET]["scored"] = False
+    assert rig.run(files=dict(rig.fake.files)) == 0
+    assert not rig.ranking("economy", role, "anthropic_ranking")
+    assert not rig.fake.smoked
+
+
+def test_new_release_needs_its_own_measurement_before_its_score_can_be_retained(
+    observed, monkeypatch
+):
+    rig = observed
+    old_slug = world.SONNET + "-20260101"
+    new_slug = world.SONNET + "-20261015"
+    rig.world.models[world.SONNET]["scored"] = True
+    raw = rig.world.raw
+
+    def later_catalogue():
+        sources = raw()
+        for source, field in (("catalogue", "canonical_slug"), ("benchmarks", "model_permaslug")):
+            doc = json.loads(sources[source])
+            for row in doc["data"]:
+                if row.get(field) == old_slug:
+                    row[field] = new_slug
+            if source == "benchmarks":
+                doc["meta"]["as_of"] = "2026-10-16T05:00:00Z"
+            sources[source] = json.dumps(doc).encode()
+        sources["read_at"] = "2026-10-16T05:17:30Z"
+        return sources
+
+    rig.world.raw = later_catalogue
+    day = world.NOW + timedelta(days=2)
+    assert rig.run(now=day) == 0
+    assert not rig.fake.measured
+    assert key not in rig.doc(field)["cells"]
+    scored = dict(rig.fake.files)
+    assert rig.run(files=scored, now=day + timedelta(days=1)) == 0
+    assert key not in rig.doc(field)["cells"]
+    rig.world.models[world.SONNET]["scored"] = False
+    assert rig.run(files=scored, now=day + timedelta(days=2)) == 0
+    assert not rig.ranking("economy", role, "anthropic_ranking")
+    assert not rig.fake.smoked
+
+    rig.world.models[world.SONNET]["scored"] = True
+    updated = {role: (world.CS, "f" * 64)}
+
+    def interrupted(*args):
+        raise RuntimeError("interrupted before publication")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(job.Run, "_finish", interrupted)
+        assert rig.run(files=scored, now=day + timedelta(days=3), hashes=updated) == 1
+    assert (role, world.SONNET) in rig.fake.measured
+    receipts = rig.doc("results.json")["results"]
+    paid = next(e for e in receipts if e["model"] == world.SONNET and e["role"] == role)
+    assert paid["result"]["model_permaslug"] == new_slug
+    assert rig.run(files=dict(rig.fake.files), now=day + timedelta(days=4), hashes=updated) == 0
+    assert not rig.fake.measured
+    measured = rig.doc("measured.json")["roles"][role]["results"][world.SONNET]
+    assert measured["model_permaslug"] == new_slug
+    assert rig.doc(field)["cells"][key]["qualification_sha256"] == job.coverage.digest(measured)
+    rig.world.models[world.SONNET]["scored"] = False
+    assert rig.run(files=dict(rig.fake.files), now=day + timedelta(days=5), hashes=updated) == 0
+    assert rig.ranking("economy", role, "anthropic_ranking") == [world.SONNET]

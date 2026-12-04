@@ -194,13 +194,19 @@ class Checks:
         """One measurement (a corpus run measures the three memory roles), each
         role's result judged against its reference and recorded
         (`model_table_measured.py`); a completed re-measurement replaces its role."""
-        scores = (self.ctx["by_id"].get(check.model) or {}).get("scores", {})
+        candidate = self.ctx["by_id"].get(check.model) or {}
+        scores = candidate.get("scores", {})
+        release = (
+            self.ctx["coverage"].observed.slug(check.model) if candidate.get("direct_id") else None
+        )
         out = self.edges.measure(check.role, check.model, scores)
         spent, verdicts = Decimal(str(out["spent_usd"])), []
         for role, result in out["results"].items():
             if role not in self.ctx["req"]["roles"]:
                 continue
             result = {**result, "index": self.ctx["req"]["roles"][role]["index"]}
+            if release:
+                result["model_permaslug"] = release
             hashes = self.ctx["hashes"][role] or measured_of.key(
                 self.ctx["measured"]["roles"][role]
             )

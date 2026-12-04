@@ -81,11 +81,17 @@ class Observations:
             return values[0]
         return None
 
-    def observe(self, model, direct_id, index, result):
+    def observe(self, model, direct_id, index, result, measured_release):
         field = impute.INDEX_FIELDS.get(index)
         slug = self.slug(model)
         records = self.records.get(slug, ())
-        if not slug or len(records) != 1 or field is None or date(self.as_of) is None:
+        if (
+            not slug
+            or slug != measured_release
+            or len(records) != 1
+            or field is None
+            or date(self.as_of) is None
+        ):
             return None
         row = records[0]
         score = finite_score(row, field)
@@ -125,7 +131,11 @@ def historical(branch, req, current):
         result = qualification(body, entry["id"], pair)
         if result:
             proof = evidence.observe(
-                entry["id"], entry["direct_id"], req["roles"][role]["index"], result
+                entry["id"],
+                entry["direct_id"],
+                req["roles"][role]["index"],
+                result,
+                result.get("model_permaslug", evidence.slug(entry["id"])),
             )
             if proof:
                 cells[key] = proof
@@ -260,8 +270,17 @@ class Coverage:
             result = qualification(body, model, ctx["hashes"][role])
             if not result:
                 continue
+            release = result.get("model_permaslug")
+            prior = self.previous.get(key)
+            if (
+                release is None
+                and prior
+                and prior["model"] == model
+                and digest(result) == prior["qualification_sha256"]
+            ):
+                release = prior["record"]["model_permaslug"]
             current = self.observed.observe(
-                model, direct_id, ctx["req"]["roles"][role]["index"], result
+                model, direct_id, ctx["req"]["roles"][role]["index"], result, release
             )
             if current:
                 cells[key] = current

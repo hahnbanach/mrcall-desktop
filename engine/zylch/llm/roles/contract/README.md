@@ -60,7 +60,11 @@ published contract").
   Each entry binds a direct pick in a particular preset and role to the
   published table version, the exact dated catalogue permaslug, its original
   Artificial Analysis record and observation date, and the SHA-256 of its
-  passing corpus result. The first recovery of the December regression reads
+  passing corpus result. A new measurement of a direct candidate records the unique dated
+  catalogue permaslug associated with its dispatched model before its result
+  is checkpointed. Journal replay retains that release. A new release behind
+  the same model ID needs its own measurement before the job can retain its
+  score. The first recovery of the December regression reads
   the immediate predecessor of protected decision `ce4dea13` and the
   checksum-verified October catalogue and benchmark capture. The protected
   checkout includes history so intervening spend checkpoints preserve access
