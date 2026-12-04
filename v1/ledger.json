@@ -3731,10 +3731,21 @@
             "role": null,
             "spent_usd": "0.000642",
             "why": "metadata changed (models parameters, models forced_tool)"
+          },
+          {
+            "at": "2026-12-04T14:03:10Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on moonshotai/kimi-k3",
+            "kind": "measure",
+            "model": "moonshotai/kimi-k3",
+            "outcome": "not completed: the corpus runner wrote no record: warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))",
+            "role": "MNEMONIC",
+            "spent_usd": "0.62548",
+            "why": "re-measure MNEMONIC under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-04T14:02:53Z",
-        "reserved_usd": "2.000719",
+        "reserved_usd": "0.626199",
         "run": "2026-12-04T14:02:25Z",
         "settled_at": null,
         "spent_usd": null
