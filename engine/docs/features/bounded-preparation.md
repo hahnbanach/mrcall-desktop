@@ -19,8 +19,13 @@ A source/stage can fail three times. Failures back off for at least 60 seconds; 
 increase the delay with each attempt. Restarting or clicking resume does not clear attempts.
 A genuine pre-dispatch budget refusal leaves semantic attempts unchanged;
 provider failures, uncertain usage, partial work and cancellation after work
-starts count as failed attempts. The central client's `record_dispatch` marker
-makes that distinction durable. Explicit `SKIP` is successful memory analysis.
+starts ordinarily count as failed attempts. The central client's
+`record_dispatch` marker records whether paid work began. When the merge
+health check prevents an identity comparison, the worker preserves the
+source's retry allowance, even if another child already committed. The source
+remains pending with its extraction manifest and completed child receipts.
+The next healthy run resumes the remaining work. Explicit `SKIP` is
+successful memory analysis.
 Task inference alone is insufficient: task checkpoint writes complete the
 attempt only after the task mutation commits. An incomplete decision, truncated
 output or failed persistence leaves its source pending. The update pipeline no
