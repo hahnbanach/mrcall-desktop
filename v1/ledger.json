@@ -3260,10 +3260,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.005388",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-04T09:45:56Z",
+            "bound_usd": "2",
+            "check": "TASK_DETECTION on upstage/solar-pro4",
+            "kind": "measure",
+            "model": "upstage/solar-pro4",
+            "outcome": "TASK_DETECTION: passed",
+            "role": "TASK_DETECTION",
+            "spent_usd": "0.013984",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.727832",
+        "reserved_usd": "1.741816",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
