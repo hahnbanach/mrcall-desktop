@@ -3784,10 +3784,21 @@
             "role": null,
             "spent_usd": "0.005332",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-04T16:55:44Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on moonshotai/kimi-k3",
+            "kind": "measure",
+            "model": "moonshotai/kimi-k3",
+            "outcome": "not completed: the corpus runner wrote no record: pytest exit 1; failed tests: test_mnemonic_corpus_live.py::test_the_corpus_runs_on_one_profile_behind_intents_and_under_the_cap, test_mnemonic_corpus_live.py::test_the_canary_and_the_three_refusals_run_on_the_profile, test_mnemonic_corpus_live.py::test_the_record_is_written_without_the_key_or_a_host_path; charged from the intent journal",
+            "role": "MNEMONIC",
+            "spent_usd": "0.621233",
+            "why": "re-measure MNEMONIC under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-04T16:55:30Z",
-        "reserved_usd": "2.005398",
+        "reserved_usd": "0.626631",
         "run": "2026-12-04T16:55:02Z",
         "settled_at": null,
         "spent_usd": null
