@@ -3139,10 +3139,21 @@
             "role": "TASK_SOLVE",
             "spent_usd": "0.017382",
             "why": "pick of economy / TASK_SOLVE / ranking"
+          },
+          {
+            "at": "2026-12-04T09:25:01Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on qwen/qwen4-max",
+            "kind": "measure",
+            "model": "qwen/qwen4-max",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.075348",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.549848",
+        "reserved_usd": "1.625196",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
