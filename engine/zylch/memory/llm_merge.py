@@ -57,8 +57,8 @@ class LLMMergeService:
 # broken open: consolidation would fold strangers and ingestion would absorb
 # new contacts into existing memories, their specifics discarded. The canary
 # makes that loud and, through the merge gate it sets, non-destructive: an
-# unhealthy verdict shows ingestion's role no candidate and suspends every
-# consolidation pair.
+# unhealthy verdict defers identity comparison, allows exact fact corrections,
+# and suspends every consolidation pair.
 _CANARY_OWNER = "merge-gate-canary"
 _CANARY_COMPANY = "merge-gate-canary"
 _CANARY_EXISTING = (

@@ -21,6 +21,7 @@ updates the existing blob instead of piling up duplicates.
 """
 
 import logging
+from contextlib import nullcontext
 from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -70,7 +71,7 @@ def format_fact(category: str, key: str, value: str) -> str:
     return f"Category: {category}\nKey: {key}\n{value}".strip()
 
 
-def _all_fact_blobs(owner_id: str) -> List[Dict[str, str]]:
+def _all_fact_blobs(owner_id: str, *, session=None) -> List[Dict[str, str]]:
     """Every eligible fact row, oldest first — the one read behind every fact read.
 
     A known customer-shaped FACT (its header states an entity scope or type,
@@ -86,7 +87,7 @@ def _all_fact_blobs(owner_id: str) -> List[Dict[str, str]]:
 
     ns = facts_namespace(owner_id)
     key = require_company_key()
-    with get_session() as session:
+    with (nullcontext(session) if session is not None else get_session()) as session:
         rows = (
             session.query(Blob)
             .filter(Blob.company_key == key, Blob.namespace == ns)
@@ -120,7 +121,9 @@ def _iso(value) -> str:
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
-def exact_fact(owner_id: str, category: str, key: str) -> Optional[Dict[str, str]]:
+def exact_fact(
+    owner_id: str, category: str, key: str, *, require_unique: bool = False, session=None
+) -> Optional[Dict[str, str]]:
     """The eligible fact row with exactly this (Category, Key), or ``None``.
 
     The exact candidate lookup facts have always used, kept as a read API: the
@@ -130,13 +133,18 @@ def exact_fact(owner_id: str, category: str, key: str) -> Optional[Dict[str, str
     want_cat, want_key = (category or "").strip().lower(), (key or "").strip().lower()
     if not want_cat or not want_key:
         return None
-    for blob in _all_fact_blobs(owner_id):
+    match = None
+    for blob in _all_fact_blobs(owner_id, session=session):
         if (
             parse_category(blob["content"]).lower() == want_cat
             and parse_key(blob["content"]).lower() == want_key
         ):
-            return blob
-    return None
+            if not require_unique:
+                return blob
+            if match is not None:
+                return None
+            match = blob
+    return match
 
 
 def list_categories(owner_id: str) -> List[Dict[str, object]]:
