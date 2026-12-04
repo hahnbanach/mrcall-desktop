@@ -226,10 +226,10 @@ passed 1,327 source tests and TEST pipeline 3153248659. The enrolled TEST client
 read its selected balance and received its free quote before and after restoring
 the old image and returning to the candidate. Production pipeline 3153300837 deployed the same source.
 The authenticated production balance and quote resolve the selected business.
-Its balance is zero. Native preflight refuses generation before any debit. The first M2 fidelity candidate correctly sent
-the original source to its independent checker. Review reopened its measurement
-identities because the new audit affects the actual end-to-end grades of all
-three memory roles. No R5 measurement or installed write has been dispatched.
+Its balance is zero. Native preflight refuses generation before any debit. M2 writer and corpus review approved
+`1a559341` and `79767c7e`. Main `4e8f535b` binds the original source and
+exact prior card in the audit. Each of the three affected memory scores now
+has a fresh measurement identity. No R5 measurement or installed write has been dispatched.
 
 **Protected model refresh.** The offline rehearsal against `31a8082a` found
 two independent failures before a paid run. The publisher excludes an existing
@@ -266,6 +266,22 @@ partial and resumed cases at low balance before admitting real work. An
 incomplete arm cannot qualify. Keep unrelated mandatory publication checks.
 Never promote unqualified models or charge twice for a completed proof. Recheck all
 112 installed selections after publication.
+
+**Installed Desktop sidecar.** The signed R4 ARM installer opens its application
+window. The first native Settings RPC exits 1 before returning a result.
+The independently built Linux sidecar fails at the same import. Both report a
+missing `numpy._core._exceptions`; the R4 virtual environment answers all four
+requests. The actual macOS run is 47330640472. Its artifact and the Linux
+control are retained under `/tmp/mrcall-ai-kit/mq-dec-native-r5/`.
+Diagnose the frozen import against its original distribution, native extension
+and PyInstaller archive. Extend the existing packaging specification or hook
+at the first demonstrated missing dependency. Preserve the signed runtime,
+current dependency set and platform-specific exclusions. Rebuild the real
+frozen executable; rerun Settings, schema, available models and usage against
+the bundled binary with an isolated synthetic home. Prove the normal two-session
+Settings save/reopen on Linux and exercise the signed application and bundled
+sidecar on Apple Silicon. Keep notarization and Gatekeeper results explicit.
+The real RPC trace is required before approving an installer for publication.
 
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
