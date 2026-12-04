@@ -156,7 +156,7 @@ match. The original focused baseline passes 121 cases.
 | Inactive package `c1cfc5d0`. All 519 files match source, wheel and installed package. Seven service users import it. | The nine lost routes from r2 are restored. Of 112 saved profile/role combinations, 109 resolve. Three Anthropic economy NARRATION cells show the specified pause because no qualified model meets the ceiling. Both rollback fixtures retain the corrected card, previous version, links and charge history. Kernel journey 47301762935 passes. |
 | Fresh installed r3 composition review, REVISE. | Eleven CHAT requests exercise updated guided-call instructions and tool schema. Four tool results also serialize differently. The three published CHAT picks had been tested against the prior prompt. Keep all seven live daemons on dev16 until a new composition passes. |
 | Publisher `a8a2a1a9`, separately reviewed scope `f7a700f0`. | CHAT has the original eleven cases and labels, current prompt `49d85dd9` and case digest `3cd50169`. Before paid work, the native publisher checks the effective bytes for every supported case against recapture. Both the actual stale file and stale contents with new declared hashes fail before catalogue access, reservations or publication. All 13 role captures pass; 119 publisher tests pass. |
-| Funded native requalification 47303912515. | At admission the monthly ledger had USD 8.665402 remaining. K3, Sonnet 5.5 and GLM 5.3 each have a native USD 2 maximum and ten-minute deadline. Their projections total USD 3.047529. A partial checkpoint resumes without measuring the reference again. Read the actual resulting prompt digest, three qualifications, passes or failures, ranks, history and ledger even if the exit status is zero. |
+| Protected job 47303912515 succeeded and published `31a8082a`. | Its 58 checks settled USD 2.911834, leaving USD 5.753568 in the monthly CI allocation. Native CHAT qualifications for K3, Sonnet 5.5 and GLM 5.3 passed 9/11, 10/11 and 11/11. The updated ranks also contain independently measured new picks. All three embedded files match the protected objects. Originals: `job5/resources/{verified-promotion.json,provenance.log}`. |
 | Linux installed Settings verification and signed Mac staging. | A real Mac Apple Silicon runner opened the signed staging DMG and its bundled sidecar (47300589241). Gatekeeper reports the missing notarization. Apple returned HTTP 403 for a developer agreement requiring the account holder. Final public artifact verification is outstanding. |
 | Six independently checked historical cards, seven source links, five native emails, four distinct bodies. | The sources corroborate one person. They require separate historical offers and corrections to attribution and transaction status. Keep every link's owner, including a link from another account. The other twenty indexed cards and the 187 shared-sender rows have no general merge authorization. Eleven malformed entity fragments have recoverable source originals but insufficient evidence to assign the intended fragment to a subject. |
 
@@ -180,18 +180,23 @@ The December 4 automatic reconcile updates the service checkout to
 `ca88d199` and keeps the seven dev16 package bindings. The original 429
 liability remains in its own ledger.
 
-**Next action.** Check the native job for protected CHAT promotion. Compare
-the rebuilt package, including every saved role, with the original sources
-and obtain the composition verdict. Run the authenticated canary and all
-M3/M4 gates below. Assess and repair legacy data after live prevention passes.
+**Next action.** Build and inspect the inactive hosted package and the official
+Mac installer on the published resources. Compare all saved roles and the
+installed health/recovery evidence. The operational legacy rehearsal covers
+the eleven fragments, six person records and restoration with later writes.
+Live prevention must pass before maintenance. The host had 0.33 GB free at
+10:32 UTC. The existing four full-backup windows require about 1.87 GB.
+The 37 GiB unallocated on the virtual disk require a separate host decision.
+The original seven daemons retain dev16. See `legacy/ops/`,
+`closure/host-space-readonly/` and `/tmp/mrcall-ai-kit/mq-dec-space-headroom/`.
 
 The complete measurement and LLM suite also covers the historical DeepSeek
 wire format and a deterministic direct reservation price (fixture correction
 `f01b2399`). The next-publication test binds its synthetic successor to the
 protected parent that matches the checkout (`f65f1131`). Native offline
 replay of checkpoint `5846855e` qualifies K3 at 9/11, Sonnet at 10/11 and
-GLM at 11/11. Wait for the official publication before staging the three
-resources and rerunning the full suites. Originals:
+GLM at 11/11. The official publication now supplies the three runtime resources for the
+installed checks and the complete suite rerun. Originals:
 `/tmp/mrcall-ai-kit/mq-dec-{fullcapture,protected-replay}/`.
 
 ### Prevent blind entity creation when the merge health check fails
