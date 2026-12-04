@@ -2910,10 +2910,21 @@
             "role": "CORRECTION_LEARNING",
             "spent_usd": "0.001254",
             "why": "pick of economy / CORRECTION_LEARNING / ranking"
+          },
+          {
+            "at": "2026-12-04T08:52:23Z",
+            "bound_usd": "0.2",
+            "check": "smoke amazon/ergo-1.0",
+            "kind": "smoke",
+            "model": "amazon/ergo-1.0",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000715",
+            "why": "ranking of economy / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "0.210879",
+        "reserved_usd": "0.011594",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null
