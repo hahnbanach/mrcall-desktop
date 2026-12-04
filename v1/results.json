@@ -43,14 +43,6 @@
       "run": "2026-12-03T19:38:03Z"
     },
     {
-      "at": "2026-12-03T19:38:36Z",
-      "detail": "",
-      "metadata_sha256": "800add31751c3f4c70ff1c2fe2bbb5f65bdbea37e107a5745f029538f1931d8a",
-      "model": "nvidia/nemotron-3.5-lightning",
-      "outcome": "passed",
-      "run": "2026-12-03T19:38:03Z"
-    },
-    {
       "at": "2026-12-03T19:45:15Z",
       "detail": "",
       "metadata_sha256": "36bb3f6910e0a74be2981f044893044f7323b09c387239c41d7f10ab042c480d",
@@ -455,6 +447,14 @@
       "detail": "",
       "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
       "model": "deepseek/deepseek-v4.1-flash-1017",
+      "outcome": "passed",
+      "run": "2026-12-04T14:02:25Z"
+    },
+    {
+      "at": "2026-12-04T14:02:59Z",
+      "detail": "",
+      "metadata_sha256": "946b4556fdfddfbb090b266b23bfcac96856b106738c55a5741b9882731e3e70",
+      "model": "nvidia/nemotron-3.5-lightning",
       "outcome": "passed",
       "run": "2026-12-04T14:02:25Z"
     }
