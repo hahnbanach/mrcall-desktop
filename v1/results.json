@@ -96,6 +96,38 @@
       },
       "role": "CHAT",
       "run": "2026-12-04T16:55:02Z"
+    },
+    {
+      "case_binding": "5e825d90a2a47f0ba6db1bd6dcee3395644537fb226f0dd9ed35a86bb2f627c6",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
+      "measured_at": "2026-12-04T17:21:12Z",
+      "model": "deepseek/deepseek-v4-pro-0813",
+      "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.77333325,
+        "n": 11,
+        "passes": 9,
+        "score": 0.818182
+      },
+      "role": "CHAT",
+      "run": "2026-12-04T16:55:02Z"
     }
   ],
   "schema": 1,
