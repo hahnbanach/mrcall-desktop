@@ -435,14 +435,6 @@
       "run": "2026-12-04T14:02:25Z"
     },
     {
-      "at": "2026-12-04T14:02:59Z",
-      "detail": "",
-      "metadata_sha256": "946b4556fdfddfbb090b266b23bfcac96856b106738c55a5741b9882731e3e70",
-      "model": "nvidia/nemotron-3.5-lightning",
-      "outcome": "passed",
-      "run": "2026-12-04T14:02:25Z"
-    },
-    {
       "at": "2026-12-04T14:03:03Z",
       "detail": "",
       "metadata_sha256": "e0745a48712111aa12391d216f639b63c836ce5044c950da9b9e09fb260a4331",
@@ -456,6 +448,14 @@
       "metadata_sha256": "68b6dc5414a42372eb65f0bea0904d91fd10d6015dfae7b04c7a5a3db22901a4",
       "model": "openai/gpt-6-luna",
       "outcome": "passed",
+      "run": "2026-12-04T16:55:02Z"
+    },
+    {
+      "at": "2026-12-04T16:55:36Z",
+      "detail": "no lookup_order call (stop_reason=end_turn)",
+      "metadata_sha256": "4f2957a04d2de702a554015cd531f7b6fb25d6dae14d6fe71892f27dc211b46c",
+      "model": "nvidia/nemotron-3.5-lightning",
+      "outcome": "failed",
       "run": "2026-12-04T16:55:02Z"
     }
   ],

@@ -3762,10 +3762,21 @@
             "role": null,
             "spent_usd": "0.000043",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-04T16:55:36Z",
+            "bound_usd": "0.2",
+            "check": "smoke nvidia/nemotron-3.5-lightning",
+            "kind": "smoke",
+            "model": "nvidia/nemotron-3.5-lightning",
+            "outcome": "failed: no lookup_order call (stop_reason=end_turn)",
+            "role": null,
+            "spent_usd": "0.000023",
+            "why": "metadata changed (models parameters, models forced_tool)"
           }
         ],
         "opened_at": "2026-12-04T16:55:30Z",
-        "reserved_usd": "0.200043",
+        "reserved_usd": "0.000066",
         "run": "2026-12-04T16:55:02Z",
         "settled_at": null,
         "spent_usd": null
