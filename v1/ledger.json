@@ -3359,10 +3359,21 @@
             "role": "REANALYZE",
             "spent_usd": "0.322904",
             "why": "ranking of balanced / REANALYZE / anthropic_ranking"
+          },
+          {
+            "at": "2026-12-04T09:54:28Z",
+            "bound_usd": "2",
+            "check": "DEDUP on qwen/qwen3.8-flash",
+            "kind": "measure",
+            "model": "qwen/qwen3.8-flash",
+            "outcome": "DEDUP: failed",
+            "role": "DEDUP",
+            "spent_usd": "0.004022",
+            "why": "ranking of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.483445",
+        "reserved_usd": "2.487467",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null

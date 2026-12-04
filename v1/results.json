@@ -776,6 +776,24 @@
       },
       "role": "REANALYZE",
       "run": "2026-12-04T09:10:14Z"
+    },
+    {
+      "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+      "measured_at": "2026-12-04T09:54:28Z",
+      "model": "qwen/qwen3.8-flash",
+      "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 28,
+        "n": 14,
+        "passes": 13,
+        "score": 0.928571
+      },
+      "role": "DEDUP",
+      "run": "2026-12-04T09:10:14Z"
     }
   ],
   "schema": 1,
