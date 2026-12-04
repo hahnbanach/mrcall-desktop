@@ -3513,10 +3513,21 @@
             "role": "REPLY_NEED",
             "spent_usd": "0.09286",
             "why": "ranking of balanced / REPLY_NEED / anthropic_ranking"
+          },
+          {
+            "at": "2026-12-04T10:04:13Z",
+            "bound_usd": "2",
+            "check": "INTENT on google/gemma-4-26b-a4b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-26b-a4b-it",
+            "outcome": "INTENT: passed",
+            "role": "INTENT",
+            "spent_usd": "0.000605",
+            "why": "ranking of economy / INTENT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.608007",
+        "reserved_usd": "2.608612",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
