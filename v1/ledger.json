@@ -2888,10 +2888,21 @@
             "role": "CHAT",
             "spent_usd": "0",
             "why": "pick of economy / CHAT / ranking"
+          },
+          {
+            "at": "2026-12-04T08:51:13Z",
+            "bound_usd": "2",
+            "check": "TASK_SOLVE on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "not completed: TASK_SOLVE: not every case was scored",
+            "role": "TASK_SOLVE",
+            "spent_usd": "0.006357",
+            "why": "pick of economy / TASK_SOLVE / ranking"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "2.003268",
+        "reserved_usd": "0.009625",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null
