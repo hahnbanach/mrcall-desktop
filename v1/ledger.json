@@ -3436,10 +3436,21 @@
             "role": null,
             "spent_usd": "0.000042",
             "why": "ranking of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-04T10:00:44Z",
+            "bound_usd": "2",
+            "check": "DEDUP on deepseek/deepseek-v4.1-flash-1017",
+            "kind": "measure",
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "outcome": "DEDUP: passed",
+            "role": "DEDUP",
+            "spent_usd": "0.001568",
+            "why": "ranking of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.506593",
+        "reserved_usd": "2.508161",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
