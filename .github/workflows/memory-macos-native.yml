@@ -2,7 +2,7 @@ name: Verify installed memory Desktop on macOS
 on:
   push:
     branches:
-      - verify/memory-mac-native-20261204
+      - verify/memory-mac-settings-20261204
     paths:
       - '.github/native-smoke/**'
       - '.github/workflows/memory-macos-native.yml'
@@ -58,5 +58,6 @@ jobs:
             ${{ runner.temp }}/receipt/native/window-control.json
             ${{ runner.temp }}/receipt/native/diagnostic.json
             ${{ runner.temp }}/receipt/native/version.txt
+            ${{ runner.temp }}/receipt/native/settings-rpc/receipt.json
             ${{ runner.temp }}/receipt/native/result.txt
             ${{ runner.temp }}/receipt/native/failure.txt

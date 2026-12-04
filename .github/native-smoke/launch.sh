@@ -73,4 +73,5 @@ if [[ "$control" -ne 0 || "$status" -ne 0 ]]; then
     printf 'Native observer control exited %d; target exited %d\n' "$control" "$status" > "$report/failure.txt"
     exit 1
 fi
+python3 "$here/settings.py" "$sidecar" "$report/settings-rpc"
 printf '%s\n' "Window and native sidecar verified for $version" > "$report/result.txt"
