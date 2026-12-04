@@ -3051,9 +3051,21 @@
         "spent_usd": "0.025357"
       },
       {
-        "calls": [],
+        "calls": [
+          {
+            "at": "2026-12-04T09:10:42Z",
+            "bound_usd": "0.2",
+            "check": "smoke z-ai/glm-5.3",
+            "kind": "smoke",
+            "model": "z-ai/glm-5.3",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000203",
+            "why": "metadata changed (models parameters)"
+          }
+        ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "0.2",
+        "reserved_usd": "0.000203",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null

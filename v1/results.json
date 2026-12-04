@@ -355,14 +355,6 @@
       "run": "2026-12-04T08:50:11Z"
     },
     {
-      "at": "2026-12-04T08:50:54Z",
-      "detail": "",
-      "metadata_sha256": "ae42c12f5fff0fc41e4b7e78189430b37ee7672081f1c7467527d478f4a89d60",
-      "model": "z-ai/glm-5.3",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
       "at": "2026-12-04T08:52:23Z",
       "detail": "",
       "metadata_sha256": "97fa832ba6ea21caa914d315732432bd98b9377140146c0fba2f059b89a08915",
@@ -457,6 +449,14 @@
       "model": "meta/muse-wonder",
       "outcome": "passed",
       "run": "2026-12-04T08:50:11Z"
+    },
+    {
+      "at": "2026-12-04T09:10:42Z",
+      "detail": "",
+      "metadata_sha256": "091267a59ecb160f1c8c938cece6d310fab436b7030c6b0d8997e24bfbaacd3c",
+      "model": "z-ai/glm-5.3",
+      "outcome": "passed",
+      "run": "2026-12-04T09:10:14Z"
     }
   ],
   "stops": [
