@@ -3106,10 +3106,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.427197",
             "why": "pick of balanced / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-04T09:19:42Z",
+            "bound_usd": "2",
+            "check": "CHAT on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "CHAT: failed",
+            "role": "CHAT",
+            "spent_usd": "0.034358",
+            "why": "pick of economy / CHAT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.434295",
+        "reserved_usd": "1.468653",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
