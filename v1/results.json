@@ -285,14 +285,6 @@
       "run": "2026-12-03T19:42:16Z"
     },
     {
-      "at": "2026-12-03T20:40:57Z",
-      "detail": "",
-      "metadata_sha256": "d05a57d47c2f849021d005fb5eeb9c1434434b84af60049890113a088d534611",
-      "model": "openai/gpt-6.2-sol",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
       "at": "2026-12-03T20:42:00Z",
       "detail": "",
       "metadata_sha256": "8aed14949f5c9947ae0b64a915c654b9fea149260623d7b159f7ac564467a9f9",
@@ -651,6 +643,14 @@
       "model": "anthropic/claude-opus-5.5",
       "outcome": "passed",
       "run": "2026-12-04T16:55:02Z"
+    },
+    {
+      "at": "2026-12-04T18:13:45Z",
+      "detail": "",
+      "metadata_sha256": "2da525ddbc873cdb1cb661419c497da77d74b876a3ba3f4340c055f4a31241cd",
+      "model": "openai/gpt-6.2-sol",
+      "outcome": "passed",
+      "run": "2026-12-04T18:13:06Z"
     }
   ],
   "stops": [

@@ -3870,9 +3870,21 @@
         "spent_usd": "1.716864"
       },
       {
-        "calls": [],
+        "calls": [
+          {
+            "at": "2026-12-04T18:13:45Z",
+            "bound_usd": "0.2",
+            "check": "smoke openai/gpt-6.2-sol",
+            "kind": "smoke",
+            "model": "openai/gpt-6.2-sol",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000844",
+            "why": "metadata changed (models parameters)"
+          }
+        ],
         "opened_at": "2026-12-04T18:13:44Z",
-        "reserved_usd": "0.2",
+        "reserved_usd": "0.000844",
         "run": "2026-12-04T18:13:06Z",
         "settled_at": null,
         "spent_usd": null
