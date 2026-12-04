@@ -3817,10 +3817,21 @@
             "role": "CHAT",
             "spent_usd": "0.713506",
             "why": "re-measure CHAT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-04T17:19:26Z",
+            "bound_usd": "2",
+            "check": "CHAT on deepseek/deepseek-v4-pro",
+            "kind": "measure",
+            "model": "deepseek/deepseek-v4-pro",
+            "outcome": "CHAT: failed",
+            "role": "CHAT",
+            "spent_usd": "0.062422",
+            "why": "re-measure CHAT under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-04T16:55:30Z",
-        "reserved_usd": "3.547957",
+        "reserved_usd": "1.610379",
         "run": "2026-12-04T16:55:02Z",
         "settled_at": null,
         "spent_usd": null
