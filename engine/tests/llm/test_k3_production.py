@@ -285,6 +285,7 @@ def test_strict_schema_reaches_selected_router_without_changing_route_or_spend_c
     assert len(seen) == 1 and budget_snapshot("fixture")["spent_usd"] == 0.00002
 
 
+@pytest.mark.usefixtures("price_snapshot")
 @pytest.mark.parametrize("transport,model", [
     ("direct", "claude-sonnet-4-5"), ("openrouter", "z-ai/glm-5.2"), ("openrouter", k3.MODEL),
 ])

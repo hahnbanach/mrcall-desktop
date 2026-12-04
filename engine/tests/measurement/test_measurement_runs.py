@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import sys
 from pathlib import Path
 
@@ -154,12 +155,32 @@ def test_the_headroom_fix_makes_mimos_old_requests_stale_and_no_one_elses():
     assert shape.stale_cases("NARRATION", MIMO, "1221b0a4", shape.snapshot(None)["version"]) == ()
 
 
-def test_a_snapshot_change_alone_makes_a_request_stale():
-    """deepseek-v4-flash's CHAT tools were shaped differently on the 2026-10-02 snapshot."""
+def test_a_snapshot_change_alone_makes_a_request_stale(monkeypatch):
+    """The same run's CHAT tools change when DeepSeek loses strict tool support."""
     deepseek = "deepseek/deepseek-v4-flash"
-    assert "chat-01" in shape.stale_cases("CHAT", deepseek, RUN_COMMIT, RUN_SNAPSHOT)
-    today = shape.snapshot(None)["version"]
-    assert shape.stale_cases("CHAT", deepseek, RUN_COMMIT, today) == ()
+    later_snapshot = "ceba39dabf9c394c561a10eb96faf57402fa3e81d34588766dac98eb1498cabc"
+
+    def historical_requests(role):
+        path = f"tests/fixtures/measurement/{role}/requests.json"
+        return json.loads(shape._source(RUN_COMMIT, path))
+
+    monkeypatch.setattr(shape.common, "load_requests", historical_requests)
+    native_shaper = shape.shaper
+    request = shape.requests_for("CHAT", deepseek)["chat-01"]
+    earlier = native_shaper(RUN_COMMIT, RUN_SNAPSHOT).shaped(copy.deepcopy(request))
+    later = native_shaper(RUN_COMMIT, later_snapshot).shaped(copy.deepcopy(request))
+    call_tool = next(tool for tool in earlier["tools"] if tool["name"] == "initiate_call")
+    assert call_tool.pop("strict") is True
+    assert earlier == later
+
+    monkeypatch.setattr(
+        shape,
+        "shaper",
+        lambda commit, version: native_shaper(commit or RUN_COMMIT, version or later_snapshot),
+    )
+    stale_cases = shape.stale_cases.__wrapped__
+    assert "chat-01" in stale_cases("CHAT", deepseek, RUN_COMMIT, RUN_SNAPSHOT)
+    assert stale_cases("CHAT", deepseek, RUN_COMMIT, later_snapshot) == ()
 
 
 def test_a_corpus_row_is_checked_on_the_decision_calls_probe():
