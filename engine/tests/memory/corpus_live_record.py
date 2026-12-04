@@ -269,6 +269,7 @@ def manifest_for(runner: env.Runner) -> dict:
     from zylch.llm.roles import catalogue
 
     arm, incidents = runner.profile.arm, cases.FIXTURES / "incidents.json"
+    incident_hash = hashlib.sha256(incidents.read_bytes()).hexdigest()
     return {
         "arm": f"{arm.provider}:{arm.model}",
         "arm_id": arm.id,
@@ -276,12 +277,12 @@ def manifest_for(runner: env.Runner) -> dict:
         "provider": arm.provider,
         "mode": "dry" if runner.transport.dry else "live",
         "model": arm.model,
-        "case_set_sha256": hashlib.sha256(incidents.read_bytes()).hexdigest(),
+        "incidents_sha256": incident_hash,
+        "case_set_sha256": corpus_fidelity.case_digest(incident_hash),
         "snapshot_version": catalogue.layers()[0]["version"],
         "prompt_version_sha256": hashlib.sha256(prompts.MNEMONIC_INSTRUCTIONS.encode()).hexdigest(),
         "extraction_prompt_sha256": hashlib.sha256(env.EXTRACTION_PROMPT.encode()).hexdigest(),
         "merge_prompt_sha256": corpus_fidelity.merge_digest(),
-        "merge_case_set_sha256": corpus_fidelity.case_digest(hashlib.sha256(incidents.read_bytes()).hexdigest()),
         "mnemonic_max_tokens": c.MNEMONIC_MAX_TOKENS,
         "cap_usd": runner.ledger.cap / 1e6,
         "engine_commit": commit_of(env.ENGINE_ROOT),
@@ -363,6 +364,16 @@ def write_record(
     if results_path.exists() and existing == "append":
         rows = read_rows(results_path) + list(rows)
         previous = json.loads((record_dir / f"{prefix}-manifest.json").read_text())
+        identity = (
+            "arm_id",
+            "mode",
+            "case_set_sha256",
+            "prompt_version_sha256",
+            "extraction_prompt_sha256",
+            "merge_prompt_sha256",
+        )
+        if any(previous.get(key) != manifest.get(key) for key in identity):
+            raise RecordExists("Cannot append rows from another model or grading contract")
         manifest = {**previous, **manifest, "checks": {**previous["checks"], **manifest["checks"]}}
         manifest["cases"] = list(dict.fromkeys(r["case_id"] for r in rows))
     results = "".join(json.dumps(r) + "\n" for r in rows)

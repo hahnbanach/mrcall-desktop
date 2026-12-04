@@ -149,6 +149,27 @@ def test_rows_of_another_prompt_are_refused():
         rescore.rescore_rows(stale, {old["case_set_sha256"]}, {})
 
 
+def audited_fields(incidents):
+    from tests.memory.corpus_fidelity import bindings, case_digest, merge_digest
+
+    return {
+        "incidents_sha256": incidents,
+        "case_set_sha256": case_digest(incidents),
+        "merge_prompt_sha256": merge_digest(),
+        "checks": {
+            "source_fidelity": {
+                key: {
+                    "request_sha256": entry["request_sha256"],
+                    "accepted": entry["expected"],
+                    "calls": 1,
+                    "model": K3,
+                }
+                for key, entry in bindings().items()
+            }
+        },
+    }
+
+
 def test_a_corpus_record_is_judged_again_and_a_changed_case_refused(tmp_path, monkeypatch):
     today = derive.corpus_hashes()
     incidents = json.loads(common.CORPUS_CASES.read_text("utf-8"))
@@ -161,7 +182,7 @@ def test_a_corpus_record_is_judged_again_and_a_changed_case_refused(tmp_path, mo
         "mode": "live",
         "arm_id": K3,
         "model": K3,
-        "case_set_sha256": "a" * 64,
+        **audited_fields(common.sha256_hex(json.dumps(old).encode())),
         "prompt_version_sha256": today["MNEMONIC"][1],
         "extraction_prompt_sha256": today["MEMORY_EXTRACT"][1],
         "snapshot_version": "snap",
@@ -177,7 +198,7 @@ def test_a_corpus_record_is_judged_again_and_a_changed_case_refused(tmp_path, mo
     path.write_text(json.dumps(manifest))
     (tmp_path / "r-results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
     rules, out = common.requirements()["roles"], {}
-    found = rescore.corpus(path, {"a" * 64}, {}, rules, out)
+    found = rescore.corpus(path, {manifest["case_set_sha256"]}, {}, rules, out)
     mnemonic = {r["case_id"]: r for r in found if r["role"] == "MNEMONIC"}
     assert set(mnemonic) == {"unrelated_same_name_people"}
     assert mnemonic["unrelated_same_name_people"]["scoring"]["label_match"] is True
@@ -191,7 +212,7 @@ def test_every_judges_again_a_corpus_record_of_todays_case_set(tmp_path):
         "mode": "live",
         "arm_id": K3,
         "model": K3,
-        "case_set_sha256": today["MNEMONIC"][0],
+        **audited_fields(common.sha256_hex(common.CORPUS_CASES.read_bytes())),
         "prompt_version_sha256": today["MNEMONIC"][1],
         "extraction_prompt_sha256": today["MEMORY_EXTRACT"][1],
         "snapshot_version": "snap",
@@ -215,3 +236,106 @@ def test_every_judges_again_a_corpus_record_of_todays_case_set(tmp_path):
     assert out["MNEMONIC"][K3]["verdicts_changed"] == [
         "unrelated_same_name_people: critical_failure -> pass"
     ]
+
+
+def test_a_historical_automatic_grade_cannot_be_rescored_as_a_source_audit(tmp_path):
+    raw = common.sha256_hex(common.CORPUS_CASES.read_bytes())
+    path = tmp_path / "historical-manifest.json"
+    old = {
+        "mode": "live",
+        "model": K3,
+        "case_set_sha256": raw,
+        "prompt_version_sha256": derive.corpus_hashes()["MNEMONIC"][1],
+        "extraction_prompt_sha256": derive.corpus_hashes()["MEMORY_EXTRACT"][1],
+    }
+    path.write_text(json.dumps(old))
+    (tmp_path / "historical-results.jsonl").write_text(
+        json.dumps(
+            {
+                "case_id": "corroborated_same_person",
+                "caller_class": "automatic_observation",
+                "verdict": "pass",
+                "calls": 2,
+            }
+        )
+    )
+    rules = common.requirements()["roles"]
+    historical = rescore.corpus(path, set(), {}, rules, {})
+    assert len(historical) == 3 and all(row["case_set_sha256"] == raw for row in historical)
+    for row in historical:
+        assert (raw, row["prompt_sha256"]) != derive.current_hashes(row["role"])
+    with pytest.raises(rescore.RescoreRefused, match="another source audit"):
+        rescore.corpus(path, {raw}, {}, rules, {})
+
+
+def test_the_automatic_source_audit_changes_three_role_grades_from_one_worker(tmp_path):
+    from datetime import datetime, timezone
+    from unittest.mock import Mock
+
+    from tests.workers import ingestion_env
+    from tests.memory import corpus_live_env as env, corpus_live_provider as provider
+    from tests.memory import corpus_live_record as record
+    from tests.memory.corpus_fidelity import measure
+    from tests.memory.mnemonic_env import BagOfWordsEmbedder
+    from tests.memory.test_mnemonic_corpus_live import close, judged
+    from zylch.llm.usage import current_call_site
+    from zylch.memory.mnemonic import source_fidelity
+    from zylch.services.preparation import preparation_run
+    import model_table_edges as edges
+
+    case = "corroborated_same_person"
+    rules = common.requirements()["roles"]
+    queries = []
+    for supported in (True, False):
+        root = tmp_path / str(supported)
+        with pytest.MonkeyPatch.context() as mp:
+            clock = Mock(wraps=datetime)
+            clock.now.return_value = datetime(2026, 1, 1, tzinfo=timezone.utc)
+            mp.setattr(ingestion_env, "datetime", clock)
+            runner = env.Runner(
+                mp, root, env.Transport(dry=True), env.DRY_SECRET, BagOfWordsEmbedder()
+            )
+            runner.case_ids = [case]
+            runner.start(runner.case_ids)
+            native_worker = env.Transport.worker
+
+            def worker(*args):
+                worker = native_worker(*args)
+                wire = worker.decision_client._client.messages.create
+                normal = wire.side_effect
+
+                def answer(**query):
+                    if current_call_site() == source_fidelity.CALL_SITE:
+                        queries.append(query["messages"])
+                        if not supported:
+                            return provider.text_response(
+                                runner.profile.arm, '{"issue":"Uncertain detail"}'
+                            )
+                    elif len(query["messages"]) > 1:
+                        return provider.text_response(
+                            runner.profile.arm, '{"action":"REVIEW","reason":"Uncertain detail"}'
+                        )
+                    return normal(**query)
+
+                wire.side_effect = answer
+                return worker
+
+            mp.setattr(env.Transport, "worker", worker)
+            try:
+                with preparation_run(runner.profile.owner, explicit=True):
+                    row = judged(runner, case)
+                runner.checks = {"source_fidelity": measure(runner)}
+                manifest = record.manifest_for(runner)
+                (root / "measurement-results.jsonl").write_text(json.dumps(row) + "\n")
+                path = edges._rehearsal(root, manifest)
+                rows = [r for r in derive.corpus_rows(path, {}, rules) if r["case_id"] == case]
+                assert {r["role"] for r in rows} == set(derive.CORPUS_MAP)
+                for r in rows:
+                    assert r["scoring"]["label_match"] is supported
+                    assert (r["case_set_sha256"], r["prompt_sha256"]) == derive.current_hashes(
+                        r["role"]
+                    )
+                    assert r["case_set_sha256"] != manifest["incidents_sha256"]
+            finally:
+                close()
+    assert len(queries) == 2 and queries[0] == queries[1]

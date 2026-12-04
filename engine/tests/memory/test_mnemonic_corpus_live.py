@@ -398,6 +398,10 @@ def test_a_later_run_never_overwrites_the_record_and_a_single_case_appends(sandb
         single = [runner.run_case("global_opening_hours", force=True)]
     single[0].update(rec.judge(cases.case("global_opening_hours"), single[0], runner.seeded))
     runner.case_ids, runner.checks = ["global_opening_hours"], {"canary": {"verdict": "refused"}}
+    incompatible = {**rec.manifest_for(runner), "case_set_sha256": "another-grader"}
+    with pytest.raises(rec.RecordExists, match="another model or grading contract"):
+        rec.write_record(tmp_path / "rec", "p", incompatible, single, [], existing="append")
+    assert written["results"].read_bytes() == before
     appended = rec.write_record(
         tmp_path / "rec", "p", rec.manifest_for(runner), single, [], existing="append"
     )

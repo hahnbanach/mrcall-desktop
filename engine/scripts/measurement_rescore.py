@@ -211,6 +211,13 @@ def corpus(
     current = every and old_hash == today["MNEMONIC"][0]
     if old_hash not in old_hashes and not current:
         return derive.corpus_rows(manifest_path, scores, rules)
+    if (
+        not manifest.get("incidents_sha256")
+        or manifest.get("merge_prompt_sha256") != today["MEMORY_MERGE"][1]
+    ):
+        raise RescoreRefused(
+            f"{manifest_path.name}: the automatic worker outcome used another source audit"
+        )
     common.importable()
     from tests.memory.corpus_live_record import judge
 
@@ -218,7 +225,7 @@ def corpus(
     if prompts != (today["MNEMONIC"][1], today["MEMORY_EXTRACT"][1]):
         raise RescoreRefused(f"{manifest_path.name}: measured on another prompt")
     old_bytes = committed_version(
-        CORPUS_REL, lambda data: hashlib.sha256(data).hexdigest() == old_hash
+        CORPUS_REL, lambda data: hashlib.sha256(data).hexdigest() == manifest["incidents_sha256"]
     )
     if old_bytes is None:
         raise RescoreRefused(f"{manifest_path.name}: no committed incidents.json {old_hash}")

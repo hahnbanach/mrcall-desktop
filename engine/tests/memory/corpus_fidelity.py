@@ -65,7 +65,18 @@ def bindings():
 
 
 def case_digest(incidents):
-    return digest({"incidents": incidents, "source_fidelity": json.loads(FIXTURE.read_bytes())})
+    from tests.memory.corpus_live_env import EXTRACTION_PROMPT
+
+    checker = hashlib.sha256(Path(source_fidelity.__file__).read_bytes()).hexdigest()
+    return digest(
+        {
+            "incidents": incidents,
+            "automatic_outcome_grading": merge_digest(),
+            "extract": EXTRACTION_PROMPT,
+            "auditor": checker,
+            "source_fidelity": json.loads(FIXTURE.read_bytes()),
+        }
+    )
 
 
 def merge_digest():
