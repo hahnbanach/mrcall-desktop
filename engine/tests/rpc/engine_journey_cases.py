@@ -54,6 +54,12 @@ def paid_decisions(root: Path, owner: str = env.OWNER_A) -> List[tuple]:
     return reservations(root, owner, "memory.mnemonic")
 
 
+def paid_source_audits(root: Path, owner: str = env.OWNER_A) -> List[tuple]:
+    from zylch.memory.mnemonic.source_fidelity import CALL_SITE
+
+    return reservations(root, owner, CALL_SITE)
+
+
 def task_blobs(task_id: str) -> List[str]:
     from zylch.storage.database import get_session
     from zylch.storage.models import TaskItem
@@ -239,27 +245,29 @@ def cli(monkeypatch, root: Path, owner: str, *args: str):
 def script_worker(monkeypatch, extractions: Sequence[Any], decisions: Sequence[Any]):
     """The next ``MemoryWorker`` the pipeline builds, both transports scripted.
 
-    The extraction client answers with entity blocks, the mnemonic role with
-    decisions; the pipeline's free preflight reads a scripted model list (no network);
-    the merge canary is not due and post-update consolidation has no
-    transport. The real reservation ledger records only the worker calls.
+    The extraction client answers with entity blocks and the mnemonic client
+    with decisions and source audits. The pipeline uses a scripted model list
+    for preflight, skips the merge canary and disables post-update consolidation.
+    The real reservation ledger records the worker's calls.
     """
     from zylch.llm import client as client_mod
     from zylch.memory import consolidation
     from zylch.workers import memory as mem_mod
     from zylch.workers import merge_canary_gate
 
+    from tests.workers.ingestion_env import decision_client
+
     extraction_client = mnemonic_env.client(*extractions)
-    decision_client = mnemonic_env.client(*decisions)
+    mnemonic_client = decision_client(decisions)
     monkeypatch.setattr(
-        mem_mod, "make_llm_client", Mock(side_effect=[extraction_client, decision_client])
+        mem_mod, "make_llm_client", Mock(side_effect=[extraction_client, mnemonic_client])
     )
     preflight = mnemonic_env.client()
     monkeypatch.setattr(preflight._client.models, "list", Mock(return_value=[]))
     monkeypatch.setattr(client_mod, "make_llm_client", lambda *a, **k: preflight)
     monkeypatch.setattr(merge_canary_gate, "merge_canary_policy", lambda owner: {"run": False})
     monkeypatch.setattr(consolidation, "llm_available", lambda: False)
-    return extraction_client, decision_client
+    return extraction_client, mnemonic_client
 
 
 def calls(llm) -> int:
@@ -279,7 +287,12 @@ def store_prompt(owner: str = EMAIL_A) -> None:
 
 
 def seed_mail(
-    email_id: str = "mail-1", body: str = "Luca Bianchi will call; Acme confirms."
+    email_id: str = "mail-1",
+    body: str = (
+        "Luca Bianchi (luca@alpha.example), who works in purchasing at Alpha, "
+        "wrote about the order. The industrial supplier Acme Srl (info@acme.test) "
+        "confirmed the order."
+    ),
 ) -> Dict:
     """One unprocessed mail of the engine's owner whose task stage is already done.
 

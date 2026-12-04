@@ -11,9 +11,10 @@ executor in process, a second OS process for the crash — and the join through
 because the kernel has no route for the review.
 
 Each case asserts the committed content, the retained versions, the
-namespaces, the operation rows' states and departures, one settled reservation
-per decided child, the read visibility from each account it names, and that
-no unrelated blob, version or operation row moved. Firebase verification is
+namespaces, the operation rows' states and departures, separate settled
+reservations for decisions and source audits, and read visibility for each
+account. The cases also check unrelated blobs, versions and operation rows.
+Firebase verification is
 not in the loop: the handler asserts the fixture bearer token and sets the
 claims itself, so nothing here is a claim about ``server_ws``'s own auth. Cases
 11–13 and 17 are ``test_mnemonic_engine_journey.py``.
@@ -110,7 +111,7 @@ def test_case_14_a_mail_ingested_by_the_pipeline_is_the_same_source_the_job_repl
     out = cases.resume(bench.kernel)
 
     assert out["channels"]["emails:memory_processed_at"] == {"pending": 0, "completed": 1}
-    assert (cases.calls(extract), cases.calls(decide)) == (1, 2)
+    assert (cases.calls(extract), cases.calls(decide)) == (1, 4)
     parent, kids = settled_source(bench.db, "mail-1", 2)
     stored = cases.blobs(bench.db)
     assert {v[2] for v in stored.values()} == {LUCA, ACME}
@@ -119,6 +120,8 @@ def test_case_14_a_mail_ingested_by_the_pipeline_is_the_same_source_the_job_repl
     assert cases.email_processed("mail-1")
     assert cases.reservations(bench.root, call_site="memory.extract") == [("memory.extract", 1)]
     assert cases.paid_decisions(bench.root) == [("memory.mnemonic", 1)] * 2
+    audits = cases.paid_source_audits(bench.root)
+    assert len(audits) == 2 and all(settled for _, settled in audits)
     ledger = cases.reservations(bench.root)
     rows_before = cases.operations(bench.db)
 
@@ -204,10 +207,10 @@ def crash_between_children(bench) -> None:
 def test_case_15_a_run_resumed_after_a_crash_between_children_decides_only_the_rest(
     monkeypatch, bench
 ):
-    """The first process paid one extraction and one decision and left the
-    second child undecided. The resumed run through ``preparation.resume``
-    re-extracts nothing, decides that child alone, and lands the checkpoint:
-    two blobs, no version, one settled reservation per decided child."""
+    """The first process paid one extraction, decision and source audit then left
+    the second child undecided. The resumed run through ``preparation.resume``
+    decides that child without re-extraction and lands the checkpoint with two
+    blobs, zero versions and the original reservation still unsettled."""
     cases.seed_mail()
     before = env.snapshot(bench.db)
 
@@ -224,13 +227,15 @@ def test_case_15_a_run_resumed_after_a_crash_between_children_decides_only_the_r
     # The second child's call was reserved and went out as the process died:
     # its hold is retained, unsettled, beside the first child's settled payment.
     assert cases.paid_decisions(bench.root) == [("memory.mnemonic", 1), ("memory.mnemonic", 0)]
+    audits = cases.paid_source_audits(bench.root)
+    assert len(audits) == 1 and audits[0][1]
 
     bench.advance(3600)
     extract, decide = cases.script_worker(monkeypatch, [], [create_decision(ACME, "COMPANY")])
     out = cases.resume(bench.kernel)
 
     assert out["channels"]["emails:memory_processed_at"] == {"pending": 0, "completed": 1}
-    assert (cases.calls(extract), cases.calls(decide)) == (0, 1)
+    assert (cases.calls(extract), cases.calls(decide)) == (0, 2)
     parent, kids = settled_source(bench.db, "mail-1", 2)
     stored = cases.blobs(bench.db)
     assert sorted(v[2] for v in stored.values()) == sorted([LUCA, ACME])
@@ -244,6 +249,7 @@ def test_case_15_a_run_resumed_after_a_crash_between_children_decides_only_the_r
         ("memory.mnemonic", 0),
         ("memory.mnemonic", 1),
     ]
+    assert cases.paid_source_audits(bench.root) == audits * 2
     acme = next(b for b, v in stored.items() if v[2] == ACME)
     found = cases.readback_ids(monkeypatch, bench.kernel, "Acme Srl")
     assert acme in found and found <= set(stored)
@@ -300,7 +306,10 @@ def test_case_16_a_join_refused_for_a_reviewed_child_cuts_over_once_the_child_is
         rule_a = cases.seed_blob(EMAIL_A, f"template:{env.OWNER_A}", RULE_A)
         price = cases.seed_blob(env.OWNER_A, FACTS_NS, PRICE)
         price_version = cases.version_of(price)
-        cases.seed_mail(body="Luca Bianchi will call; our list price is now EUR 120 per unit.")
+        cases.seed_mail(
+            body="Luca Bianchi (luca@alpha.example) works in purchasing at Alpha. "
+            "He wrote about the order. Our list price is now EUR 120 per unit."
+        )
         extract, decide = cases.script_worker(
             monkeypatch,
             [extraction(LUCA, FACT_ENTITY)],
@@ -308,7 +317,10 @@ def test_case_16_a_join_refused_for_a_reviewed_child_cuts_over_once_the_child_is
         )
         before = env.snapshot(bench.db)
         cases.resume(bench.kernel)
-        assert (cases.calls(extract), cases.calls(decide)) == (1, 2)
+        assert (cases.calls(extract), cases.calls(decide)) == (1, 3)
+        audits = cases.paid_source_audits(bench.root)
+        assert len(audits) == 1 and audits[0][1]
+        ledger = cases.reservations(bench.root)
         parent = cases.parent_of(bench.db, "mail-1")
         kids = cases.children_of(bench.db, parent["event_id"])
         first, second = f"{parent['event_id']}:0", f"{parent['event_id']}:1"
@@ -351,6 +363,7 @@ def test_case_16_a_join_refused_for_a_reviewed_child_cuts_over_once_the_child_is
         assert (cases.calls(extract_again), cases.calls(decide_again)) == (0, 0)
         assert cases.email_processed("mail-1")
         assert cases.paid_decisions(bench.root) == [("memory.mnemonic", 1)] * 2
+        assert cases.reservations(bench.root) == ledger
         source = join_env.store_digest(env.COMPANY)
         destination_before = env.snapshot(env.company_db(tmp_path, mnemonic_env.COMPANY_B))
 
