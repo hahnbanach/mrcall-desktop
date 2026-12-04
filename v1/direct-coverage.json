@@ -1,0 +1,63 @@
+{
+  "cells": {
+    "economy/MEMORY_EXTRACT": {
+      "as_of": "2026-10-02T12:02:28.440Z",
+      "direct_id": "claude-sonnet-5",
+      "index": "intelligence",
+      "model": "anthropic/claude-sonnet-5",
+      "qualification_sha256": "905ae1eb1307ce9036ffe190fd4503cc75ab1d07fbf36005367f91eb7152de26",
+      "record": {
+        "agentic_index": 43.6,
+        "coding_index": 71.5,
+        "display_name": "Claude Sonnet 5 (Adaptive Reasoning, Max Effort)",
+        "intelligence_index": 38.2,
+        "model_permaslug": "anthropic/claude-sonnet-5-20260630",
+        "pricing": {
+          "completion": "0.000011",
+          "prompt": "0.0000022"
+        },
+        "source": "artificial-analysis"
+      }
+    },
+    "economy/MEMORY_MERGE": {
+      "as_of": "2026-10-02T12:02:28.440Z",
+      "direct_id": "claude-sonnet-5",
+      "index": "intelligence",
+      "model": "anthropic/claude-sonnet-5",
+      "qualification_sha256": "b6dd8baf0c27831b3bdd4374cd00ce9704b3129607624217de3db5f5c757df78",
+      "record": {
+        "agentic_index": 43.6,
+        "coding_index": 71.5,
+        "display_name": "Claude Sonnet 5 (Adaptive Reasoning, Max Effort)",
+        "intelligence_index": 38.2,
+        "model_permaslug": "anthropic/claude-sonnet-5-20260630",
+        "pricing": {
+          "completion": "0.000011",
+          "prompt": "0.0000022"
+        },
+        "source": "artificial-analysis"
+      }
+    },
+    "economy/MNEMONIC": {
+      "as_of": "2026-10-02T12:02:28.440Z",
+      "direct_id": "claude-sonnet-5",
+      "index": "intelligence",
+      "model": "anthropic/claude-sonnet-5",
+      "qualification_sha256": "ec1a4a0846a1de5fae90ca4338fae0d041a227a55b7a703801c206ddf007d8b7",
+      "record": {
+        "agentic_index": 43.6,
+        "coding_index": 71.5,
+        "display_name": "Claude Sonnet 5 (Adaptive Reasoning, Max Effort)",
+        "intelligence_index": 38.2,
+        "model_permaslug": "anthropic/claude-sonnet-5-20260630",
+        "pricing": {
+          "completion": "0.000011",
+          "prompt": "0.0000022"
+        },
+        "source": "artificial-analysis"
+      }
+    }
+  },
+  "schema": 1,
+  "table_version": "ceb52fa1e869271d97b1c5ccb99e846a5a68968542a5c220a3c3ad7b4b9d5f72"
+}
