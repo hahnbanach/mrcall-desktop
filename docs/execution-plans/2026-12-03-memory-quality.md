@@ -105,7 +105,7 @@ match. The original focused baseline passes 121 cases.
   users and a disposable dev17→dev16 rollback test. The guarded profile can
   be attached by native assignments after `f7742609`. `package/report/` and
   `/tmp/mrcall-ai-kit/mq-dec-staged-review/` hold the original receipts.
-  The final package uses its own immutable manifest in `package-r2/report/`.
+  Each staged package has its own immutable manifest.
 - **Model data.** CI 47183734833 stopped before publication. The provider
   retired its Agentic Index (zero scores in 260 records). Roles CHAT and
   TASK_SOLVE now rank by actual OpenRouter verified airline accuracy on exact
@@ -147,160 +147,42 @@ match. The original focused baseline passes 121 cases.
   The original four allocations and the 429 liability remain accounted for.
   `funding.json`, `/tmp/mrcall-ai-kit/mq-dec-ordinaryfunding/facts.json`.
 
-The measured-resource verifier on main `c80f0ccc` derives the bootstrap from
-the frozen source and replays each protected checkpoint. It reconstructs the
-55 and 45 historical measurements byte for byte. It rejects a contradictory
-same-time result and verifies a changed-prompt reference both while staged
-and after promotion. Missing history produces a distinct exit status. The
-reviewed implementation passes 117 tests. Originals:
-`/tmp/mrcall-ai-kit/mq-dec-measuredreview/repair-{cli,tests,stage}.log`.
+### Current publication and installed staging
 
-**Staging decision.** The installed, inactive r2 release from `b2930c3e`
-matches all 519 Git and wheel files and the three protected resources.
-Seven service-user imports pass. The explicit-model rollback fixture and the
-two-company old-reader fixture pass. Fresh composition review returned REVISE.
-On three real Anthropic economy profiles, including Mario, dev16 can run
-extraction, merge and mnemonic decisions. R2 pauses those same roles. All three
-profiles enable automatic updates and have settled memory usage. Two used the
-old model on December 3. The other four profiles retain their memory models.
-Kernel journey CI 47203196386 fails case 15. The native Linux and signed Mac
-packaging checks are distinct from the installed memory outcome. Originals:
-`package-r2/report/`, `job3/journey-current.log`,
-`/tmp/mrcall-ai-kit/mq-dec-{rolecompat,r2stagegate}/`.
+| Evidence | Decision |
+|---|---|
+| Protected job 47300899197 at `639636fd`, data `864b506e`. Its 19 calls settled USD 0.025357. | The three previously empty Anthropic economy memory rankings again contain the exact qualified Sonnet 5 release. Its original intelligence score was 38.2. One fresh smoke served all three cells. The general ranking and direct price ceiling still apply. |
+| Inactive package `c1cfc5d0`. All 519 files match source, wheel and installed package. Seven service users import it. | The nine lost routes from r2 are restored. Of 112 saved profile/role combinations, 109 resolve. Three Anthropic economy NARRATION cells show the specified pause because no qualified model meets the ceiling. Both rollback fixtures retain the corrected card, previous version, links and charge history. Kernel journey 47301762935 passes. |
+| Fresh installed r3 composition review, REVISE. | Eleven CHAT requests exercise updated guided-call instructions and tool schema. Four tool results also serialize differently. The three published CHAT picks had been tested against the prior prompt. Keep all seven live daemons on dev16 until a new composition passes. |
+| Publisher `a8a2a1a9`, separately reviewed scope `f7a700f0`. | CHAT has the original eleven cases and labels, current prompt `49d85dd9` and case digest `3cd50169`. Before paid work, the native publisher checks the effective bytes for every supported case against recapture. Both the actual stale file and stale contents with new declared hashes fail before catalogue access, reservations or publication. All 13 role captures pass; 119 publisher tests pass. |
+| Funded native requalification 47303912515. | At admission the monthly ledger had USD 8.665402 remaining. K3, Sonnet 5.5 and GLM 5.3 each have a native USD 2 maximum and ten-minute deadline. Their projections total USD 3.047529. A partial checkpoint resumes without measuring the reference again. Read the actual resulting prompt digest, three qualifications, passes or failures, ranks, history and ledger even if the exit status is zero. |
+| Linux installed Settings verification and signed Mac staging. | A real Mac Apple Silicon runner opened the signed staging DMG and its bundled sidecar (47300589241). Gatekeeper reports the missing notarization. Apple returned HTTP 403 for a developer agreement requiring the account holder. Final public artifact verification is outstanding. |
+| Six independently checked historical cards, seven source links, five native emails, four distinct bodies. | The sources corroborate one person. They require separate historical offers and corrections to attribution and transaction status. Keep every link's owner, including a link from another account. The other twenty indexed cards and the 187 shared-sender rows have no general merge authorization. Eleven malformed entity fragments have recoverable source originals but insufficient evidence to assign the intended fragment to a subject. |
 
-### Preserve verified provider coverage in the daily publication
+The retained direct ranking requires exact release identity, backed original
+benchmark evidence, unchanged current corpus qualification, current compatible
+endpoint metadata, smoke, and price within the published ceiling. Its reviewed
+scope is `ca88d199`. Source `aff4da90` also verifies the optional release
+identity for future protected measurement checkpoints. It reproduces all 160
+historical measurements through `864b506e` and rejects same-time conflicts.
+The corrected simulated corpus `10df7234` passes ten cases with unchanged
+case/prompt hashes. The scheduled publication workflow is enabled. The Actions
+API has shown manual runs only.
 
-The immediate predecessor of protected publication `ce4dea13` contains an
-Anthropic economy pick for each of the three memory roles. The December
-catalogue still exposes exactly the same dated model release, direct endpoint
-and USD 10-per-million price at the preset limit. The current provider feed
-omits the Artificial Analysis record for that precise release. The original
-benchmark capture contains its observed intelligence score of 38.2. The
-protected corpus records compatible prompt and case hashes, the same observed
-score, and passing results of 10/10, 6/6 and 7/7. The newer Sonnet fails the
-memory corpus; the qualifying Opus exceeds the economy ceiling.
+Originals: `job4/resources/{receipt.json,provenance.log}`,
+`package-r3/report/inactive-release-manifest.json` (SHA-256
+`c71f0e66eb6a5c56e97b6c8fd430ba0e17b9938483a700bff9440eac8110c600`),
+`job5/{dispatch.log,funding-at-dispatch.json}`, `legacy/six-bound-originals.json`,
+and `/tmp/mrcall-ai-kit/mq-dec-{r3stagegate,chatcapture,chatpublishfix,chatfunding,legacyprep}/`.
+The previous r2 composition decision remains in `package-r2/report/`.
+The December 4 automatic reconcile updates the service checkout to
+`ca88d199` and keeps the seven dev16 package bindings. The original 429
+liability remains in its own ledger.
 
-Extend the existing daily resolver, checks and publication records to preserve
-a **previously published, same-provider incumbent** when the current ranking
-for that provider would otherwise be empty solely because its benchmark
-record disappeared. This applies to verified models and roles generally.
-Use exact release identity and verifiable retained evidence. Bind the value,
-source and date of an earlier observation to its original benchmark record.
-Require a matching, complete, currently qualified corpus result, matching case
-and prompt hashes and the existing ceiling and endpoint/tool/availability
-rules. Apply the native smoke policy to the current metadata. Retain the
-previous incumbent only in its affected provider ranking. The general
-ranking continues to use the current scores. The publication report must
-identify its evidence and why the slot is retained. Refuse ambiguous identity,
-a conflicting observation, an applicable exclusion or known failure, changed
-or missing qualification, an expired endpoint or an over-ceiling model.
-Keep intentional pauses when there is no eligible incumbent. Leave customer
-settings and runtime routing intact.
-
-Use the actual protected history to recover the prior occupied cells of the
-already-published December regression. Bind the evidence to the last applicable
-published decision and its exact model release. A new measurement, model
-revision or later disqualification supersedes earlier evidence. Verify
-repeated daily runs, missed or ambiguous history, conflicting inputs,
-failure of current smoke, price change and hard caps. Replay the before/after
-publisher on the captured December inputs, compare every unaffected ranking,
-and reproduce CI case 15 on the normal public-kernel path. Compare all
-required roles on the seven saved policies and preserve all current active
-routes. Reuse existing paid receipts. Review the delta and the dry-run
-before one funded native job. Rebuild the immutable release on protected
-published bytes and obtain a fresh composition verdict before touching a
-live process.
-
-The coverage amendment passed fresh review before implementation and is
-published in `ca88d199`. On December 4 the reconciler pulled that commit and
-restarted all seven processes on dev16. Process arguments and declarations
-match the previous bindings. Fresh authenticated Desktop-engine RPC reads
-confirm the saved policy on Production, Mario and Support. The four live
-acceptance allocations are unopened. The protected monthly ledger retains
-USD 8.690759 after USD 1.309241 settled. The published workflow is enabled
-and has a schedule; the Actions API has no recorded scheduled run. The two
-manual publication receipts and their settlement remain the evidence for
-execution. Originals: `morning-verify/summary.json`,
-`canary-evidence/before-*-settings.json`.
-
-The December 4 input capture and network-isolated preview require one smoke
-for the retained incumbent and two for changed metadata on already-ranked
-models. They precede optional challengers. For this single recovery run use
-the existing publisher's 12-minute wall-clock admission deadline. Expose that
-shorter choice on manual dispatch and retain the current 90-minute default
-for both scheduled and ordinary manual runs. Validate the choice in the
-workflow. Normal provider timeouts, monthly limits, current metadata checks,
-qualification, refusal on missing required evidence, checkpointing and
-settlement still apply. The actual CI result determines whether publication
-succeeded. Raw inputs and original preview: `job4/`.
-
-The simulated publisher corpus still supplies inconsistent extraction and
-decision pairs for the namesake and shared switchboard cases. Both currently
-fail the real person validator on the clean base. Correct only the simulated
-transport so the expected positive writes use identifiers supported by those
-source observations and preserve group ownership. Keep the actual case
-observations, scoring rules, provider requests, prompt and case hashes, live
-provider path and production validation intact. Verify the previously failing
-native publisher test, its spending journal and both independent identity
-rejections. Original: `/tmp/mrcall-ai-kit/mq-dec-corpusenv/`.
-
-The reviewed publisher at `639636fd` passed the captured-input rehearsal.
-Its funded recovery run is 47300899197. The corrected simulated corpus at
-`10df7234` passes all ten original cases with identical case and prompt
-hashes. The signed staging DMG from `b2930c3e` opened a native macOS window
-and launched its bundled sidecar in run 47300589241. Apple notarization
-remains unavailable.
-
-The native publisher records the observed model release in new direct
-measurements. The offline derivation rejects that field even on an otherwise
-valid checkpoint. Extend its existing raw result validation and same-time
-conflict comparison to cover the publisher's optional release identity.
-Preserve byte-for-byte reconstruction, unchanged handling of older records,
-and rejection of malformed identities, unexpected fields and contradictory
-same-time records. Exercise an actual historical checkpoint and a new native
-record with its original release identity. Evidence:
-`job4/resources/extended-record-verifier.log`.
-
-Run 47300899197 published `864b506e` with 19 calls for USD 0.025357.
-Main `c1cfc5d0` embeds all three protected resources byte for byte. Its
-inactive package has 519 verified files. Seven service users import it. All
-nine missing memory routes resolve. Three Anthropic economy NARRATION cells
-pause because the published ranking has no qualified affordable candidate.
-Both installed rollback fixtures pass. The public kernel journey 47301762935
-passes. Immutable staging manifest SHA-256:
-`c71f0e66eb6a5c56e97b6c8fd430ba0e17b9938483a700bff9440eac8110c600`.
-The verifier repair in `aff4da90` also reproduces these measured bytes.
-
-The full native request recapture identifies a stale CHAT corpus input.
-Guided calls extended the live tool contract, and four tool transcripts now
-serialize their unchanged objects differently. All eleven cases retain their
-original case identities, while their combined prompt digest changes from
-`c55f551c` to `49d85dd9`. The current publisher reads the committed prompt
-digest. It can reuse old qualifications without detecting a changed live
-prompt. Originals: `/tmp/mrcall-ai-kit/mq-dec-chatcapture/` and
-`/tmp/mrcall-ai-kit/mq-dec-stampfix/integrated.log`.
-
-Refresh the CHAT input through the existing native capture command, keeping
-the current product, cases, scoring rules and historical measurements. Run
-the existing offline recapture check in the native publication path before
-paid work or data publication. Compare the effective request for every case
-with its fresh native capture, including each tool definition, message and
-provider-relevant field. Preserve the capture harness's documented treatment
-of observation time. Refuse an old or edited request body even when its
-declared hashes and case IDs match the new capture. Verify all supported
-request captures and both stale-input refusals with zero provider calls and
-unchanged protected state.
-Use the existing staged remeasurement and checkpoint recovery to qualify the
-reference and current eligible CHAT picks against the exact new inputs.
-Confirm the dry preview, measure the projected cost and remaining allocation
-before dispatch, and verify the actual protected promotion or explicit
-deferral. Give required remeasurement priority over optional challengers.
-Keep earlier results bound to their original prompts. Verify role coverage,
-freshness, derivation and installed composition against the resulting data.
-
-**Next action.** Review the capture correction and its publication gate.
-The installed memory canary, rollback, final review, release, fleet and legacy
-assessment remain open.
+**Next action.** Check the native job for protected CHAT promotion. Compare
+the rebuilt package, including every saved role, with the original sources
+and obtain the composition verdict. Run the authenticated canary and all
+M3/M4 gates below. Assess and repair legacy data after live prevention passes.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
