@@ -1,7 +1,7 @@
 """The priced corpus (milestone 9): ten incidents on one disposable profile, dry by default.
 
-Every path runs on the scripted transport unless ``MNEMONIC_CORPUS_EXECUTE=1`` is
-set — then, and only then, the real ``LLMClient`` speaks to the provider with the
+The measured paths use the scripted transport unless
+``MNEMONIC_CORPUS_EXECUTE=1`` is set. Only then does the ``LLMClient`` use the
 key from the process environment (``ANTHROPIC_API_KEY``), copied once into the
 disposable profile's ``.env`` and nowhere else. The flag without the key, or
 without ``MNEMONIC_CORPUS_PROFILE_DIR`` naming the one disposable profile whose
@@ -34,7 +34,6 @@ from pathlib import Path
 
 import pytest
 
-from zylch.memory.mnemonic import agent
 from zylch.memory.mnemonic import contracts as c
 from zylch.services.preparation import preparation_run
 from zylch.storage import database as dbm
@@ -128,28 +127,32 @@ def run_automatic(runner, case_ids, *, force=False):
     """The automatic cases as admitted items of one explicit preparation run."""
     with preparation_run(runner.profile.owner, explicit=True):
         for case_id in case_ids:
-            runner.run_case(case_id, force=force)
+            judged(runner, case_id, force=force)
 
 
 def is_automatic(case_id: str) -> bool:
     return cases.case(case_id)["caller_class"] == c.AUTOMATIC_OBSERVATION
 
 
-def judged(runner, case_id: str) -> dict:
-    row = runner.run_case(case_id)
-    row.update(rec.judge(cases.case(case_id), row, runner.seeded))
+def judged(runner, case_id: str, *, force=False) -> dict:
+    with rec.failure_location(runner, case_id):
+        row = runner.run_case(case_id, force=force)
+        row.update(rec.judge(cases.case(case_id), row, runner.seeded))
     return row
 
 
 @pytest.mark.skipif(RECORD_ONLY, reason="record-only mode dispatches nothing")
 def test_the_corpus_runs_on_one_profile_behind_intents_and_under_the_cap(live):
     ids = live.case_ids
-    live.start(ids)
-    run_automatic(live, [i for i in ids if is_automatic(i)], force=SINGLE_CASE)
+    automatic = [i for i in ids if is_automatic(i)]
+    with rec.failure_location(live, "startup"):
+        automatic.sort(key=lambda i: live.intent_bound(cases.case(i)), reverse=True)
+    first = automatic[0] if automatic else ids[0]
+    with rec.failure_location(live, first):
+        live.start(ids, first_case=first)
+    run_automatic(live, automatic, force=SINGLE_CASE)
     for case_id in [i for i in ids if not is_automatic(i)]:
-        live.run_case(case_id, force=SINGLE_CASE)
-    for row in live.rows:
-        row.update(rec.judge(cases.case(row["case_id"]), row, live.seeded))
+        judged(live, case_id, force=SINGLE_CASE)
 
     assert sorted(r["case_id"] for r in live.rows) == sorted(ids)
     assert all(not i["open"] for i in live.ledger.intents())
@@ -160,22 +163,37 @@ def test_the_corpus_runs_on_one_profile_behind_intents_and_under_the_cap(live):
         failed = {r["case_id"]: r["critical"] for r in live.rows if r["critical"]}
         assert failed == {}, failed
         assert all(r["models"] == [live.profile.arm.model] for r in live.rows)
+    live.corpus_verified = True
 
 
 def test_a_second_execution_refuses_a_case_that_already_has_an_intent(live):
+    case = next((case for case in live.case_ids if live.ledger.has(case)), None)
+    if case is None:
+        pytest.skip("No corpus case reached admission")
     before = len(live.ledger.intents())
     with pytest.raises(env.IntentExists):
-        live.run_case(live.case_ids[0])
+        live.run_case(case)
     assert len(live.ledger.intents()) == before
 
 
 @pytest.mark.skipif(SINGLE_CASE or RECORD_ONLY, reason="a re-run or a rewrite repeats no check")
-def test_the_canary_and_the_three_refusals_run_on_the_profile(live):
-    live.checks["source_fidelity"] = rec.corpus_fidelity.measure(live)
-    live.checks["canary"] = rec.canary_check(live)
-    live.checks["budget_refusal"] = rec.budget_refusal_check(live)
-    live.checks["unpriced_refusal"] = rec.unpriced_refusal_check(live)
-    live.checks["truncation_refusal"] = rec.truncation_check(live)
+def test_the_canary_and_the_three_refusals_run_on_the_profile(live, tmp_path, monkeypatch):
+    if not getattr(live, "corpus_verified", False):
+        pytest.skip("The corpus did not complete its primary checks")
+    check_profile(live, tmp_path, monkeypatch)
+
+
+def check_profile(live, tmp_path, monkeypatch):
+    for location, check in (
+        ("source_fidelity", rec.corpus_fidelity.measure),
+        ("canary", rec.canary_check),
+        ("budget_refusal", rec.budget_refusal_check),
+        ("unpriced_refusal", rec.unpriced_refusal_check),
+    ):
+        with rec.failure_location(live, location):
+            live.checks[location] = check(live)
+    with rec.failure_location(live, "truncation_refusal"):
+        live.checks["truncation_refusal"] = rec.truncation_check(live, tmp_path, monkeypatch)
     checks = live.checks
 
     allowed = (
@@ -193,8 +211,7 @@ def test_the_canary_and_the_three_refusals_run_on_the_profile(live):
     assert unpriced["calls"] == 0
     truncated = checks["truncation_refusal"]
     assert truncated["outcome"] == "review_needed", truncated
-    assert 1 <= truncated["calls"] <= c.MAX_DECISION_ATTEMPTS
-    assert agent.MNEMONIC_MAX_TOKENS == c.MNEMONIC_MAX_TOKENS and truncated["restored"]
+    assert 1 <= truncated["wire_calls"] <= c.MAX_DECISION_ATTEMPTS
     assert live.ledger.committed_micro() <= live.ledger.cap
 
 
@@ -210,6 +227,8 @@ def test_the_record_is_written_without_the_key_or_a_host_path(live, tmp_path_fac
     if RECORD_ONLY or ((record_dir / f"{prefix}-results.jsonl").exists() and not live.rows):
         written, manifest, rows = rec.rewrite_totals(record_dir, prefix, live, forbidden)
     else:
+        if set(live.case_ids) != {row["case_id"] for row in live.rows if "verdict" in row}:
+            pytest.fail("The corpus ended before every case was graded")
         manifest, mode = rec.manifest_for(live), "append" if SINGLE_CASE else "refuse"
         written = rec.write_record(
             record_dir, prefix, manifest, live.rows, forbidden, existing=mode

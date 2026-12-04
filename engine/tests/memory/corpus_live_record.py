@@ -6,8 +6,8 @@ each stay under the house limit; everything here produces a record entry.
 journal and the blobs a case row is built from; :func:`judge` turns one
 mechanical row into a verdict — critical when a forbidden target is written or
 a must-not outcome happens, noncritical disagreement listed without a score
-otherwise; the ``*_check`` functions are the D6 canary and refusals, each a
-paid dispatch behind a retryable ``check:*`` intent; :func:`write_record`
+otherwise; the ``*_check`` functions are the D6 canary and refusals;
+:func:`write_record`
 writes ``<prefix>-manifest.json``, ``<prefix>-results.jsonl`` and the narrative,
 refuses the whole record when any file would carry the provider key or a host
 path, and never overwrites a results file it did not ask to extend:
@@ -22,11 +22,12 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Dict, List, Sequence
 
-from zylch.memory.mnemonic import agent
+from zylch.llm.budget_pricing import BudgetError
 from zylch.memory.mnemonic import contracts as c
 from zylch.memory.mnemonic import prompts
 from zylch.services.preparation import preparation_run
@@ -37,6 +38,7 @@ from tests.memory import corpus_fidelity
 from tests.memory import corpus_live_env as env
 from tests.memory import corpus_live_provider as provider
 from tests.memory import mnemonic_cases as cases
+from tests.memory.mnemonic_env import BagOfWordsEmbedder
 
 OUTCOME_ACTION = {"skipped": "SKIP", "review_needed": "REVIEW"}
 UNPRICED_MODEL = "claude-corpus-unpriced"
@@ -146,6 +148,25 @@ def origin_check(rows) -> dict:
     return {r["case_id"]: r["origins_recorded"] == [r["origin_expected"]] for r in rows}
 
 
+@contextmanager
+def failure_location(runner: env.Runner, location: str):
+    """Keep the stage and an exception category, without recording exception text."""
+    try:
+        yield
+    except (Exception, KeyboardInterrupt) as exc:
+        kind = {
+            env.CapExceeded: "cap_exceeded",
+            env.IntentMissing: "intent_missing",
+            env.IntentExists: "duplicate_intent",
+            BudgetError: "budget_error",
+            AssertionError: "assertion",
+            KeyboardInterrupt: "interrupted",
+            RuntimeError: "runtime_error",
+        }.get(type(exc), "unexpected_error")
+        runner.ledger.record_failure(location, kind)
+        raise
+
+
 # ─── The D6 checks, as functions ──────────────────────────────────────
 
 
@@ -219,28 +240,34 @@ def unpriced_refusal_check(runner: env.Runner) -> dict:
     }
 
 
-def truncation_check(runner: env.Runner) -> dict:
-    """``MNEMONIC_MAX_TOKENS`` patched low for one run: three refused rounds, then review."""
-    spec = cases.case("global_opening_hours")
-    texts = runner.seeded.decisions(spec) * c.MAX_DECISION_ATTEMPTS
-    scripted = None
-    if runner.transport.dry:
-        arm = runner.profile.arm
-        replies = [provider.text_response(arm, t, "max_tokens") for t in texts]
-        scripted = provider.scripted_client(arm, *replies)
-    kwargs = runner.transport.decision_kwargs(texts, scripted=scripted)
-    original = agent.MNEMONIC_MAX_TOKENS
-    agent.MNEMONIC_MAX_TOKENS = 16
+def truncation_check(live: env.Runner, tmp_path: Path, monkeypatch) -> dict:
+    """Pass truncated replies through the real adapter on a dry control profile."""
+    before = live.ledger.totals()
+    arm = live.profile.arm
     try:
-        (op,), spent = checked(runner, "truncation", lambda: runner.interactive(spec, kwargs))
+        with monkeypatch.context() as control_patches:
+            control = env.Runner(
+                control_patches,
+                tmp_path / "truncation",
+                env.Transport(dry=True, arm=arm),
+                env.DRY_SECRET,
+                BagOfWordsEmbedder(),
+            )
+            spec = cases.case("global_opening_hours")
+            texts = control.seeded.decisions(spec) * c.MAX_DECISION_ATTEMPTS
+            replies = [provider.text_response(arm, text, "max_tokens") for text in texts]
+            client = provider.scripted_client(arm, *replies)
+            (op,), _ = checked(
+                control, "truncation", lambda: control.interactive(spec, {"client": client})
+            )
     finally:
-        agent.MNEMONIC_MAX_TOKENS = original
+        env.reopen()
+    assert live.ledger.totals() == before
     return {
-        "override": 16,
-        "restored": agent.MNEMONIC_MAX_TOKENS == original,
+        "mode": "scripted_control",
         "outcome": op["outcome"],
         "attempts": op["attempts"],
-        **spent,
+        "wire_calls": client._client.messages.create.call_count,
     }
 
 

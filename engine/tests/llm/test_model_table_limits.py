@@ -306,8 +306,16 @@ def test_failed_after_the_intent():
     profile = Path(os.environ["MNEMONIC_CORPUS_PROFILE_DIR"])
     profile.mkdir()
     bound = Decimal(os.environ["MNEMONIC_CORPUS_CAP_USD"])
-    intent = {"intent_id": "test", "case_id": "test", "bound_micro_usd": int(bound * 1_000_000)}
-    (profile / "corpus-intents.jsonl").write_text(json.dumps(intent) + "\n")
+    open_bound = int(bound * 1_000_000) - 70000
+    records = [
+        {"intent_id": "done", "case_id": "shared_switchboard", "bound_micro_usd": 123000},
+        {"intent_id": "done", "settled": True, "cost_micro_usd": 70000, "held_micro_usd": 10000},
+        {"intent_id": "open", "case_id": "multi_entity_source", "bound_micro_usd": open_bound},
+        {"failed_case": "synthetic private assertion detail", "failure_kind": "assertion"},
+        {"failed_case": "multi_entity_source", "failure_kind": "cap_exceeded"},
+        {"failed_case": "shutdown", "failure_kind": "runtime_error"},
+    ]
+    (profile / "corpus-intents.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
     raise AssertionError("synthetic private assertion detail")
 """
     )
@@ -325,6 +333,8 @@ def test_failed_after_the_intent():
     diagnostic = str(failed.value)
     assert "pytest exit 1" in diagnostic and "::test_failed_after_the_intent" in diagnostic
     assert "charged from the intent journal" in diagnostic
+    assert "settled USD 0.06, held USD 0.01, open intent bounds USD 0.242345" in diagnostic
+    assert "first failure: multi_entity_source (cap_exceeded)" in diagnostic
     assert "synthetic private assertion detail" not in diagnostic and "warning" not in diagnostic
     assert failed.value.spent_usd == cap and not failed.value.timed_out
     assert not list(tmp_path.rglob("pytest.xml"))

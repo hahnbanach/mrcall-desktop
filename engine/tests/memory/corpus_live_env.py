@@ -366,9 +366,17 @@ class Ledger:
         self._append(intent)
         return intent
 
-    def settle(self, intent: dict, cost_micro: int, calls: int) -> None:
-        record = {"intent_id": intent["intent_id"], "settled": True, "calls": calls}
+    def settle(self, intent: dict, cost_micro: int, calls: int, *, held_micro: int = 0) -> None:
+        record = {
+            "intent_id": intent["intent_id"],
+            "settled": True,
+            "calls": calls,
+            "held_micro_usd": held_micro,
+        }
         self._append({**record, "cost_micro_usd": int(cost_micro), "at": utc_now().isoformat()})
+
+    def record_failure(self, location: str, kind: str) -> None:
+        self._append({"failed_case": location, "failure_kind": kind})
 
     def _append(self, record: dict) -> None:
         with self.path.open("a", encoding="utf-8") as handle:
@@ -424,9 +432,9 @@ class Runner:
         decisions = self.bound_for(spec["id"]) * EVENT_DISPATCH_ALLOWANCE * children
         return decisions + self.extraction_bound(spec)
 
-    def start(self, case_ids: Sequence[str]) -> None:
+    def start(self, case_ids: Sequence[str], *, first_case: Optional[str] = None) -> None:
         """The start-time cap check, then the candidates — before any mail or intent exists."""
-        self.ledger.check(self.intent_bound(cases.case(case_ids[0])))
+        self.ledger.check(self.intent_bound(cases.case(first_case or case_ids[0])))
         for case_id in case_ids:
             self.seeded.seed_candidates(self.profile, cases.case(case_id), self.storage)
 
@@ -456,8 +464,8 @@ class Runner:
             out = fn()
         usage = self.ledger.usage(since)
         cost = sum(micro_usd(r["est_cost_usd"] or 0) for r in usage)
-        held = self.ledger.totals()["held"] - original["held"]
-        self.ledger.settle(intent, cost + max(held, 0), len(usage))
+        held = max(self.ledger.totals()["held"] - original["held"], 0)
+        self.ledger.settle(intent, cost + held, len(usage), held_micro=held)
         return out, usage, cost
 
     def _execute(self, spec: dict, intent: Optional[dict]) -> dict:

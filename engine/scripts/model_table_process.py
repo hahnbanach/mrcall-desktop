@@ -30,11 +30,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import signal
 import subprocess
 import sys
+from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -118,6 +120,65 @@ def corpus_exit(done: subprocess.CompletedProcess, report: Path, test_file: str)
     if failed:
         return f"{status}; failed tests: {', '.join(dict.fromkeys(failed))}"
     return status
+
+
+def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, str] | None:
+    """Report exact journal accounting and an allow-listed failure location."""
+    controls = {
+        "startup",
+        "source_fidelity",
+        "canary",
+        "budget_refusal",
+        "unpriced_refusal",
+        "truncation_refusal",
+        "check:canary",
+        "check:budget",
+        "check:unpriced",
+    }
+    categories = {
+        "cap_exceeded",
+        "intent_missing",
+        "duplicate_intent",
+        "budget_error",
+        "assertion",
+        "interrupted",
+        "runtime_error",
+        "unexpected_error",
+    }
+    try:
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        intents = {row["intent_id"]: row for row in rows if "case_id" in row}
+        settled = {row["intent_id"]: row for row in rows if row.get("settled")}
+        if not rows or set(settled) - intents.keys():
+            return None
+        open_intents = [row for key, row in intents.items() if key not in settled]
+        cost = sum(int(row["cost_micro_usd"]) for row in settled.values())
+        held = sum(int(row.get("held_micro_usd", 0)) for row in settled.values())
+        unresolved = sum(int(row["bound_micro_usd"]) for row in open_intents)
+        if min(held, unresolved, cost - held) < 0:
+            return None
+        allowed = set(cases) | controls
+        failures = [
+            f"{row['failed_case']} ({row['failure_kind']})"
+            for row in rows
+            if row.get("failed_case") in allowed and row.get("failure_kind") in categories
+        ]
+        if not failures:
+            failures = [
+                f"{row['case_id']} (open intent)"
+                for row in open_intents
+                if row["case_id"] in allowed
+            ]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    scale = Decimal(1_000_000)
+    location = f"; first failure: {failures[0]}" if failures else ""
+    accounting = (
+        f"charged from the intent journal "
+        f"(settled USD {Decimal(cost - held) / scale}, held USD {Decimal(held) / scale}, "
+        f"open intent bounds USD {Decimal(unresolved) / scale})"
+    )
+    return Decimal(cost + unresolved) / scale, accounting + location
 
 
 def _interrupt(signum, frame):

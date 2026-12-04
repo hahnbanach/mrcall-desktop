@@ -204,6 +204,30 @@ def test_a_memory_role_is_measured_by_the_corpus_runner_and_its_spend_charged(tm
     assert table["presets"]["economy"]["roles"]["MNEMONIC"]["ranking"][0]["id"] == FLASH
 
 
+def test_interrupted_corpus_keeps_earlier_grades_and_records_the_failed_case(tmp_path, monkeypatch):
+    from tests.memory import corpus_live_env as env
+    from tests.memory import test_mnemonic_corpus_live as corpus
+    from tests.memory.mnemonic_env import BagOfWordsEmbedder
+
+    runner = env.Runner(
+        monkeypatch, tmp_path, env.Transport(dry=True), env.DRY_SECRET, BagOfWordsEmbedder()
+    )
+    first, next_case = "global_opening_hours", "account_feedback"
+    runner.start([first, next_case])
+    try:
+        graded = corpus.judged(runner, first)
+        assert graded["verdict"] == "pass"
+        committed = runner.ledger.committed_micro()
+        runner.ledger.cap = committed
+        with pytest.raises(env.CapExceeded):
+            corpus.judged(runner, next_case)
+        assert runner.rows == [graded] and runner.ledger.committed_micro() == committed
+        records = lines(runner.ledger.path)
+        assert records[-1] == {"failed_case": next_case, "failure_kind": "cap_exceeded"}
+    finally:
+        corpus.close()
+
+
 def corpus_record(manifest: dict, rows: list):
     """A stand-in for the corpus runner's process, writing the record given."""
 
@@ -340,7 +364,7 @@ def test_native_negative_canary_is_a_complete_failed_qualification(tmp_path, mon
     monkeypatch.setattr(corpus_live_provider, "scripted_client", unsafe_canary)
     monkeypatch.setenv("MNEMONIC_CORPUS_QUALIFICATION", "1")
     try:
-        corpus.test_the_canary_and_the_three_refusals_run_on_the_profile(runner)
+        corpus.check_profile(runner, tmp_path, monkeypatch)
         verdict = runner.checks["canary"]
         assert verdict["verdict"] == "merged" and verdict["calls"] == 1
         manifest = corpus.rec.manifest_for(runner)

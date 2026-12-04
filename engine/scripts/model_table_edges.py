@@ -79,7 +79,7 @@ import model_table_decide as decide
 import model_table_measured as measured_of
 import resolve_models as rm
 from model_table_branch import FILES, DataBranch
-from model_table_process import corpus_exit, limited_run, sweep_keys
+from model_table_process import corpus_exit, corpus_intents_accounting, limited_run, sweep_keys
 
 logger = logging.getLogger(__name__)
 __all__ = ["FILES", "DataBranch", "limited_run"]
@@ -159,24 +159,6 @@ class Incomplete(RuntimeError):
     def __init__(self, message: str, spent_usd: Decimal, roles=(), timed_out=False):
         super().__init__(message)
         self.spent_usd, self.roles, self.timed_out = spent_usd, tuple(roles), timed_out
-
-
-def corpus_intents_spend(path: Path) -> Decimal | None:
-    """What a corpus run's intents journal says it spent — each settled case
-    at its cost, each open one at its bound — or None when it cannot be read."""
-    if not path.is_file():
-        return None
-    try:
-        rows = _lines(path)
-        settled = {r["intent_id"]: r for r in rows if r.get("settled")}
-        total = 0
-        for row in rows:
-            if "case_id" in row:
-                done = settled.get(row["intent_id"])
-                total += int(done["cost_micro_usd"] if done else row["bound_micro_usd"])
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None
-    return Decimal(total) / MICRO
 
 
 def _lines(path: Path) -> list[dict]:
@@ -385,10 +367,9 @@ class Measurement:
             report.unlink(missing_ok=True)
         path = record / f"{CORPUS_PREFIX}-manifest.json"
         if not path.is_file():  # its intents say what it spent; unreadable: its whole cap
-            spent = corpus_intents_spend(profile / "corpus-intents.jsonl")
-            accounting = "charged from the intent journal"
-            if spent is None:
-                spent, accounting = cap, "charged at the admitted bound"
+            spent, accounting = corpus_intents_accounting(
+                profile / "corpus-intents.jsonl", dt.current_case_ids("MNEMONIC")
+            ) or (cap, "charged at the admitted bound")
             why = f"the corpus runner wrote no record: {diagnostic}; {accounting}"
             stopped = getattr(done, "timed_out", False)
             raise Incomplete(why, spent, common.CORPUS_ROLES, stopped)
@@ -399,6 +380,17 @@ class Measurement:
         ):
             raise Incomplete("the corpus record has incomplete spending totals", cap)
         spent = sum((Decimal(str(v)) for v in totals.values()), Decimal(0))
+        if done.returncode and manifest.get("mode") == ("dry" if self.dry else "live"):
+            accounted = corpus_intents_accounting(
+                profile / "corpus-intents.jsonl", dt.current_case_ids("MNEMONIC")
+            )
+            accounting = accounted[1] if accounted else "charged from the corpus record"
+            raise Incomplete(
+                f"the corpus runner failed: {diagnostic}; {accounting}",
+                accounted[0] if accounted else spent,
+                common.CORPUS_ROLES,
+                getattr(done, "timed_out", False),
+            )
         if self.dry and manifest.get("mode") == "dry":
             path = _rehearsal(record, manifest)
         try:
