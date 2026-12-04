@@ -3249,10 +3249,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.004047",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-04T09:45:18Z",
+            "bound_usd": "2",
+            "check": "TASK_DETECTION on minimax/minimax-m3.1-flash",
+            "kind": "measure",
+            "model": "minimax/minimax-m3.1-flash",
+            "outcome": "TASK_DETECTION: failed",
+            "role": "TASK_DETECTION",
+            "spent_usd": "0.005388",
+            "why": "ranking of economy / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.722444",
+        "reserved_usd": "1.727832",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
