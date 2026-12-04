@@ -472,6 +472,29 @@ fresh review of the updated allowance and binding. Retain the single manual
 use, exact ledger head and aggregate USD 36 ceiling. Fail publication if
 either required CHAT route remains unqualified.
 
+The corpus repair is reviewed on `4b0f72f7` and `78bb892f`. It isolates the
+truncation control from paid accounting, records partial failure categories
+and charges the admitted cap if the journal is ambiguous. The corrected
+K3-shaped child completes 10/6/13 cases under controlled transport. The
+exact-source qualification recovery is approved on `c4875d7e`, including
+the direct CHAT implementation from `821e2f98`. A valid single benchmark
+update changes the ranking evidence while preserving the original measured
+bytes and case receipts. The latest projected replay using protected head
+`a966ba14` completes publication at a simulated USD 7.470611. A failing
+direct result keeps the old table. Independent package provenance verifies
+the replay's measurement history. Evidence:
+`job6/manual-47381146057/direct-chat-rehearsal/` and
+`job6/manual-47381146057/direct-chat-implementation/`.
+
+The one-use workflow `18a1a422` runs as `47395235501` on the separate
+reviewed manual ref. Its monthly cap for this dispatch is USD 14.10. The
+lead's pre-dispatch read allows a maximum of USD 7.510505 within the
+working aggregate ceiling. It holds the existing EUR 40 authorization
+and all other route allocations. Wait for the settled native ledger and
+actual case outcomes. Build R5 only after the current protected publication
+and case evidence pass. Before each subsequent paid phase pass the whole
+prospective bound to `balance.py --active --maximum-usd`.
+
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
 `/tmp/mrcall-ai-kit/mq-dec-fullcapture/final-314681c5/summary.json`.
