@@ -3150,10 +3150,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.075348",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-04T09:27:43Z",
+            "bound_usd": "2",
+            "check": "MEMORY_EXTRACT on google/gemma-4-26b-a4b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-26b-a4b-it",
+            "outcome": "MNEMONIC: failed; MEMORY_EXTRACT: failed; MEMORY_MERGE: failed",
+            "role": "MEMORY_EXTRACT",
+            "spent_usd": "0.004307",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.625196",
+        "reserved_usd": "1.629503",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
