@@ -541,6 +541,18 @@ No new amount is authorized merely because this revised run is incomplete.
 Require independent review of the revised execution and actual source
 before any further paid dispatch or publication.
 
+Source `3742d7c2` and manual workflow `51acffcc` pass the time recovery
+review. The protected replay from `ab67de2f` retains all six CHAT
+checkpoints and the previous liabilities. Its projected case publishes
+at USD 7.470611 simulated spend. Under a clock that reaches the job
+deadline, the publisher refuses publication and retains its checkpoints.
+The live pre-dispatch read allows a maximum of USD 7.522684. The
+one-use workflow is running in `47401329736`. Keep the old publication
+and R4 canary until the current protected result and package pass.
+Originals: `job6/manual-47381146057/time-envelope-rehearsal/`,
+`time-paid-gate-review.md` and `time-before-paid.json` in the same
+job evidence directory.
+
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
 `/tmp/mrcall-ai-kit/mq-dec-fullcapture/final-314681c5/summary.json`.
