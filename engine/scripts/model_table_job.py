@@ -142,7 +142,7 @@ import model_table_records as records  # noqa: E402
 import model_table_results as results_of  # noqa: E402
 import resolve_models as rm  # noqa: E402
 
-MONTHLY_CAP_USD = Decimal("10")
+MONTHLY_CAP_USD = Decimal("14.10")
 STAMP = records.STAMP
 BUILD = ("table.json", "snapshot.json", "measured.json")
 LIMIT = 10_000
