@@ -234,6 +234,16 @@ qualification, refusal on missing required evidence, checkpointing and
 settlement still apply. The actual CI result determines whether publication
 succeeded. Raw inputs and original preview: `job4/`.
 
+The simulated publisher corpus still supplies inconsistent extraction and
+decision pairs for the namesake and shared switchboard cases. Both currently
+fail the real person validator on the clean base. Correct only the simulated
+transport so the expected positive writes use identifiers supported by those
+source observations and preserve group ownership. Keep the actual case
+observations, scoring rules, provider requests, prompt and case hashes, live
+provider path and production validation intact. Verify the previously failing
+native publisher test, its spending journal and both independent identity
+rejections. Original: `/tmp/mrcall-ai-kit/mq-dec-corpusenv/`.
+
 **Next action.** Verify the coverage implementation and native dry-run.
 Publish the reviewed repair, dispatch one budget-checked publisher and bind
 the repaired package to its result. Canary, rollback, final review, publication,
