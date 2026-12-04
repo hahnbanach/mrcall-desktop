@@ -195,6 +195,16 @@ runtime, price catalogue and scoring rules intact. Re-run both complete suites
 with the resulting protected resource. Originals:
 `/tmp/mrcall-ai-kit/mq-dec-fullcapture/log/{summary.json,counterproof.log}`.
 
+The additional synthetic next-publication test is fixed to a 2026 October
+base whose CHAT prompt is stale. Native isolated replay of actual paid
+checkpoint `5846855e` qualifies K3 (9/11), Sonnet (10/11) and GLM
+(11/11) on the current prompt. Four of five freshness tests pass on its
+provisional result. Start the remaining synthetic publication from the
+protected revision whose measured bytes match the source checkout. Retain
+the end-to-end synthetic checkpoint, derivation and tamper refusal. Refuse
+an unmatched base, keep production freshness checks intact, and repeat on
+the actual published resources. Original: `/tmp/mrcall-ai-kit/mq-dec-protected-replay/out/`.
+
 ## M1 - Reproduce and establish the actual failure boundaries
 
 1. Orient personally, pull the intended line with `git pull --ff-only`, and use
