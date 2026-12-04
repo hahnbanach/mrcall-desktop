@@ -67,8 +67,8 @@ fact corrections. M3 and M4 are open.** Private originals are under
 `~/.local/state/codex-evidence/mq-dec-delivery/` unless an absolute location is
 given. Customers' source material stays there. The expanded brief and plan
 passed fresh reviews and were published before implementation in `b4ff9e7b`.
-All seven live engines still run dev16 from `626d303d`; 492 package files
-match. The original focused baseline passes 121 cases.
+The initial seven live engines matched all 492 dev16 files from `626d303d`.
+The current three-profile canary is recorded below. The original focused baseline passes 121 cases.
 
 - **Installed dev16.** The enrolled client corrected the original entity to
   BETA_23. Its previous version matches the original in full. An unchanged
@@ -195,16 +195,21 @@ and the bundled sidecar. Apple agreement HTTP 403 leaves Gatekeeper rejecting
 the unstapled installer. Originals: `package-r4/report/`, `desktop/staging-r4/`,
 `desktop/installed-linux/final-314681c5/`, `/tmp/mrcall-ai-kit/mq-dec-r4stagegate/`.
 
-**Next action.** Provide durable space before activating the three canaries.
-The original full-backup procedure requires approximately 1.87 GB for the
-four windows. At review the filesystem had 273,448,960 bytes free. The virtual
-disk has 37 GiB unallocated; a host-level extension awaits the operator's
-decision. All seven live daemons still run dev16. The reviewed historical
-maintenance toolkit preserves the eleven fragment originals and can undo the
-five merges across the six person records, including after interrupted
-follow-up. Live prevention must pass before maintenance. Originals:
-`legacy/ops/`, `closure/{r4-readonly-stage-check.json,r4-live-fleet-observe.path,host-space-readonly/}`,
-and `/tmp/mrcall-ai-kit/mq-dec-space-headroom/`.
+**Live canary.** The authorized online extension of the existing root partition
+added 40,000,000,000 bytes. After ext4 grew, 39,012,806,656 bytes were available.
+The GPT check passed. The root start and all three partition IDs were preserved.
+A separate physically allocated 2 GiB rollback reserve is held on the host.
+The first R4 window drained six writers, verified ten cold database backups
+(368,144,738 compressed bytes) and reopened all seven engines. Production,
+Mario and Support run dev17. Four others retain dev16. All 50 protected table
+comparisons preserved their original rows. The window restored the exact cron
+and both pauses. The four funding guards are active. Originals:
+`closure/host-grow-20261204T105825Z/`, `rollout-r4/transaction-1796381947596734191/`
+and `rollout-r4/mal-window-1796381947156286266/`.
+
+**Next action.** Verify the canary client and actual inference against the
+persisted receipts in `canary-evidence/` and `email-canary/live/`. The reviewed
+historical maintenance toolkit in `legacy/ops/` remains gated on prevention.
 
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:

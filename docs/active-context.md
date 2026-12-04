@@ -19,8 +19,9 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-All seven hosted engines run immutable dev16 from source `626d303d`.
-Actual process identities, arguments, listeners and all 492 package files match.
+Production, Mario and Support run the dev17 canary from `314681c5`. The
+other four hosted engines run dev16 from `626d303d`. The canary writer window
+verified protected data, process identities, arguments and listeners.
 Both normal operator clones install the actual public HTTPS `v0.76.1` tag;
 164 files, complete retained dependencies and public provenance match. Café Production is the routed operator MCP profile.
 
@@ -106,9 +107,8 @@ The old failed support generation stays fenced.
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
 owns the installed dev17 candidate from `314681c5`. It includes the published
 CHAT measurements and retains separate identities at shared business contacts.
-The candidate passed independent composition review. Its live canary requires
-durable space for the writer windows and rollback. Dev16 continues to serve
-all seven profiles and retains the correction on a fresh enrolled client.
+The reviewed candidate is under enrolled-client and source-grounding checks.
+The expanded filesystem holds the cold backups and a separate rollback reserve.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,
