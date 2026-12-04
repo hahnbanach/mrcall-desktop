@@ -261,9 +261,46 @@ same-time records. Exercise an actual historical checkpoint and a new native
 record with its original release identity. Evidence:
 `job4/resources/extended-record-verifier.log`.
 
-**Next action.** Verify the funded publication and its protected resource
-derivation, then install the inactive candidate for the composition review.
-Canary, rollback, final review, publication, fleet and legacy assessment remain open.
+Run 47300899197 published `864b506e` with 19 calls for USD 0.025357.
+Main `c1cfc5d0` embeds all three protected resources byte for byte. Its
+inactive package has 519 verified files. Seven service users import it. All
+nine missing memory routes resolve. Three Anthropic economy NARRATION cells
+pause because the published ranking has no qualified affordable candidate.
+Both installed rollback fixtures pass. The public kernel journey 47301762935
+passes. Immutable staging manifest SHA-256:
+`c71f0e66eb6a5c56e97b6c8fd430ba0e17b9938483a700bff9440eac8110c600`.
+The verifier repair in `aff4da90` also reproduces these measured bytes.
+
+The full native request recapture identifies a stale CHAT corpus input.
+Guided calls extended the live tool contract, and four tool transcripts now
+serialize their unchanged objects differently. All eleven cases retain their
+original case identities, while their combined prompt digest changes from
+`c55f551c` to `49d85dd9`. The current publisher reads the committed prompt
+digest. It can reuse old qualifications without detecting a changed live
+prompt. Originals: `/tmp/mrcall-ai-kit/mq-dec-chatcapture/` and
+`/tmp/mrcall-ai-kit/mq-dec-stampfix/integrated.log`.
+
+Refresh the CHAT input through the existing native capture command, keeping
+the current product, cases, scoring rules and historical measurements. Run
+the existing offline recapture check in the native publication path before
+paid work or data publication. Compare the effective request for every case
+with its fresh native capture, including each tool definition, message and
+provider-relevant field. Preserve the capture harness's documented treatment
+of observation time. Refuse an old or edited request body even when its
+declared hashes and case IDs match the new capture. Verify all supported
+request captures and both stale-input refusals with zero provider calls and
+unchanged protected state.
+Use the existing staged remeasurement and checkpoint recovery to qualify the
+reference and current eligible CHAT picks against the exact new inputs.
+Confirm the dry preview, measure the projected cost and remaining allocation
+before dispatch, and verify the actual protected promotion or explicit
+deferral. Give required remeasurement priority over optional challengers.
+Keep earlier results bound to their original prompts. Verify role coverage,
+freshness, derivation and installed composition against the resulting data.
+
+**Next action.** Review the capture correction and its publication gate.
+The installed memory canary, rollback, final review, release, fleet and legacy
+assessment remain open.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
