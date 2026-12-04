@@ -339,6 +339,19 @@ authorized GitHub write route, re-read the four funding allocations and
 dispatch the reviewed protected publisher. CI and installed proof are still
 open. The exact review is retained at `job6/publisher-23c4a77c-review.md`.
 
+The mnemonic kernel journey originally reports 47 passes and three failures on
+both `4602c722` and `23c4a77c`. Its RPC fixture gives the new source audit a
+scripted decision response or exhausts the response iterator. The reviewed
+fixture correction `129d9e459d1e6e0e9b7a8ec1f02f5b91651704ea` uses the existing
+audit-aware transport and retains the original crash reservation and zero-work
+replay checks. All 50 workflow cases pass locally through a pinned installed
+kernel and real loopback WebSocket. GitHub run `47365672222` passes on the
+exact fixture commit. The source composition check matches the
+13 product deltas and all 16 native role inputs. Originals:
+`job6/kernel-journey-cause.md`, `job6/kernel-fixture-ci.xml`,
+`job6/kernel-fixture-129d9e45-review.md` and
+`job6/source-composition-129d9e45.json`.
+
 The authenticated selected-business balance is still zero, with a free
 one-credit quote (USD 0.011) and no generation. Original:
 `closure/r5-credit-read-20261204T151134Z.json`. The read-only Apple history
