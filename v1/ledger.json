@@ -2899,10 +2899,21 @@
             "role": "TASK_SOLVE",
             "spent_usd": "0.006357",
             "why": "pick of economy / TASK_SOLVE / ranking"
+          },
+          {
+            "at": "2026-12-04T08:51:19Z",
+            "bound_usd": "2",
+            "check": "CORRECTION_LEARNING on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "CORRECTION_LEARNING: passed",
+            "role": "CORRECTION_LEARNING",
+            "spent_usd": "0.001254",
+            "why": "pick of economy / CORRECTION_LEARNING / ranking"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "2.009625",
+        "reserved_usd": "0.010879",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null
