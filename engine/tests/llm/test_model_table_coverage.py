@@ -418,3 +418,24 @@ def test_direct_chat_requires_both_observations_and_a_complete_pass(direct_chat,
         assert rig.run(files=files, now=world.NOW + timedelta(days=1)) == 1
         assert rig.fake.files["table.json"] == files["table.json"]
     assert not rig.fake.measured
+
+
+@pytest.mark.parametrize("scored", [False, True])
+def test_direct_chat_updates_single_airline_observation_without_repaying(direct_chat, scored):
+    rig, live = direct_chat
+    assert rig.run() == 0, rig.report
+    files = dict(rig.fake.files)
+    original = rig.doc(field)["chat_cells"]["balanced/CHAT"]
+    live["score"] = 0.75
+    rig.world.models[world.SONNET]["scored"] = scored
+    assert rig.run(files=files, now=world.NOW + timedelta(days=1)) == 0, rig.report
+    assert not rig.fake.measured and not rig.fake.smoked
+    assert rig.fake.files["measured.json"] == files["measured.json"]
+    receipt = rig.doc(field)["chat_cells"]["balanced/CHAT"]
+    assert receipt["airline"]["accuracy"] == 0.75
+    assert receipt["measurement_airline"] == original["airline"]
+    assert receipt["qualification_sha256"] == original["qualification_sha256"]
+    rig.world.models[world.SONNET]["scored"] = False
+    assert rig.run(files=rig.fake.read(), now=world.NOW + timedelta(days=2)) == 0, rig.report
+    assert not rig.fake.measured and not rig.fake.smoked
+    assert rig.doc(field)["chat_cells"]["balanced/CHAT"] == receipt

@@ -53,6 +53,28 @@ def qualification(body, model, hashes):
     return result
 
 
+def valid_airline(row, slug):
+    return (
+        isinstance(row, dict)
+        and row.get("source") == "openrouter"
+        and row.get("benchmark_type") == impute.AIRLINE_BENCHMARK
+        and row.get("model_permaslug") == slug
+        and (score := finite_score(row, "accuracy")) is not None
+        and 0 <= score <= 1
+        and date(row.get("as_of")) is not None
+    )
+
+
+def bind_chat(proof, result, previous):
+    stamp = digest(result)
+    if previous and previous["qualification_sha256"] == stamp:
+        measured = previous.get("measurement_airline", previous["airline"])
+        if measured != proof["airline"]:
+            proof = {**proof, "measurement_airline": measured}
+    proof = {**proof, "qualification_sha256": stamp}
+    return {**proof, "binding": digest(proof)}
+
+
 class Observations:
     def __init__(self, sources, req):
         self.as_of = sources["benchmarks_as_of"]
@@ -106,6 +128,17 @@ class Observations:
             record=row,
             qualification_sha256=digest(result),
         )
+
+    def observe_airline(self, slug):
+        score = self.airline.get(slug)
+        if slug and score is not None and date(self.as_of):
+            return dict(
+                source="openrouter",
+                benchmark_type=impute.AIRLINE_BENCHMARK,
+                model_permaslug=slug,
+                accuracy=score,
+                as_of=self.as_of,
+            )
 
 
 def historical(branch, req, current):
@@ -206,6 +239,7 @@ class Coverage:
             if not (key.endswith("/CHAT") and incumbent and isinstance(proof, dict)):
                 raise RuntimeError(f"Invalid direct CHAT evidence: {key}")
             row, airline = proof.get("record"), proof.get("airline")
+            measured = proof.get("measurement_airline", airline)
             model = incumbent["id"]
             body = self.published_measurement["roles"]["CHAT"]
             hashes = (body["case_set_sha256"], body["prompt_sha256"])
@@ -214,25 +248,26 @@ class Coverage:
                 isinstance(row, dict)
                 and row.get("source") == impute.SCORE_SOURCE
                 and isinstance(row.get("model_permaslug"), str)
-                and isinstance(airline, dict)
-                and airline.get("source") == "openrouter"
-                and airline.get("benchmark_type") == impute.AIRLINE_BENCHMARK
-                and airline.get("model_permaslug") == row["model_permaslug"]
-                and (score := finite_score(airline, "accuracy")) is not None
-                and 0 <= score <= 1
+                and valid_airline(airline, row["model_permaslug"])
+                and valid_airline(measured, row["model_permaslug"])
                 and date(proof.get("as_of"))
-                and date(airline.get("as_of"))
                 and proof.get("model") == model
                 and proof.get("direct_id") == incumbent["direct_id"]
                 and result
                 and result.get("model_permaslug") == row["model_permaslug"]
                 and result.get("index") == impute.AIRLINE_ACCURACY
-                and result.get("index_score") == score
+                and result.get("index_score") == measured["accuracy"]
                 and proof.get("qualification_sha256") == digest(result)
                 and proof.get("binding") == digest({k: v for k, v in proof.items() if k != "binding"})
             ):
                 raise RuntimeError(f"Invalid direct CHAT evidence: {key}")
         return cells
+
+    def _chat_receipt(self, key, model):
+        prior = self.previous_chat.get(key)
+        if prior and prior["model"] == model:
+            return prior
+        return next((p for p in self.previous_chat.values() if p["model"] == model), None)
 
     def chat_candidates(self, ctx):
         rule = ctx["req"]["roles"].get("CHAT", {})
@@ -253,8 +288,8 @@ class Coverage:
             ready = []
             for model, records in originals.items():
                 c, slug = self.unscored.get(model), self.observed.slug(model)
-                score = self.observed.airline.get(slug)
-                if not c or not slug or score is None or len(records) != 1:
+                airline = self.observed.observe_airline(slug)
+                if not c or not airline or len(records) != 1:
                     continue
                 prior = next(iter(records.values()))
                 row = prior["record"]
@@ -270,26 +305,28 @@ class Coverage:
                 ):
                     continue
                 scores = {index: finite_score(row, field) for index, field in impute.INDEX_FIELDS.items()}
-                scores[impute.AIRLINE_ACCURACY] = score
-                airline = dict(
-                    source="openrouter", benchmark_type=impute.AIRLINE_BENCHMARK,
-                    model_permaslug=slug, accuracy=score, as_of=self.observed.as_of,
+                scores[impute.AIRLINE_ACCURACY] = airline["accuracy"]
+                ready.append(
+                    {
+                        **c, "scores": scores, "imputed": {},
+                        "chat_proof": {**prior, "airline": airline},
+                        "previous_chat": self._chat_receipt(key, model),
+                    }
                 )
-                ready.append({**c, "scores": scores, "imputed": {}, "chat_proof": {**prior, "airline": airline}})
             if ready or key in self.previous_chat or "CHAT" in ctx.get("release_roles", ()):
                 candidates[preset] = ready
         return candidates
 
     def chat_incumbent_matches(self, preset, c, ctx):
-        prior = self.previous_chat.get(f"{preset}/CHAT")
-        if not prior or c["id"] != prior["model"]:
+        prior = self._chat_receipt(f"{preset}/CHAT", c["id"])
+        if not prior:
             return True
         slug = self.observed.slug(c["id"])
         row = prior["record"]
         fields = [impute.INDEX_FIELDS[index] for index in ctx["req"]["common"]["required_scores"]]
         return (
             slug == row["model_permaslug"]
-            and self.observed.airline.get(slug) == prior["airline"]["accuracy"]
+            and self.observed.observe_airline(slug) is not None
             and self.observed_by_today(prior)
             and self._admitted(c, prior, preset, ctx)
             and all(
@@ -410,16 +447,19 @@ class Coverage:
                     if candidate["id"] == model and chat_qualification(
                         candidate, body, ctx["hashes"][role]
                     ):
-                        proof = {**candidate["chat_proof"], "qualification_sha256": digest(result)}
-                        chat[key] = {**proof, "binding": digest(proof)}
-                prior_chat = self.previous_chat.get(key)
+                        chat[key] = bind_chat(
+                            candidate["chat_proof"], result, candidate["previous_chat"]
+                        )
+                prior_chat = self._chat_receipt(key, model)
                 if (
                     key not in chat
                     and prior_chat
-                    and prior_chat["model"] == model
                     and prior_chat["qualification_sha256"] == digest(result)
                 ):
-                    chat[key] = prior_chat
+                    airline = self.observed.observe_airline(self.observed.slug(model))
+                    if airline:
+                        proof = {k: prior_chat[k] for k in ("model", "direct_id", "as_of", "record")}
+                        chat[key] = bind_chat({**proof, "airline": airline}, result, prior_chat)
             release = result.get("model_permaslug")
             prior = self.previous.get(key)
             if (
@@ -447,11 +487,15 @@ def chat_qualification(candidate, body, hashes):
         return None
     result = qualification(body, candidate["id"], hashes)
     observed = candidate["chat_proof"]["airline"]
+    prior = candidate["previous_chat"]
     if (
         result
         and result.get("model_permaslug") == observed["model_permaslug"]
         and result.get("index") == impute.AIRLINE_ACCURACY
-        and result.get("index_score") == observed["accuracy"]
+        and (
+            result.get("index_score") == observed["accuracy"]
+            or (prior and prior["qualification_sha256"] == digest(result))
+        )
     ):
         return result
 
