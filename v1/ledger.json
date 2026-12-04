@@ -3601,10 +3601,21 @@
             "role": "CHAT",
             "spent_usd": "0.059589",
             "why": "ranking of economy / CHAT / ranking"
+          },
+          {
+            "at": "2026-12-04T10:14:15Z",
+            "bound_usd": "2",
+            "check": "TASK_SOLVE on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "TASK_SOLVE: failed",
+            "role": "TASK_SOLVE",
+            "spent_usd": "0.005804",
+            "why": "ranking of economy / TASK_SOLVE / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.783993",
+        "reserved_usd": "2.789797",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
