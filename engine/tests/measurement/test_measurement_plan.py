@@ -207,6 +207,17 @@ def test_replay_rejects_malformed_direct_release_or_unknown_fields(extra):
         provenance.replay(before, checkpoint, common.requirements())
 
 
+def protected_publication_for(repo, resource):
+    publications = provenance.git(
+        repo, "log", "--first-parent", "--full-history", "--format=%H",
+        provenance.PROTECTED, "--", provenance.MEASURED,
+    ).decode().splitlines()
+    for commit in publications:
+        if provenance.git(repo, "show", f"{commit}:{provenance.MEASURED}") == resource:
+            return commit
+    raise ValueError("No protected publication matches the packaged measured.json bytes")
+
+
 def test_next_protected_publication_and_tampered_checkpoint(tmp_path):
     import json
 
@@ -217,9 +228,11 @@ def test_next_protected_publication_and_tampered_checkpoint(tmp_path):
     repo = common.ENGINE.parent
     clone = tmp_path / "data"
     provenance.git(repo, "clone", "--quiet", "--shared", "--no-checkout", ".", str(clone))
-    provenance.git(
-        clone, "checkout", "--quiet", "--detach", "3e1273597ae74fe10c7e121c8a73996204113c9d"
-    )
+    packaged = common.MEASURED.read_bytes()
+    base = protected_publication_for(repo, packaged)
+    with pytest.raises(ValueError, match="No protected publication matches"):
+        protected_publication_for(repo, packaged + b" ")
+    provenance.git(clone, "checkout", "--quiet", "--detach", base)
     requirements = common.requirements()
     measured_file = clone / provenance.MEASURED
     before = json.loads(measured_file.read_bytes())
