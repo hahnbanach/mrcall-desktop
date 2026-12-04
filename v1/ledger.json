@@ -3205,10 +3205,21 @@
             "role": "MEMORY_EXTRACT",
             "spent_usd": "0.007764",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-04T09:41:49Z",
+            "bound_usd": "2",
+            "check": "MEMORY_EXTRACT on openai/gpt-6-luna",
+            "kind": "measure",
+            "model": "openai/gpt-6-luna",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MEMORY_EXTRACT",
+            "spent_usd": "0.005622",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.703967",
+        "reserved_usd": "1.709589",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
