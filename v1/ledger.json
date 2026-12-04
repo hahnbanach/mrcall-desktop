@@ -3667,10 +3667,21 @@
             "role": "TASK_SOLVE",
             "spent_usd": "0.007552",
             "why": "ranking of economy / TASK_SOLVE / ranking"
+          },
+          {
+            "at": "2026-12-04T10:28:21Z",
+            "bound_usd": "2",
+            "check": "TASK_SOLVE on z-ai/glm-5.3-flash",
+            "kind": "measure",
+            "model": "z-ai/glm-5.3-flash",
+            "outcome": "TASK_SOLVE: failed",
+            "role": "TASK_SOLVE",
+            "spent_usd": "0.00663",
+            "why": "ranking of economy / TASK_SOLVE / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.901114",
+        "reserved_usd": "2.907744",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
