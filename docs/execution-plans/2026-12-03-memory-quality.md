@@ -404,9 +404,9 @@ interruptions and the actual K3-shaped path offline before the new gate.
 The operator authorizes a few additional euros for recovery within the
 existing EUR 40 total. Reuse the native ledger before increasing exposure.
 The original estimate for 16 outstanding memory arms is USD 3.692513
-empirical and USD 5.544325 projected. A one-time R5 manual allowance of at
-most USD 3.25 above the normal December cap covers that projection and the
-identified CHAT candidate with room for its smoke. Bind any increase to
+empirical and USD 5.544325 projected. The initial USD 3.25 extension estimate
+covers that projection and the first identified CHAT candidate only. The
+direct CHAT section below defines the governing limit. Bind any increase to
 the reviewed R5 publisher, one serialized December dispatch, the current
 protected ledger head and aggregate USD 36 working ceiling. Keep the
 normal scheduled cap and every other route's original allocation. A higher
@@ -423,6 +423,54 @@ USD 10 limit against unchanged earlier ledger rows, including a simulated
 subsequent canary admission. Preserve the USD 36 aggregate brake for it
 and every later dispatch. Neither route accounting nor protected results
 may be reset to admit the extension.
+
+**Direct CHAT qualification.** The offline publisher replay from
+`a966ba14` uses all six authentic CHAT checkpoints. Even with passing
+memory and a simulated eligible Economy replacement, the old selection
+path refuses the missing direct Balanced ranking. Opus 5.5 projects above
+the USD 2 per-measure ceiling. Three enrolled Economy direct policies use
+the default CHAT cell, so losing that cell also invalidates the package.
+
+The read-only publisher probe `47391427753` confirms that the current
+OpenRouter benchmark API returns verified airline accuracy
+`0.7422223333333333` for `anthropic/claude-sonnet-5-20260630`. The current
+catalogue and endpoints still screen this exact model. Its Artificial
+Analysis intelligence record is missing from the current feed. The three
+published memory incumbents hold the same prior exact intelligence
+observation, dated October 2, with a bound direct route and qualifying
+results. The official OpenRouter export independently confirms the
+same airline value. See `job6/manual-47381146057/current-sonnet-raw.json`
+and the export manifest.
+
+Extend the publisher's existing exact-release direct coverage for the
+required CHAT replacement. Use a protected prior intelligence observation
+only for the missing common eligibility input on the same canonical model
+and direct endpoint. The ranking score must be the current observed airline
+value, never the older intelligence score. Bind both observations in a
+protected receipt beside the existing schema 1 `cells` map. The CHAT
+receipt retains the exact historical intelligence record after the memory
+incumbents change. Earlier publisher code must still read the ledger,
+checkpoints and existing direct coverage records. Verify
+the actual `measurement_provenance.verify` path used by package assembly
+and a separate subsequent publisher run against the stored CHAT proof.
+Keep this admission scoped to the direct CHAT cell. A present contradictory
+observation, a changed slug or route, missing current airline score,
+over-ceiling price, incomplete result or failing current CHAT score refuses
+the candidate. Preserve all unrelated rankings, native scoring and per-arm
+USD 2 gate. An 11/11 current reference retains its existing score floor.
+Exercise the missing-score failure, exact eligibility, disagreement,
+successful full observation, failed result and next publication offline
+using the authentic six paid checkpoints before any dispatch.
+
+The native additional Sonnet 5 CHAT projection is USD 1.084004. The
+observed replay also schedules Ling before GLM, adding USD 0.131622.
+For the newly evidenced path, the maximum one-time December increase can
+be USD 4.25 above the normal USD 10 cap, inside the existing EUR 40 total.
+Re-run the offline scheduling against the actual protected head before
+selecting the smallest allowance that admits the revised projection, with
+fresh review of the updated allowance and binding. Retain the single manual
+use, exact ledger head and aggregate USD 36 ceiling. Fail publication if
+either required CHAT route remains unqualified.
 
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
