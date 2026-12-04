@@ -3751,9 +3751,21 @@
         "spent_usd": "0.626199"
       },
       {
-        "calls": [],
+        "calls": [
+          {
+            "at": "2026-12-04T16:55:32Z",
+            "bound_usd": "0.2",
+            "check": "smoke openai/gpt-6-luna",
+            "kind": "smoke",
+            "model": "openai/gpt-6-luna",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000043",
+            "why": "metadata changed (models parameters)"
+          }
+        ],
         "opened_at": "2026-12-04T16:55:30Z",
-        "reserved_usd": "0.2",
+        "reserved_usd": "0.000043",
         "run": "2026-12-04T16:55:02Z",
         "settled_at": null,
         "spent_usd": null

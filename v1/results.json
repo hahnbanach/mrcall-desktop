@@ -187,14 +187,6 @@
       "run": "2026-12-03T19:42:16Z"
     },
     {
-      "at": "2026-12-03T20:55:46Z",
-      "detail": "",
-      "metadata_sha256": "4134d27f8356493c50ce13123311b504d418e4ecf9db987c43737f2d51addcaf",
-      "model": "openai/gpt-6-luna",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
       "at": "2026-12-03T20:55:50Z",
       "detail": "",
       "metadata_sha256": "974f378b5c7cb8b2100e123394ef32058473707edb4a284ef03c1d44854ee4b1",
@@ -457,6 +449,14 @@
       "model": "deepseek/deepseek-v4-pro",
       "outcome": "passed",
       "run": "2026-12-04T14:02:25Z"
+    },
+    {
+      "at": "2026-12-04T16:55:32Z",
+      "detail": "",
+      "metadata_sha256": "68b6dc5414a42372eb65f0bea0904d91fd10d6015dfae7b04c7a5a3db22901a4",
+      "model": "openai/gpt-6-luna",
+      "outcome": "passed",
+      "run": "2026-12-04T16:55:02Z"
     }
   ],
   "stops": [
