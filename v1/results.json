@@ -1137,6 +1137,24 @@
       },
       "role": "CHAT",
       "run": "2026-12-04T09:10:14Z"
+    },
+    {
+      "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
+      "measured_at": "2026-12-04T10:11:47Z",
+      "model": "deepseek/deepseek-v4-pro-0813",
+      "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.77333325,
+        "n": 11,
+        "passes": 9,
+        "score": 0.818182
+      },
+      "role": "CHAT",
+      "run": "2026-12-04T09:10:14Z"
     }
   ],
   "schema": 1,
