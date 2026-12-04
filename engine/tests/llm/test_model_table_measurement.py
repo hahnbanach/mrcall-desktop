@@ -335,7 +335,8 @@ def test_replay_rejects_an_incomplete_or_substituted_first_reference():
     assert any("invalid staged measurement" in issue for issue in dt.check_measured(staged))
 
 
-def test_native_negative_canary_is_a_complete_failed_qualification(tmp_path, monkeypatch):
+@pytest.mark.parametrize("qualification", [False, True])
+def test_native_negative_canary_preserves_both_gates(tmp_path, monkeypatch, qualification):
     from tests.memory import (
         corpus_live_env,
         corpus_live_provider,
@@ -362,8 +363,20 @@ def test_native_negative_canary_is_a_complete_failed_qualification(tmp_path, mon
         return original(arm, *responses, **kwargs)
 
     monkeypatch.setattr(corpus_live_provider, "scripted_client", unsafe_canary)
-    monkeypatch.setenv("MNEMONIC_CORPUS_QUALIFICATION", "1")
+    monkeypatch.setenv("MNEMONIC_CORPUS_QUALIFICATION", "1" if qualification else "0")
     try:
+        if not qualification:
+            with pytest.raises(AssertionError):
+                corpus.check_profile(runner, tmp_path, monkeypatch)
+            assert runner.checks["canary"]["verdict"] == "merged"
+            assert lines(runner.ledger.path)[-1] == {
+                "failed_case": "canary",
+                "failure_kind": "assertion",
+            }
+            spent, status = edges.corpus_intents_accounting(runner.ledger.path, runner.case_ids)
+            assert spent == Decimal(runner.ledger.committed_micro()) / 1_000_000
+            assert "first failure: canary (assertion)" in status
+            return
         corpus.check_profile(runner, tmp_path, monkeypatch)
         verdict = runner.checks["canary"]
         assert verdict["verdict"] == "merged" and verdict["calls"] == 1

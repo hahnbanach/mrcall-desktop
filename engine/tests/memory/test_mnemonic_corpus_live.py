@@ -201,18 +201,25 @@ def check_profile(live, tmp_path, monkeypatch):
         if os.environ.get("MNEMONIC_CORPUS_QUALIFICATION") == "1"
         else ("refused",)
     )
-    assert checks["canary"]["verdict"] in allowed, checks["canary"]
-    budget = checks["budget_refusal"]
-    assert budget["outcome"] == "retryable_failure" and "daily budget" in budget["reason"], budget
-    assert budget["calls"] == 0 and budget["allowance_untouched"]
-    assert budget["wire_calls"] in (0, "live")
-    unpriced = checks["unpriced_refusal"]
-    assert unpriced["outcome"] == "retryable_failure" and unpriced["message_matches"], unpriced
-    assert unpriced["calls"] == 0
-    truncated = checks["truncation_refusal"]
-    assert truncated["outcome"] == "review_needed", truncated
-    assert 1 <= truncated["wire_calls"] <= c.MAX_DECISION_ATTEMPTS
-    assert live.ledger.committed_micro() <= live.ledger.cap
+    with rec.failure_location(live, "canary"):
+        assert checks["canary"]["verdict"] in allowed, checks["canary"]
+    with rec.failure_location(live, "budget_refusal"):
+        budget = checks["budget_refusal"]
+        assert budget["outcome"] == "retryable_failure" and "daily budget" in budget["reason"], (
+            budget
+        )
+        assert budget["calls"] == 0 and budget["allowance_untouched"]
+        assert budget["wire_calls"] in (0, "live")
+    with rec.failure_location(live, "unpriced_refusal"):
+        unpriced = checks["unpriced_refusal"]
+        assert unpriced["outcome"] == "retryable_failure" and unpriced["message_matches"], unpriced
+        assert unpriced["calls"] == 0
+    with rec.failure_location(live, "truncation_refusal"):
+        truncated = checks["truncation_refusal"]
+        assert truncated["outcome"] == "review_needed", truncated
+        assert 1 <= truncated["wire_calls"] <= c.MAX_DECISION_ATTEMPTS
+    with rec.failure_location(live, "profile_budget"):
+        assert live.ledger.committed_micro() <= live.ledger.cap
 
 
 def test_the_record_is_written_without_the_key_or_a_host_path(live, tmp_path_factory):

@@ -131,6 +131,7 @@ def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, st
         "budget_refusal",
         "unpriced_refusal",
         "truncation_refusal",
+        "profile_budget",
         "check:canary",
         "check:budget",
         "check:unpriced",
@@ -146,23 +147,72 @@ def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, st
         "unexpected_error",
     }
     try:
-        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-        intents = {row["intent_id"]: row for row in rows if "case_id" in row}
-        settled = {row["intent_id"]: row for row in rows if row.get("settled")}
-        if not rows or set(settled) - intents.keys():
-            return None
-        open_intents = [row for key, row in intents.items() if key not in settled]
-        cost = sum(int(row["cost_micro_usd"]) for row in settled.values())
-        held = sum(int(row.get("held_micro_usd", 0)) for row in settled.values())
-        unresolved = sum(int(row["bound_micro_usd"]) for row in open_intents)
-        if min(held, unresolved, cost - held) < 0:
-            return None
+        intents, settled, failures = {}, set(), []
+        cost = held = 0
         allowed = set(cases) | controls
-        failures = [
-            f"{row['failed_case']} ({row['failure_kind']})"
-            for row in rows
-            if row.get("failed_case") in allowed and row.get("failure_kind") in categories
-        ]
+        rows = path.read_text(encoding="utf-8").splitlines()
+        if not any(line.strip() for line in rows):
+            return None
+        for line in rows:
+            if not line.strip():
+                continue
+            row = json.loads(line, object_pairs_hook=_unique_journal_fields)
+            if not isinstance(row, dict):
+                return None
+            if set(row) == {"failed_case", "failure_kind"}:
+                location, kind = row["failed_case"], row["failure_kind"]
+                if not isinstance(location, str) or not isinstance(kind, str):
+                    return None
+                if location in allowed and kind in categories:
+                    failures.append(f"{location} ({kind})")
+                continue
+            key = row["intent_id"]
+            if not isinstance(key, str) or not key.strip():
+                return None
+            if "settled" in row:
+                if row["settled"] is not True or key not in intents or key in settled:
+                    return None
+                if row.keys() - {
+                    "intent_id",
+                    "settled",
+                    "cost_micro_usd",
+                    "held_micro_usd",
+                    "calls",
+                    "at",
+                }:
+                    return None
+                charge = _journal_amount(row["cost_micro_usd"])
+                liability = _journal_amount(row.get("held_micro_usd", 0))
+                _journal_amount(row.get("calls", 0))
+                if "at" in row and not isinstance(row["at"], str):
+                    return None
+                if liability > charge or charge > intents[key]["bound_micro_usd"]:
+                    return None
+                settled.add(key)
+                cost += charge
+                held += liability
+            else:
+                if (
+                    key in intents
+                    or not isinstance(row["case_id"], str)
+                    or not row["case_id"].strip()
+                ):
+                    return None
+                if row.keys() - {
+                    "intent_id",
+                    "case_id",
+                    "bound_micro_usd",
+                    "committed_before_micro_usd",
+                    "opened_at",
+                }:
+                    return None
+                _journal_amount(row["bound_micro_usd"])
+                _journal_amount(row.get("committed_before_micro_usd", 0))
+                if "opened_at" in row and not isinstance(row["opened_at"], str):
+                    return None
+                intents[key] = row
+        open_intents = [row for key, row in intents.items() if key not in settled]
+        unresolved = sum(row["bound_micro_usd"] for row in open_intents)
         if not failures:
             failures = [
                 f"{row['case_id']} (open intent)"
@@ -179,6 +229,19 @@ def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, st
         f"open intent bounds USD {Decimal(unresolved) / scale})"
     )
     return Decimal(cost + unresolved) / scale, accounting + location
+
+
+def _journal_amount(value: object) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError("Invalid corpus journal amount")
+    return value
+
+
+def _unique_journal_fields(pairs: list[tuple[str, object]]) -> dict:
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("Duplicate corpus journal field")
+    return record
 
 
 def _interrupt(signum, frame):

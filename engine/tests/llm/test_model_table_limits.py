@@ -293,6 +293,38 @@ def test_unreadable_harness_and_corpus_hold_the_admitted_lower_bound(tmp_path):
         assert len(measure.commands) == before
 
 
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [
+            {"intent_id": "same", "case_id": "first", "bound_micro_usd": 900000},
+            {"intent_id": "same", "case_id": "second", "bound_micro_usd": 100000},
+        ],
+        [*INTENTS, {**SETTLED, "cost_micro_usd": 1}],
+        [*INTENTS, {"intent_id": "c", "case_id": "three", "bound_micro_usd": -1}],
+        [*INTENTS, {"intent_id": "c", "case_id": "three", "bound_micro_usd": True}],
+        [*INTENTS, {"intent_id": "b", "settled": True, "cost_micro_usd": 2.5}],
+        [*INTENTS, {"intent_id": "b", "settled": True, "cost_micro_usd": 1, "held_micro_usd": 2}],
+        [*INTENTS, {"invalid": "row"}],
+        [SETTLED, *INTENTS[:1]],
+    ],
+)
+def test_invalid_corpus_journal_is_charged_at_the_admitted_bound(tmp_path, rows):
+    def write(kwargs, command):
+        profile = Path(kwargs["env"]["MNEMONIC_CORPUS_PROFILE_DIR"])
+        profile.mkdir()
+        (profile / "corpus-intents.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in rows)
+        )
+
+    run, _ = stopped(write)
+    cap = Decimal("1.234567")
+    measure = edges.Measurement(tmp_path, Decimal("2"), K3, run=run)
+    with pytest.raises(edges.Incomplete, match="charged at the admitted bound") as failure:
+        measure("MNEMONIC", FLASH, {}, cap)
+    assert failure.value.spent_usd == cap
+
+
 def test_corpus_failure_retains_the_test_id_and_exact_open_intent(tmp_path, monkeypatch):
     fixture = tmp_path / "test_controlled_corpus.py"
     fixture.write_text(
