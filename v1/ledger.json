@@ -3293,10 +3293,21 @@
             "role": "REANALYZE",
             "spent_usd": "0.002468",
             "why": "ranking of economy / REANALYZE / ranking"
+          },
+          {
+            "at": "2026-12-04T09:49:52Z",
+            "bound_usd": "2",
+            "check": "REANALYZE on google/gemma-4-31b-it",
+            "kind": "measure",
+            "model": "google/gemma-4-31b-it",
+            "outcome": "REANALYZE: passed",
+            "role": "REANALYZE",
+            "spent_usd": "0.004268",
+            "why": "ranking of economy / REANALYZE / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.133372",
+        "reserved_usd": "2.13764",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
