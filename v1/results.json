@@ -1065,6 +1065,24 @@
       },
       "role": "INTENT",
       "run": "2026-12-04T09:10:14Z"
+    },
+    {
+      "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+      "measured_at": "2026-12-04T10:05:15Z",
+      "model": "nvidia/nemotron-3.5-super-vl",
+      "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 14,
+        "n": 14,
+        "passes": 13,
+        "score": 0.928571
+      },
+      "role": "INTENT",
+      "run": "2026-12-04T09:10:14Z"
     }
   ],
   "schema": 1,

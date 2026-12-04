@@ -3546,10 +3546,21 @@
             "role": "INTENT",
             "spent_usd": "0.001556",
             "why": "ranking of economy / INTENT / ranking"
+          },
+          {
+            "at": "2026-12-04T10:05:15Z",
+            "bound_usd": "2",
+            "check": "INTENT on nvidia/nemotron-3.5-super-vl",
+            "kind": "measure",
+            "model": "nvidia/nemotron-3.5-super-vl",
+            "outcome": "INTENT: failed",
+            "role": "INTENT",
+            "spent_usd": "0.005191",
+            "why": "ranking of economy / INTENT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.611298",
+        "reserved_usd": "2.616489",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
