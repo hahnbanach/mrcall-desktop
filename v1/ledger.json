@@ -3458,10 +3458,21 @@
             "role": "REPLY_NEED",
             "spent_usd": "0.002157",
             "why": "ranking of economy / REPLY_NEED / ranking"
+          },
+          {
+            "at": "2026-12-04T10:01:58Z",
+            "bound_usd": "2",
+            "check": "REPLY_NEED on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "REPLY_NEED: passed",
+            "role": "REPLY_NEED",
+            "spent_usd": "0.00095",
+            "why": "ranking of economy / REPLY_NEED / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.510318",
+        "reserved_usd": "2.511268",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
