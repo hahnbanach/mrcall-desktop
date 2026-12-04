@@ -62,7 +62,8 @@ the two settled profile ledger entries.
 
 ### Current status and decisions
 
-**M1 and M2 are approved. M3 and M4 are open.** Private originals are under
+**M1 is approved. M2 needs a supplemental review of unhealthy ingestion.
+M3 and M4 are open.** Private originals are under
 `~/.local/state/codex-evidence/mq-dec-delivery/` unless an absolute location is
 given. Customers' source material stays there. The expanded brief and plan
 passed fresh reviews and were published before implementation in `b4ff9e7b`.
@@ -204,6 +205,32 @@ protected revision whose measured bytes match the source checkout. Retain
 the end-to-end synthetic checkpoint, derivation and tamper refusal. Refuse
 an unmatched base, keep production freshness checks intact, and repeat on
 the actual published resources. Original: `/tmp/mrcall-ai-kit/mq-dec-protected-replay/out/`.
+
+### Prevent blind entity creation when the merge health check fails
+
+The installed r3 worker processed two controlled emails about one person.
+With a healthy merge check it retained one ID and two source links. With an
+unhealthy check it disabled both identity lookup and search, accepted a second
+CREATE and advanced the source checkpoint. The same pinned company fact was
+updated correctly in both runs. The existing unhealthy-gate regression
+explicitly expects the duplicate. This establishes a separate failure path;
+the captured historical run had a healthy check.
+`/tmp/mrcall-ai-kit/mq-dec-unhealthycause/{trace.md,healthy.log,unhealthy.log}`.
+
+When the worker suppresses candidate retrieval, leave new automatic work
+that needs identity comparison retryable until retrieval is available.
+Preserve the extracted manifest, completed child receipts, cancellation,
+tenant boundaries and the budget. On repeated attempts while unhealthy,
+the affected source stays pending, with unchanged entity count and no
+additional extraction or decision charge. Preserve safe, exact-target fact corrections and terminal
+replay, including mixed sources in either child order. A lost or ambiguous
+fact target must not authorize creating an entity. On recovery, resume only
+unfinished children, use the normal writer and link both original sources.
+Keep consolidation's unhealthy brake. Verify two companies, namesakes, new
+subjects, a restarted worker, previous-version retention and successful
+checkpoint after recovery. Obtain M2 integration re-review and include the
+installed healthy/unhealthy/recovery proof in M4 composition. Confirm current
+case and prompt hashes against the paid qualifications before reusing them.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
