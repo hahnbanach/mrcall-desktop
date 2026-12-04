@@ -220,6 +220,53 @@ regressions have USD 0 external spend.
   request and confirm one debit after a fresh reread. Hold fleet
   promotion and historical maintenance until their installed gates pass.
 
+**Current integration.** Main contains the reviewed selected-business readers
+(`87bf1b5f`) and original-email retrieval (`9114e398`). Gateway `8c6fc7b8`
+passed 1,327 source tests and TEST pipeline 3153248659. The enrolled TEST client
+read its selected balance and received its free quote before and after restoring
+the old image and returning to the candidate. Production pipeline 3153300837 deployed the same source.
+The authenticated production balance and quote resolve the selected business.
+Its balance is zero. Native preflight refuses generation before any debit. The first M2 fidelity candidate correctly sent
+the original source to its independent checker. Review reopened its measurement
+identities because the new audit affects the actual end-to-end grades of all
+three memory roles. No R5 measurement or installed write has been dispatched.
+
+**Protected model refresh.** The offline rehearsal against `31a8082a` found
+two independent failures before a paid run. The publisher excludes an existing
+direct incumbent from remeasurement when a current general benchmark is absent.
+The historical coverage path requires its old qualification digest. Changing
+the corpus would therefore lose three currently working direct selections.
+The checkpoint reader and historical verifier also accepted seven observations
+under a test identity for thirteen. Originals: `/tmp/mrcall-ai-kit/mq-dec-cibudgetverify/preflight.json` and `/tmp/mrcall-ai-kit/mq-dec-fidelitymilestone/grade-dependency.log`.
+
+Extend the existing remeasurement, coverage and checkpoint validation.
+An exact historical direct incumbent may enter fresh measurement only with its
+actual still-supported model, observed direct endpoint and current prices and
+ceilings. Use a fresh passing result for the current corpus and a traceable
+original benchmark for the exact model and metric. Verify current complete
+case coverage, including the audit cases; reject incomplete or wrongly bound
+results in replay and publication. Keep the existing rules for an unavailable
+route, a failed qualification or a genuinely empty ranking. Use the existing
+controlled publisher and its original account and ledger. Share one actual
+corpus run across its three role results. Rehearse native scheduling and
+costs from current inputs before dispatch. Preserve the USD 10 monthly cap,
+individual reservations and the total EUR 40 authorization. Twenty-one
+required model/corpus combinations precede the missing direct incumbent.
+The prior native spend scaled to the changed inputs forecasts USD 4.912450
+for all 22, with USD 5.753568 remaining. The normal input-based projection is
+higher, so completion at this balance is uncertain. A fixed USD 2 reservation
+can refuse a final smaller operation even when its actual cost would fit.
+For a release with a stale corpus, prioritize its required current qualifications
+before optional resampling. A measurement may run with a smaller explicitly
+enforced ceiling. Reserve that exact maximum before dispatch and enforce it on
+every nested native call, subprocess, retry and ambiguous outcome. Retain the
+existing USD 2 per-measure ceiling and refuse when the projection for a single
+measurement exceeds the amount that can safely be reserved. Prove held, failed,
+partial and resumed cases at low balance before admitting real work. An
+incomplete arm cannot qualify. Keep unrelated mandatory publication checks.
+Never promote unqualified models or charge twice for a completed proof. Recheck all
+112 installed selections after publication.
+
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
 `/tmp/mrcall-ai-kit/mq-dec-fullcapture/final-314681c5/summary.json`.
@@ -249,24 +296,13 @@ evidence with real inference. Originals in
 
 ### Durable space for cold backups
 
-At 10:06 UTC the four planned writer windows need an estimated 1.48 GB for
-separate compressed backups. The host has 0.68 GB available. Check actual
-space before staging and each window. The existing full-backup procedure
-remains available with sufficient headroom. For a space-limited host, a
-complete zstd archive per database and subsequent zstd patches against its
-first verified full image may share unchanged bytes. Each receipt must reopen
-its own exact cold SQLite image, verify its full digest and integrity and pass
-the normal row-preservation check. Sync and publish the base, each dependent delta and the complete window
-receipt in that order. Before activating the canary, physically reserve durable
-capacity for a complete rollback image with bounded growth, independently of
-any estimated patch saving. Keep separate measured headroom for production,
-evidence and reconstruction in temporary storage. If the rollback reserve
-cannot be established, leave the accepted bindings active. Refuse a missing
-or altered base, interruption or a full filesystem before changing launchers
-or guards. Reopen original gzip receipts and new full/delta receipts after
-interruption and storage exhaustion. Reconstruct the individual SQLite
-databases and verify their full digests, integrity and the user-visible rows.
-The release lead separately coordinates any host partition change.
+The root extension and its independent rollback reserve are active as recorded
+above. Each drained window checks free space, cold-backs up every affected
+SQLite file and verifies the reopened digest, integrity and preserved rows.
+Existing gzip and full/delta recovery checks cover an altered or absent base,
+interruption and exhausted space. Sync and publish a base before its dependent
+patches and publish the window receipt last. Keep separate headroom for
+reconstruction and running services throughout rollback and deployment.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
