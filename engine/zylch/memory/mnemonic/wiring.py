@@ -15,6 +15,8 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence, Tuple
 
+from zylch.services.preparation import RetrievalDeferred
+
 from .candidates import gather, identity_pairs_of, mines_observation, pinned
 from .contracts import FACT, MAX_CANDIDATES, PERSON, Candidate, MemoryEvent
 
@@ -118,6 +120,21 @@ def typed_identifiers(event: MemoryEvent) -> list:
     return identity_pairs_of(event.observation)
 
 
+def require_exact_fact(event: MemoryEvent, *, session=None, expected_version: Optional[str] = None) -> dict:
+    from zylch.services.facts_store import exact_fact, parse_category, parse_key
+
+    hint = event.subject_hint
+    if not hint or hint.entity_type != FACT or not hint.target_blob_id:
+        raise RetrievalDeferred("merge health has disabled identity comparison")
+    category, key = parse_category(event.suggestion), parse_key(event.suggestion)
+    row = exact_fact(event.owner_id, category, key, require_unique=True, session=session)
+    if not row or row["blob_id"] != hint.target_blob_id:
+        raise RetrievalDeferred("no unique existing fact matches the requested category and key")
+    if expected_version is not None and row["updated_at"] != expected_version:
+        raise RetrievalDeferred("the pinned fact changed during the decision")
+    return row
+
+
 def candidates_for(event: MemoryEvent, context: CommitContext) -> Tuple[Candidate, ...]:
     """The bounded, read-only comparison set for one event.
 
@@ -125,16 +142,7 @@ def candidates_for(event: MemoryEvent, context: CommitContext) -> Tuple[Candidat
     every round and nothing else is shown — no search, no identity index.
     """
     if context.exact_facts_only:
-        from zylch.services.preparation import RetrievalDeferred
-        from zylch.services.facts_store import exact_fact, parse_category, parse_key
-
-        hint = event.subject_hint
-        if not hint or hint.entity_type != FACT or not hint.target_blob_id:
-            raise RetrievalDeferred("merge health has disabled identity comparison")
-        category, key = parse_category(event.suggestion), parse_key(event.suggestion)
-        row = exact_fact(event.owner_id, category, key, require_unique=True)
-        if not row or row["blob_id"] != hint.target_blob_id:
-            raise RetrievalDeferred("no unique existing fact matches the requested category and key")
+        row = require_exact_fact(event)
         candidates = gather(event, get_blob=context.get_blob)
         if len(candidates) == 1 and candidates[0].updated_at == row["updated_at"]:
             return candidates

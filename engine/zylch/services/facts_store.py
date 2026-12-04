@@ -21,6 +21,7 @@ updates the existing blob instead of piling up duplicates.
 """
 
 import logging
+from contextlib import nullcontext
 from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -70,7 +71,7 @@ def format_fact(category: str, key: str, value: str) -> str:
     return f"Category: {category}\nKey: {key}\n{value}".strip()
 
 
-def _all_fact_blobs(owner_id: str) -> List[Dict[str, str]]:
+def _all_fact_blobs(owner_id: str, *, session=None) -> List[Dict[str, str]]:
     """Every eligible fact row, oldest first — the one read behind every fact read.
 
     A known customer-shaped FACT (its header states an entity scope or type,
@@ -86,7 +87,7 @@ def _all_fact_blobs(owner_id: str) -> List[Dict[str, str]]:
 
     ns = facts_namespace(owner_id)
     key = require_company_key()
-    with get_session() as session:
+    with (nullcontext(session) if session is not None else get_session()) as session:
         rows = (
             session.query(Blob)
             .filter(Blob.company_key == key, Blob.namespace == ns)
@@ -121,7 +122,7 @@ def _iso(value) -> str:
 
 
 def exact_fact(
-    owner_id: str, category: str, key: str, *, require_unique: bool = False
+    owner_id: str, category: str, key: str, *, require_unique: bool = False, session=None
 ) -> Optional[Dict[str, str]]:
     """The eligible fact row with exactly this (Category, Key), or ``None``.
 
@@ -133,7 +134,7 @@ def exact_fact(
     if not want_cat or not want_key:
         return None
     match = None
-    for blob in _all_fact_blobs(owner_id):
+    for blob in _all_fact_blobs(owner_id, session=session):
         if (
             parse_category(blob["content"]).lower() == want_cat
             and parse_key(blob["content"]).lower() == want_key

@@ -12,6 +12,8 @@ is ``tests/workers/ingestion_env.py``.
 from __future__ import annotations
 
 import asyncio
+import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -23,11 +25,11 @@ from zylch.services import preparation
 from zylch.services.preparation import PreparationStopped, preparation_run
 from zylch.storage.database import get_session
 from zylch.storage.models import (
-    BlobVersion, CalendarBlob, CalendarEvent, EmailBlob, MrcallConversation, WhatsAppBlob, WhatsAppMessage,
+    BlobVersion, CalendarBlob, CalendarEvent, EmailBlob, MemoryOperation, MrcallConversation, WhatsAppBlob, WhatsAppMessage,
 )
 from zylch.storage.storage import Storage
 
-from tests.memory.mnemonic_env import COMPANY_A, COMPANY_B, OWNER_A, OWNER_B, BagOfWordsEmbedder, boot, client
+from tests.memory.mnemonic_env import COMPANY_A, COMPANY_B, OWNER_A, OWNER_B, BagOfWordsEmbedder, boot, client, text_response
 from tests.workers.ingestion_env import (
     ACME,
     FACT_ENTITY,
@@ -392,6 +394,78 @@ def test_unhealthy_gate_refuses_to_change_the_fact_identity(profile, action):
     assert blobs() == {fact: old} and not email_processed(mail["id"])
     assert parent_of(mail["id"])["state"] == "review"
     assert len(role_messages(worker)) == 1
+
+
+@pytest.mark.parametrize(
+    "concurrent_change,decision",
+    [("duplicate", "UPDATE"), ("duplicate", "SKIP"), ("duplicate", "REVIEW"),
+     ("new_version", "UPDATE"), ("restriction", "UPDATE")],
+)
+def test_unhealthy_fact_rechecks_the_current_eligible_row_under_the_write_lock(profile, concurrent_change, decision):
+    storage = BlobStorage(get_session, profile.embedder)
+    namespace = f"facts:{COMPANY_A}"
+    old = "Category: pricing\nKey: list\nValue: EUR 100"
+    concurrent_value = old.replace("100", "110")
+    fact = seeding.store_blob(storage, OWNER_A, namespace, old, "seed")["id"]
+    version = storage.get_blob(fact, OWNER_A)["updated_at"]
+    mail = seed_email(body="Our price list now states EUR 120 per unit.")
+    worker = make_worker([extraction(FACT_ENTITY)], [])
+    worker.merge_enabled = False
+    duplicate = None
+
+    def change():
+        nonlocal duplicate
+        if concurrent_change == "duplicate":
+            duplicate = seeding.store_blob(storage, OWNER_A, namespace, concurrent_value)["id"]
+        elif concurrent_change == "new_version":
+            seeding.update_blob(storage, fact, OWNER_A, concurrent_value)
+        else:
+            parent_id = parent_of(mail["id"])["event_id"]
+            with journal.company_transaction(write=True) as session:
+                session.get(MemoryOperation, parent_id).restrictions = [{"blob_id": fact, "version": version}]
+
+    def reply(**kwargs):
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pool.submit(change).result(timeout=10)
+        if decision == "UPDATE":
+            return text_response(update_decision(fact, version, FACT_ENTITY, "FACT"))
+        return text_response(json.dumps({"action": decision, "reason": "The proposed correction is uncertain."}))
+
+    worker.decision_client._client.messages.create.side_effect = reply
+    assert run(worker, "process_email", mail) is None
+    assert len(role_messages(worker)) == 1
+    assert not email_processed(mail["id"]) and not links(EmailBlob, "email_id", mail["id"])
+    parent = parent_of(mail["id"])
+    child, = children_of(parent["event_id"]).values()
+    assert parent["state"] == child["state"] == "pending" and child["attempts"] == 1
+    assert attempt_rows()[0]["failures"] == 0
+    assert blobs()[fact] == (concurrent_value if concurrent_change == "new_version" else old)
+    charged = budget_snapshot(OWNER_A)["spent_usd"]
+
+    if concurrent_change != "new_version":
+        resume(profile)
+        worker = make_worker([], [])
+        worker.merge_enabled = False
+        assert run(worker, "process_email", mail) is None
+        assert not role_messages(worker) and not worker.client._client.messages.create.called
+        assert budget_snapshot(OWNER_A)["spent_usd"] == charged
+        assert children_of(parent["event_id"])[child["event_id"]] == child
+        assert not email_processed(mail["id"])
+        if concurrent_change == "restriction":
+            return
+        assert storage.delete_blob(duplicate, OWNER_A)
+
+    resume(profile)
+    current_version = storage.get_blob(fact, OWNER_A)["updated_at"]
+    worker = make_worker([], [update_decision(fact, current_version, FACT_ENTITY, "FACT")])
+    worker.merge_enabled = False
+    assert run(worker, "process_email", mail)
+    assert email_processed(mail["id"]) and blobs() == {fact: FACT_ENTITY}
+    assert links(EmailBlob, "email_id", mail["id"]) == {fact}
+    assert len(role_messages(worker)) == 1 and not worker.client._client.messages.create.called
+    with get_session() as session:
+        retained = session.query(BlobVersion).filter_by(blob_id=fact, operation_id=child["event_id"]).all()
+        assert [row.content for row in retained] == [concurrent_value if concurrent_change == "new_version" else old]
 
 
 def test_deferred_items_do_not_stop_the_batch_before_a_pinned_fact(profile):

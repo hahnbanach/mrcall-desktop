@@ -40,6 +40,7 @@ move between families is precisely the failure this harness exists to remove.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any, Optional, Sequence, Tuple
 
 from zylch.memory.commit_permit import (
@@ -59,7 +60,7 @@ from .contracts import CREATE, FACT, MAX_DECISION_ATTEMPTS, MERGE, UPDATE, Candi
 from .fence import CompanyFenced
 from .interactive_person import PersonAttribution
 from .pairs import PAIR_CHANGED, admits_merge, intact
-from .wiring import CommitContext, candidates_for, default_context
+from .wiring import CommitContext, candidates_for, default_context, require_exact_fact
 from .proposals import MnemonicResult, Proposal
 
 logger = logging.getLogger(__name__)
@@ -177,6 +178,10 @@ def _decide_and_commit(
     """
     result: Optional[MnemonicResult] = None
     attribution = PersonAttribution()
+    settle = partial(
+        _settle, event, lease=lease,
+        fact_version=initial_candidates[0].updated_at if initial_candidates else None,
+    )
     for attempt in range(MAX_DECISION_ATTEMPTS):
         candidates = (
             initial_candidates
@@ -187,7 +192,7 @@ def _decide_and_commit(
             # A consolidation pair whose member changed or vanished: its hint
             # was built from the texts it was paired at, so it is settled here,
             # unpaid, and the next consolidation pairs the changed blobs afresh.
-            return _settle(event, MnemonicResult.skipped(event.event_id, PAIR_CHANGED), None)
+            return settle(MnemonicResult.skipped(event.event_id, PAIR_CHANGED), None)
         try:
             decision = decide(event, candidates, client=client, attribution=attribution)
         except journal.JournalError as exc:
@@ -196,7 +201,7 @@ def _decide_and_commit(
             return _journal_refused(event, exc)
         refusal = context.proposal_validator(event, decision.proposal)
         if refusal:
-            return _settle(event, MnemonicResult.review_needed(event.event_id, refusal), None)
+            return settle(MnemonicResult.review_needed(event.event_id, refusal), None)
         try:
             journal.record_attempt(event.event_id, event, decision.proposal)
         except journal.JournalError as exc:
@@ -211,12 +216,11 @@ def _decide_and_commit(
             settled = decision.result or MnemonicResult.review_needed(
                 event.event_id, "the decision round produced no usable answer"
             )
-            return _settle(event, settled, proposal, candidates)
+            return settle(settled, proposal, candidates)
 
         refusal = _unsupported(proposal, allow_actions, event, context.exact_facts_only)
         if refusal:
-            return _settle(
-                event,
+            return settle(
                 MnemonicResult.review_needed(
                     event.event_id, refusal, proposal=proposal, attempts=decision.attempts
                 ),
@@ -232,6 +236,8 @@ def _decide_and_commit(
             return _commit(
                 event, proposal, lease, context, attempts=decision.attempts, departure=departure
             )
+        except RetrievalDeferred:
+            raise
         except ConflictError as exc:
             logger.info(f"[mnemonic] CAS conflict event={event.event_id} round={attempt + 1}")
             result = MnemonicResult.review_needed(
@@ -239,15 +245,13 @@ def _decide_and_commit(
             )
             continue
         except MnemonicRefusal as exc:
-            return _settle(
-                event,
+            return settle(
                 MnemonicResult.review_needed(event.event_id, str(exc), proposal=proposal),
                 proposal,
             )
         except PermitError as exc:
             logger.error(f"[mnemonic] refused at the storage boundary event={event.event_id}")
-            return _settle(
-                event,
+            return settle(
                 MnemonicResult.review_needed(
                     event.event_id, f"write authority refused: {exc}", proposal=proposal
                 ),
@@ -266,8 +270,7 @@ def _decide_and_commit(
             logger.error(f"[mnemonic] commit failed event={event.event_id}: {exc}")
             return _record_failure(event, f"commit failed: {exc}", proposal)
 
-    return _settle(
-        event,
+    return settle(
         result
         or MnemonicResult.review_needed(
             event.event_id, "the target kept changing; no decision could be committed"
@@ -328,6 +331,9 @@ def _settle(
     result: MnemonicResult,
     proposal: Optional[Proposal],
     candidates: Sequence[Any] = (),
+    *,
+    fact_version: Optional[str] = None,
+    lease: Optional[str] = None,
 ) -> MnemonicResult:
     """Record a non-committing outcome, keeping the journal authoritative.
 
@@ -348,9 +354,14 @@ def _settle(
         restrictions_from(proposal, candidates) if state == journal.REVIEW and proposal else []
     )
     try:
-        journal.record_result(
-            event.event_id, result, state=state, proposal=proposal, restrictions=restrictions
-        )
+        receipt = dict(state=state, proposal=proposal, restrictions=restrictions)
+        if fact_version is not None and state in journal.TERMINAL:
+            with journal.company_transaction(write=True) as session:
+                row = journal.owns(session, event.event_id, lease)
+                require_exact_fact(event, session=session, expected_version=fact_version)
+                journal.receipt(session, row, result=result, **receipt)
+        else:
+            journal.record_result(event.event_id, result, **receipt)
     except journal.JournalError as exc:
         return _journal_refused(event, exc)
     return result
@@ -427,6 +438,8 @@ def _commit(
             # door: a turn cancelled or a policy flipped while the model was
             # thinking must stop the write, not merely the next dispatch.
             authorize_request(event)
+            if context.exact_facts_only:
+                require_exact_fact(event, session=session, expected_version=proposal.target.expected_version)
 
             note = EVENT_NOTE.format(event_id=event.event_id)
             if proposal.action == CREATE:
