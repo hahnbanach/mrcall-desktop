@@ -3881,10 +3881,21 @@
             "role": null,
             "spent_usd": "0.000844",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-04T18:13:49Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on moonshotai/kimi-k3",
+            "kind": "measure",
+            "model": "moonshotai/kimi-k3",
+            "outcome": "not completed: the corpus runner wrote no record: stopped at its time limit of 20 min; charged from the intent journal (settled USD 0.559101, held USD 0, open intent bounds USD 0.877876); first failure: unrelated_same_name_people (open intent)",
+            "role": "MNEMONIC",
+            "spent_usd": "1.436977",
+            "why": "re-measure MNEMONIC under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-04T18:13:44Z",
-        "reserved_usd": "2.000844",
+        "reserved_usd": "1.437821",
         "run": "2026-12-04T18:13:06Z",
         "settled_at": null,
         "spent_usd": null
