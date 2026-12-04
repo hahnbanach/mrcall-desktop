@@ -195,6 +195,10 @@ def test_credits_read_capabilities_and_balance_and_surface_401_and_402():
         ({CAPABILITIES: (401, {})}, "Sign in again"),
         ({CAPABILITIES: (200, SERVED), BALANCE: (401, {})}, "Sign in again"),
         ({CAPABILITIES: (200, SERVED), BALANCE: (402, {})}, "Top up"),
+        (
+            {CAPABILITIES: (200, SERVED), BALANCE: (404, {"detail": "no_business_for_user"})},
+            "Refused before any reservation",
+        ),
         ({CAPABILITIES: (200, SERVED), BALANCE: (200, {"balance_credits": 0})}, "Top up"),
     ]
     for answers, hint in cases:
@@ -211,3 +215,29 @@ def test_an_unpriced_model_stops_the_check_before_any_read():
     with pytest.raises(BudgetError, match="pricing is not configured"):
         check(client)
     assert seen == []
+
+
+@pytest.mark.parametrize("selected", [None, "business+two & co"])
+def test_balance_uses_the_bounded_clients_selected_business(selected):
+    seen = []
+
+    def handler(request):
+        seen.append(
+            (request.method, request.url.path, dict(request.url.params), request.headers["auth"])
+        )
+        if request.url.path == CAPABILITIES:
+            return httpx.Response(200, json=SERVED)
+        return httpx.Response(400, json={"detail": "business_id_required"})
+
+    client = BoundedProxyClient(
+        "https://synthetic.test",
+        SimpleNamespace(id_token="fixture"),
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        business_id=selected,
+    )
+    with pytest.raises(BudgetError, match="business_id_required.*Refused before any reservation"):
+        client.check_account()
+    assert seen == [
+        ("GET", CAPABILITIES, {"protocol": "mrcall-bounded-v2"}, "fixture"),
+        ("GET", BALANCE, {"business_id": selected} if selected else {}, "fixture"),
+    ]

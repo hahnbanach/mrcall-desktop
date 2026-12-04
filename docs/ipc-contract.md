@@ -856,7 +856,10 @@ Reloading identical saved values in place does not remount the catalog.
 ### `account.balance()`
 
 Forwards to `mrcall-agent`'s `GET /api/desktop/llm/balance` with the
-cached Firebase ID token (`auth: <jwt>` header). Returns the proxy's
+cached Firebase ID token (`auth: <jwt>` header). The saved profile
+`SMS_BUSINESS_ID` is sent as the optional `business_id` query parameter.
+The gateway checks its visibility. Without a selection it uses the caller's
+sole visible business or reports missing or ambiguous membership. Returns the proxy's
 payload verbatim — server is the source of truth for the response shape:
 
 ```jsonc

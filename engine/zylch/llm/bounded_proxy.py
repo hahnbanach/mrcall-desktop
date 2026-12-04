@@ -17,6 +17,7 @@ import json
 import logging
 import re
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 import httpx
 
@@ -169,7 +170,7 @@ class BoundedProxyClient:
                 endpoint = path.split("?", 1)[0]
                 default = (
                     "Refused before any reservation."
-                    if endpoint in ("/quote", "/capabilities")
+                    if endpoint in ("/quote", "/capabilities", "/balance")
                     else "Request unconfirmed; check reservations."
                 )
                 reason = server_reason(response)
@@ -177,11 +178,14 @@ class BoundedProxyClient:
                     f"[billing] {method} {endpoint} -> HTTP {response.status_code} "
                     f'reason={reason or "absent"}'
                 )
+                hint = hints.get(response.status_code, default)
+                if endpoint == "/balance" and reason == "no_business_for_user":
+                    hint = default
                 raise BudgetError(
                     f"MrCall billing HTTP {response.status_code}"
                     + (f" ({reason})" if reason else "")
                     + ". "
-                    + hints.get(response.status_code, default)
+                    + hint
                 )
             return response.json()
 
@@ -199,6 +203,8 @@ class BoundedProxyClient:
             with httpx.Client(timeout=timeout, follow_redirects=False) as client:
                 return send(client)
         except (httpx.HTTPError, ValueError):
+            if path.split("?", 1)[0] == "/balance":
+                raise BudgetError("MrCall balance unavailable before any reservation.") from None
             raise BudgetError(
                 "MrCall request unconfirmed; any existing reservation remains."
             ) from None
@@ -220,7 +226,10 @@ class BoundedProxyClient:
         """Free reads before paid work: the bounded capabilities, then the credit
         balance ``account.balance`` reads; a 401 or an empty balance raises."""
         self.capabilities()
-        balance = self._call("GET", "/balance", prefix="/api/desktop/llm")
+        path = "/balance"
+        if self.business_id:
+            path += "?" + urlencode({"business_id": self.business_id})
+        balance = self._call("GET", path, prefix="/api/desktop/llm")
         credits = balance.get("balance_credits") if isinstance(balance, dict) else None
         if type(credits) is int and credits <= 0:
             raise BudgetError("MrCall credits are exhausted. Top up at dashboard.mrcall.ai/plan.")

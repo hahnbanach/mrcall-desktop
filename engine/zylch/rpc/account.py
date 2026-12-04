@@ -34,6 +34,7 @@ import httpx
 
 from zylch.auth import clear_session, get_session, require_session, set_session
 from zylch.config import settings
+from zylch.llm.model_policy import profile_value
 
 logger = logging.getLogger(__name__)
 
@@ -153,10 +154,12 @@ async def account_balance(params: Dict[str, Any], notify: NotifyFn) -> Any:
     """
     sess = require_session()
     url = f"{settings.mrcall_proxy_url.rstrip('/')}/api/desktop/llm/balance"
+    business_id = profile_value("SMS_BUSINESS_ID")
+    query = {"business_id": business_id} if business_id else None
     logger.debug(f"[rpc:account.balance] GET {url} token_len={len(sess.id_token)}")
     try:
         async with httpx.AsyncClient(timeout=10.0) as c:
-            r = await c.get(url, headers={"auth": sess.id_token})
+            r = await c.get(url, headers={"auth": sess.id_token}, params=query)
     except httpx.HTTPError as exc:
         logger.warning(f"[rpc:account.balance] transport error: {exc}")
         raise
