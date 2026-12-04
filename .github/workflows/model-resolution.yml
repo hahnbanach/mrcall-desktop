@@ -33,5 +33,12 @@ jobs:
           for arm in pool:
               if (arm["direct_id"] and arm["price"] <= Decimal(20)) or arm["id"] in focus:
                   seen[arm["id"]]={"price":str(arm["price"]),"direct":arm["direct_id"],"chat_benchmark":arm["scores"][metric]}
+          model="anthropic/claude-sonnet-5"
+          slug="anthropic/claude-sonnet-5-20260630"
+          raw=json.loads(rm.fetch(rm.DEFAULT_API+"/benchmarks?source=openrouter&benchmark_type=tau_bench_verified_airline",sys.modules["os"].environ[rm.KEY_ENV]))
+          def matches(rows):
+              return [{k:r.get(k) for k in ("model_permaslug","source","benchmark_type","accuracy","intelligence_index","provider")} for r in rows if r.get("model_permaslug")==slug]
+          screen,_=rm.candidates.screen(sources["catalogue"],sources["endpoints"],req)
+          print(json.dumps({"evidence_for":model,"raw_default":matches(sources["benchmarks"]),"raw_filtered":matches(raw["data"]),"screened":any(x["id"]==model for x in screen),"unscored":rm.resolver.pool(req,sources)["unscored"].get(model)},sort_keys=True))
           print(json.dumps({"benchmarks_as_of":sources["benchmarks_as_of"],"read_at":sources["read_at"],"models":seen,"inference_calls":0},sort_keys=True))
           PY
