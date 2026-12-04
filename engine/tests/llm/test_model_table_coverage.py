@@ -241,13 +241,34 @@ def test_new_release_needs_its_own_measurement_before_its_score_can_be_retained(
         patch.setattr(job.Run, "_finish", interrupted)
         assert rig.run(files=scored, now=day + timedelta(days=3), hashes=updated) == 1
     assert (role, world.SONNET) in rig.fake.measured
-    receipts = rig.doc("results.json")["results"]
+    checkpoint = rig.doc("results.json")
+    receipts = checkpoint["results"]
     paid = next(e for e in receipts if e["model"] == world.SONNET and e["role"] == role)
     assert paid["result"]["model_permaslug"] == new_slug
     assert rig.run(files=dict(rig.fake.files), now=day + timedelta(days=4), hashes=updated) == 0
     assert not rig.fake.measured
     measured = rig.doc("measured.json")["roles"][role]["results"][world.SONNET]
     assert measured["model_permaslug"] == new_slug
+    import measurement_provenance as provenance
+
+    def replay(start):
+        return provenance.replay(
+            json.loads(start),
+            checkpoint,
+            rig.req,
+            json.loads(scored["table.json"]),
+            rig.world.models,
+        )
+
+    published = rig.fake.files["measured.json"]
+    assert replay(scored["measured.json"]) == published
+    assert replay(published) == published
+    paid["result"]["model_permaslug"] = old_slug
+    with pytest.raises(ValueError, match="Conflicting measurement"):
+        replay(published)
+    del paid["result"]["model_permaslug"]
+    with pytest.raises(ValueError, match="Conflicting measurement"):
+        replay(published)
     assert rig.doc(field)["cells"][key]["qualification_sha256"] == job.coverage.digest(measured)
     rig.world.models[world.SONNET]["scored"] = False
     assert rig.run(files=dict(rig.fake.files), now=day + timedelta(days=5), hashes=updated) == 0

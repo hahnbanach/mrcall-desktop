@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import re
 import subprocess
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
 import derive_thresholds as derive
@@ -24,6 +26,7 @@ PROTECTED = "refs/remotes/origin/model-table"
 MEASURED = "v1/measured.json"
 RESULTS = "v1/results.json"
 RAW_FIELDS = {"n", "passes", "score", "index_score", "complete", "critical", "bars_ok"}
+OPTIONAL_RAW_FIELDS = {"index", "model_permaslug"}
 PLAN = "tests/fixtures/measurement/records/2026-10-11/plan.json"
 
 
@@ -74,6 +77,19 @@ def verify_bootstrap(repo, frozen):
             )
 
 
+def valid_release(slug):
+    if not isinstance(slug, str):
+        return False
+    match = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*-([0-9]{8})", slug)
+    if not match:
+        return False
+    try:
+        date.fromisoformat(match[1])
+    except ValueError:
+        return False
+    return True
+
+
 def replay(before, checkpoint, requirements, table=None, possible_pool=None, ranked_pool=None):
     """Replay the paid observations and promote complete remeasurements using the native gate."""
     least = None
@@ -92,7 +108,8 @@ def replay(before, checkpoint, requirements, table=None, possible_pool=None, ran
         pair = key[2:]
         result = entry["result"]
         if (
-            set(result) - {"index"} != RAW_FIELDS
+            set(result) - OPTIONAL_RAW_FIELDS != RAW_FIELDS
+            or ("model_permaslug" in result and not valid_release(result["model_permaslug"]))
             or not runs.valid_score(result)
             or not result["complete"]
             or not runs.valid_stamp(entry, pair)
@@ -111,7 +128,7 @@ def replay(before, checkpoint, requirements, table=None, possible_pool=None, ran
                 and daily.result_key(place, held) == pair
                 and held.get("measured_at") == entry["measured_at"]
             ):
-                raw = {k: v for k, v in held.items() if k in RAW_FIELDS or k == "index"}
+                raw = {k: v for k, v in held.items() if k in RAW_FIELDS | OPTIONAL_RAW_FIELDS}
                 if records.dump(raw) != records.dump(result):
                     raise ValueError(f"Conflicting measurement at {entry['measured_at']}: {key}")
 

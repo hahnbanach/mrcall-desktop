@@ -183,6 +183,30 @@ def test_replay_rejects_an_ambiguous_checkpoint_and_bad_measurement_inputs():
             provenance.replay(before, {**checkpoint, "results": entries}, common.requirements())
 
 
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"unknown": True},
+        {"model_permaslug": None},
+        {"model_permaslug": 20260101},
+        {"model_permaslug": " "},
+        {"model_permaslug": "model-20260101"},
+        {"model_permaslug": "anthropic/claude-sonnet-5"},
+        {"model_permaslug": "anthropic/claude-sonnet-5-20260231"},
+    ],
+)
+def test_replay_rejects_malformed_direct_release_or_unknown_fields(extra):
+    import json
+
+    repo = common.ENGINE.parent
+    parent = "37171080eb8229e84b24b728cff411465eeaa956"
+    checkpoint = json.loads(provenance.git(repo, "show", f"{parent}:{provenance.RESULTS}"))
+    before = json.loads(provenance.git(repo, "show", f"{parent}:{provenance.MEASURED}"))
+    checkpoint["results"][0]["result"].update(extra)
+    with pytest.raises(ValueError, match="Invalid measurement"):
+        provenance.replay(before, checkpoint, common.requirements())
+
+
 def test_next_protected_publication_and_tampered_checkpoint(tmp_path):
     import json
 
