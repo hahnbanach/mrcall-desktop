@@ -207,9 +207,73 @@ and both pauses. The four funding guards are active. Originals:
 `closure/host-grow-20261204T105825Z/`, `rollout-r4/transaction-1796381947596734191/`
 and `rollout-r4/mal-window-1796381947156286266/`.
 
-**Next action.** Verify the canary client and actual inference against the
-persisted receipts in `canary-evidence/` and `email-canary/live/`. The reviewed
-historical maintenance toolkit in `legacy/ops/` remains gated on prevention.
+**Installed results.** R4 created the synthetic company card
+`73cacc43-1789-4d1c-984a-d1c3ff92f287`, corrected it from ORO_38 to BLU_74,
+retained the complete prior version and recorded the unchanged repeat as skipped.
+A fresh enrolled client and a company peer read the correction. An outsider
+could not see it. The answer cited the correct ID and distinguished both
+values. Seven full company comparisons found no unrelated changes across 22
+tables. Native Production calls settled USD 0.151148. Originals:
+`canary-evidence/`, `/tmp/mrcall-ai-kit/mq-dec-r4-m3verify/`. In the detached
+email fixture the UID used for billing differs from the native archive owner.
+After the corrected prompt matched Production, the installed company fence
+detected inconsistent profile bindings before the first source completed.
+Keep the original intent and reconcile the native journal before resumption.
+
+**Installed answer and billing defects.** The first production-method answer
+omitted the original October 4 email and attributed its facts to a later
+account. A returned memory card has four email links, including the original;
+the search tool omitted all four locators. A broad email search returned the
+newest 50 of 984. The original ranks 703. No full email was opened. The first
+slot consumed USD 0.157141. The direct-key leg succeeded. The private credits
+leg failed its free balance lookup with HTTP 400 before inference or reserve.
+Both engine balance readers omit the selected business. The gateway at
+`2bf3a56b` also ignores an explicit selection on this route. The existing
+resolver handles membership and ambiguity. Raw evidence in `paid/out/`,
+`closure/r4-credit-free-diagnosis.log` and
+`/tmp/mrcall-ai-kit/mq-dec-{sourcepath,answergrade,creditactual}/`.
+
+**Next action and repair scope.** Review the following M4 repair before
+product edits. The lead retains live dispatch. All delegated repairs and local
+regressions have USD 0 external spend.
+
+- Extend the existing search and read tools so a visible card can lead to
+  the original messages accessible to the signed-in archive reader. Bind each
+  locator to its company, card, original link owner and readable private email.
+  Preserve existing results, stable pagination for further links, and
+  answerability from other legitimate source types. Show the difference
+  between a summary and an opened original. For source-sensitive answers
+  require the supporting original for an attribution, amount, date or status,
+  or identify precisely what remains unverified. Cover differing dates and
+  authority, stale summaries, missing or inaccessible originals, root-private
+  and peer-only links and user-selected sources. Use the existing tool path
+  and captured responses to reproduce the failure. No customer literals or
+  larger context allowance. Recheck affected actual CHAT requests and pay
+  for qualification only if their bytes changed and the CI allocation admits it.
+- Carry the selected billing business through the free balance request in
+  the native transport and Desktop RPC. Accept the optional selection on the
+  existing gateway GET and pass it to the same role-scoped resolver as quote.
+  Preserve unselected zero/one/many business outcomes and both authentication
+  headers. An invisible business must never reach the balance lookup. Keep
+  account identity, dashboard error handling, FREE treatment, metered quote,
+  execute, status, uncertain holds and the legacy clients' defaults. Rehearse
+  all branches with private fixtures. On the gateway release reviewed main
+  through TEST then production after checking ancestry, health and a free
+  authorized selected-business read at each step. Retain the former image
+  digest and rehearse its restoration. The gateway records this dependency
+  against this single operational plan.
+- Build a new immutable engine release, compare against R4 as well as dev16,
+  and review its actual composition. Preserve current guard allocations,
+  admission history, original failed slot and external spend. Rehearse and
+  review a drained canary update bound to its true predecessor, exact cold
+  backups, processes, owners, scheduler, rollback reserve and both paths
+  back to dev16. Independent verification checks restored current data. On
+  the new package repeat only changed or release-specific checks in fresh
+  explicitly bound evidence. Grade the 20 answers under the requested
+  two-profile, five-case, two-session design. Keep the failed R4 observation
+  separate. Control the first repaired question before dispatching the rest.
+  Verify the credit leg once with its retained-receipt recovery. Hold fleet
+  promotion and historical maintenance until their installed gates pass.
 
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
