@@ -73,6 +73,7 @@ from typing import Callable
 
 import derive_thresholds as dt
 import measurement_common as common
+import model_table_coverage as coverage
 import model_table_deadline as deadline_of
 import model_table_decide as decide
 import model_table_measured as measured_of
@@ -105,6 +106,7 @@ class Edges:
     preflight: Callable[[], None]
     now: Callable[[], datetime]
     lock: Callable[[], object] = field(default=contextlib.nullcontext)
+    historical: Callable[[dict, dict], dict] | None = None
 
 
 class Smoke:
@@ -423,4 +425,5 @@ def default(data: Path, fixture: Path | None, work: Path | None, budget: Decimal
         preflight=preflight,
         now=lambda: datetime.now(timezone.utc),
         lock=branch.lock,
+        historical=lambda req, table: coverage.historical(branch, req, table),
     )

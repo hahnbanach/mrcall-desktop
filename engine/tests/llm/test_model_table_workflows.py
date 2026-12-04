@@ -59,7 +59,7 @@ def test_the_daily_job_checks_out_the_data_branch_and_uploads_its_report():
     checkouts = [
         s.get("with", {}) for s in steps if str(s.get("uses", "")).startswith("actions/checkout")
     ]
-    assert {"ref": "model-table", "path": "model-table"} in checkouts and len(checkouts) == 2
+    assert {"ref": "model-table", "path": "model-table", "fetch-depth": 0} in checkouts and len(checkouts) == 2
     python = next(s for s in steps if str(s.get("uses", "")).startswith("actions/setup-python"))
     assert python["with"]["python-version"] == "3.11"
     run = next(s for s in steps if s.get("name") == "Resolve, verify and publish")["run"]

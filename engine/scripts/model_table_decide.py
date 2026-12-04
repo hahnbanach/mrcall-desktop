@@ -336,6 +336,26 @@ def decide(ctx: dict, run: dict) -> dict:
                 published = published_ids(ctx["table"], preset, role, column)
                 chosen, wants, skipped = _walk(cands, published, role, ctx, run)
                 chosen = _incumbent(rule, chosen, cands, published, where, notes)
+                if column == "anthropic_ranking" and not chosen and ctx.get("coverage"):
+                    key = f"{preset}/{role}"
+                    past = ctx["coverage"].candidate(key, ctx)
+                    if past and past["id"] not in failed:
+                        model = past["id"]
+                        proof = ctx["coverage"].previous[key]
+                        why = (
+                            f"verified direct incumbent {model} in {where} after its current "
+                            f"benchmark disappeared; using {proof['record']['source']} "
+                            f"{proof['index']} {past['scores'][proof['index']]} for "
+                            f"{proof['record']['model_permaslug']} as of {proof['as_of']}"
+                        )
+                        smoke = Check("smoke", model)
+                        if run["smokes"].get(model) is True:
+                            chosen = [past]
+                            notes.append(why)
+                        elif smoke in run["deferred"]:
+                            problems.append(f"{why}: smoke deferred ({run['deferred'][smoke]})")
+                        elif smoke not in wanted or wanted[smoke][0][0] > -1:
+                            wanted[smoke] = ((-1, 0, 0, 0), why)
                 roles[role][column] = chosen
                 held = bool(chosen) and bool(published) and chosen[0]["id"] == published[0]
                 for check, at_pick in wants:
@@ -389,7 +409,7 @@ def _metadata_needs(ctx: dict, run: dict, presets: dict, wanted: dict, problems:
             problems.append(
                 f"{model}: {why} and its smoke could not run ({run['deferred'][check]})"
             )
-        else:
+        elif check not in wanted or wanted[check][0][0] > 0:
             wanted[check] = ((0, 0, 0, 0), why)
 
 

@@ -122,7 +122,7 @@ def test_a_re_measurement_the_cap_cuts_short_waits_in_remeasure_and_resumes(tmp_
     assert rig.fake.files["table.json"] == rig.files["table.json"]
     assert "| re-measure CHAT under today's prompt and cases |" in rig.report
     # A month later the run goes on from the staged reference.
-    files = {name: rig.fake.files[name] for name in job.edges_of.FILES}
+    files = rig.fake.read()
     assert rig.run(files=files, now=NOVEMBER) == 0
     assert rig.fake.measured == [("CHAT", m) for m in (OPUS, SONNET, QWEN, GLM, CHEAP)]
     doc = rig.doc("measured.json")

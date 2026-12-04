@@ -126,6 +126,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.append(str(HERE))  # the job's modules are its siblings, not a package
 
+import model_table_coverage as coverage  # noqa: E402
 import model_table_deadline as deadline_of  # noqa: E402
 import model_table_decide as decide  # noqa: E402
 import model_table_edges as edges_of  # noqa: E402
@@ -281,7 +282,9 @@ class Run(checks.Checks, publish.Publish):
         )
         if measured is None:
             raise Failed("no measured.json on the data branch and no build copy")
+        direct = coverage.Coverage(rec, sources, result, self.edges)
         self.ctx = {
+            "coverage": direct,
             "req": req,
             "reference": req["reference"],
             "pool": result["pool"],
@@ -295,6 +298,9 @@ class Run(checks.Checks, publish.Publish):
         }
         replayed = results_of.replay(self.results, measured, hashes, self._replayed)
         self.s["notes"] += [f"cached: {line}" for line in replayed]
+        self.ctx["by_id"].update(
+            {c["id"]: c for key in direct.previous if (c := direct.candidate(key, self.ctx))}
+        )
         self._seed()
         self.spend = records.Spend(rec["ledger"], self.now, self.cap, self.edges)
         try:

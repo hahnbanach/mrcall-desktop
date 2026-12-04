@@ -306,7 +306,7 @@ def report(s: dict) -> str:
         lines += ["", "## Monthly re-sampling", ""] + [f"- {c}" for c in s["resampled"]]
     lines += ["", "## Empty Anthropic rankings", ""]
     lines += [f"- {where}" for where in s.get("empty_anthropic", [])] or ["- none"]
-    lines += ["", "## Unscored models (never ranked until scored)", ""]
+    lines += ["", "## Unscored models in the current benchmark feed", ""]
     unscored = s.get("unscored") or {}
     lines += [f"- {model}: {why}" for model, why in unscored.items()] or ["- none"]
     return "\n".join(lines) + "\n"

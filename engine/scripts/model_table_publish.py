@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+import model_table_coverage as coverage
 import model_table_decide as decide
 import model_table_outcomes as outcomes
 import model_table_records as records
@@ -108,6 +109,12 @@ class Publish:
         rm.gates.check_table(table, rec["req"], snap)
         published = rec["published"]
         files = {"snapshot.json": rm.gates.dump(snap, 2) + "\n"}
+        direct = self.ctx["coverage"]
+        evidence = direct.publication(self.ctx, table)
+        if evidence["cells"] or direct.migration or published.get(coverage.FILE) is not None:
+            proof = records.dump(evidence)
+            if published.get(coverage.FILE) != proof.encode("utf-8"):
+                files[coverage.FILE] = proof
         if lines or published.get("table.json") is None:
             files["table.json"] = rm.gates.dump(table, 4) + "\n"
         if published.get("measured.json") is None or not unchanged:

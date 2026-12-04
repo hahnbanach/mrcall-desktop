@@ -56,6 +56,16 @@ published contract").
   records: no engine or server reads them
   (`engine/scripts/model_table_records.py`, `model_table_measured.py`,
   `model_table_results.py`, `model_table_outcomes.py`).
+- The daily job also publishes `direct-coverage.json` for its own next run.
+  Each entry binds a direct pick in a particular preset and role to the
+  published table version, the exact dated catalogue permaslug, its original
+  Artificial Analysis record and observation date, and the SHA-256 of its
+  passing corpus result. The first recovery of the December regression reads
+  the immediate predecessor of protected decision `ce4dea13` and the
+  checksum-verified October catalogue and benchmark capture. The protected
+  checkout includes history so intervening spend checkpoints preserve access
+  to that decision. Later runs use the incumbent evidence published alongside
+  the table. Removing or replacing a pick removes its previous evidence.
 - Run-time URL, engine and billing server alike:
   `https://raw.githubusercontent.com/hahnbanach/mrcall-desktop/model-table/v1/<file>`.
 - The M10 engine on this source line downloads `table.json` and `snapshot.json` at start and every
@@ -113,6 +123,18 @@ ranked model may have) and per role two lists of at most five entries
   direct id: what a personal Anthropic key runs. It may be empty (no
   measured Anthropic model passes that role); a profile on a personal
   Anthropic key then pauses on that role with an explicit message.
+
+When a direct ranking would otherwise be empty because the current benchmark
+feed has lost its incumbent's Artificial Analysis record, the daily publisher
+can retain that pick. The catalogue must uniquely identify the same dated
+release. Its recorded role result must still pass under the current prompt,
+cases and threshold. Both the reference and direct prices must fit the
+preset, and the native direct tool endpoint must still be admitted. A current
+successful smoke for the request metadata is required. When one is due, it
+precedes optional challengers and uses the existing per-check reservation and
+settlement. A deferred smoke holds publication. A failed smoke excludes the
+pick. The job reports the source, date, release and score behind each retained
+slot. General rankings continue to use the current benchmark feed.
 
 `id` is the OpenRouter catalogue id; `direct_id` is Anthropic's own id
 (the part after `anthropic/`, every `.` written `-`) when the snapshot

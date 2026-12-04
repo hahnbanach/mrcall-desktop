@@ -28,7 +28,14 @@ from pathlib import Path
 import resolve_models as rm
 
 logger = logging.getLogger(__name__)
-FILES = ("table.json", "snapshot.json", "measured.json", "ledger.json", "results.json")
+FILES = (
+    "table.json",
+    "snapshot.json",
+    "measured.json",
+    "ledger.json",
+    "results.json",
+    "direct-coverage.json",
+)
 LOCK = "model-table-job.lock"
 
 
