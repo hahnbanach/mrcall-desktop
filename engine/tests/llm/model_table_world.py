@@ -300,6 +300,7 @@ class FakeEdges:
             measure=self.measure,
             project=self.project,
             preflight=lambda: None,
+            verify_requests=lambda: None,
             now=lambda: self.now,
         )
 

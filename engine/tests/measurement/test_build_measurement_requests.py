@@ -117,6 +117,21 @@ def test_the_order_of_listed_case_items_does_not_move_the_prompt_hash():
     assert common.prompt_sha256([forward], [case]) == common.prompt_sha256([backward], [case])
 
 
+@pytest.mark.parametrize("field", ["messages", "tools", "capture_now"])
+def test_a_changed_request_with_current_hashes_is_refused(monkeypatch, field):
+    fresh = builder.build("NARRATION")
+    saved = copy.deepcopy(fresh)
+    case = saved["requests"][0]
+    if field == "capture_now":
+        case[field] = "2021-01-02T03:04:05"
+    else:
+        case["request"][field] = []
+    monkeypatch.setattr(common, "load_requests", lambda _: saved)
+    assert builder.drift("NARRATION", fresh) == [
+        f"NARRATION/{case['case_id']}: committed request differs from capture"
+    ]
+
+
 def test_every_committed_requests_json_matches_a_fresh_capture():
     problems = []
     for role in common.HARNESS_ROLES:

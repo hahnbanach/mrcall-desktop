@@ -15,7 +15,7 @@ refused and nothing is written for its role.
     python scripts/build_measurement_requests.py --check         # compare, write nothing
 
 ``--check`` exits 1 when a committed ``requests.json`` is missing, names other
-cases, or carries other hashes than a fresh capture: a prompt or a case set
+cases, or its captured requests or hashes differ: a prompt or a case set
 changed and the requests (and any measurement taken on them) are stale.
 Captures follow the engine's code: re-run this after any prompt change.
 """
@@ -54,9 +54,14 @@ def drift(role: str, fresh: dict) -> list[str]:
     for field in ("schema", "role", "prompt_sha256", "case_set_sha256"):
         if committed.get(field) != fresh[field]:
             found.append(f"{role}: {field} {committed.get(field)} != {fresh[field]}")
-    ids = [entry["case_id"] for entry in committed.get("requests", [])]
+    entries = committed.get("requests", [])
+    ids = [entry["case_id"] for entry in entries]
     if ids != [entry["case_id"] for entry in fresh["requests"]]:
         found.append(f"{role}: committed requests name other cases")
+    else:
+        for saved, current in zip(entries, fresh["requests"]):
+            if common.canonical(saved) != common.canonical(current):
+                found.append(f"{role}/{current['case_id']}: committed request differs from capture")
     return found
 
 

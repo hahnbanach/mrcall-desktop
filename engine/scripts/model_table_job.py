@@ -255,6 +255,7 @@ class Run(checks.Checks, publish.Publish):
         rec["ledger"] = ledger
 
     def _run(self) -> None:
+        self.edges.verify_requests()
         rec = self._record()
         self._recover(rec)
         req = rec["req"]

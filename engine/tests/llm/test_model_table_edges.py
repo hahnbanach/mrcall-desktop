@@ -79,6 +79,23 @@ def test_the_default_edges_create_their_work_directory_and_read_the_branch(tmp_p
     assert real.now().utcoffset().total_seconds() == 0
 
 
+def test_failed_capture_precedes_the_data_branch_and_any_provider_call(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    real = edges.default(data, None, tmp_path / "work", Decimal("10"))
+    assert real.verify_requests is edges.verify_requests
+
+    def stale():
+        raise RuntimeError("CHAT/chat-01: committed request differs from capture")
+
+    real.verify_requests = stale
+    real.read = lambda: pytest.fail("The publisher read the protected data before verification")
+    result = job.Run(real, job.rm.ROLES, Decimal("10"), False)()
+    assert result["code"] == 1
+    assert result["calls"] == []
+    assert result["problems"] == ["CHAT/chat-01: committed request differs from capture"]
+
+
 def test_a_push_from_a_checkout_behind_the_branch_is_refused(branch):
     _, clone = branch
     first, second = edges.DataBranch(clone("first")), edges.DataBranch(clone("second"))

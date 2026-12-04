@@ -104,6 +104,7 @@ class Edges:
     measure: Callable[[str, str, dict], dict]
     project: Callable[[str, str, dict], object]
     preflight: Callable[[], None]
+    verify_requests: Callable[[], None]
     now: Callable[[], datetime]
     lock: Callable[[], object] = field(default=contextlib.nullcontext)
     historical: Callable[[dict, dict], dict] | None = None
@@ -388,6 +389,19 @@ def sources(fixture: Path | None):
     return lambda req: rm.read_sources(fixture, req)
 
 
+def verify_requests() -> None:
+    script = Path(__file__).with_name("build_measurement_requests.py")
+    checked = subprocess.run(
+        [sys.executable, "-E", str(script), "--check"],
+        cwd=rm.ENGINE,
+        capture_output=True,
+        text=True,
+    )
+    if checked.returncode:
+        reason = checked.stdout.strip() or _why(checked)
+        raise RuntimeError(f"Measurement request recapture failed: {reason}")
+
+
 def default(data: Path, fixture: Path | None, work: Path | None, budget: Decimal) -> Edges:
     """The real edges: the data branch's checkout `data`, the live read (or
     `fixture`), the paid checks journaled under `work` (a temporary directory
@@ -423,6 +437,7 @@ def default(data: Path, fixture: Path | None, work: Path | None, budget: Decimal
         measure=measure,
         project=measure.project,
         preflight=preflight,
+        verify_requests=verify_requests,
         now=lambda: datetime.now(timezone.utc),
         lock=branch.lock,
         historical=lambda req, table: coverage.historical(branch, req, table),

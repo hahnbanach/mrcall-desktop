@@ -101,6 +101,7 @@ def test_a_role_under_other_hashes_measures_its_reference_first_then_the_whole_r
     # The reference, then every model the published CHAT rankings name, then the
     # challenger, judged once the role is whole.
     assert chat_runs == [K3, OPUS, SONNET, QWEN, GLM, CHEAP, GENIUS]
+    assert rig.fake.measured[:6] == [("CHAT", model) for model in chat_runs[:6]]
     assert rig.fake.smoked == [GENIUS]  # a published model re-measured is not smoked
     doc = rig.doc("measured.json")
     chat = doc["roles"]["CHAT"]

@@ -483,4 +483,4 @@ def _reference_needs(ctx: dict, run: dict, wanted: dict) -> None:
                 continue
             need = measure if (role, model) in run["projected"] else Check("project", model, role)
             # Equal keys keep their order: the reference's check comes before the others'.
-            wanted.setdefault(need, ((1, rank, 0, 0), why))
+            wanted[need] = ((0, 1, rank, 0), why)
