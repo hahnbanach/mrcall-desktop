@@ -342,6 +342,33 @@ groups require semantic/source validation; shared email or phone alone is not
 merge authority. Repair or quarantine malformed data with recoverable evidence.
 Publish before/after counts and sampled source checks, not a blanket clean claim.
 
+For the eleven identified entity fragments, bind exact IDs, versions, content
+digests and source associations to the private disposition. Rehearse on an
+isolated copy using the existing retaining maintenance deletion in one
+transaction and one mutation notification. Keep a sealed recoverable archive
+of each complete row, every affected dependent row, existing versions and
+their original owners. Prove targeted restoration, including links, native
+retrieval and subsequent unrelated writes. A concurrent change or a missing
+association invalidates the batch. Check incoming task and alias references
+across all sharing profiles. Retain any fragment that a surviving reference
+needs. Leave the live corpus intact until the
+installed prevention proof passes. Use a drained writer window, durable
+backups and whole-store row comparison for any approved live application.
+
+For the six independently matched person records, bind their seven original
+source links and verify the source-based disposition privately. Rehearse the
+normal revision-pinned pair writer and any source-grounded correction on an
+isolated copy, including the outer health, sink, restriction, evidence and
+settled-pair checks and bounded admission. Prove a targeted undo of each
+merge and of the complete chain, restoring all six IDs, original versions,
+seven link placements with their owners, identifiers, aliases and affected
+private task references. Preserve subsequent unrelated writes, authentic
+operation histories and charges. In production, meter each authorized invocation individually
+inside the existing allocation and preserve its receipt. Check the surviving
+ID, donor aliases, versions, dates, status and link owners. Keep remaining rows
+pending if the normal writer or original sources cannot support a safe change.
+Leave the other twenty indexed cards and the shared-sender group untouched.
+
 Reconcile affected docs, preserve history, run mechanical/doc-critic/shape checks,
 obtain separate final review and deliver the tested product through its normal
 release path. Retain source/artifact/installed bindings, native receipts,
