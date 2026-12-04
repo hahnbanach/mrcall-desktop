@@ -306,11 +306,12 @@ and moved the ledger head to `e6525ac1`. Its three paid smokes succeeded.
 Its K3 corpus child cost USD 0.625480, produced no manifest, and left no
 measurement checkpoint. The final update received GitHub GH006. The reported
 pytest warning does not identify the child failure. The original report and
-workflow log are in `job6/scheduled-47349628372/`. The current protection
-requires one pull request approval and lists no bypass for the publisher.
-The previously verified publisher policy allowed its ledger fast-forwards
-with administrator enforcement and force pushes and deletion disabled.
-Verify an authorized publisher route before opening another paid job.
+workflow log are in `job6/scheduled-47349628372/`. The dedicated review
+endpoint reports one stored approval setting. The active branch rule
+inspection and the later manual writes establish that this report is not
+a current publisher blocker. The historical GH006 is a separate observed
+failure. The intended publisher policy keeps administrator enforcement
+and disallows force pushes and deletion.
 
 The live ledger read after that job counts USD 6.530614 spent or held,
 including the original USD 0.177749 uncertain HTTP 429 hold. The working

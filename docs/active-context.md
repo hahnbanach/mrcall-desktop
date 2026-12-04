@@ -106,9 +106,10 @@ The old failed support generation stays fenced.
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
 owns R5 qualification, installed acceptance and rollout. Main contains the
-reviewed publisher. The protected ledger needs an authorized write route
-before the paid qualification. The private credits test needs a funded
-business and the public Mac installer needs an accepted Apple agreement.
+reviewed publisher. The native job writes its protected ledger and resumes
+current qualification from retained measurements. The private credits test
+needs a funded business and the public Mac installer needs an accepted Apple
+agreement.
 The host retains the R4 canary and an allocated 2 GiB rollback reserve.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
