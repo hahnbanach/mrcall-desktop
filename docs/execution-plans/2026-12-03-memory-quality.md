@@ -218,6 +218,27 @@ evidence with real inference. Originals in
 `/tmp/mrcall-ai-kit/mq-dec-{healthgate,healthfix,packager4-race}/` and
 `closure/lead-uniqueness.log`.
 
+### Durable space for cold backups
+
+At 10:06 UTC the four planned writer windows need an estimated 1.48 GB for
+separate compressed backups. The host has 0.68 GB available. Check actual
+space before staging and each window. The existing full-backup procedure
+remains available with sufficient headroom. For a space-limited host, a
+complete zstd archive per database and subsequent zstd patches against its
+first verified full image may share unchanged bytes. Each receipt must reopen
+its own exact cold SQLite image, verify its full digest and integrity and pass
+the normal row-preservation check. Sync and publish the base, each dependent delta and the complete window
+receipt in that order. Before activating the canary, physically reserve durable
+capacity for a complete rollback image with bounded growth, independently of
+any estimated patch saving. Keep separate measured headroom for production,
+evidence and reconstruction in temporary storage. If the rollback reserve
+cannot be established, leave the accepted bindings active. Refuse a missing
+or altered base, interruption or a full filesystem before changing launchers
+or guards. Reopen original gzip receipts and new full/delta receipts after
+interruption and storage exhaustion. Reconstruct the individual SQLite
+databases and verify their full digests, integrity and the user-visible rows.
+The release lead separately coordinates any host partition change.
+
 ## M1 - Reproduce and establish the actual failure boundaries
 
 1. Orient personally, pull the intended line with `git pull --ff-only`, and use
