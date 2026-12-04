@@ -3194,10 +3194,21 @@
             "role": "MEMORY_EXTRACT",
             "spent_usd": "0.051631",
             "why": "ranking of economy / MEMORY_EXTRACT / ranking"
+          },
+          {
+            "at": "2026-12-04T09:40:44Z",
+            "bound_usd": "2",
+            "check": "MEMORY_EXTRACT on meta/muse-ember",
+            "kind": "measure",
+            "model": "meta/muse-ember",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MEMORY_EXTRACT",
+            "spent_usd": "0.007764",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.696203",
+        "reserved_usd": "1.703967",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
