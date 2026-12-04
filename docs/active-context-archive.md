@@ -1,3 +1,11 @@
+## 2026-12-04 — Memory before the protected CHAT publication
+
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
+owns protected model publication, installed acceptance and rollout. Dev16
+preserves the synthetic correction across a fresh client. The staged engine
+retains separate identities at shared business contacts. Its live canary
+depends on publication of the current CHAT qualifications.
+
 ## 2026-12-03 — Desktop and memory before installed composition review
 
 Linux Desktop 0.1.57 has hosted sign-in and restart acceptance. The

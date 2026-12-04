@@ -180,24 +180,34 @@ The December 4 automatic reconcile updates the service checkout to
 `ca88d199` and keeps the seven dev16 package bindings. The original 429
 liability remains in its own ledger.
 
-**Next action.** Build and inspect the inactive hosted package and the official
-Mac installer on the published resources. Compare all saved roles and the
-installed health/recovery evidence. The operational legacy rehearsal covers
-the eleven fragments, six person records and restoration with later writes.
-Live prevention must pass before maintenance. The host had 0.33 GB free at
-10:32 UTC. The existing four full-backup windows require about 1.87 GB.
-The 37 GiB unallocated on the virtual disk require a separate host decision.
-The original seven daemons retain dev16. See `legacy/ops/`,
-`closure/host-space-readonly/` and `/tmp/mrcall-ai-kit/mq-dec-space-headroom/`.
+**Current release.** Independent composition review approves inactive dev17
+`314681c5` with protected data `31a8082a` and receipt
+`acf55b2982211bf88b936f01d1f720200cad1b1ca6ef8dbe6e6d43a725a14ff7`.
+The 519 installed files match source and wheel; the review verified all 75
+receipt entries. All 16 role inputs match. Of 112 saved selections, 109 resolve
+and the three documented economy narration cells pause. The complete LLM and
+measurement suites pass 1,504 tests with five skips. Two installed opt-in
+tests also pass with their test dependencies. Linux Settings persists its
+model after restart on the real candidate. Official Mac staging 47317004343
+and native run 47318222153 verify the signed DMG, a visible application window
+and the bundled sidecar. Apple agreement HTTP 403 leaves Gatekeeper rejecting
+the unstapled installer. Originals: `package-r4/report/`, `desktop/staging-r4/`,
+`desktop/installed-linux/final-314681c5/`, `/tmp/mrcall-ai-kit/mq-dec-r4stagegate/`.
 
-The complete measurement and LLM suite also covers the historical DeepSeek
-wire format and a deterministic direct reservation price (fixture correction
-`f01b2399`). The next-publication test binds its synthetic successor to the
-protected parent that matches the checkout (`f65f1131`). Native offline
-replay of checkpoint `5846855e` qualifies K3 at 9/11, Sonnet at 10/11 and
-GLM at 11/11. The official publication now supplies the three runtime resources for the
-installed checks and the complete suite rerun. Originals:
-`/tmp/mrcall-ai-kit/mq-dec-{fullcapture,protected-replay}/`.
+**Next action.** Provide durable space before activating the three canaries.
+The original full-backup procedure requires approximately 1.87 GB for the
+four windows. At review the filesystem had 273,448,960 bytes free. The virtual
+disk has 37 GiB unallocated; a host-level extension awaits the operator's
+decision. All seven live daemons still run dev16. The reviewed historical
+maintenance toolkit preserves the eleven fragment originals and can undo the
+five merges across the six person records, including after interrupted
+follow-up. Live prevention must pass before maintenance. Originals:
+`legacy/ops/`, `closure/{r4-readonly-stage-check.json,r4-live-fleet-observe.path,host-space-readonly/}`,
+and `/tmp/mrcall-ai-kit/mq-dec-space-headroom/`.
+
+Historical DeepSeek, reservation pricing and next-publication test inputs are
+bound in `f01b2399` and `f65f1131`. Full results:
+`/tmp/mrcall-ai-kit/mq-dec-fullcapture/final-314681c5/summary.json`.
 
 ### Prevent blind entity creation when the merge health check fails
 

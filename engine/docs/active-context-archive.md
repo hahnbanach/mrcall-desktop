@@ -1,3 +1,8 @@
+## 2026-12-04 — Memory before final installed composition
+
+- Mnemonic rollout rehearsal, AC 5/M10, extraction retries, uncertain credit
+  recovery and remaining profile billing choices retain their owners.
+
 ## 2026-11-25 — Snapshot before explicit client fixture acceptance
 
 ``````markdown

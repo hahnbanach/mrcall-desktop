@@ -140,8 +140,12 @@ result to its observed version.
   recurrent reanalysis budget-window refusals; one staff IMAP login fails.
 - The production voice-admission cause remains unknown. Wider voice detail,
   adverse cases, caller-history uniqueness and measured latency remain open.
-- Mnemonic rollout rehearsal, AC 5/M10, extraction retries, uncertain credit
-  recovery and remaining profile billing choices retain their owners.
+- The inactive dev17 memory package from `314681c5` passed controlled ingestion,
+  concurrent fact updates and dev16 rereads. Its 16 role inputs match the
+  protected publication. The [memory plan](../../docs/execution-plans/2026-12-03-memory-quality.md)
+  tracks the live canary, source-grounded answers, real billing recovery,
+  historical maintenance and fleet rollback. Durable space for the writer
+  windows is the deployment dependency.
 - Fresh-account installed Desktop and Windows, Calendar, WhatsApp isolation,
   product chat and broad security review remain separate obligations. Refused
   company joins still show only the reason, without settling detail in the app.

@@ -104,10 +104,11 @@ The old failed support generation stays fenced.
 ## Next
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
-owns protected model publication, installed acceptance and rollout. Dev16
-preserves the synthetic correction across a fresh client. The staged engine
-retains separate identities at shared business contacts. Its live canary
-depends on publication of the current CHAT qualifications.
+owns the installed dev17 candidate from `314681c5`. It includes the published
+CHAT measurements and retains separate identities at shared business contacts.
+The candidate passed independent composition review. Its live canary requires
+durable space for the writer windows and rollback. Dev16 continues to serve
+all seven profiles and retains the correction on a fresh enrolled client.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,
