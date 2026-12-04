@@ -445,113 +445,133 @@
       "incomplete": {},
       "index": "agentic",
       "measured_only": false,
-      "prompt_sha256": "c55f551c8cbac8f38a2486af0b5e525d031f0cc003050220e2519706656e69b3",
+      "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
       "reference": {
         "id": "moonshotai/kimi-k3",
-        "runs": {
-          "rerun3": {
-            "n": 11,
-            "passes": 10,
-            "score": 0.909091,
-            "se": 0.086678
-          },
-          "rerun4": {
-            "n": 11,
-            "passes": 11,
-            "score": 1.0,
-            "se": 0.0
-          }
-        }
+        "score": 0.818182,
+        "se": 0.116291
       },
       "results": {
-        "anthropic/claude-opus-5.5": {
-          "bars_ok": true,
-          "complete": true,
-          "critical": false,
-          "index_score": 59.84,
-          "judged_by": "rerun4",
-          "n": 11,
-          "pass": false,
-          "passes": 10,
-          "reasons": [
-            "below the reference less its standard error"
-          ],
-          "score": 0.909091
-        },
         "anthropic/claude-sonnet-5.5": {
           "bars_ok": true,
+          "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
           "complete": true,
           "critical": false,
-          "index_score": 57.73,
-          "judged_by": "rerun3",
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.788,
+          "measured_at": "2026-12-04T09:13:51Z",
+          "model_permaslug": "anthropic/claude-sonnet-5.5-20260928",
           "n": 11,
           "pass": true,
           "passes": 10,
+          "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
           "reasons": [],
           "score": 0.909091
         },
-        "moonshotai/kimi-k3": {
+        "deepseek/deepseek-v4-pro": {
           "bars_ok": true,
+          "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
           "complete": true,
           "critical": false,
-          "index_score": 50,
-          "judged_by": [
-            "rerun3",
-            "rerun4"
-          ],
-          "n": 22,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7733334,
+          "measured_at": "2026-12-04T10:08:50Z",
+          "n": 11,
           "pass": true,
-          "passes": 21,
+          "passes": 10,
+          "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
           "reasons": [],
-          "runs": {
-            "rerun3": {
-              "bars_ok": true,
-              "complete": true,
-              "critical": false,
-              "index_score": 50,
-              "judged_by": "rerun3",
-              "n": 11,
-              "pass": true,
-              "passes": 10,
-              "reasons": [],
-              "score": 0.909091
-            },
-            "rerun4": {
-              "bars_ok": true,
-              "complete": true,
-              "critical": false,
-              "index_score": 50,
-              "judged_by": "rerun4",
-              "n": 11,
-              "pass": true,
-              "passes": 11,
-              "reasons": [],
-              "score": 1.0
-            }
-          },
-          "score": 0.954545
+          "score": 0.909091
         },
-        "qwen/qwen3.8-max-0902": {
+        "deepseek/deepseek-v4-pro-0813": {
           "bars_ok": true,
+          "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
           "complete": true,
           "critical": false,
-          "index_score": 56,
-          "judged_by": "rerun3",
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.77333325,
+          "measured_at": "2026-12-04T10:11:47Z",
+          "n": 11,
+          "pass": true,
+          "passes": 9,
+          "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
+          "reasons": [],
+          "score": 0.818182
+        },
+        "google/gemini-3.5-flash-lite": {
+          "bars_ok": true,
+          "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.793333,
+          "measured_at": "2026-12-04T09:21:33Z",
           "n": 11,
           "pass": true,
           "passes": 11,
+          "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
           "reasons": [],
           "score": 1.0
         },
-        "z-ai/glm-5.3": {
-          "bars_ok": true,
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
           "complete": true,
           "critical": false,
-          "index_score": 53.1,
-          "judged_by": "rerun3",
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.793333,
+          "measured_at": "2026-12-04T09:19:42Z",
+          "n": 11,
+          "pass": false,
+          "passes": 9,
+          "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 0.818182
+        },
+        "moonshotai/kimi-k3": {
+          "bars_ok": true,
+          "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7485712857142858,
+          "measured_at": "2026-12-04T09:10:48Z",
+          "n": 11,
+          "pass": true,
+          "passes": 9,
+          "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
+          "reasons": [],
+          "score": 0.818182
+        },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7786668,
+          "measured_at": "2026-12-04T10:06:59Z",
+          "n": 11,
+          "pass": true,
+          "passes": 9,
+          "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
+          "reasons": [],
+          "score": 0.818182
+        },
+        "z-ai/glm-5.3": {
+          "bars_ok": true,
+          "case_set_sha256": "3cd501697fb98ba55af6990690c60086f7b31acd44aff096d8f23f7efa04646a",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.76916675,
+          "measured_at": "2026-12-04T09:14:44Z",
           "n": 11,
           "pass": true,
           "passes": 11,
+          "prompt_sha256": "49d85dd977b0c70b45fdc87ba498db65f4a8003cc9f85056f46cdf57bfda01fe",
           "reasons": [],
           "score": 1.0
         }
@@ -1119,6 +1139,21 @@
           "reasons": [],
           "score": 1.0
         },
+        "deepseek/deepseek-v4.1-flash-1017": {
+          "bars_ok": true,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 32,
+          "measured_at": "2026-12-04T10:00:44Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [],
+          "score": 1.0
+        },
         "google/gemma-4-26b-a4b-it": {
           "bars_ok": true,
           "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
@@ -1198,6 +1233,39 @@
             "below the reference less its standard error"
           ],
           "score": 0.642857
+        },
+        "meta/muse-ember": {
+          "bars_ok": true,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 36,
+          "measured_at": "2026-12-04T09:56:33Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [],
+          "score": 1.0
+        },
+        "minimax/minimax-m3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 29,
+          "measured_at": "2026-12-04T09:58:27Z",
+          "n": 14,
+          "pass": false,
+          "passes": 12,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.857143
         },
         "mistralai/ministral-14b-2512": {
           "bars_ok": true,
@@ -1321,6 +1389,24 @@
           ],
           "score": 0.857143
         },
+        "nvidia/nemotron-3.5-super-vl": {
+          "bars_ok": false,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 14,
+          "measured_at": "2026-12-04T09:55:16Z",
+          "n": 14,
+          "pass": false,
+          "passes": 13,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.928571
+        },
         "openai/gpt-6-luna": {
           "bars_ok": true,
           "complete": true,
@@ -1332,6 +1418,24 @@
           "passes": 14,
           "reasons": [],
           "score": 1.0
+        },
+        "qwen/qwen3.8-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:54:28Z",
+          "n": 14,
+          "pass": false,
+          "passes": 13,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.928571
         },
         "upstage/solar-mini4": {
           "bars_ok": true,
@@ -1380,6 +1484,24 @@
           ],
           "score": 0.428571
         },
+        "xiaomi/mimo-v2.6-pro": {
+          "bars_ok": false,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 30,
+          "measured_at": "2026-12-04T09:58:46Z",
+          "n": 14,
+          "pass": false,
+          "passes": 13,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.928571
+        },
         "z-ai/glm-5.3-flash": {
           "bars_ok": true,
           "complete": true,
@@ -1391,6 +1513,25 @@
           "passes": 14,
           "reasons": [],
           "score": 1.0
+        },
+        "z-ai/glm-5.3-flash:tee": {
+          "bars_ok": false,
+          "case_set_sha256": "4eef61b9d1ee1a0e2748186662dabab836de5e0e9943b16c2f2d6d7fca94e375",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:57:36Z",
+          "n": 14,
+          "pass": false,
+          "passes": 13,
+          "prompt_sha256": "23e00d3e08fc90c9fd4851c2816c0f3046405261bb67b73011eba3bc149166d3",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.928571
         }
       },
       "rule": "satisfice",
@@ -1514,6 +1655,36 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T10:04:13Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+          "reasons": [],
+          "score": 1.0
+        },
+        "google/gemma-4-31b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T10:04:37Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+          "reasons": [],
+          "score": 1.0
+        },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
           "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
@@ -1572,6 +1743,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.714286
+        },
+        "meta/muse-ember": {
+          "bars_ok": true,
+          "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 36,
+          "measured_at": "2026-12-04T10:06:27Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+          "reasons": [],
+          "score": 1.0
         },
         "moonshotai/kimi-k3": {
           "bars_ok": true,
@@ -1657,6 +1843,38 @@
             "below the reference less its standard error"
           ],
           "score": 0.785714
+        },
+        "nvidia/nemotron-3.5-super-vl": {
+          "bars_ok": true,
+          "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 14,
+          "measured_at": "2026-12-04T10:05:15Z",
+          "n": 14,
+          "pass": false,
+          "passes": 13,
+          "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+          "reasons": [
+            "below the reference less its standard error"
+          ],
+          "score": 0.928571
+        },
+        "qwen/qwen3.8-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "f5e69d7c6def194444e13614357539d60c4e2a9582d6a30a44679a4a59e7a7e0",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T10:04:49Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "8700cebf859ebd6c91ece0a16079a865d18a108a0d03ca2831b36c144af6c438",
+          "reasons": [],
+          "score": 1.0
         },
         "upstage/solar-pro4": {
           "bars_ok": false,
@@ -1878,6 +2096,57 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemini-4-neon": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 62,
+          "measured_at": "2026-12-04T09:15:39Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
+        },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T09:27:43Z",
+          "n": 6,
+          "pass": false,
+          "passes": 5,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.833333
+        },
+        "google/gemma-4-31b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T09:28:46Z",
+          "n": 6,
+          "pass": false,
+          "passes": 5,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.833333
+        },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -1946,6 +2215,21 @@
           ],
           "score": 0.0
         },
+        "meta/muse-ember": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 36,
+          "measured_at": "2026-12-04T09:40:44Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": false,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2010,6 +2294,21 @@
           ],
           "score": 0.0
         },
+        "nvidia/nemotron-3.5-super-vl": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 14,
+          "measured_at": "2026-12-04T09:31:31Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
+        },
         "openai/gpt-5.6-sol": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2040,6 +2339,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.833333
+        },
+        "openai/gpt-6-luna": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:41:49Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
         },
         "openai/gpt-6-sol": {
           "bars_ok": true,
@@ -2109,6 +2423,21 @@
           "reasons": [],
           "score": 1.0
         },
+        "qwen/qwen3.8-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:29:45Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
+        },
         "qwen/qwen3.8-max-0902": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2125,6 +2454,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.833333
+        },
+        "qwen/qwen4-max": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 43,
+          "measured_at": "2026-12-04T09:25:01Z",
+          "n": 6,
+          "pass": true,
+          "passes": 6,
+          "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+          "reasons": [],
+          "score": 1.0
         },
         "x-ai/grok-4.6": {
           "bars_ok": true,
@@ -2368,6 +2712,57 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemini-4-neon": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 62,
+          "measured_at": "2026-12-04T09:15:39Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T09:27:43Z",
+          "n": 7,
+          "pass": false,
+          "passes": 6,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.857143
+        },
+        "google/gemma-4-31b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T09:28:46Z",
+          "n": 7,
+          "pass": false,
+          "passes": 6,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.857143
+        },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2439,6 +2834,21 @@
           ],
           "score": 0.0
         },
+        "meta/muse-ember": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 36,
+          "measured_at": "2026-12-04T09:40:44Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": false,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2503,6 +2913,21 @@
           ],
           "score": 0.142857
         },
+        "nvidia/nemotron-3.5-super-vl": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 14,
+          "measured_at": "2026-12-04T09:31:31Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
         "openai/gpt-5.6-sol": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2533,6 +2958,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.857143
+        },
+        "openai/gpt-6-luna": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:41:49Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
         },
         "openai/gpt-6-sol": {
           "bars_ok": true,
@@ -2602,6 +3042,21 @@
           "reasons": [],
           "score": 1.0
         },
+        "qwen/qwen3.8-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:29:45Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
         "qwen/qwen3.8-max-0902": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2618,6 +3073,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.857143
+        },
+        "qwen/qwen4-max": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 43,
+          "measured_at": "2026-12-04T09:25:01Z",
+          "n": 7,
+          "pass": true,
+          "passes": 7,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
         },
         "x-ai/grok-4.6": {
           "bars_ok": true,
@@ -2864,6 +3334,57 @@
           "reasons": [],
           "score": 1.0
         },
+        "google/gemini-4-neon": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 62,
+          "measured_at": "2026-12-04T09:15:39Z",
+          "n": 10,
+          "pass": true,
+          "passes": 10,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T09:27:43Z",
+          "n": 10,
+          "pass": false,
+          "passes": 8,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.8
+        },
+        "google/gemma-4-31b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T09:28:46Z",
+          "n": 10,
+          "pass": false,
+          "passes": 8,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.8
+        },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -2934,6 +3455,21 @@
           ],
           "score": 0.2
         },
+        "meta/muse-ember": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 36,
+          "measured_at": "2026-12-04T09:40:44Z",
+          "n": 10,
+          "pass": true,
+          "passes": 10,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": false,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -3000,6 +3536,21 @@
           ],
           "score": 0.1
         },
+        "nvidia/nemotron-3.5-super-vl": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 14,
+          "measured_at": "2026-12-04T09:31:31Z",
+          "n": 10,
+          "pass": true,
+          "passes": 10,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
+        },
         "openai/gpt-5.6-sol": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -3032,6 +3583,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.8
+        },
+        "openai/gpt-6-luna": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:41:49Z",
+          "n": 10,
+          "pass": true,
+          "passes": 10,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
         },
         "openai/gpt-6-sol": {
           "bars_ok": true,
@@ -3103,6 +3669,24 @@
           "reasons": [],
           "score": 1.0
         },
+        "qwen/qwen3.8-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": true,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:29:45Z",
+          "n": 10,
+          "pass": false,
+          "passes": 9,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.9
+        },
         "qwen/qwen3.8-max-0902": {
           "bars_ok": true,
           "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
@@ -3119,6 +3703,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.9
+        },
+        "qwen/qwen4-max": {
+          "bars_ok": true,
+          "case_set_sha256": "36354885b64b012cca7ea365a9f88f31ecdd838df8ec0de0594fa4387ab8d42e",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 43,
+          "measured_at": "2026-12-04T09:25:01Z",
+          "n": 10,
+          "pass": true,
+          "passes": 10,
+          "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+          "reasons": [],
+          "score": 1.0
         },
         "x-ai/grok-4.6": {
           "bars_ok": true,
@@ -3760,6 +4359,22 @@
         }
       },
       "results": {
+        "anthropic/claude-opus-5.5": {
+          "bars_ok": true,
+          "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 59,
+          "measured_at": "2026-12-04T09:53:35Z",
+          "model_permaslug": "anthropic/claude-opus-5.5-20260921",
+          "n": 15,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "67387d06d4a0a2759c85f01038885a93bc31e9c640017ad835beb95654ff1769",
+          "reasons": [],
+          "score": 0.933333
+        },
         "anthropic/claude-sonnet-5.5": {
           "bars_ok": true,
           "complete": true,
@@ -3793,6 +4408,36 @@
           "n": 15,
           "pass": true,
           "passes": 15,
+          "reasons": [],
+          "score": 1.0
+        },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T09:49:26Z",
+          "n": 15,
+          "pass": true,
+          "passes": 15,
+          "prompt_sha256": "67387d06d4a0a2759c85f01038885a93bc31e9c640017ad835beb95654ff1769",
+          "reasons": [],
+          "score": 1.0
+        },
+        "google/gemma-4-31b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T09:49:52Z",
+          "n": 15,
+          "pass": true,
+          "passes": 15,
+          "prompt_sha256": "67387d06d4a0a2759c85f01038885a93bc31e9c640017ad835beb95654ff1769",
           "reasons": [],
           "score": 1.0
         },
@@ -3841,6 +4486,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.0
+        },
+        "meta/muse-ember": {
+          "bars_ok": true,
+          "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 36,
+          "measured_at": "2026-12-04T09:52:33Z",
+          "n": 15,
+          "pass": true,
+          "passes": 15,
+          "prompt_sha256": "67387d06d4a0a2759c85f01038885a93bc31e9c640017ad835beb95654ff1769",
+          "reasons": [],
+          "score": 1.0
         },
         "mistralai/ministral-14b-2512": {
           "bars_ok": true,
@@ -3940,6 +4600,56 @@
           ],
           "score": 0.933333
         },
+        "nvidia/nemotron-3.5-super-vl": {
+          "bars_ok": false,
+          "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 14,
+          "measured_at": "2026-12-04T09:50:52Z",
+          "n": 15,
+          "pass": false,
+          "passes": 13,
+          "prompt_sha256": "67387d06d4a0a2759c85f01038885a93bc31e9c640017ad835beb95654ff1769",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.866667
+        },
+        "openai/gpt-6-luna": {
+          "bars_ok": true,
+          "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:53:13Z",
+          "n": 15,
+          "pass": true,
+          "passes": 15,
+          "prompt_sha256": "67387d06d4a0a2759c85f01038885a93bc31e9c640017ad835beb95654ff1769",
+          "reasons": [],
+          "score": 1.0
+        },
+        "qwen/qwen3.8-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:50:09Z",
+          "n": 15,
+          "pass": false,
+          "passes": 14,
+          "prompt_sha256": "67387d06d4a0a2759c85f01038885a93bc31e9c640017ad835beb95654ff1769",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 0.933333
+        },
         "upstage/solar-mini4": {
           "bars_ok": false,
           "case_set_sha256": "d20d4defa5d259ace3a1c31f9ab6270d2ac50a9f2ddcee4256b08428bd3a9d43",
@@ -4030,6 +4740,22 @@
         "se": 0.06883
       },
       "results": {
+        "anthropic/claude-opus-5.5": {
+          "bars_ok": true,
+          "case_set_sha256": "2f927825d4cd22052a5e72efe4945dc037b665f6f0340940f954352f8798c977",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 59,
+          "measured_at": "2026-12-04T10:03:44Z",
+          "model_permaslug": "anthropic/claude-opus-5.5-20260921",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "40a0042bd314c25258bbcb9110d0912e9c86f8f32f2b37f5f9ee6d9b77370f0d",
+          "reasons": [],
+          "score": 1.0
+        },
         "anthropic/claude-sonnet-5.5": {
           "bars_ok": true,
           "complete": true,
@@ -4055,6 +4781,36 @@
             "critical failure"
           ],
           "score": 0.928571
+        },
+        "google/gemma-4-26b-a4b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "2f927825d4cd22052a5e72efe4945dc037b665f6f0340940f954352f8798c977",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T10:02:33Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "40a0042bd314c25258bbcb9110d0912e9c86f8f32f2b37f5f9ee6d9b77370f0d",
+          "reasons": [],
+          "score": 1.0
+        },
+        "google/gemma-4-31b-it": {
+          "bars_ok": true,
+          "case_set_sha256": "2f927825d4cd22052a5e72efe4945dc037b665f6f0340940f954352f8798c977",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 4,
+          "measured_at": "2026-12-04T10:02:56Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "40a0042bd314c25258bbcb9110d0912e9c86f8f32f2b37f5f9ee6d9b77370f0d",
+          "reasons": [],
+          "score": 1.0
         },
         "inclusionai/ling-3.0-flash": {
           "bars_ok": true,
@@ -4084,6 +4840,24 @@
           "reasons": [],
           "score": 1.0
         },
+        "liquid/lfm-3-1.7b": {
+          "bars_ok": false,
+          "case_set_sha256": "2f927825d4cd22052a5e72efe4945dc037b665f6f0340940f954352f8798c977",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 6,
+          "measured_at": "2026-12-04T10:01:31Z",
+          "n": 14,
+          "pass": false,
+          "passes": 12,
+          "prompt_sha256": "40a0042bd314c25258bbcb9110d0912e9c86f8f32f2b37f5f9ee6d9b77370f0d",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.857143
+        },
         "moonshotai/kimi-k3": {
           "bars_ok": true,
           "complete": true,
@@ -4106,6 +4880,36 @@
           "index": "intelligence",
           "index_score": 6,
           "measured_at": "2026-12-03T20:19:37Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "40a0042bd314c25258bbcb9110d0912e9c86f8f32f2b37f5f9ee6d9b77370f0d",
+          "reasons": [],
+          "score": 1.0
+        },
+        "qwen/qwen3.8-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "2f927825d4cd22052a5e72efe4945dc037b665f6f0340940f954352f8798c977",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T10:03:10Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "40a0042bd314c25258bbcb9110d0912e9c86f8f32f2b37f5f9ee6d9b77370f0d",
+          "reasons": [],
+          "score": 1.0
+        },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "2f927825d4cd22052a5e72efe4945dc037b665f6f0340940f954352f8798c977",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 27,
+          "measured_at": "2026-12-04T10:01:58Z",
           "n": 14,
           "pass": true,
           "passes": 14,
@@ -4472,6 +5276,22 @@
         "se": 0.0
       },
       "results": {
+        "anthropic/claude-opus-5.5": {
+          "bars_ok": true,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 59,
+          "measured_at": "2026-12-04T09:48:14Z",
+          "model_permaslug": "anthropic/claude-opus-5.5-20260921",
+          "n": 16,
+          "pass": true,
+          "passes": 16,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [],
+          "score": 1.0
+        },
         "anthropic/claude-sonnet-5.5": {
           "bars_ok": true,
           "complete": true,
@@ -4629,6 +5449,38 @@
           ],
           "score": 0.375
         },
+        "meta/muse-ember": {
+          "bars_ok": true,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 36,
+          "measured_at": "2026-12-04T09:42:51Z",
+          "n": 16,
+          "pass": true,
+          "passes": 16,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [],
+          "score": 1.0
+        },
+        "minimax/minimax-m3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 29,
+          "measured_at": "2026-12-04T09:45:18Z",
+          "n": 16,
+          "pass": false,
+          "passes": 16,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 1.0
+        },
         "mistralai/ministral-8b-2512": {
           "bars_ok": true,
           "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
@@ -4691,6 +5543,21 @@
           ],
           "score": 0.9375
         },
+        "openai/gpt-6-luna": {
+          "bars_ok": true,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:43:33Z",
+          "n": 16,
+          "pass": true,
+          "passes": 16,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [],
+          "score": 1.0
+        },
         "qwen/qwen3.8-flash": {
           "bars_ok": false,
           "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
@@ -4708,6 +5575,21 @@
             "below the reference less its standard error"
           ],
           "score": 0.9375
+        },
+        "upstage/solar-pro4": {
+          "bars_ok": true,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 14,
+          "measured_at": "2026-12-04T09:45:56Z",
+          "n": 16,
+          "pass": true,
+          "passes": 16,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [],
+          "score": 1.0
         },
         "xiaomi/mimo-v2.6-flash": {
           "bars_ok": false,
@@ -4741,6 +5623,24 @@
             "below the reference less its standard error"
           ],
           "score": 0.9375
+        },
+        "z-ai/glm-5.3-flash:tee": {
+          "bars_ok": false,
+          "case_set_sha256": "7b78399bca018c37807b5ff051f1cfacf7b5d87be37b477d8435ea816d224d92",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 28,
+          "measured_at": "2026-12-04T09:43:59Z",
+          "n": 16,
+          "pass": false,
+          "passes": 14,
+          "prompt_sha256": "589521323a76cdc38ea3597caf9804945ddb92ca9ae7577f5bca649759891737",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.875
         }
       },
       "rule": "satisfice",
@@ -4792,6 +5692,42 @@
           "reasons": [],
           "score": 1.0
         },
+        "deepseek/deepseek-v4-pro": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": true,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7733334,
+          "measured_at": "2026-12-04T10:16:27Z",
+          "n": 11,
+          "pass": false,
+          "passes": 6,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar",
+            "critical failure",
+            "below the reference less its standard error"
+          ],
+          "score": 0.545455
+        },
+        "deepseek/deepseek-v4-pro-0813": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.77333325,
+          "measured_at": "2026-12-04T10:20:23Z",
+          "n": 11,
+          "pass": false,
+          "passes": 11,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 1.0
+        },
         "google/gemini-3.5-flash-lite": {
           "bars_ok": false,
           "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
@@ -4809,6 +5745,41 @@
           ],
           "score": 1.0
         },
+        "google/gemma-4-31b-it": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7653333999999999,
+          "measured_at": "2026-12-04T10:27:49Z",
+          "n": 11,
+          "pass": false,
+          "passes": 11,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 1.0
+        },
+        "inclusionai/ling-3.1-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.793333,
+          "measured_at": "2026-12-04T09:22:07Z",
+          "n": 11,
+          "pass": false,
+          "passes": 9,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar",
+            "below the reference less its standard error"
+          ],
+          "score": 0.818182
+        },
         "moonshotai/kimi-k3": {
           "bars_ok": false,
           "complete": true,
@@ -4822,6 +5793,23 @@
             "mechanical bar"
           ],
           "score": 0.909091
+        },
+        "qwen/qwen3.8-27b": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7674074444444444,
+          "measured_at": "2026-12-04T10:25:30Z",
+          "n": 11,
+          "pass": false,
+          "passes": 11,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 1.0
         },
         "qwen/qwen3.8-max-0902": {
           "bars_ok": false,
@@ -4837,6 +5825,40 @@
           ],
           "score": 0.909091
         },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7786668,
+          "measured_at": "2026-12-04T10:14:15Z",
+          "n": 11,
+          "pass": false,
+          "passes": 10,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 0.909091
+        },
+        "xiaomi/mimo-v2.6-pro": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7677776666666667,
+          "measured_at": "2026-12-04T10:22:35Z",
+          "n": 11,
+          "pass": false,
+          "passes": 11,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 1.0
+        },
         "z-ai/glm-5.3": {
           "bars_ok": true,
           "complete": true,
@@ -4848,6 +5870,38 @@
           "passes": 10,
           "reasons": [],
           "score": 0.909091
+        },
+        "z-ai/glm-5.3-flash": {
+          "bars_ok": false,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7583332500000001,
+          "measured_at": "2026-12-04T10:28:21Z",
+          "n": 11,
+          "pass": false,
+          "passes": 10,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [
+            "mechanical bar"
+          ],
+          "score": 0.909091
+        },
+        "z-ai/glm-5.3-flash:tee": {
+          "bars_ok": true,
+          "case_set_sha256": "1e2fa219695e598ce16a9f64221c685b95348be78738b43d6376e632aaf02f4c",
+          "complete": true,
+          "critical": false,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7583332500000001,
+          "measured_at": "2026-12-04T10:30:11Z",
+          "n": 11,
+          "pass": true,
+          "passes": 11,
+          "prompt_sha256": "19792f4c0b59fab19d7e8403e0a32638b1d7657bb1ea8beaa537abca6b73b171",
+          "reasons": [],
+          "score": 1.0
         }
       },
       "rule": "maximise",
