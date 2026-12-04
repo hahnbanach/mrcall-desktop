@@ -335,16 +335,23 @@ def test_changed_prompt_stages_the_reference_then_promotes_the_measured_rankings
     import model_table_measured as daily
     import model_table_results as journal
 
-    before = json.loads(common.MEASURED.read_bytes())
-    original = copy.deepcopy(before)
     requirements = common.requirements()
     role, reference, model = "COMPACTION", requirements["reference"], "synthetic/model"
+    before = json.loads(common.MEASURED.read_bytes())
     body = before["roles"][role]
+    before["roles"] = {role: body}
+    original = copy.deepcopy(before)
     pair = ("e" * 64 if new_cases else body["case_set_sha256"]), "c" * 64
     real = derive.current_hashes
     monkeypatch.setattr(derive, "current_hashes", lambda r: pair if r == role else real(r))
     rule = requirements["roles"][role]
     n = 7 if new_cases else 5
+    current_ids = derive.current_case_ids
+    monkeypatch.setattr(
+        derive,
+        "current_case_ids",
+        lambda r: list(map(str, range(n))) if r == role else current_ids(r),
+    )
     raw = {
         "n": n,
         "passes": 4,

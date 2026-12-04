@@ -273,3 +273,35 @@ def test_new_release_needs_its_own_measurement_before_its_score_can_be_retained(
     rig.world.models[world.SONNET]["scored"] = False
     assert rig.run(files=dict(rig.fake.files), now=day + timedelta(days=5), hashes=updated) == 0
     assert rig.ranking("economy", role, "anthropic_ranking") == [world.SONNET]
+
+
+def test_unscored_direct_incumbent_is_requalified_and_replayed_once(observed, monkeypatch):
+    rig = observed
+    original_files = dict(rig.files)
+    proof = json.loads(rig.files[field])["cells"][key]
+    updated = {role: (world.CS, "f" * 64)}
+
+    def interrupt(*args):
+        raise RuntimeError("before final publish")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(job.Run, "_finish", interrupt)
+        assert rig.run(hashes=updated) == 1
+    assert rig.fake.measured.count((role, world.SONNET)) == 1
+    assert rig.fake.files["table.json"] == original_files["table.json"]
+    assert rig.run(files=rig.fake.read(), now=world.NOW + timedelta(days=1), hashes=updated) == 0
+    assert not rig.fake.measured
+    assert rig.ranking("economy", role, "anthropic_ranking") == [world.SONNET]
+    assert world.SONNET not in rig.ranking("economy", role, "ranking")
+    result = rig.doc("measured.json")["roles"][role]["results"][world.SONNET]
+    assert result["pass"] and result["prompt_sha256"] == updated[role][1]
+    assert result["model_permaslug"] == proof["record"]["model_permaslug"]
+    assert result["index_score"] == proof["record"]["intelligence_index"]
+    assert rig.doc(field)["cells"][key] == {
+        **proof,
+        "qualification_sha256": job.coverage.digest(result),
+    }
+    assert rig.run(files=original_files, hashes=updated, measure_fails={(role, world.SONNET)}) == 0
+    assert rig.ranking("economy", role, "anthropic_ranking") == []
+    assert rig.run("--monthly-cap-usd", "0.01", files=original_files, hashes=updated) == 1
+    assert rig.fake.files["table.json"] == original_files["table.json"]

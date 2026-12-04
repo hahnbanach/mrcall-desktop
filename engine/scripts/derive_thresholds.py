@@ -128,6 +128,25 @@ def corpus_hashes() -> dict:
     return {role: (graded, prompt[role]) for role in common.CORPUS_ROLES}
 
 
+def current_case_ids(role: str) -> list[str]:
+    if role not in common.CORPUS_ROLES:
+        return [case["id"] for case in common.load_document(role)["cases"]]
+    common.importable()
+    from tests.memory.corpus_fidelity import bindings
+    from tests.memory.corpus_live_env import EXCLUDED
+
+    cases = json.loads(common.CORPUS_CASES.read_bytes())["cases"]
+    ids = [
+        case["id"]
+        for case in cases
+        if case["id"] not in EXCLUDED
+        and (role == "MNEMONIC" or case["caller_class"] == "automatic_observation")
+    ]
+    if role == "MEMORY_MERGE":
+        ids.extend(["canary", *("source_fidelity:" + key for key in bindings())])
+    return ids
+
+
 def current_hashes(role: str) -> tuple[str, str]:
     """``(case_set_sha256, prompt_sha256)`` of ``role`` today."""
     if role in common.CORPUS_ROLES:
@@ -409,6 +428,7 @@ def check_measured(document: dict) -> list[str]:
             if not isinstance(ref, dict) or not runs.valid_score(ref):
                 problems.append(f"{role}: staged remeasurement has no valid reference")
                 continue
+            expected_n = len(current_case_ids(role))
             for arm, result in pending.items():
                 if (
                     not isinstance(result, dict)
@@ -416,6 +436,7 @@ def check_measured(document: dict) -> list[str]:
                     or not runs.valid_score(result)
                     or not result["complete"]
                     or result["n"] != ref["n"]
+                    or result["n"] != expected_n
                     or (result.get("pass"), result.get("reasons")) != judged(result, ref)
                 ):
                     problems.append(f"{role}: {arm} has an invalid staged measurement")
@@ -445,6 +466,8 @@ def check_measured(document: dict) -> list[str]:
         if body["reference"] != expected:
             problems.append(f"{role}: the reference's yardsticks are not its own results")
         case_counts = {r["n"] for r in own_runs.values()}
+        if published == today and case_counts != {len(current_case_ids(role))}:
+            problems.append(f"{role}: the reference does not cover the current cases")
         for arm, result in results.items():
             if "measured_at" in result and case_counts != {result["n"]}:
                 problems.append(f"{role}: {arm}'s case count differs from the reference run")

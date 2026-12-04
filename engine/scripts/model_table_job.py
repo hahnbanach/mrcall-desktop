@@ -40,8 +40,9 @@ and caps (plan, S5). One run:
    an earlier run's reservation still open (killed, or its settlement
    unpushed) is settled at its reserved amount, marked recovered, and
    pushed. Before each paid check the run raises its reservation to what it
-   has spent plus the check's bound and pushes it; a check the month's
-   remainder cannot cover is never sent, deferred and reported. After each
+   has spent plus the check's bound and pushes it. A native measurement
+   reserves the lesser of USD 2 and the remaining whole microdollars.
+   Its projection must fit, and its own dispatch ledger enforces that limit. After each
    check it pushes, in one commit, the call in its ledger row with the
    reservation lowered to what it spent, and the check's measurement
    results in `results.json` (`model_table_results.py`): a paid result is
@@ -64,6 +65,9 @@ and caps (plan, S5). One run:
 5. **Re-sampling.** On the month's last day (UTC) each role's current picks
    and its reference, the oldest-measured first, are measured again, as many
    as the month's remainder covers, and the decisions are made again.
+   A stale memory corpus requires the release's complete current qualifications
+   before publication. This run measures its incumbents and necessary replacements,
+   rechecks metadata and direct continuity, and leaves elective checks for a later run.
 6. **Publish or fail.** The table must pass its static gates against the
    requirements and the new snapshot. A run that moves no pick and no ranking
    order leaves `table.json` untouched — a price-only change updates
@@ -297,16 +301,31 @@ class Run(checks.Checks, publish.Publish):
             "published_snapshot": rec["snapshot"],
             "snapshot": snap,
         }
-        replayed = results_of.replay(self.results, measured, hashes, self._replayed)
-        self.s["notes"] += [f"cached: {line}" for line in replayed]
-        self.ctx["by_id"].update(
-            {c["id"]: c for key in direct.previous if (c := direct.candidate(key, self.ctx))}
+        stale = [
+            role for role in hashes if role in measured["roles"] and decide.stale(self.ctx, role)
+        ]
+        self.ctx["release_roles"] = (
+            stale if set(stale).intersection(edges_of.common.CORPUS_ROLES) else []
         )
+        self.ctx["direct_incumbents"] = {
+            key: c for key in direct.previous if (c := direct.for_measurement(key, self.ctx))
+        }
+        self.ctx["by_id"].update({c["id"]: c for c in self.ctx["direct_incumbents"].values()})
+        try:
+            replayed = results_of.replay(self.results, measured, hashes, self._replayed)
+        except ValueError as err:
+            raise Failed(str(err)) from err
+        self.s["notes"] += [f"cached: {line}" for line in replayed]
         self._seed()
         self.spend = records.Spend(rec["ledger"], self.now, self.cap, self.edges)
         try:
             d = self._verify()
-            if not d["problems"] and decide.resample_due(self.now.date()):
+            if (
+                not d["problems"]
+                and not self.ctx["release_roles"]
+                and decide.resample_due(self.now.date())
+                and all(decide.reference_ready(self.ctx, role) for role in self.ctx["measurable"])
+            ):
                 d = self._resample(d)
             self._finish(rec, snap, d)
         except BaseException:
@@ -333,7 +352,13 @@ class Run(checks.Checks, publish.Publish):
                 self.unavailable = ""
             except Exception as err:  # noqa: BLE001 - reported; nothing is sent
                 self.unavailable = f"unavailable: {type(err).__name__}: {err}"
-        return self.unavailable or self.spend.admit(check.bound)
+        bound = check.bound
+        if check.kind == "measure" and self.edges.measure_bounded is not None:
+            bound = min(bound, self.spend.remaining())
+            expected = self.state["projected"][(check.role, check.model)]
+            if bound <= 0 or expected > bound:
+                return f"projected USD {expected} exceeds the available monthly bound USD {bound}"
+        return self.unavailable or self.spend.admit(bound)
 
     def _verify(self) -> dict:
         """Decide, make the most urgent check, decide again, until none waits."""
@@ -355,7 +380,15 @@ class Run(checks.Checks, publish.Publish):
     def _resample(self, d: dict) -> dict:
         """The month's last day: the oldest-measured picks and references again."""
         for check in decide.resample_order(self.ctx, d["presets"], self.state):
-            if (check.role, check.model) in self.state["fresh"]:
+            if d["problems"] or any(decide.stale(self.ctx, role) for role in self.ctx["hashes"]):
+                break
+            result = (
+                decide.current(self.ctx["measured"], check.role, check.model, self.ctx["hashes"])
+                or {}
+            )
+            if (check.role, check.model) in self.state["fresh"] or result.get(
+                "measured_at", ""
+            ).startswith(self.now.date().isoformat()):
                 continue  # measured since (a corpus run measures three roles at once)
             reason = self._blocked(check)
             if reason:

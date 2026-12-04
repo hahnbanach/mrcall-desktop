@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import derive_thresholds as dt
 
+COLUMNS = ("ranking", "anthropic_ranking")
 JUDGEABLE = ("n", "passes", "bars_ok", "critical", "complete")
 
 
@@ -75,7 +76,7 @@ def aggregate(rows: list[dict], cases: list[str]) -> dict:
     # Judged on the first repetition alone, as derive_thresholds.role_entry: a
     # second answer (--repeat-disagreements) changes no pass or fail.
     scored = [r for r in first if r["status"] == "scored"]
-    complete = all(r["status"] == "scored" for r in first) and {r["case_id"] for r in first} >= set(
+    complete = all(r["status"] == "scored" for r in first) and {r["case_id"] for r in first} == set(
         cases
     )
     result = {
@@ -135,6 +136,31 @@ def staged(measured: dict, role: str, hashes, create: bool = False) -> dict | No
     stage = {"case_set_sha256": hashes[0], "prompt_sha256": hashes[1], "results": {}}
     measured.setdefault("remeasure", {})[role] = stage
     return stage
+
+
+def remeasure_set(ctx: dict, role: str) -> list[str]:
+    """The models a stale role's re-measurement covers after its reference:
+    each eligible published model, including its qualified historical direct incumbent."""
+    pool, out = {c["id"] for c in ctx["pool"]}, []
+    for preset, body in ctx["table"].get("presets", {}).items():
+        incumbent = ctx.get("direct_incumbents", {}).get(f"{preset}/{role}")
+        row = body.get("roles", {}).get(role, {})
+        for column in COLUMNS:
+            for entry in row.get(column, []):
+                eligible = entry["id"] in pool or (
+                    column == "anthropic_ranking" and incumbent and incumbent["id"] == entry["id"]
+                )
+                if eligible and entry["id"] not in out:
+                    out.append(entry["id"])
+    return [model for model in out if model != ctx["reference"]]
+
+
+def remeasured(ctx: dict, role: str) -> bool:
+    """Whether a stale role's re-measurement holds the reference and every
+    model of `remeasure_set`: it can replace the role's entry."""
+    stage = staged(ctx["measured"], role, ctx["hashes"][role]) or {"results": {}}
+    wanted = [ctx["reference"], *remeasure_set(ctx, role)]
+    return all(model in stage["results"] for model in wanted)
 
 
 def record(measured, role, model, result, hashes, at, rule, reference) -> tuple[str, dict]:

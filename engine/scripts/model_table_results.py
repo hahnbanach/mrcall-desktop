@@ -18,7 +18,8 @@ results were measured; an entry is `run`, `model`, `role`,
 `case_set_sha256`, `prompt_sha256`, `measured_at` and `result`: the
 measurement's result as `model_table_measured.aggregate` gives it, not yet
 judged (a result is judged against the role's reference when it is
-recorded). One entry per (model, role, case-set hash, prompt hash): a later
+recorded). Native observations also carry the complete case IDs and a digest
+binding them to the model, role, measurement key, result and timestamps. One entry per (model, role, case-set hash, prompt hash): a later
 measurement replaces it. The job's records format (sorted keys, two-space
 indent); no engine or billing server reads it.
 
@@ -39,6 +40,13 @@ published. A run that cannot publish leaves every entry in place.
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
+from functools import lru_cache
+
+import derive_thresholds as dt
+import measurement_common as common
+import measurement_runs as runs
 
 import model_table_outcomes as outcomes
 
@@ -49,6 +57,46 @@ JUDGEABLE = ("n", "passes", "bars_ok", "critical", "complete")
 
 def empty() -> dict:
     return {"schema": SCHEMA, "results": [], "smokes": [], "stops": []}
+
+
+@lru_cache(maxsize=None)
+def current_cases(role):
+    return dt.current_hashes(role)[0], frozenset(dt.current_case_ids(role))
+
+
+def case_binding(entry):
+    names = (*FIELDS, "result", "case_ids")
+    payload = json.dumps([entry[name] for name in names], sort_keys=True, allow_nan=False)
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def validate_cases(entry):
+    role, result = entry["role"], entry["result"]
+    observed = entry.get("case_ids")
+    if observed is not None and (
+        not isinstance(observed, list)
+        or not all(isinstance(item, str) for item in observed)
+        or len(set(observed)) != len(observed)
+        or len(observed) != result["n"]
+    ):
+        raise ValueError(f"{role}: invalid checkpoint case identities")
+    if "case_binding" in entry and (
+        observed is None or entry["case_binding"] != case_binding(entry)
+    ):
+        raise ValueError(f"{role}: wrongly bound checkpoint cases")
+    if role not in common.CORPUS_ROLES + common.HARNESS_ROLES:
+        return
+    case_hash, expected = current_cases(role)
+    if entry["case_set_sha256"] != case_hash:
+        return
+    if (
+        not runs.valid_score(result)
+        or result["complete"] is not True
+        or result["n"] != len(expected)
+        or (observed is not None and set(observed) != expected)
+        or (role in common.CORPUS_ROLES and observed is None)
+    ):
+        raise ValueError(f"{role}: incomplete or wrongly bound checkpoint cases")
 
 
 def check(doc: object) -> dict:
@@ -76,10 +124,15 @@ def key(entry: dict) -> tuple[str, str, str, str]:
     return entry["model"], entry["role"], entry["case_set_sha256"], entry["prompt_sha256"]
 
 
-def add(doc: dict, run: str, model: str, role: str, hashes, at: str, result: dict) -> dict:
+def add(
+    doc: dict, run: str, model: str, role: str, hashes, at: str, result: dict, case_ids=None
+) -> dict:
     """A copy of `doc` holding this result, replacing one under the same key."""
     entry = {"run": run, "model": model, "role": role, "measured_at": at}
     entry.update(case_set_sha256=hashes[0], prompt_sha256=hashes[1], result=dict(result))
+    if case_ids is not None:
+        entry["case_ids"] = sorted(case_ids)
+        entry["case_binding"] = case_binding(entry)
     out = copy.deepcopy(doc)
     out["results"] = [e for e in out["results"] if key(e) != key(entry)] + [entry]
     return out
@@ -119,6 +172,9 @@ def replay(doc: dict, measured: dict, hashes: dict, store) -> list[str]:
     for entry in doc["results"]:
         if entry["role"] not in measured["roles"] or not _today(entry, hashes):
             continue
+        validate_cases(entry)
+        if entry.get("case_ids") is not None and "case_binding" not in entry:
+            raise ValueError(f"{entry['role']}: missing checkpoint case binding")
         if _held(measured, entry):
             continue
         why = store(entry["role"], entry["model"], entry["result"], entry["measured_at"])

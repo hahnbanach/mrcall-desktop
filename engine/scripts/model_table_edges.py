@@ -18,7 +18,7 @@ replace every one with a fake and nothing is paid or pushed.
   given — the model alone, so the reference runs only when it is the model
   (the job judges a challenger against the reference's recorded result,
   `model_table_measured.py`) — with its disposable profile (the key from the
-  environment), its ledger (an intent before each dispatch, the cap of USD 2
+  environment), its ledger (an intent before each dispatch, the admitted limit
   checked on the settled spend plus the bound of every open intent, no
   retry) and its results. A memory role (`MNEMONIC`, `MEMORY_EXTRACT`,
   `MEMORY_MERGE`) is measured by the M9 corpus runner on OpenRouter
@@ -26,8 +26,8 @@ replace every one with a fake and nothing is paid or pushed.
   all three roles: the arm from `MNEMONIC_CORPUS_ARMS` and
   `MNEMONIC_CORPUS_ARM` (never argv), its own disposable profile
   (`MNEMONIC_CORPUS_PROFILE_DIR`, whose `.env` holding the key is deleted
-  after the run), its own ledger capped at `MNEMONIC_CORPUS_CAP_USD` — USD 2,
-  the bound the run's reservation covers before the runner starts — and
+  after the run), its own ledger and disposable profile capped at `MNEMONIC_CORPUS_CAP_USD`,
+  the exact bound the publisher reserved before the runner starts (at most USD 2), and
   `MNEMONIC_CORPUS_EXECUTE=1` only on a paid run. What a measurement spent is
   what its own ledger says: S4b's receipts plus the bound of every missing
   receipt and open intent, or the corpus record's `totals_usd` (settled, held,
@@ -79,7 +79,7 @@ import model_table_decide as decide
 import model_table_measured as measured_of
 import resolve_models as rm
 from model_table_branch import FILES, DataBranch
-from model_table_process import limited_run, sweep_keys
+from model_table_process import corpus_exit, limited_run, sweep_keys
 
 logger = logging.getLogger(__name__)
 __all__ = ["FILES", "DataBranch", "limited_run"]
@@ -108,6 +108,7 @@ class Edges:
     now: Callable[[], datetime]
     lock: Callable[[], object] = field(default=contextlib.nullcontext)
     historical: Callable[[dict, dict], dict] | None = None
+    measure_bounded: Callable[[str, str, dict, Decimal], dict] | None = None
 
 
 class Smoke:
@@ -267,16 +268,23 @@ class Measurement:
             raise RuntimeError(f"refused: {refused}") from None
         return projection.role_arm(run, model)[2]
 
-    def __call__(self, role: str, model: str, scores: dict) -> dict:
+    def __call__(self, role: str, model: str, scores: dict, cap: Decimal | None = None) -> dict:
         """`{results: {role: result}, spent_usd}`: the role's result, or the
         three memory roles' for a corpus run. Raises Incomplete."""
+        cap = self.cap if cap is None else Decimal(cap)
+        if (
+            not cap.is_finite()
+            or not 0 < cap <= min(self.cap, decide.MEASURE_USD)
+            or cap * MICRO != int(cap * MICRO)
+        ):
+            raise ValueError("Invalid measurement admission bound")
         self.count += 1
         self.work.mkdir(mode=0o700, parents=True, exist_ok=True)
         # A directory of its own (private), never one an earlier run left.
         out = Path(tempfile.mkdtemp(prefix=f"measure-{self.count}-", dir=self.work))
         if role in common.CORPUS_ROLES:
-            return self._corpus(model, scores, out)
-        return self._harness(role, model, scores, out)
+            return self._corpus(model, scores, out, cap)
+        return self._harness(role, model, scores, out, cap)
 
     def _start(self, command: list[str], env: dict, role: str):
         """Run one measurement process under its time limit
@@ -306,31 +314,43 @@ class Measurement:
         if {(r["case_set_sha256"], r["prompt_sha256"]) for r in rows} != {self.hashes(role)}:
             raise Incomplete(f"{role}: measured on other cases or prompts than today's", spent)
         result = measured_of.aggregate(rows, cases)
-        if not result["complete"]:
+        if not result["complete"] or result["n"] != len(cases):
             raise Incomplete(f"{role}: not every case was scored", spent)
         return result
 
-    def _harness(self, role: str, model: str, scores: dict, out: Path) -> dict:
+    def _harness(self, role: str, model: str, scores: dict, out: Path, cap: Decimal) -> dict:
         from measurement_ledger import Ledger, LedgerCorrupt
 
         (out / "arms.json").write_text(json.dumps([self._arm(role, model, scores)]), "utf-8")
         command = [self.python, str(DRIVER), "--role", role, "--arms", str(out / "arms.json")]
-        command += ["--out", str(out), "--cap", str(self.cap)] + (["--dry-run"] if self.dry else [])
+        command += ["--out", str(out), "--cap", str(cap)] + (["--dry-run"] if self.dry else [])
         # Its disposable profile (and key file) is made under `out`, where
         # `model_table_process.sweep_keys` finds it should the job be killed.
         done = self._start(command, _environment({"TMPDIR": str(out)}), role)
         try:  # receipts, plus the bound of every missing receipt and open intent
-            spent = Decimal(Ledger(out / "ledger.jsonl", 0).committed()) / MICRO
-        except LedgerCorrupt:  # what it dispatched cannot be read: counted in full
-            spent = self.cap
+            ledger = Ledger(out / "ledger.jsonl", 0)
+            spent = Decimal(ledger.committed()) / MICRO
+        except (LedgerCorrupt, OSError, KeyError, TypeError, ValueError) as err:
+            raise Incomplete(f"{role}: unreadable dispatch ledger", cap, (role,)) from err
         if done.returncode != 0:
             stopped = getattr(done, "timed_out", False)
+            if not ledger.path.exists() and done.returncode != 3:
+                spent = cap
             raise Incomplete(f"{role} on {model}: {_why(done)}", spent, (role,), stopped)
         rows = [r for r in _lines(out / "results.jsonl") if (r["role"], r["arm"]) == (role, model)]
-        cases = [case["id"] for case in common.load_document(role)["cases"]]
-        return {"results": {role: self._result(role, rows, cases, spent)}, "spent_usd": spent}
+        cases = dt.current_case_ids(role)
+        result = self._result(role, rows, cases, spent)
+        if not ledger.rows() or ledger.totals()["open_intents"]:
+            raise Incomplete(
+                f"{role}: unresolved dispatch ledger", spent if ledger.rows() else cap, (role,)
+            )
+        return {
+            "results": {role: result},
+            "case_ids": {role: cases},
+            "spent_usd": spent,
+        }
 
-    def _corpus(self, model: str, scores: dict, out: Path) -> dict:
+    def _corpus(self, model: str, scores: dict, out: Path, cap: Decimal) -> dict:
         rules = common.requirements()["roles"]
         arms = {"roles": {}}
         for role in common.CORPUS_ROLES:
@@ -345,43 +365,72 @@ class Measurement:
         contract = {
             "MNEMONIC_CORPUS_ARMS": str(out / "arms.json"),
             "MNEMONIC_CORPUS_ARM": model,
+            "MNEMONIC_CORPUS_QUALIFICATION": "1",
             "MNEMONIC_CORPUS_PROFILE_DIR": str(profile),
-            "MNEMONIC_CORPUS_CAP_USD": str(self.cap),
+            "MNEMONIC_CORPUS_CAP_USD": str(cap),
             "MNEMONIC_CORPUS_ROOT": str(out / "root"),
             "MNEMONIC_CORPUS_RECORD_DIR": str(record),
             "MNEMONIC_CORPUS_PREFIX": CORPUS_PREFIX,
         }
         if not self.dry:
             contract["MNEMONIC_CORPUS_EXECUTE"] = "1"
-        command = [self.python, "-m", "pytest", "-q", "-p", "no:cacheprovider", CORPUS_TESTS]
+        report = out / "pytest.xml"
+        command = [self.python, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+        command += [f"--junitxml={report}", CORPUS_TESTS]
         try:
             done = self._start(command, _environment(contract), common.CORPUS_ROLES[0])
+            diagnostic = corpus_exit(done, report, CORPUS_TESTS)
         finally:
             (profile / ".env").unlink(missing_ok=True)  # the key's one copy on disk
+            report.unlink(missing_ok=True)
         path = record / f"{CORPUS_PREFIX}-manifest.json"
         if not path.is_file():  # its intents say what it spent; unreadable: its whole cap
             spent = corpus_intents_spend(profile / "corpus-intents.jsonl")
-            spent = self.cap if spent is None else spent
-            why = f"the corpus runner wrote no record: {_why(done)}"
+            accounting = "charged from the intent journal"
+            if spent is None:
+                spent, accounting = cap, "charged at the admitted bound"
+            why = f"the corpus runner wrote no record: {diagnostic}; {accounting}"
             stopped = getattr(done, "timed_out", False)
             raise Incomplete(why, spent, common.CORPUS_ROLES, stopped)
         manifest = json.loads(path.read_text(encoding="utf-8"))
-        spent = sum((Decimal(str(v)) for v in manifest["totals_usd"].values()), Decimal(0))
+        totals = manifest["totals_usd"]
+        if set(totals) != {"settled", "held", "open_intents"} or not all(
+            Decimal(str(v)).is_finite() and Decimal(str(v)) >= 0 for v in totals.values()
+        ):
+            raise Incomplete("the corpus record has incomplete spending totals", cap)
+        spent = sum((Decimal(str(v)) for v in totals.values()), Decimal(0))
         if self.dry and manifest.get("mode") == "dry":
             path = _rehearsal(record, manifest)
         try:
             rows = dt.corpus_rows(path, dt.index_scores(arms), rules)
         except dt.Refused as refused:
             raise Incomplete(str(refused), spent) from None
-        ran = {r["case_id"] for r in rows if r["role"] == "MNEMONIC"}
-        if not ran or not ran >= set(manifest.get("cases") or ()):
+        if (
+            manifest.get("arm_id") != model
+            or manifest.get("model") != model
+            or manifest.get("provider") != TRANSPORT
+        ):
+            raise Incomplete("the corpus record belongs to a different model", spent)
+        if set(manifest.get("cases") or ()) != set(dt.current_case_ids("MNEMONIC")):
             raise Incomplete("the corpus run did not record every case", spent)
+        if manifest.get("cap_usd") is None or Decimal(str(manifest["cap_usd"])) != cap:
+            raise Incomplete("the corpus record has a different admission limit", cap)
+        if any(Decimal(str(manifest["totals_usd"].get(k, 0))) for k in ("held", "open_intents")):
+            raise Incomplete(
+                "the corpus has unresolved dispatches", min(spent, cap), common.CORPUS_ROLES
+            )
+        if done.returncode:
+            raise Incomplete(
+                f"the corpus runner failed: {diagnostic}; charged from the corpus record",
+                spent,
+                common.CORPUS_ROLES,
+            )
         results = {}
+        cases = {role: dt.current_case_ids(role) for role in common.CORPUS_ROLES}
         for role in common.CORPUS_ROLES:
             mine = [r for r in rows if r["role"] == role]
-            cases = sorted({r["case_id"] for r in mine})
-            results[role] = self._result(role, mine, cases, spent)
-        return {"results": results, "spent_usd": spent}
+            results[role] = self._result(role, mine, cases[role], spent)
+        return {"results": results, "case_ids": cases, "spent_usd": spent}
 
 
 def sources(fixture: Path | None):
@@ -435,6 +484,7 @@ def default(data: Path, fixture: Path | None, work: Path | None, budget: Decimal
         measurable=measure.measurable,
         smoke=smoke,
         measure=measure,
+        measure_bounded=measure,
         project=measure.project,
         preflight=preflight,
         verify_requests=verify_requests,

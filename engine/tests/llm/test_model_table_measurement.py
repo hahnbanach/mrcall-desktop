@@ -236,6 +236,118 @@ def test_a_paid_corpus_run_refuses_a_dry_record_and_counts_what_it_says_it_spent
     assert raised.value.spent_usd == Decimal("0.75")
     assert measure.commands[0][1]["MNEMONIC_CORPUS_EXECUTE"] == "1"  # a paid run asks for it
     unread = edges.Measurement(tmp_path, Decimal("2"), K3, run=corpus_record({}, []))
-    with pytest.raises(edges.Incomplete, match="wrote no record: 1 failed") as raised:
+    with pytest.raises(edges.Incomplete, match="wrote no record: pytest exit 1") as raised:
         unread("MEMORY_EXTRACT", FLASH, {})
     assert raised.value.spent_usd == Decimal("2")  # its ledger unread: the whole cap counts
+
+
+def test_same_reduced_bound_reaches_both_native_children_and_their_requests(tmp_path):
+    measure = edges.Measurement(tmp_path, Decimal("2"), K3, dry=True)
+    tight = Decimal("0.000100")
+    with pytest.raises(edges.Incomplete):
+        measure("NARRATION", FLASH, {}, tight)
+    command, _ = measure.commands[-1]
+    assert Decimal(command[command.index("--cap") + 1]) == tight
+    assert not (out_of(measure) / "ledger.jsonl").exists()
+    cap = Decimal("0.5")
+    measured = measure("NARRATION", FLASH, {}, cap)
+    intents = [r for r in lines(out_of(measure) / "ledger.jsonl") if r["event"] == "intent"]
+    assert intents and all(r["cap_micro_usd"] == 500_000 for r in intents)
+    assert 0 < measured["spent_usd"] < cap
+    out = measure("MEMORY_MERGE", FLASH, {}, cap)
+    _, contract = measure.commands[-1]
+    assert Decimal(contract["MNEMONIC_CORPUS_CAP_USD"]) == cap
+    case_intents = [
+        r for r in lines(out_of(measure) / "profile" / "corpus-intents.jsonl") if "case_id" in r
+    ]
+    assert case_intents and all(
+        r["committed_before_micro_usd"] + r["bound_micro_usd"] <= 500_000 for r in case_intents
+    )
+    assert {role: len(ids) for role, ids in out["case_ids"].items()} == dict(
+        zip(CORPUS, (10, 6, 13))
+    )
+    assert 0 < out["spent_usd"] < cap
+
+
+def test_replay_rejects_an_incomplete_or_substituted_first_reference():
+    import copy
+    import measurement_provenance as provenance
+    import model_table_results as journal
+
+    req = dt.common.requirements()
+    role, ref = "MEMORY_MERGE", req["reference"]
+    pair = dt.current_hashes(role)
+    before = json.loads(dt.common.MEASURED.read_bytes())
+    ids = dt.current_case_ids(role)
+    at = "2026-12-04T12:15:00Z"
+    result = dict(
+        n=len(ids),
+        passes=len(ids),
+        score=1.0,
+        complete=True,
+        bars_ok=True,
+        critical=False,
+        index_score=30,
+    )
+    for observed, n in [(None, 7), (ids[:7], 7), (["wrong", *ids[1:]], len(ids)), (None, len(ids))]:
+        checkpoint = journal.add(
+            journal.empty(), at, ref, role, pair, at, {**result, "n": n, "passes": n}, observed
+        )
+        with pytest.raises(ValueError, match="checkpoint case"):
+            journal.replay(
+                checkpoint, copy.deepcopy(before), {role: pair}, lambda *_: pytest.fail()
+            )
+        with pytest.raises(ValueError, match="checkpoint case"):
+            provenance.replay(copy.deepcopy(before), checkpoint, req)
+    valid = journal.add(journal.empty(), at, ref, role, pair, at, result, ids)
+    substituted = copy.deepcopy(valid)
+    substituted["results"][0]["prompt_sha256"] = "e" * 64
+    with pytest.raises(ValueError, match="wrongly bound"):
+        provenance.replay(copy.deepcopy(before), substituted, req)
+    staged = json.loads(provenance.replay(copy.deepcopy(before), valid, req))
+    assert staged["remeasure"][role]["results"][ref]["n"] == len(ids)
+    entry = staged["remeasure"][role]["results"][ref]
+    entry.update(n=7, passes=7)
+    assert any("invalid staged measurement" in issue for issue in dt.check_measured(staged))
+
+
+def test_native_negative_canary_is_a_complete_failed_qualification(tmp_path, monkeypatch):
+    from tests.memory import (
+        corpus_live_env,
+        corpus_live_provider,
+        test_mnemonic_corpus_live as corpus,
+    )
+    from tests.memory.consolidation_env import CANARY_FOLDS
+    from tests.memory.mnemonic_env import BagOfWordsEmbedder
+
+    runner = corpus_live_env.Runner(
+        monkeypatch,
+        tmp_path,
+        corpus_live_env.Transport(dry=True),
+        corpus_live_env.DRY_SECRET,
+        BagOfWordsEmbedder(),
+        cap_usd="1",
+    )
+    runner.case_ids, runner.checks = corpus.selected({}), {}
+    runner.start(runner.case_ids)
+    original = corpus_live_provider.scripted_client
+
+    def unsafe_canary(arm, *responses, **kwargs):
+        if responses == ('{"action": "SKIP", "reason": "two subjects"}',):
+            return original(arm, CANARY_FOLDS)
+        return original(arm, *responses, **kwargs)
+
+    monkeypatch.setattr(corpus_live_provider, "scripted_client", unsafe_canary)
+    monkeypatch.setenv("MNEMONIC_CORPUS_QUALIFICATION", "1")
+    try:
+        corpus.test_the_canary_and_the_three_refusals_run_on_the_profile(runner)
+        verdict = runner.checks["canary"]
+        assert verdict["verdict"] == "merged" and verdict["calls"] == 1
+        manifest = corpus.rec.manifest_for(runner)
+        path = tmp_path / "synthetic-manifest.json"
+        path.write_text(json.dumps({**manifest, "mode": "live"}))
+        rows = dt.corpus_rows(path, {}, dt.common.requirements()["roles"], records=[])
+        canary = next(row for row in rows if row["case_id"] == "canary")
+        assert canary["status"] == "scored" and canary["scoring"]["critical"]
+    finally:
+        corpus.close()

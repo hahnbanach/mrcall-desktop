@@ -249,3 +249,95 @@ def test_aggregate_is_derive_thresholds_per_arm_result():
         entry["results"]["x/flash"]
     )
     assert measured_of.aggregate(flash[1:], cases)["complete"] is False
+
+
+@pytest.mark.parametrize("outcome", ["success", "held", "unknown", "interrupted", "too-expensive"])
+def test_a_reduced_monthly_reservation_bounds_dispatch_and_settlement(tmp_path, outcome):
+    import json
+    from datetime import timedelta
+
+    rig = rig_for(tmp_path, stale_chat())
+    files = dict(rig.files, **{"ledger.json": json.dumps(ledger_with("9.4")).encode()})
+    last_day = world.NOW.replace(day=31)
+    fake = world.FakeEdges(job, rig.world, files, now=last_day)
+    edges = fake.edges()
+    sent = []
+    cost = Decimal("0.177749")
+
+    def measure(role, model, scores, bound):
+        fake._reserved(str(model), bound)
+        assert not fake.violations
+        assert bound == Decimal(".6")
+        sent.append((role, model))
+        if outcome == "unknown":
+            raise ConnectionError("receipt lost")
+        if outcome == "held":
+            raise job.edges_of.Incomplete("open intent", cost)
+        if outcome == "interrupted":
+            raise KeyboardInterrupt
+        item = counts(model, 18)
+        return {"spent_usd": cost, "results": {role: item}}
+
+    edges.measure_bounded = measure
+    edges.project = lambda *_: Decimal(".600001" if outcome == "too-expensive" else ".55")
+    run = job.Run(edges, rig.roles, Decimal(10), False)
+    if outcome == "interrupted":
+        with pytest.raises(KeyboardInterrupt):
+            run()
+    else:
+        summary = run()
+        assert summary["resampled"] == []
+    if outcome == "too-expensive":
+        assert not sent and not fake.pushes
+        return
+    assert sent == [("CHAT", K3)]
+    latest = json.loads(fake.files["ledger.json"])["months"]["2026-10"][-1]
+    expected = cost if outcome in ("held", "success") else Decimal(".6")
+    assert Decimal(latest["spent_usd"]) == expected
+    assert latest["settled_at"]
+    if outcome != "interrupted":
+        assert Decimal(latest["calls"][0]["bound_usd"]) == Decimal(".6")
+    if outcome == "success":
+        stage = json.loads(fake.files["measured.json"])["remeasure"]["CHAT"]
+        assert list(stage["results"]) == [K3]
+        fake.now = last_day + timedelta(minutes=5)
+        assert job.Run(edges, rig.roles, Decimal(10), False)()["resampled"] == []
+        assert sent == [("CHAT", K3)]
+
+
+def test_stale_corpus_waits_for_every_role_then_publishes_without_elective_spend(tmp_path):
+    import json
+    from datetime import timedelta
+
+    roles = (*world.CORPUS, "CHAT")
+    initial = measured(CHAT=outcome(passed=list(MODELS), ph=STALE, index="agentic"))
+    for role in world.CORPUS:
+        initial["roles"][role] = outcome(passed=list(MODELS), ph=STALE)
+    initial["roles"]["MEMORY_EXTRACT"] = world.ladder(ph=STALE)
+    initial["roles"] = {role: initial["roles"][role] for role in roles}
+    rig = world.Rig(job, tmp_path, world.requirements(roles), initial)
+    rig.world.add(GENIUS, **CHALLENGER)
+    day = world.NOW.replace(day=31)
+    assert rig.run(now=day, ledger=ledger_with("8")) == 1
+    assert rig.fake.files["measured.json"] == rig.files["measured.json"]
+    assert rig.fake.files["table.json"] == rig.files["table.json"]
+    assert len(rig.fake.measured) == 1 and rig.fake.measured[0][1] == K3
+    assert len(rig.doc("results.json")["results"]) == 3
+    interrupted = rig.fake.read()
+    assert (
+        rig.run(
+            now=day + timedelta(days=1),
+            files=interrupted,
+            projections={("CHAT", SONNET): Decimal("1.8")},
+            measure_fails={("MNEMONIC", SONNET)},
+        )
+        == 0
+    )
+    assert rig.fake.measured[:2] == [("CHAT", K3), ("CHAT", SONNET)]
+    assert not any(model == GENIUS for _, model in rig.fake.measured)
+    memory = [model for role, model in rig.fake.measured if role in world.CORPUS]
+    assert len(memory) == len(set(memory)) and K3 not in memory and SONNET in memory
+    current = json.loads(rig.fake.files["measured.json"])["roles"]
+    assert all(current[role]["prompt_sha256"] == PH for role in roles)
+    assert not current["MNEMONIC"]["results"][SONNET]["pass"]
+    assert not rig.doc("results.json")["results"]

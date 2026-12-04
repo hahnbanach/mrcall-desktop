@@ -32,6 +32,7 @@ import time
 import uuid
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 from unittest.mock import MagicMock, patch
@@ -137,9 +138,12 @@ class Profile:
     key: str
     secret: str = field(repr=False)
     arm: provider.Arm = field(default_factory=provider.dry_arm)
+    budget: str = CAP_USD
 
     @classmethod
-    def boot(cls, monkeypatch, root: Path, *, secret: str, profile_dir=None, arm=None):
+    def boot(
+        cls, monkeypatch, root: Path, *, secret: str, profile_dir=None, arm=None, budget=CAP_USD
+    ):
         """Mint or reopen the profile; never mint a second one under ``root`` (a second ledger)."""
         if profile_dir is not None and (profile_dir / ".env").exists():
             from dotenv import dotenv_values
@@ -158,7 +162,7 @@ class Profile:
                 )
             owner, key = "corpus-" + secrets.token_hex(6), secrets.token_urlsafe(16)
             profile_dir = profile_dir or root / ".zylch" / "profiles" / owner
-        profile = cls(root, profile_dir, owner, key, secret, arm or provider.dry_arm())
+        profile = cls(root, profile_dir, owner, key, secret, arm or provider.dry_arm(), budget)
         profile.write_env()
         profile.point_at(monkeypatch)
         reopen()
@@ -166,12 +170,13 @@ class Profile:
         Storage().store_agent_prompt(owner, "memory_message", EXTRACTION_PROMPT, {})
         return profile
 
-    def write_env(self, *, budget: str = CAP_USD, extra: Sequence[str] = ()) -> None:
+    def write_env(self, *, budget: str | None = None, extra: Sequence[str] = ()) -> None:
         """The saved settings, mode 600; the budget lives here, never in the environment.
 
         The arm's provider and secret, the arm on every memory role key; a later
         ``extra`` line for the same key wins (the reader keeps the last one).
         """
+        daily_cap = self.budget if budget is None else min(Decimal(budget), Decimal(self.budget))
         lines = [
             f"EMAIL_ADDRESS={self.owner}@example.invalid",
             f"OWNER_ID={self.owner}",
@@ -180,7 +185,7 @@ class Profile:
             f"LLM_PROVIDER={self.arm.provider}",
             f"{self.arm.secret_name}={self.secret}",
             *(f"{role_key}={self.arm.model}" for role_key in provider.ROLE_KEYS),
-            f"LLM_DAILY_BUDGET_USD={budget}",
+            f"LLM_DAILY_BUDGET_USD={daily_cap}",
             *extra,
         ]
         self.profile_dir.mkdir(parents=True, exist_ok=True)
@@ -386,7 +391,12 @@ class Runner:
             stub_embedder(monkeypatch, embedder)
             monkeypatch.setattr(mem_mod, "EmbeddingEngine", lambda *a, **k: embedder)
         self.profile = Profile.boot(
-            monkeypatch, root, secret=secret, profile_dir=profile_dir, arm=transport.arm
+            monkeypatch,
+            root,
+            secret=secret,
+            profile_dir=profile_dir,
+            arm=transport.arm,
+            budget=cap_usd,
         )
         self.ledger = Ledger(self.profile, cap_usd)
         self.seeded = Seeded()
@@ -446,7 +456,8 @@ class Runner:
             out = fn()
         usage = self.ledger.usage(since)
         cost = sum(micro_usd(r["est_cost_usd"] or 0) for r in usage)
-        self.ledger.settle(intent, cost, len(usage))
+        held = self.ledger.totals()["held"] - original["held"]
+        self.ledger.settle(intent, cost + max(held, 0), len(usage))
         return out, usage, cost
 
     def _execute(self, spec: dict, intent: Optional[dict]) -> dict:

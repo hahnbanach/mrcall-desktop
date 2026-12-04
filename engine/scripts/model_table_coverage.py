@@ -145,6 +145,7 @@ def historical(branch, req, current):
 class Coverage:
     def __init__(self, rec, sources, result, edges):
         self.observed = Observations(sources, rec["req"])
+        self.published_measurement = rec["measured.json"] or rec["build measured.json"]
         self.migration = False
         table = rec["table"]
         raw = rec["published"].get(FILE)
@@ -194,7 +195,7 @@ class Coverage:
         kept, _ = rm.candidates.screen(sources["catalogue"], sources["endpoints"], rec["req"])
         self.unscored = {c["id"]: c for c in kept if c["id"] in result["unscored"]}
 
-    def candidate(self, key, ctx):
+    def for_measurement(self, key, ctx):
         prior = self.previous.get(key)
         if not prior:
             return None
@@ -226,14 +227,13 @@ class Coverage:
             )
         ):
             return None
-        body = ctx["measured"]["roles"][role]
-        hashes = ctx["hashes"][role]
-        if hashes is None or tuple(hashes) != (body["case_set_sha256"], body["prompt_sha256"]):
-            return None
-        passed = qualification(body, model, hashes)
+        body = self.published_measurement["roles"][role]
+        pair = (body["case_set_sha256"], body["prompt_sha256"])
+        passed = qualification(body, model, pair)
         if (
             not passed
             or digest(passed) != prior["qualification_sha256"]
+            or passed.get("model_permaslug", slug) != slug
             or passed["index_score"] != value
             or passed.get("index", body.get("index", rule["index"])) != rule["index"]
         ):
@@ -248,12 +248,38 @@ class Coverage:
             or not route
             or route["catalogue_id"] != model
             or not any(e["tag"] == rm.candidates.DIRECT_TAG for e in endpoints)
+            or route["pricing"]["input"] is None
             or route["pricing"]["output"] is None
-            or Decimal(route["pricing"]["output"]) > cap
+            or Decimal(route["pricing"]["input"]) <= 0
+            or not 0 < Decimal(route["pricing"]["output"]) <= cap
             or c["price"] > cap
         ):
             return None
-        candidate = {**c, "scores": {rule["index"]: value}, "imputed": {}}
+        scores = {index: finite_score(row, field) for index, field in impute.INDEX_FIELDS.items()}
+        return {**c, "scores": scores, "imputed": {}}
+
+    def candidate(self, key, ctx):
+        candidate = ctx["direct_incumbents"].get(key)
+        if not candidate:
+            return None
+        _, role = key.split("/")
+        prior = self.previous[key]
+        body = ctx["measured"]["roles"][role]
+        hashes = ctx["hashes"][role]
+        if not hashes or tuple(hashes) != (body["case_set_sha256"], body["prompt_sha256"]):
+            return None
+        result = qualification(body, candidate["id"], hashes)
+        if not result or result.get("index_score") != candidate["scores"][prior["index"]]:
+            return None
+        if digest(result) != prior["qualification_sha256"]:
+            original = self.published_measurement["roles"][role]
+            if (
+                tuple(hashes) == (original["case_set_sha256"], original["prompt_sha256"])
+                or result.get("model_permaslug") != prior["record"]["model_permaslug"]
+                or result.get("index") != prior["index"]
+            ):
+                return None
+        rule = ctx["req"]["roles"][role]
         return candidate if rm.resolver.qualifies(rule, body, candidate) else None
 
     def observed_by_today(self, prior):
@@ -285,7 +311,7 @@ class Coverage:
             if current:
                 cells[key] = current
             elif (candidate := self.candidate(key, ctx)) and candidate["id"] == model:
-                cells[key] = self.previous[key]
+                cells[key] = {**self.previous[key], "qualification_sha256": digest(result)}
         return {"schema": 1, "table_version": table["version"], "cells": cells}
 
 

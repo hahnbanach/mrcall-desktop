@@ -277,3 +277,54 @@ def test_each_run_journals_apart_and_a_killed_runs_key_file_is_deleted(tmp_path)
         assert real.measure.work == real.smoke.work
         assert real.smoke.work.stat().st_mode & 0o777 == 0o700
     assert first.smoke.work != second.smoke.work  # smoke-1.jsonl is never reused
+
+
+def test_unreadable_harness_and_corpus_hold_the_admitted_lower_bound(tmp_path):
+    bound = Decimal("0.312345")
+    for role in ("CHAT", "MNEMONIC"):
+        run, _ = stopped(lambda kwargs, command: None)
+        measure = edges.Measurement(tmp_path, Decimal("2"), K3, run=run)
+        with pytest.raises(edges.Incomplete) as raised:
+            measure(role, FLASH, {}, bound)
+        assert raised.value.timed_out and raised.value.spent_usd == bound
+        before = len(measure.commands)
+        with pytest.raises(ValueError):
+            measure(role, FLASH, {}, Decimal("0.0000009"))
+        assert len(measure.commands) == before
+
+
+def test_corpus_failure_retains_the_test_id_and_exact_open_intent(tmp_path, monkeypatch):
+    fixture = tmp_path / "test_controlled_corpus.py"
+    fixture.write_text(
+        r"""
+import json
+import os
+from decimal import Decimal
+from pathlib import Path
+
+def test_failed_after_the_intent():
+    profile = Path(os.environ["MNEMONIC_CORPUS_PROFILE_DIR"])
+    profile.mkdir()
+    bound = Decimal(os.environ["MNEMONIC_CORPUS_CAP_USD"])
+    intent = {"intent_id": "test", "case_id": "test", "bound_micro_usd": int(bound * 1_000_000)}
+    (profile / "corpus-intents.jsonl").write_text(json.dumps(intent) + "\n")
+    raise AssertionError("synthetic private assertion detail")
+"""
+    )
+    monkeypatch.setattr(edges, "CORPUS_TESTS", str(fixture))
+
+    def run(command, **kwargs):
+        done = edges.limited_run(command, **kwargs)
+        done.stderr += "\nA warning after the pytest failure.\n"
+        return done
+
+    cap = Decimal("0.312345")
+    measure = edges.Measurement(tmp_path / "work", Decimal("2"), K3, dry=True, run=run)
+    with pytest.raises(edges.Incomplete) as failed:
+        measure("MNEMONIC", FLASH, {}, cap)
+    diagnostic = str(failed.value)
+    assert "pytest exit 1" in diagnostic and "::test_failed_after_the_intent" in diagnostic
+    assert "charged from the intent journal" in diagnostic
+    assert "synthetic private assertion detail" not in diagnostic and "warning" not in diagnostic
+    assert failed.value.spent_usd == cap and not failed.value.timed_out
+    assert not list(tmp_path.rglob("pytest.xml"))

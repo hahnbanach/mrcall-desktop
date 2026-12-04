@@ -36,6 +36,7 @@ import signal
 import subprocess
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 
 logger = logging.getLogger(__name__)
 GRACE_SECONDS = 30
@@ -90,6 +91,33 @@ def limited_run(command, *, timeout=None, **kwargs):
         _stop(proc, INTERRUPTED_GRACE_SECONDS)
         raise
     return subprocess.CompletedProcess(command, proc.returncode, out, err)
+
+
+def corpus_exit(done: subprocess.CompletedProcess, report: Path, test_file: str) -> str:
+    """Summarize pytest's exit and static test names without its assertion text."""
+    if getattr(done, "timed_out", False):
+        return done.stderr
+    status = f"pytest exit {done.returncode}"
+    try:
+        cases = ElementTree.parse(report).getroot().iter("testcase")
+    except (OSError, ElementTree.ParseError):
+        return f"{status}; no readable pytest result"
+    expected_module = Path(test_file).stem
+    failed = []
+    for case in cases:
+        if case.find("failure") is None and case.find("error") is None:
+            continue
+        name = case.get("name", "").partition("[")[0]
+        if (
+            case.get("classname", "").split(".")[-1] == expected_module
+            and name.startswith("test_")
+            and name.isascii()
+            and name.isidentifier()
+        ):
+            failed.append(f"{expected_module}.py::{name}")
+    if failed:
+        return f"{status}; failed tests: {', '.join(dict.fromkeys(failed))}"
+    return status
 
 
 def _interrupt(signum, frame):

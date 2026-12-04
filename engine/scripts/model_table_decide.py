@@ -65,8 +65,12 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from measurement_common import CORPUS_ROLES
+
 import model_table_measured as measured_of
 import resolve_models as rm
+from model_table_measured import COLUMNS, remeasure_set
+from model_table_measured import remeasured as remeasured
 
 resolver = rm.resolver
 # A smoke is admitted (journaled, reserved against the month) against the
@@ -75,7 +79,6 @@ resolver = rm.resolver
 SMOKE_CAP_USD = Decimal("0.20")
 SMOKE_EXPECTED_USD = Decimal("0.05")
 MEASURE_USD = Decimal("2")
-COLUMNS = ("ranking", "anthropic_ranking")
 METADATA = ("reasoning", "parameters", "forced_tool")
 VERIFIED, WAITING = "verified", "waiting"
 BOUNDS = {"smoke": SMOKE_CAP_USD, "measure": MEASURE_USD, "project": Decimal(0)}
@@ -324,6 +327,10 @@ def decide(ctx: dict, run: dict) -> dict:
     roster, presets = list(req["roles"]), {}
     wanted: dict[Check, tuple] = {}
     problems, notes = [], []
+    release = ctx.get("release_roles", ())
+    pending = [role for role in release if stale(ctx, role)]
+    if pending:
+        problems.append(f"Current release qualifications are incomplete for {', '.join(pending)}")
     for p_rank, (preset, spec) in enumerate(req["presets"].items()):
         ceiling = Decimal(str(spec["ceiling"]))
         roles = {}
@@ -339,6 +346,10 @@ def decide(ctx: dict, run: dict) -> dict:
                 if column == "anthropic_ranking" and not chosen and ctx.get("coverage"):
                     key = f"{preset}/{role}"
                     past = ctx["coverage"].candidate(key, ctx)
+                    if key in ctx["direct_incumbents"] and stale(ctx, role):
+                        problems.append(
+                            f"{where} awaits the current direct incumbent qualification"
+                        )
                     if past and past["id"] not in failed:
                         model = past["id"]
                         proof = ctx["coverage"].previous[key]
@@ -359,6 +370,10 @@ def decide(ctx: dict, run: dict) -> dict:
                 roles[role][column] = chosen
                 held = bool(chosen) and bool(published) and chosen[0]["id"] == published[0]
                 for check, at_pick in wants:
+                    if release and (
+                        pending or chosen or (column == "anthropic_ranking" and not published)
+                    ):
+                        continue
                     if not chosen or (at_pick and published and not held):
                         urgency = 1  # an empty ranking, or a pick that failed a gate
                     else:
@@ -441,32 +456,14 @@ def resample_order(ctx: dict, presets: dict, run: dict) -> list[Check]:
     return [c for *_, c in sorted(pairs) if (c.role, c.model) not in run["fresh"]]
 
 
-def remeasure_set(ctx: dict, role: str) -> list[str]:
-    """The models a stale role's re-measurement covers after its reference:
-    every one its published rankings name that is still in the pool."""
-    pool, out = {c["id"] for c in ctx["pool"]}, []
-    for body in ctx["table"].get("presets", {}).values():
-        row = body.get("roles", {}).get(role, {})
-        for column in COLUMNS:
-            for entry in row.get(column, []):
-                if entry["id"] in pool and entry["id"] not in out:
-                    out.append(entry["id"])
-    return [model for model in out if model != ctx["reference"]]
-
-
-def remeasured(ctx: dict, role: str) -> bool:
-    """Whether a stale role's re-measurement holds the reference and every
-    model of `remeasure_set`: it can replace the role's entry."""
-    stage = measured_of.staged(ctx["measured"], role, ctx["hashes"][role]) or {"results": {}}
-    wanted = [ctx["reference"], *remeasure_set(ctx, role)]
-    return all(model in stage["results"] for model in wanted)
-
-
 def _reference_needs(ctx: dict, run: dict, wanted: dict) -> None:
     """The measurements a role without a ready reference waits for (module
     docstring): the reference first, the others only once it is measured,
-    each after its free projection."""
+    each after its free projection. For release roles, measure the references
+    first, then project the required arms and take the largest projections first."""
     reference, roster = ctx["reference"], list(ctx["req"]["roles"])
+    release = ctx.get("release_roles", ())
+    corpus_models: set[str] = set()
     for rank, role in enumerate(roster):
         if role not in ctx["measurable"] or reference_ready(ctx, role):
             continue
@@ -474,6 +471,8 @@ def _reference_needs(ctx: dict, run: dict, wanted: dict) -> None:
         if stale(ctx, role):
             models += remeasure_set(ctx, role)
             stage = measured_of.staged(ctx["measured"], role, ctx["hashes"][role]) or stage
+        if role in release and reference not in stage["results"]:
+            models = [reference]
         why = f"re-measure {role} under today's prompt and cases"
         for model in models:
             measure = Check("measure", model, role)
@@ -481,6 +480,18 @@ def _reference_needs(ctx: dict, run: dict, wanted: dict) -> None:
                 if model == reference and model not in stage["results"]:
                     break  # the reference could not be measured: nothing to judge against
                 continue
-            need = measure if (role, model) in run["projected"] else Check("project", model, role)
-            # Equal keys keep their order: the reference's check comes before the others'.
-            wanted[need] = ((0, 1, rank, 0), why)
+            projection = run["projected"].get((role, model))
+            need = measure if projection is not None else Check("project", model, role)
+            order = (0, 4 if release else 1, rank, 0)
+            if role in release:
+                if role in CORPUS_ROLES:
+                    if model in corpus_models:
+                        continue
+                    corpus_models.add(model)
+                if model == reference:
+                    order = (0, 1, rank, 0)
+                elif projection is None:
+                    order = (0, 2, rank, 0)
+                else:
+                    order = (0, 3, -projection, rank)
+            wanted[need] = (order, why)

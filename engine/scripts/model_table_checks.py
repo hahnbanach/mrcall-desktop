@@ -110,13 +110,30 @@ class Checks:
         except edges_of.Incomplete as err:  # its own ledger says what it spent
             self.state["deferred"][check] = f"not completed: {err}"
             spent, outcome = err.spent_usd, f"not completed: {err}"
+            if not spent.is_finite() or not 0 <= spent <= self.spend.inflight:
+                spent, outcome = (
+                    self.spend.inflight,
+                    "inconsistent measurement receipt, counted at its bound",
+                )
             if err.timed_out:
                 self._remember_stop(check, at, err)
         except Exception as err:  # noqa: BLE001 - recorded; its whole bound counts
             self.state["deferred"][check] = f"error: {type(err).__name__}: {err}"
-            spent, outcome = check.bound, f"error ({type(err).__name__}), counted at its bound"
+            spent, outcome = (
+                self.spend.inflight,
+                f"error ({type(err).__name__}), counted at its bound",
+            )
             if check.kind == "smoke":
                 self._remember_smoke(check, at, spent, None, f"error: {type(err).__name__}")
+        if (
+            check.kind == "measure"
+            and check in self.state["deferred"]
+            and check.role in edges_of.common.CORPUS_ROLES
+        ):
+            for role in edges_of.common.CORPUS_ROLES:
+                self.state["deferred"][decide.Check("measure", check.model, role)] = self.state[
+                    "deferred"
+                ][check]
         call = {
             "check": str(check),
             "kind": check.kind,
@@ -124,7 +141,7 @@ class Checks:
             "role": check.role,
             "why": why,
             "at": at,
-            "bound_usd": records.usd(check.bound),
+            "bound_usd": records.usd(self.spend.inflight),
             "spent_usd": records.usd(spent),
             "outcome": outcome,
         }
@@ -168,7 +185,10 @@ class Checks:
 
     def _replayed(self, role: str, model: str, result: dict, at: str) -> str:
         """`model_table_results.replay`'s store: why an entry was not recorded."""
-        return self._store(role, model, result, at)[1]
+        stored, why = self._store(role, model, result, at)
+        if stored is not None:
+            self.state["fresh"].add((role, model))
+        return why
 
     def _project(self, check: decide.Check) -> None:
         """The free projection of a measurement (`edges.project`): one over the
@@ -178,6 +198,8 @@ class Checks:
         scores = (self.ctx["by_id"].get(check.model) or {}).get("scores", {})
         try:
             expected = Decimal(str(self.edges.project(check.role, check.model, scores)))
+            if not expected.is_finite() or expected < 0:
+                raise ValueError("Invalid projection")
         except Exception as err:  # noqa: BLE001 - reported; nothing is sent
             self.state["projected"][(check.role, check.model)] = None
             self.state["deferred"][measure] = f"not projected: {type(err).__name__}: {err}"
@@ -189,6 +211,10 @@ class Checks:
             cap = records.usd(decide.MEASURE_USD)
             why = f"deferred: over the per-role cap (projected USD {shown}, cap USD {cap})"
             self.state["deferred"][measure] = why
+        elif self.edges.measure_bounded is not None and expected > self.spend.remaining():
+            self.state["deferred"][measure] = (
+                f"projected USD {expected} exceeds the available monthly bound USD {self.spend.remaining()}"
+            )
 
     def _measure(self, check: decide.Check, at: str) -> tuple[Decimal, str]:
         """One measurement (a corpus run measures the three memory roles), each
@@ -199,9 +225,37 @@ class Checks:
         release = (
             self.ctx["coverage"].observed.slug(check.model) if candidate.get("direct_id") else None
         )
-        out = self.edges.measure(check.role, check.model, scores)
+        if self.edges.measure_bounded is None:
+            out = self.edges.measure(check.role, check.model, scores)
+        else:
+            out = self.edges.measure_bounded(check.role, check.model, scores, self.spend.inflight)
         spent, verdicts = Decimal(str(out["spent_usd"])), []
-        for role, result in out["results"].items():
+        if not spent.is_finite() or not 0 <= spent <= self.spend.inflight:
+            raise edges_of.Incomplete("invalid native measurement charge", self.spend.inflight)
+        cases = out.get("case_ids", {})
+        results = out["results"]
+        expected = (
+            edges_of.common.CORPUS_ROLES
+            if check.role in edges_of.common.CORPUS_ROLES
+            else (check.role,)
+        )
+        if set(results) != set(expected):
+            raise edges_of.Incomplete("measurement omitted or substituted a role", spent)
+        for role, result in results.items():
+            hashes = self.ctx["hashes"].get(role)
+            if hashes:
+                try:
+                    results_of.validate_cases(
+                        {
+                            "role": role,
+                            "result": result,
+                            "case_set_sha256": hashes[0],
+                            "case_ids": cases.get(role),
+                        }
+                    )
+                except ValueError as err:
+                    raise edges_of.Incomplete(str(err), spent) from err
+        for role, result in results.items():
             if role not in self.ctx["req"]["roles"]:
                 continue
             result = {**result, "index": self.ctx["req"]["roles"][role]["index"]}
@@ -212,7 +266,7 @@ class Checks:
             )
             # Cached on the data branch with this check's record (`_checkpoint`).
             self.results = results_of.add(
-                self.results, self.spend.run, check.model, role, hashes, at, result
+                self.results, self.spend.run, check.model, role, hashes, at, result, cases.get(role)
             )
             stored, why = self._store(role, check.model, result, at)
             if stored is None:

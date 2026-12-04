@@ -167,6 +167,10 @@ class Spend:
         self.inflight = Decimal(0)  # the bound of a check admitted and not yet recorded
         self.calls: list[dict] = []
 
+    def remaining(self) -> Decimal:
+        available = max(Decimal(0), self.cap - self.before - self.consumed)
+        return Decimal(int(available * 1_000_000)) / 1_000_000
+
     def admit(self, bound: Decimal) -> str | None:
         """None when a call of `bound` may be sent — the reservation of what
         the run spent plus `bound` pushed first — else why it may not."""
