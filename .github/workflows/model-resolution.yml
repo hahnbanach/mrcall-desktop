@@ -27,8 +27,6 @@ name: Model table
 # on every run.
 
 on:
-  schedule:
-    - cron: '17 5 * * *'  # daily 05:17 UTC
   workflow_dispatch:
     inputs:
       deadline_minutes:
@@ -63,6 +61,18 @@ jobs:
           ref: model-table
           fetch-depth: 0
           path: model-table
+
+      - name: Require the unused R5 recovery allowance
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ||
+                "$GITHUB_REF" != refs/heads/verify/memory-r5-time-recovery-20261204 ||
+                $(date -u +%F) != 2026-12-04 ||
+                $(git -C model-table rev-parse HEAD) != ab67de2f2fef4cacfa3f23bd0e101c69838f1efb ]]; then
+            echo "::error::This R5 recovery allowance is bound to the reviewed date and its unused ledger head"
+            exit 1
+          fi
 
       - uses: actions/setup-python@v5
         with:
@@ -110,10 +120,38 @@ jobs:
             --deadline-minutes "$deadline" \
             --work "$RUNNER_TEMP/model-table-job"
 
+      - name: Keep safe CHAT case outcomes
+        if: always()
+        run: |
+          python -B - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "model-table-job"
+          rows = []
+          for path in sorted(root.glob("run-*/measure-*/results.jsonl")):
+              for line in path.read_text().splitlines():
+                  row = json.loads(line)
+                  if row.get("role") != "CHAT":
+                      continue
+                  flags = row.get("scoring") or {}
+                  rows.append({
+                      "model": row["arm"],
+                      "case": row["case_id"],
+                      "status": row["status"],
+                      "repetition": row.get("repetition", 1),
+                      "scoring": {key: flags.get(key) is True for key in ("label_match", "bars_ok", "critical")},
+                  })
+          Path("chat-case-outcomes.json").write_text(json.dumps(rows, indent=2) + "\n")
+          PY
+
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: model-table-report
-          path: model-table-report.md
+          path: |
+            model-table-report.md
+            chat-case-outcomes.json
           if-no-files-found: warn

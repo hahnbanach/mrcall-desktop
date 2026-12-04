@@ -35,7 +35,7 @@ from datetime import datetime, timedelta
 import measurement_common as common
 
 DEADLINE_MINUTES = 90
-K3_CORPUS_LIMIT_MINUTES = 20
+K3_CORPUS_LIMIT_MINUTES = 45
 LIMIT_MINUTES = {"smoke": 7, "smoke-k3": 21, "measure": 10, "corpus": 20}
 
 
