@@ -480,6 +480,7 @@ class ToolFactory:
                 search_engine,
                 owner_id,
                 zylch_assistant_id,
+                session_state=session_state,
             ),
             GetContactTool(starchat_client, session_state),
         ]

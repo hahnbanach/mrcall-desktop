@@ -249,3 +249,22 @@ role and validator control that decision.
 | `zylch/memory/text_processing.py` | Sentence splitting, text normalization |
 | `zylch/memory/pattern_detection.py` | Pattern extraction |
 | `zylch/memory/config.py` | Memory configuration |
+
+
+## Original email sources in chat
+
+A memory search returns the full card. For a card linked to readable local
+emails, `email_sources.messages` includes up to four internal message IDs,
+dates and subject previews. The list includes links established by the current
+archive owner in the active company, for messages present in that owner's
+active mailboxes. The ordinary card and private-rule visibility predicates
+also apply. Published finance snapshots retain their existing source controls.
+
+For further messages, call `search_local_memory` with `source_blob_id` and
+the returned `next_after_email_id` as `after_email_id`. Each page is ordered
+by immutable email ID. Open a selected message with `read_email`, passing its
+`email_id` and the card’s `source_blob_id`. The reader verifies the link and
+opens the active archive’s exact internal ID for the full headers and body. A summary or subject alone cannot establish
+the original's author, wording or date of an event. The chat instructions
+also direct the assistant to check other relevant original source types,
+distinguish current and historical material and qualify unavailable evidence.
