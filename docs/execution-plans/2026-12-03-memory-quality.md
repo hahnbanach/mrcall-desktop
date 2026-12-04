@@ -184,6 +184,17 @@ the rebuilt package, including every saved role, with the original sources
 and obtain the composition verdict. Run the authenticated canary and all
 M3/M4 gates below. Assess and repair legacy data after live prevention passes.
 
+The full measurement and LLM suite exposes two tests whose inputs have
+changed independently of the behavior they check. The historical DeepSeek
+snapshot test needs its original strict-compatible tool definition. The
+direct-price reservation test needs a known, priced model in its existing
+price fixture. Bind these tests to those specific inputs and verify that the
+former distinguishes the two snapshots for the same request and the latter
+charges additional schema bytes while refusing unsupported options. Keep the
+runtime, price catalogue and scoring rules intact. Re-run both complete suites
+with the resulting protected resource. Originals:
+`/tmp/mrcall-ai-kit/mq-dec-fullcapture/log/{summary.json,counterproof.log}`.
+
 ## M1 - Reproduce and establish the actual failure boundaries
 
 1. Orient personally, pull the intended line with `git pull --ff-only`, and use
