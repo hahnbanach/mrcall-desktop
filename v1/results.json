@@ -27,14 +27,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-12-03T19:38:19Z",
-      "detail": "",
-      "metadata_sha256": "c406d9dd44add8d2f21858ab272a3b923f288e8f11ba68c73c40ff616b6160a7",
-      "model": "xiaomi/mimo-v2.6-flash",
-      "outcome": "passed",
-      "run": "2026-12-03T19:38:03Z"
-    },
-    {
       "at": "2026-12-03T19:38:25Z",
       "detail": "",
       "metadata_sha256": "cb23e11ad92a6a1d96ed0e3ac4572c1fb02689ae7fecb87a3a8f95c8d28b94a0",
@@ -383,6 +375,14 @@
       "detail": "",
       "metadata_sha256": "5703fe70d156b8fa3645d9af6632aa3d71e89142b094eb6e72caef3876a39535",
       "model": "anthropic/claude-sonnet-5",
+      "outcome": "passed",
+      "run": "2026-12-04T08:50:11Z"
+    },
+    {
+      "at": "2026-12-04T08:50:29Z",
+      "detail": "",
+      "metadata_sha256": "1b907af83def057021eac5f89296d960ac5be96a6926316144eac404e3e2141b",
+      "model": "xiaomi/mimo-v2.6-flash",
       "outcome": "passed",
       "run": "2026-12-04T08:50:11Z"
     }

@@ -2844,10 +2844,21 @@
             "role": null,
             "spent_usd": "0.00294",
             "why": "verified direct incumbent anthropic/claude-sonnet-5 in economy / MNEMONIC / anthropic_ranking after its current benchmark disappeared; using artificial-analysis intelligence 38.2 for anthropic/claude-sonnet-5-20260630 as of 2026-10-02T12:02:28.440Z"
+          },
+          {
+            "at": "2026-12-04T08:50:29Z",
+            "bound_usd": "0.2",
+            "check": "smoke xiaomi/mimo-v2.6-flash",
+            "kind": "smoke",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000067",
+            "why": "metadata changed (models parameters)"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "0.20294",
+        "reserved_usd": "0.003007",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null
