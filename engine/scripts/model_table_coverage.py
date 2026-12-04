@@ -59,6 +59,7 @@ class Observations:
         self.slugs = defaultdict(list)
         self.records = defaultdict(list)
         self.slug_ids = defaultdict(set)
+        self.airline = impute.airline_accuracy(sources["benchmarks"])
         for row in sources["catalogue"]:
             if not isinstance(row, dict) or not isinstance(row.get("id"), str):
                 continue
@@ -147,6 +148,7 @@ class Coverage:
         self.observed = Observations(sources, rec["req"])
         self.published_measurement = rec["measured.json"] or rec["build measured.json"]
         self.migration = False
+        self.previous_chat = {}
         table = rec["table"]
         raw = rec["published"].get(FILE)
         if raw is not None:
@@ -163,6 +165,7 @@ class Coverage:
                 raise RuntimeError("Direct coverage belongs to a different protected table")
             self.previous = data["cells"]
             incumbents = dict(heads(table))
+            self.previous_chat = self._read_chat(data.get("chat_cells", {}), incumbents)
             for key, evidence in self.previous.items():
                 if not (
                     isinstance(evidence, dict)
@@ -194,6 +197,107 @@ class Coverage:
             self.previous = {}
         kept, _ = rm.candidates.screen(sources["catalogue"], sources["endpoints"], rec["req"])
         self.unscored = {c["id"]: c for c in kept if c["id"] in result["unscored"]}
+
+    def _read_chat(self, cells, incumbents):
+        if not isinstance(cells, dict):
+            raise RuntimeError("Invalid direct CHAT evidence")
+        for key, proof in cells.items():
+            incumbent = incumbents.get(key)
+            if not (key.endswith("/CHAT") and incumbent and isinstance(proof, dict)):
+                raise RuntimeError(f"Invalid direct CHAT evidence: {key}")
+            row, airline = proof.get("record"), proof.get("airline")
+            model = incumbent["id"]
+            body = self.published_measurement["roles"]["CHAT"]
+            hashes = (body["case_set_sha256"], body["prompt_sha256"])
+            result = qualification(body, model, hashes)
+            if not (
+                isinstance(row, dict)
+                and row.get("source") == impute.SCORE_SOURCE
+                and isinstance(row.get("model_permaslug"), str)
+                and isinstance(airline, dict)
+                and airline.get("source") == "openrouter"
+                and airline.get("benchmark_type") == impute.AIRLINE_BENCHMARK
+                and airline.get("model_permaslug") == row["model_permaslug"]
+                and (score := finite_score(airline, "accuracy")) is not None
+                and 0 <= score <= 1
+                and date(proof.get("as_of"))
+                and date(airline.get("as_of"))
+                and proof.get("model") == model
+                and proof.get("direct_id") == incumbent["direct_id"]
+                and result
+                and result.get("model_permaslug") == row["model_permaslug"]
+                and result.get("index") == impute.AIRLINE_ACCURACY
+                and result.get("index_score") == score
+                and proof.get("qualification_sha256") == digest(result)
+                and proof.get("binding") == digest({k: v for k, v in proof.items() if k != "binding"})
+            ):
+                raise RuntimeError(f"Invalid direct CHAT evidence: {key}")
+        return cells
+
+    def chat_candidates(self, ctx):
+        rule = ctx["req"]["roles"].get("CHAT", {})
+        if rule.get("index") != impute.AIRLINE_ACCURACY or not ctx["hashes"].get("CHAT"):
+            return {}
+        originals = defaultdict(dict)
+        for key in (*ctx["direct_incumbents"], *self.previous_chat):
+            prior = self.previous_chat.get(key) or self.previous[key]
+            history = {name: prior[name] for name in ("model", "direct_id", "as_of", "record")}
+            originals[prior["model"]][digest(history)] = history
+        candidates = {}
+        for preset in ctx["req"]["presets"]:
+            key = f"{preset}/CHAT"
+            if not ctx["table"]["presets"].get(preset, {}).get("roles", {}).get("CHAT", {}).get(
+                "anthropic_ranking"
+            ):
+                continue
+            ready = []
+            for model, records in originals.items():
+                c, slug = self.unscored.get(model), self.observed.slug(model)
+                score = self.observed.airline.get(slug)
+                if not c or not slug or score is None or len(records) != 1:
+                    continue
+                prior = next(iter(records.values()))
+                row = prior["record"]
+                if (
+                    row["model_permaslug"] != slug
+                    or self.observed.records.get(slug)
+                    or not self.observed_by_today(prior)
+                    or any(
+                        finite_score(row, impute.INDEX_FIELDS[index]) is None
+                        for index in ctx["req"]["common"]["required_scores"]
+                    )
+                    or not self._admitted(c, prior, preset, ctx)
+                ):
+                    continue
+                scores = {index: finite_score(row, field) for index, field in impute.INDEX_FIELDS.items()}
+                scores[impute.AIRLINE_ACCURACY] = score
+                airline = dict(
+                    source="openrouter", benchmark_type=impute.AIRLINE_BENCHMARK,
+                    model_permaslug=slug, accuracy=score, as_of=self.observed.as_of,
+                )
+                ready.append({**c, "scores": scores, "imputed": {}, "chat_proof": {**prior, "airline": airline}})
+            if ready or key in self.previous_chat or "CHAT" in ctx.get("release_roles", ()):
+                candidates[preset] = ready
+        return candidates
+
+    def chat_incumbent_matches(self, preset, c, ctx):
+        prior = self.previous_chat.get(f"{preset}/CHAT")
+        if not prior or c["id"] != prior["model"]:
+            return True
+        slug = self.observed.slug(c["id"])
+        row = prior["record"]
+        fields = [impute.INDEX_FIELDS[index] for index in ctx["req"]["common"]["required_scores"]]
+        return (
+            slug == row["model_permaslug"]
+            and self.observed.airline.get(slug) == prior["airline"]["accuracy"]
+            and self.observed_by_today(prior)
+            and self._admitted(c, prior, preset, ctx)
+            and all(
+                finite_score(current, field) == finite_score(row, field)
+                for current in self.observed.records.get(slug, ())
+                for field in fields
+            )
+        )
 
     def for_measurement(self, key, ctx):
         prior = self.previous.get(key)
@@ -238,12 +342,18 @@ class Coverage:
             or passed.get("index", body.get("index", rule["index"])) != rule["index"]
         ):
             return None
-        direct = c["direct_id"]
+        if not self._admitted(c, prior, preset, ctx):
+            return None
+        scores = {index: finite_score(row, field) for index, field in impute.INDEX_FIELDS.items()}
+        return {**c, "scores": scores, "imputed": {}}
+
+    def _admitted(self, c, prior, preset, ctx):
+        direct, model = c["direct_id"], c["id"]
         snap = ctx["snapshot"]
         route = snap["direct"].get(direct)
         endpoints = snap["models"][model]["endpoints"] or []
         cap = Decimal(str(ctx["req"]["presets"][preset]["ceiling"]))
-        if (
+        return not (
             direct != prior["direct_id"]
             or not route
             or route["catalogue_id"] != model
@@ -253,10 +363,7 @@ class Coverage:
             or Decimal(route["pricing"]["input"]) <= 0
             or not 0 < Decimal(route["pricing"]["output"]) <= cap
             or c["price"] > cap
-        ):
-            return None
-        scores = {index: finite_score(row, field) for index, field in impute.INDEX_FIELDS.items()}
-        return {**c, "scores": scores, "imputed": {}}
+        )
 
     def candidate(self, key, ctx):
         candidate = ctx["direct_incumbents"].get(key)
@@ -289,13 +396,30 @@ class Coverage:
 
     def publication(self, ctx, table):
         cells = {}
+        chat = {}
         for key, entry in heads(table):
-            _, role = key.split("/")
+            preset, role = key.split("/")
             model, direct_id = entry["id"], entry["direct_id"]
             body = ctx["measured"]["roles"][role]
             result = qualification(body, model, ctx["hashes"][role])
             if not result:
                 continue
+            if role == "CHAT":
+                group = ctx.get("direct_chat", {}).get(preset, ())
+                for candidate in group:
+                    if candidate["id"] == model and chat_qualification(
+                        candidate, body, ctx["hashes"][role]
+                    ):
+                        proof = {**candidate["chat_proof"], "qualification_sha256": digest(result)}
+                        chat[key] = {**proof, "binding": digest(proof)}
+                prior_chat = self.previous_chat.get(key)
+                if (
+                    key not in chat
+                    and prior_chat
+                    and prior_chat["model"] == model
+                    and prior_chat["qualification_sha256"] == digest(result)
+                ):
+                    chat[key] = prior_chat
             release = result.get("model_permaslug")
             prior = self.previous.get(key)
             if (
@@ -312,7 +436,24 @@ class Coverage:
                 cells[key] = current
             elif (candidate := self.candidate(key, ctx)) and candidate["id"] == model:
                 cells[key] = {**self.previous[key], "qualification_sha256": digest(result)}
-        return {"schema": 1, "table_version": table["version"], "cells": cells}
+        evidence = {"schema": 1, "table_version": table["version"], "cells": cells}
+        if chat:
+            evidence["chat_cells"] = chat
+        return evidence
+
+
+def chat_qualification(candidate, body, hashes):
+    if not hashes or tuple(hashes) != (body["case_set_sha256"], body["prompt_sha256"]):
+        return None
+    result = qualification(body, candidate["id"], hashes)
+    observed = candidate["chat_proof"]["airline"]
+    if (
+        result
+        and result.get("model_permaslug") == observed["model_permaslug"]
+        and result.get("index") == impute.AIRLINE_ACCURACY
+        and result.get("index_score") == observed["accuracy"]
+    ):
+        return result
 
 
 def date(value):

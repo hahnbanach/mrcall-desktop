@@ -68,6 +68,7 @@ from decimal import Decimal
 from measurement_common import CORPUS_ROLES
 
 import model_table_measured as measured_of
+from model_table_coverage import chat_qualification
 import resolve_models as rm
 from model_table_measured import COLUMNS, remeasure_set
 from model_table_measured import remeasured as remeasured
@@ -341,8 +342,28 @@ def decide(ctx: dict, run: dict) -> dict:
                 pool = options if column == "ranking" else [c for c in options if c["direct_id"]]
                 cands = ordered(rule, pool, views[role], ceiling)
                 published = published_ids(ctx["table"], preset, role, column)
+                required_chat = (
+                    role == "CHAT"
+                    and column == "anthropic_ranking"
+                    and preset in ctx.get("direct_chat", {})
+                )
+                if required_chat:
+                    cands = [c for c in cands if ctx["coverage"].chat_incumbent_matches(preset, c, ctx)]
                 chosen, wants, skipped = _walk(cands, published, role, ctx, run)
                 chosen = _incumbent(rule, chosen, cands, published, where, notes)
+                if required_chat and not chosen:
+                    cands = [
+                        c for c in ctx["direct_chat"][preset]
+                        if c["id"] not in failed
+                        and (
+                            current(measured, role, c["id"], ctx["hashes"]) is None
+                            or chat_qualification(c, measured["roles"][role], ctx["hashes"][role])
+                        )
+                    ]
+                    cands.sort(key=resolver.order(rule))
+                    chosen, recovery, deferred = _walk(cands, None, role, ctx, run)
+                    wants = (recovery or wants) if not chosen else []
+                    skipped.extend(deferred)
                 if column == "anthropic_ranking" and not chosen and ctx.get("coverage"):
                     key = f"{preset}/{role}"
                     past = ctx["coverage"].candidate(key, ctx)
@@ -383,7 +404,7 @@ def decide(ctx: dict, run: dict) -> dict:
                     if check not in wanted or key < wanted[check][0]:
                         wanted[check] = (key, why)
                 waiting = "; ".join(f"{check}: {why}" for check, why in skipped)
-                if not chosen and column == "ranking":
+                if not chosen and (column == "ranking" or required_chat):
                     problems.append(
                         f"{where}: no ranked model with a passing result"
                         + (f" (deferred: {waiting})" if waiting else "")

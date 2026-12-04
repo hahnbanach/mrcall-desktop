@@ -311,6 +311,10 @@ class Run(checks.Checks, publish.Publish):
             key: c for key in direct.previous if (c := direct.for_measurement(key, self.ctx))
         }
         self.ctx["by_id"].update({c["id"]: c for c in self.ctx["direct_incumbents"].values()})
+        self.ctx["direct_chat"] = direct.chat_candidates(self.ctx)
+        self.ctx["by_id"].update(
+            {c["id"]: c for group in self.ctx["direct_chat"].values() for c in group}
+        )
         try:
             replayed = results_of.replay(self.results, measured, hashes, self._replayed)
         except ValueError as err:

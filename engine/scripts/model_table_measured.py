@@ -144,11 +144,14 @@ def remeasure_set(ctx: dict, role: str) -> list[str]:
     pool, out = {c["id"] for c in ctx["pool"]}, []
     for preset, body in ctx["table"].get("presets", {}).items():
         incumbent = ctx.get("direct_incumbents", {}).get(f"{preset}/{role}")
+        direct = {incumbent["id"]} if incumbent else set()
+        if role == "CHAT":
+            direct.update(c["id"] for c in ctx.get("direct_chat", {}).get(preset, ()))
         row = body.get("roles", {}).get(role, {})
         for column in COLUMNS:
             for entry in row.get(column, []):
                 eligible = entry["id"] in pool or (
-                    column == "anthropic_ranking" and incumbent and incumbent["id"] == entry["id"]
+                    column == "anthropic_ranking" and entry["id"] in direct
                 )
                 if eligible and entry["id"] not in out:
                     out.append(entry["id"])
