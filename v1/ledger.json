@@ -3020,10 +3020,21 @@
             "role": null,
             "spent_usd": "0.000824",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-04T08:53:27Z",
+            "bound_usd": "0.2",
+            "check": "smoke openai/gpt-5.6-terra",
+            "kind": "smoke",
+            "model": "openai/gpt-5.6-terra",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.0009",
+            "why": "ranking of balanced / TASK_DETECTION / ranking"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "0.218409",
+        "reserved_usd": "0.019309",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null
