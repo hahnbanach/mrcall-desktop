@@ -310,14 +310,6 @@
       "run": "2026-12-03T19:42:16Z"
     },
     {
-      "at": "2026-12-03T20:57:00Z",
-      "detail": "",
-      "metadata_sha256": "e0745a48712111aa12391d216f639b63c836ce5044c950da9b9e09fb260a4331",
-      "model": "deepseek/deepseek-v4-pro",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
       "at": "2026-12-03T20:57:08Z",
       "detail": "",
       "metadata_sha256": "afd039ed81648e25b31158ebe8f5332c314016d4d0a1c797c8d40d7ead0a0550",
@@ -434,6 +426,14 @@
       "detail": "",
       "metadata_sha256": "e2968596d6c516d135efe92a04fc12926aac35156c75f7ad35bf8aa182e3e4d0",
       "model": "qwen/qwen3.8-27b",
+      "outcome": "passed",
+      "run": "2026-12-04T08:50:11Z"
+    },
+    {
+      "at": "2026-12-04T08:53:02Z",
+      "detail": "",
+      "metadata_sha256": "2b32a55d516a3fe4b01b39c8cb704c3815ae1851f658d6937b4703372bb38a82",
+      "model": "deepseek/deepseek-v4-pro",
       "outcome": "passed",
       "run": "2026-12-04T08:50:11Z"
     }
