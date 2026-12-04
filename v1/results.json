@@ -377,6 +377,14 @@
       "model": "qwen/qwen3.8-max-0902",
       "outcome": "failed",
       "run": "2026-12-03T19:42:16Z"
+    },
+    {
+      "at": "2026-12-04T08:50:23Z",
+      "detail": "",
+      "metadata_sha256": "5703fe70d156b8fa3645d9af6632aa3d71e89142b094eb6e72caef3876a39535",
+      "model": "anthropic/claude-sonnet-5",
+      "outcome": "passed",
+      "run": "2026-12-04T08:50:11Z"
     }
   ],
   "stops": [
