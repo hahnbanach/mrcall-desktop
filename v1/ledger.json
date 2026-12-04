@@ -3612,10 +3612,21 @@
             "role": "TASK_SOLVE",
             "spent_usd": "0.005804",
             "why": "ranking of economy / TASK_SOLVE / ranking"
+          },
+          {
+            "at": "2026-12-04T10:16:27Z",
+            "bound_usd": "2",
+            "check": "TASK_SOLVE on deepseek/deepseek-v4-pro",
+            "kind": "measure",
+            "model": "deepseek/deepseek-v4-pro",
+            "outcome": "TASK_SOLVE: failed",
+            "role": "TASK_SOLVE",
+            "spent_usd": "0.04189",
+            "why": "ranking of economy / TASK_SOLVE / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.789797",
+        "reserved_usd": "2.831687",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
