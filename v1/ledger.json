@@ -3579,10 +3579,21 @@
             "role": "CHAT",
             "spent_usd": "0.016586",
             "why": "ranking of economy / CHAT / ranking"
+          },
+          {
+            "at": "2026-12-04T10:08:50Z",
+            "bound_usd": "2",
+            "check": "CHAT on deepseek/deepseek-v4-pro",
+            "kind": "measure",
+            "model": "deepseek/deepseek-v4-pro",
+            "outcome": "CHAT: passed",
+            "role": "CHAT",
+            "spent_usd": "0.0875",
+            "why": "ranking of economy / CHAT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.636904",
+        "reserved_usd": "2.724404",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
