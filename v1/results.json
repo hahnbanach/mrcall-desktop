@@ -1057,14 +1057,6 @@
       "run": "2026-12-03T19:42:16Z"
     },
     {
-      "at": "2026-12-03T20:55:28Z",
-      "detail": "",
-      "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
       "at": "2026-12-03T20:55:32Z",
       "detail": "",
       "metadata_sha256": "5d8e7af5722d46d9efcc3489bc472c34758079ace534a05df9d93914ce8e1cc3",
@@ -1341,6 +1333,14 @@
       "detail": "",
       "metadata_sha256": "091267a59ecb160f1c8c938cece6d310fab436b7030c6b0d8997e24bfbaacd3c",
       "model": "z-ai/glm-5.3",
+      "outcome": "passed",
+      "run": "2026-12-04T09:10:14Z"
+    },
+    {
+      "at": "2026-12-04T10:00:40Z",
+      "detail": "",
+      "metadata_sha256": "df46932f2df6a04ad13dc58cac8632c81411785d642b853b80aa8301a220be68",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
       "outcome": "passed",
       "run": "2026-12-04T09:10:14Z"
     }

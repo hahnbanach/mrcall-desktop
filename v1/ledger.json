@@ -3425,10 +3425,21 @@
             "role": "DEDUP",
             "spent_usd": "0.005817",
             "why": "ranking of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-04T10:00:40Z",
+            "bound_usd": "0.2",
+            "check": "smoke deepseek/deepseek-v4.1-flash-1017",
+            "kind": "smoke",
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000042",
+            "why": "ranking of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "2.706551",
+        "reserved_usd": "2.506593",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
