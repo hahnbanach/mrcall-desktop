@@ -3403,10 +3403,21 @@
             "role": "DEDUP",
             "spent_usd": "0.001868",
             "why": "ranking of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-04T09:58:27Z",
+            "bound_usd": "2",
+            "check": "DEDUP on minimax/minimax-m3.1-flash",
+            "kind": "measure",
+            "model": "minimax/minimax-m3.1-flash",
+            "outcome": "DEDUP: failed",
+            "role": "DEDUP",
+            "spent_usd": "0.002291",
+            "why": "ranking of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.498443",
+        "reserved_usd": "2.500734",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
