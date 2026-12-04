@@ -367,6 +367,63 @@ and over 28 GiB of independent free working space
 (`job6/host-predecessor-resumption.json`). Historical remediation remains
 gated by installed prevention evidence.
 
+**R5 qualification recovery.** Manual run `47381146057` writes its ledger
+and six complete CHAT checkpoints to `a966ba14`. It settles USD 1.716864
+and leaves all published model resources unchanged. Three corpus tests fail
+after the K3 child accounts for USD 0.621233. The report retains the test names
+and journal accounting. It retains no first exception or per-case records
+from that child. Total use or holds are USD 8.247478. The existing CI
+allocation has USD 3.410505 remaining. References:
+`job6/after-manual-47381146057.json` and `job6/manual-47381146057/`.
+
+The six CHAT checkpoints preserve the current 11/11 K3 reference and five
+challengers scoring 8–10 out of 11. The native standard error is zero at
+11/11. K3 also exceeds the Economy output price ceiling. The existing
+ranking therefore correctly refuses publication. Keep the six checkpoints,
+the score floor and the price ceiling. Qualify an eligible replacement
+through the existing publisher when required. GLM 5.3 is a candidate with
+an earlier 11/11 under the previous request identity and a current native
+projection of USD 0.7006602 under the retained input fixture. It requires a
+fresh actual result and current price and endpoint checks.
+
+The native K3 request shaper sends 8,192 output tokens for the truncation
+control's 16-token request. A controlled interruption also demonstrates a
+separate partial-record failure on an ungraded row. Neither observation
+identifies the first paid exception. Correct the corpus runner before a
+retry. Exercise truncation through the real request and response adapters
+with a deterministic transport and a separate disposable accounting
+profile. This ungraded guard adds no synthetic spend or scores to the paid
+corpus. The actual corpus, semantic audit and canary keep their native paid
+transport. Confirm test-case independence before scheduling large native
+intent bounds earlier within their existing automatic and interactive
+groups. Preserve the USD 2 per-measure ceiling and every nested reservation.
+Retain a safe first-case identifier, failure category and accounting status
+on partial exits. Incomplete results cannot qualify. Exercise the
+interruptions and the actual K3-shaped path offline before the new gate.
+
+The operator authorizes a few additional euros for recovery within the
+existing EUR 40 total. Reuse the native ledger before increasing exposure.
+The original estimate for 16 outstanding memory arms is USD 3.692513
+empirical and USD 5.544325 projected. A one-time R5 manual allowance of at
+most USD 3.25 above the normal December cap covers that projection and the
+identified CHAT candidate with room for its smoke. Bind any increase to
+the reviewed R5 publisher, one serialized December dispatch, the current
+protected ledger head and aggregate USD 36 working ceiling. Keep the
+normal scheduled cap and every other route's original allocation. A higher
+cost or an unqualified replacement still refuses publication. Re-review
+the recovery scope and exact implementation before paid work.
+
+Keep the allowance on a reviewed manual-only publisher ref. Bind its date
+and expected protected ledger head before enabling any paid work. A branch
+advance after the first checkpoint prevents a second extended dispatch.
+Read remaining route amounts under their actual approved caps. Derive
+total counted spend and unused aggregate allowance independently of the
+sum of route caps. Verify the balance reader below and above the normal
+USD 10 limit against unchanged earlier ledger rows, including a simulated
+subsequent canary admission. Preserve the USD 36 aggregate brake for it
+and every later dispatch. Neither route accounting nor protected results
+may be reset to admit the extension.
+
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
 `/tmp/mrcall-ai-kit/mq-dec-fullcapture/final-314681c5/summary.json`.
