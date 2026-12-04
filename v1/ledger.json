@@ -3084,10 +3084,21 @@
             "role": "CHAT",
             "spent_usd": "0.737738",
             "why": "re-measure CHAT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-04T09:14:44Z",
+            "bound_usd": "2",
+            "check": "CHAT on z-ai/glm-5.3",
+            "kind": "measure",
+            "model": "z-ai/glm-5.3",
+            "outcome": "CHAT: passed",
+            "role": "CHAT",
+            "spent_usd": "0.039136",
+            "why": "re-measure CHAT under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "2.967962",
+        "reserved_usd": "1.007098",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
