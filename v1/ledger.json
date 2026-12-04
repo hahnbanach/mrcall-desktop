@@ -3535,10 +3535,21 @@
             "role": "INTENT",
             "spent_usd": "0.00113",
             "why": "ranking of economy / INTENT / ranking"
+          },
+          {
+            "at": "2026-12-04T10:04:49Z",
+            "bound_usd": "2",
+            "check": "INTENT on qwen/qwen3.8-flash",
+            "kind": "measure",
+            "model": "qwen/qwen3.8-flash",
+            "outcome": "INTENT: passed",
+            "role": "INTENT",
+            "spent_usd": "0.001556",
+            "why": "ranking of economy / INTENT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.609742",
+        "reserved_usd": "2.611298",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
