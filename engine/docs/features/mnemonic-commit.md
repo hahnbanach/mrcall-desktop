@@ -391,9 +391,10 @@ every blob row before and after to prove it.
   name; one whose address sits only in its prose, or that states only a name,
   stays a duplicate. The gate comes back by making that extraction structured,
   not by mining the message for identity.
-- **A headerless legacy row anchors an UPDATE on the hint's name**, so an
-  UPDATE against such a row commits without identity evidence; the replaced
-  text is retained.
+- **A legacy row can lack an identifier header.** An interactive PERSON
+  update still needs corroborated identity or an explicit source designation
+  of the visible target. A hint containing only a name leaves the identity
+  unresolved. A successful update retains the replaced text.
 
 ## The adapters
 

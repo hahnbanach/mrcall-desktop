@@ -161,7 +161,8 @@ conversation implies a changed relationship or how two histories reconcile.
 - UPDATE takes exactly one visible target at the exact version it was read at,
   and must keep the subject it started from — the target's stated `Name`/`Key`,
   or, for a legacy row that states neither, the subject the caller's hint
-  named. With no anchor at all the update cannot be shown to stay on the same
+  named. The interactive PERSON path also checks the identity evidence from
+  the original observation. With no anchor at all the update cannot be shown to stay on the same
   subject and is refused; an account rule has no entity subject and is exempt.
   An UPDATE carrying a donor, or an absorbing effect naming a blob other than
   its own target, is refused as a disguised MERGE. That check is structural —
@@ -186,10 +187,9 @@ conversation implies a changed relationship or how two histories reconcile.
   of the phone scan, and a lid's comparison token always carries `@lid`. For a
   COMPANY or a FACT the shared retrieval tokens, names included, are the
   evidence.
-- CREATE is the mirror of that gate: an entity that corroborates with a visible
-  candidate of the same family may not be created a second time. Where the
-  evidence is absent — a similar name, a shared company, a shared switchboard —
-  nothing fires and the new entity is created.
+- CREATE refuses a duplicate of a corroborated, visible candidate of the same
+  family. A group contact that leaves the person ambiguous calls for review.
+  Distinct supported personal identities can have separate cards.
 - An automatic observation cannot propose a STYLE rule: a channel message is
   not one account's instruction about how to write.
 - A REVIEW may name `ineligible` FACT candidates — ids it was shown whose text
@@ -266,8 +266,8 @@ re-issuing for the same event continues from what is left. It is spent at the
 provider, not at the admission check, so a call the budget or preparation
 refuses afterwards costs the event nothing. A revocation between the
 reservation and the dispatch gives the hold back on the unmetered transports;
-on MrCall credits the reservation is receipt-gated by design and stands until
-the in-flight horizon resolves it.
+on MrCall credits the reservation requires a receipt to settle. After the
+in-flight horizon it remains visible as an unresolved stale hold.
 
 That in-process table is a **cache** over the operation journal's `allowance`
 column: a grant reads what is left from the journal, and every dispatch

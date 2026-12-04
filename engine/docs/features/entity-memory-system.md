@@ -9,17 +9,19 @@ description: |
 
 ## Overview
 
-The Memory System stores persistent, entity-centric knowledge for AI agents with semantic search and memory reconsolidation. Unlike traditional databases, it **updates existing memories** when new information arrives, preventing fragmentation.
-
-Everything about an entity is in a single natural-language "blob" — no structured fields, no categories. Properties live in free-form text.
+The memory system stores entity knowledge for semantic search and consolidation.
+An entity card combines an identifier header with a natural-language account.
+A corroborated correction updates the card and retains the previous content.
 
 **The thesis**: Professional relationships exist in language. LLMs don't need physics — they need memory. This system provides persistent memory that accumulates relational understanding over time.
 
 ## Scope: one memory per company
 
 Memory belongs to the company, not to the account that read the mail. A
-profile's `MEMORY_KEY` selects the store, `~/.zylch/memory/<MEMORY_KEY>.db`,
-and every profile on the host holding that key shares it. Inside the store
+profile's `MEMORY_KEY` selects its company store. Local profiles use
+`~/.zylch/memory/<MEMORY_KEY>.db`. On the hosted engine the key digest
+determines the company directory and database name. Profiles enrolled in
+that company on the same host share it. Inside the store
 the namespace family decides who sees a row:
 
 | Family | Namespace | Visible to | Holds |
@@ -64,9 +66,7 @@ sequence and an operation receipt together. Which callers are converted is
 [mnemonic-writer-inventory.md](mnemonic-writer-inventory.md); the decision
 contract is [mnemonic-decisions.md](mnemonic-decisions.md) and the commit
 contract [mnemonic-commit.md](mnemonic-commit.md).
-The old `store_blob` and `update_blob` methods remain defined in
-`blob_storage.py` but have no production callers. Join, migrations and repair
-scripts still have their separate direct paths.
+Join, migrations and repair scripts have separate direct paths.
 
 ### Incomplete extraction and write failures
 

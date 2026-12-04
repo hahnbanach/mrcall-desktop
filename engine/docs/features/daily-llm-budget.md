@@ -82,7 +82,8 @@ Admission reserves the full output allowance and a conservative UTF-8 input
 bound at the applicable model prices. The separate context check uses the
 route's advertised window for OpenRouter and a 200,000-token bound for direct
 Anthropic or missing window metadata. Each tool-loop request reserves separately.
-A local cancellation before network dispatch closes its hold at zero. A direct
+A local cancellation before network dispatch closes a direct or OpenRouter
+hold at zero. A MrCall credits hold requires its billing receipt. A direct
 connection lost after handing off the request retains its possible cost.
 
 MrCall accounts with several businesses can select the billed business using the
