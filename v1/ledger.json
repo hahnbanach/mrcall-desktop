@@ -3414,10 +3414,21 @@
             "role": "DEDUP",
             "spent_usd": "0.002291",
             "why": "ranking of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-04T09:58:46Z",
+            "bound_usd": "2",
+            "check": "DEDUP on xiaomi/mimo-v2.6-pro",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-pro",
+            "outcome": "DEDUP: failed",
+            "role": "DEDUP",
+            "spent_usd": "0.005817",
+            "why": "ranking of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.500734",
+        "reserved_usd": "2.506551",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
