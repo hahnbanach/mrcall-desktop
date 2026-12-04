@@ -3271,10 +3271,21 @@
             "role": "TASK_DETECTION",
             "spent_usd": "0.013984",
             "why": "ranking of economy / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-04T09:48:14Z",
+            "bound_usd": "2",
+            "check": "TASK_DETECTION on anthropic/claude-opus-5.5",
+            "kind": "measure",
+            "model": "anthropic/claude-opus-5.5",
+            "outcome": "TASK_DETECTION: passed",
+            "role": "TASK_DETECTION",
+            "spent_usd": "0.389088",
+            "why": "ranking of balanced / TASK_DETECTION / anthropic_ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.741816",
+        "reserved_usd": "2.130904",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
