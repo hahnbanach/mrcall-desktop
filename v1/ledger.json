@@ -3095,10 +3095,21 @@
             "role": "CHAT",
             "spent_usd": "0.039136",
             "why": "re-measure CHAT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-04T09:15:39Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on google/gemini-4-neon",
+            "kind": "measure",
+            "model": "google/gemini-4-neon",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.427197",
+            "why": "pick of balanced / MNEMONIC / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "3.007098",
+        "reserved_usd": "1.434295",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
