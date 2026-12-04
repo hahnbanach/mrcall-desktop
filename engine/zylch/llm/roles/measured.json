@@ -979,6 +979,21 @@
           ],
           "score": 0.857143
         },
+        "xiaomi/mimo-v2.6-flash": {
+          "bars_ok": true,
+          "case_set_sha256": "801ace2db488587b6d5ad21b6789ff80d018c3e15be2fc0cdbeb7a49c5a4f184",
+          "complete": true,
+          "critical": false,
+          "index": "intelligence",
+          "index_score": 27,
+          "measured_at": "2026-12-04T08:51:19Z",
+          "n": 14,
+          "pass": true,
+          "passes": 14,
+          "prompt_sha256": "3e6e88fecfeb96673b98b1d65243229c0f873778e53bb3e26e7fcb246160717d",
+          "reasons": [],
+          "score": 1.0
+        },
         "z-ai/glm-5.3-flash": {
           "bars_ok": false,
           "complete": true,
