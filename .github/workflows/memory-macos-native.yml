@@ -1,0 +1,59 @@
+name: Verify installed memory Desktop on macOS
+on:
+  push:
+    branches:
+      - verify/memory-mac-native-20261204
+    paths:
+      - '.github/native-smoke/**'
+      - '.github/workflows/memory-macos-native.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Fetch the signed installer from the bound release run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/native-smoke/fetch.sh .github/native-smoke/installer.json "$RUNNER_TEMP/receipt" "$RUNNER_TEMP/installer.zip"
+
+      - name: Launch the installed ARM64 application and packaged sidecar
+        env:
+          NATIVE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          params=.github/native-smoke/installer.json
+          bash .github/native-smoke/launch.sh "$RUNNER_TEMP/installer.zip" \
+            "$(jq -r .zip_sha256 "$params")" "$(jq -r .desktop_version "$params")" \
+            "$(jq -r .engine_version "$params")" "$RUNNER_TEMP/receipt/native"
+
+      - name: Upload the verification receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-native-receipts
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/receipt/*.json
+            ${{ runner.temp }}/receipt/downloaded-zip.sha256
+            ${{ runner.temp }}/receipt/fetch-error.txt
+            ${{ runner.temp }}/receipt/native/dmg.sha256
+            ${{ runner.temp }}/receipt/native/signature.log
+            ${{ runner.temp }}/receipt/native/signature-details.log
+            ${{ runner.temp }}/receipt/native/stapler.exit
+            ${{ runner.temp }}/receipt/native/stapler.log
+            ${{ runner.temp }}/receipt/native/spctl.exit
+            ${{ runner.temp }}/receipt/native/spctl.log
+            ${{ runner.temp }}/receipt/native/window.log
+            ${{ runner.temp }}/receipt/native/version.txt
+            ${{ runner.temp }}/receipt/native/result.txt
+            ${{ runner.temp }}/receipt/native/failure.txt
