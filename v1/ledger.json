@@ -3031,10 +3031,21 @@
             "role": null,
             "spent_usd": "0.0009",
             "why": "ranking of balanced / TASK_DETECTION / ranking"
+          },
+          {
+            "at": "2026-12-04T08:53:35Z",
+            "bound_usd": "0.2",
+            "check": "smoke meta/muse-wonder",
+            "kind": "smoke",
+            "model": "meta/muse-wonder",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.006048",
+            "why": "ranking of balanced / REANALYZE / ranking"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "0.219309",
+        "reserved_usd": "0.025357",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null

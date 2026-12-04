@@ -468,6 +468,14 @@
       "model": "openai/gpt-5.6-terra",
       "outcome": "passed",
       "run": "2026-12-04T08:50:11Z"
+    },
+    {
+      "at": "2026-12-04T08:53:35Z",
+      "detail": "",
+      "metadata_sha256": "77c8f6be8e2dc9ed7c54877069af9e3b1793afe3a9d7c20988186bfbf6842f37",
+      "model": "meta/muse-wonder",
+      "outcome": "passed",
+      "run": "2026-12-04T08:50:11Z"
     }
   ],
   "stops": [
