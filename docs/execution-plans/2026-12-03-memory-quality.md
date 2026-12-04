@@ -186,8 +186,9 @@ liability remains in its own ledger.
 The 519 installed files match source and wheel; the review verified all 75
 receipt entries. All 16 role inputs match. Of 112 saved selections, 109 resolve
 and the three documented economy narration cells pause. The complete LLM and
-measurement suites pass 1,504 tests with five skips. Two installed opt-in
-tests also pass with their test dependencies. Linux Settings persists its
+measurement suites pass 1,504 tests with five skips. The two installed opt-in
+tests and the six separate optional ownership, kit and credit cases pass on
+their required fixtures (`final-314681c5/optional/summary.json`). Linux Settings persists its
 model after restart on the real candidate. Official Mac staging 47317004343
 and native run 47318222153 verify the signed DMG, a visible application window
 and the bundled sidecar. Apple agreement HTTP 403 leaves Gatekeeper rejecting
@@ -215,8 +216,7 @@ The installed r3 worker processed two controlled emails about one person.
 With a healthy merge check it retained one ID and two source links. With an
 unhealthy check it disabled both identity lookup and search, accepted a second
 CREATE and advanced the source checkpoint. The same pinned company fact was
-updated correctly in both runs. The existing unhealthy-gate regression
-explicitly expects the duplicate. This establishes a separate failure path;
+updated correctly in both runs. The r3 regression expected the duplicate. This establishes a separate failure path;
 the captured historical run had a healthy check.
 `/tmp/mrcall-ai-kit/mq-dec-unhealthycause/{trace.md,healthy.log,unhealthy.log}`.
 
