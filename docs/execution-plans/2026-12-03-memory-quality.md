@@ -62,123 +62,26 @@ the two settled profile ledger entries.
 
 ### Current status and decisions
 
-**M1 and M2 are approved, including unhealthy ingestion and concurrent
-fact corrections. M3 and M4 are open.** Private originals are under
+**M1 is approved. M2 approval covers unhealthy ingestion and concurrent
+fact corrections. M2 is open for automatic source fidelity. M3 and M4 are open.** Private originals are under
 `~/.local/state/codex-evidence/mq-dec-delivery/` unless an absolute location is
 given. Customers' source material stays there. The expanded brief and plan
 passed fresh reviews and were published before implementation in `b4ff9e7b`.
 The initial seven live engines matched all 492 dev16 files from `626d303d`.
 The current three-profile canary is recorded below. The original focused baseline passes 121 cases.
 
-- **Installed dev16.** The enrolled client corrected the original entity to
-  BETA_23. Its previous version matches the original in full. An unchanged
-  observation skipped without adding history; a fresh client read BETA_23.
-  Two distinct chat sources converged on `5e6159f7-fab8-416a-bc8a-fed57db8d53b`,
-  preserving both facts, negation, planned status and the two journal source
-  references. Same-company and outsider reads enforced visibility. All other
-  blob content hashes matched. Four probes settled USD 0.095454 with zero
-  added holds. Originals: `before.json`, `post-correct.json`,
-  `repeat-snapshot.json`, `fresh.log`, `distinct-operations.json`,
-  `distinct-b-snapshot.json`, `after-m1-budget.json`.
-- **Malformed rows and errors.** An actual 25-character fragment became a
-  second entity before its source was marked processed. All eleven historical
-  fragments passed the dev16 parser under a controlled normal stop. Mixed
-  malformed input now retains the source for retry without partial writes.
-  Normal chat exits 4 on the controlled 429; read-only informational refusals
-  retain their client behavior. An uncertain direct/HTTP delivery retains its
-  liability. Source through `1235ab8a` and `7bcfe55a`; originals in
-  `offline-trace/`, `error-fix/`, `exitcause/`, `m10-compose/`.
-- **Person identity.** Main `455c0440` integrates the reviewed repairs to
-  CREATE, UPDATE and MERGE. The original chat observation supplies person
-  evidence independently of the proposed write and the caller's target.
-  Shared endpoints remain discoverable and classified across writes, versions
-  and consolidation. After restart the installed candidate keeps two namesakes
-  with a common mailbox, yet merges an evidenced duplicate. Dev16 reads the
-  resulting IDs and history. Two distinct email records converge and retain
-  both links. Replaying a terminal operation adds no model call or charge.
-  Both company fixtures use controlled inference. Joint reviews and raw
-  references: `closure/{M1,M2}.json`, `installed-identity/`,
-  `/tmp/mrcall-ai-kit/mq-dec-m2joint-r3/`.
-- **M10 recovery.** The disposition covers all 118 engine files in 12
-  contracts, digest `234cb1d4566e293381891770df73122eeade7489c61d3e73f6abc5371a6ca844`.
-  Main integration `7bcfe55a` passed the original three CI jobs. Its first
-  inactive dev17 package has 518 verified files, imports for seven service
-  users and a disposable dev17→dev16 rollback test. The guarded profile can
-  be attached by native assignments after `f7742609`. `package/report/` and
-  `/tmp/mrcall-ai-kit/mq-dec-staged-review/` hold the original receipts.
-  Each staged package has its own immutable manifest.
-- **Model data.** CI 47183734833 stopped before publication. The provider
-  retired its Agentic Index (zero scores in 260 records). Roles CHAT and
-  TASK_SOLVE now rank by actual OpenRouter verified airline accuracy on exact
-  models, with prior qualifications and cost gates retained. Plan `ad2741de`,
-  source `1aaafe9d`, originals `job1/`. The reviewer independently
-  rederived 100/100 dated incremental qualifications that the historical
-  one-off verifier cannot read. CI 47187026261 recorded four smoke receipts
-  totaling USD 0.000268 before a remote Git push failure. Settlement
-  `eb2e3047` and the dry-run confirm all four receipts are reused. CI
-  47187791039 succeeded and published protected data `ce4dea13`. Its 90
-  checks settled USD 1.308973. The preceding checkpoint reproduces the 59
-  measurements in the December publication byte for byte. `job2/`,
-  `job3/{completion-native.json,published-ledger.json,actual-final-derivation.log}`.
-- **Desktop.** Installed sandboxed Linux 0.1.58 reads the synthetic budget
-  and saves USD 7 through the native sidecar. Six model selectors were
-  disabled although native RPC returned 25 OpenRouter models. The approved
-  repair in `f28957a9` delivers the catalog on first opening and discards a
-  previous provider's late response. Two installed Linux processes selected
-  then retained `openai/gpt-6.1-sol` across a restart. Independent sidecar RPC
-  confirmed the saved selection and zero spend or reserves. The review matched
-  all 73 installed package files. Authentication used a disposable emulator.
-  Original: `desktop/installed-linux/4469d96e/`. The public installer remains open.
-- **Live acceptance.** Source grading uses current revision 38, historical
-  revision 21 and the actual October 4 thread (`grounding/verified-rubric.json`).
-  Still owed: 20 fresh company answers on Production and Mario, two real
-  billing legs including single-debit status-only recovery, actual writes
-  and rereads on the final candidate, and both ordinary clone effects on
-  Café Production and MrCall Support. Free quotes pass both billing protocols.
-  `paid/` and `email-canary/` have disposable native checks. Independent
-  review approved the two-launcher containment, recovery and budget bundle
-  `ea468a589f5deab60388d98ba413ebd5806779a387573b71c6e60ff7084cf1bf`; actual provider
-  effects remain open. See `ordinary-runner/gate.md` and `results/index.json`
-  within that directory.
-- **Funding.** The conservative operating ceiling is USD 36 at EUR 1.10/USD.
-  Gross company ledgers are USD 7.50 each; private direct and credits are
-  USD 0.50 each. Protected CI is capped at USD 10/month. The two ordinary
-  launchers, classifiers and fallback share USD 10. Only incremental funds
-  moved after measured tick costs showed USD 4 was insufficient for a pair.
-  The original four allocations and the 429 liability remain accounted for.
-  `funding.json`, `/tmp/mrcall-ai-kit/mq-dec-ordinaryfunding/facts.json`.
-
-### Current publication and installed staging
-
-| Evidence | Decision |
+| Accepted scope | Result and original evidence |
 |---|---|
-| Protected job 47300899197 at `639636fd`, data `864b506e`. Its 19 calls settled USD 0.025357. | The three previously empty Anthropic economy memory rankings again contain the exact qualified Sonnet 5 release. Its original intelligence score was 38.2. One fresh smoke served all three cells. The general ranking and direct price ceiling still apply. |
-| Inactive package `c1cfc5d0`. All 519 files match source, wheel and installed package. Seven service users import it. | The nine lost routes from r2 are restored. Of 112 saved profile/role combinations, 109 resolve. Three Anthropic economy NARRATION cells show the specified pause because no qualified model meets the ceiling. Both rollback fixtures retain the corrected card, previous version, links and charge history. Kernel journey 47301762935 passes. |
-| Fresh installed r3 composition review, REVISE. | Eleven CHAT requests exercise updated guided-call instructions and tool schema. Four tool results also serialize differently. The three published CHAT picks had been tested against the prior prompt. Keep all seven live daemons on dev16 until a new composition passes. |
-| Publisher `a8a2a1a9`, separately reviewed scope `f7a700f0`. | CHAT has the original eleven cases and labels, current prompt `49d85dd9` and case digest `3cd50169`. Before paid work, the native publisher checks the effective bytes for every supported case against recapture. Both the actual stale file and stale contents with new declared hashes fail before catalogue access, reservations or publication. All 13 role captures pass; 119 publisher tests pass. |
-| Protected job 47303912515 succeeded and published `31a8082a`. | Its 58 checks settled USD 2.911834, leaving USD 5.753568 in the monthly CI allocation. Native CHAT qualifications for K3, Sonnet 5.5 and GLM 5.3 passed 9/11, 10/11 and 11/11. The updated ranks also contain independently measured new picks. All three embedded files match the protected objects. Originals: `job5/resources/{verified-promotion.json,provenance.log}`. |
-| Linux installed Settings verification and signed Mac staging. | A real Mac Apple Silicon runner opened the signed staging DMG and its bundled sidecar (47300589241). Gatekeeper reports the missing notarization. Apple returned HTTP 403 for a developer agreement requiring the account holder. Final public artifact verification is outstanding. |
-| Six independently checked historical cards, seven source links, five native emails, four distinct bodies. | The sources corroborate one person. They require separate historical offers and corrections to attribution and transaction status. Keep every link's owner, including a link from another account. The other twenty indexed cards and the 187 shared-sender rows have no general merge authorization. Eleven malformed entity fragments have recoverable source originals but insufficient evidence to assign the intended fragment to a subject. |
-
-The retained direct ranking requires exact release identity, backed original
-benchmark evidence, unchanged current corpus qualification, current compatible
-endpoint metadata, smoke, and price within the published ceiling. Its reviewed
-scope is `ca88d199`. Source `aff4da90` also verifies the optional release
-identity for future protected measurement checkpoints. It reproduces all 160
-historical measurements through `864b506e` and rejects same-time conflicts.
-The corrected simulated corpus `10df7234` passes ten cases with unchanged
-case/prompt hashes. The scheduled publication workflow is enabled. The Actions
-API has shown manual runs only.
-
-Originals: `job4/resources/{receipt.json,provenance.log}`,
-`package-r3/report/inactive-release-manifest.json` (SHA-256
-`c71f0e66eb6a5c56e97b6c8fd430ba0e17b9938483a700bff9440eac8110c600`),
-`job5/{dispatch.log,funding-at-dispatch.json}`, `legacy/six-bound-originals.json`,
-and `/tmp/mrcall-ai-kit/mq-dec-{r3stagegate,chatcapture,chatpublishfix,chatfunding,legacyprep}/`.
-The previous r2 composition decision remains in `package-r2/report/`.
-The December 4 automatic reconcile updates the service checkout to
-`ca88d199` and keeps the seven dev16 package bindings. The original 429
-liability remains in its own ledger.
+| Dev16 client | The enrolled client corrected the original entity to BETA_23, retained the exact previous version, skipped an unchanged repeat and read it from a fresh session. Two chat sources converged on `5e6159f7-fab8-416a-bc8a-fed57db8d53b` with both links, compatible facts, negation and planned status. Peer and outsider reads enforced scope. Four probes settled USD 0.095454. `before.json`, `post-correct.json`, `repeat-snapshot.json`, `fresh.log`, `distinct-operations.json`, `distinct-b-snapshot.json`, `after-m1-budget.json`. |
+| Malformed rows and failures | The original 25-character fragment became a second entity before its checkpoint advanced. All eleven historical fragments passed the dev16 parser under controlled completion. The repair preserves the source and rejects partial writes. The controlled 429 exits 4 and uncertain delivery retains its liability. `1235ab8a`, `7bcfe55a`, `offline-trace/`, `error-fix/`, `exitcause/`. |
+| Entity identity and M10 | The writer preserves ambiguity at shared endpoints, links and historical corrections across restart. Two company fixtures verified CREATE, UPDATE, MERGE and replay, with dev16 readback. The M10 disposition covers 118 files in 12 contracts, digest `234cb1d4566e293381891770df73122eeade7489c61d3e73f6abc5371a6ca844`. The initial inactive package has 518 verified files. Commits `455c0440`, `7bcfe55a`, `f7742609`. `closure/{M1,M2}.json`, `installed-identity/`, `m10-compose/`, `package/report/`. |
+| Protected publication | Retired benchmark inputs were replaced with measured airline accuracy on exact models under the existing cost gates. Publishing uses idempotent native reservations. After a remote Git refusal the four paid checks were reused. Jobs 47187026261 and 47187791039 settled USD 0.000268 and USD 1.308973. Sources `ad2741de`, `1aaafe9d`, `eb2e3047`. `job{1,2,3}/`. |
+| Role recovery | The exact Sonnet 5 evidence, unchanged corpus qualification, compatible endpoints, smoke and price ceiling restored three Anthropic memory cells. Source `aff4da90` also verifies future exact release checkpoints. All 160 historical measurements through `864b506e` were reproduced. Job 47300899197 charged USD 0.025357. `job4/resources/`, `package-r{2,3}/report/`. |
+| CHAT and package lineage | The r3 review found eleven requests with changed call instructions/tool schema and four changed tool results. The native publisher `a8a2a1a9` refuses stale effective request bytes before paid work. Job 47303912515 published `31a8082a`; 58 checks cost USD 2.911834. K3, Sonnet 5.5 and GLM 5.3 passed 9/11, 10/11 and 11/11 for the R4 prompt `49d85dd9` and cases `3cd50169`. `job5/resources/{receipt.json,verified-promotion.json,provenance.log}`. |
+| Desktop | Six selectors were disabled despite 25 available native models. `f28957a9` delivers the catalog on opening and ignores late prior-provider responses. Installed sandboxed Linux persists the selected model across restart; sidecar RPC confirms it with zero spend on emulated authentication. `desktop/installed-linux/`. |
+| Funding | EUR 40 total with a USD 36 working ceiling. Gross company caps USD 7.50 each; private direct and credits USD 0.50 each. Protected CI USD 10/month. The two ordinary clones including classifiers and fallback share USD 10. Only incremental funds moved; the original allocations and 429 hold remain. `funding.json`, `balances/`. |
+| Live acceptance inputs | The five original cases use current revision 38, history 21 and the October 4 thread. The two ordinary launchers use reviewed bundle `ea468a589f5deab60388d98ba413ebd5806779a387573b71c6e60ff7084cf1bf`. `grounding/verified-rubric.json`, `paid/`, `ordinary-runner/{gate.md,results/index.json}`. |
+| Historical scope | Six person cards have seven source links, five native email/account pairs and four distinct bodies. One link has a different owner. Eleven fragment originals are recoverable but cannot safely be attributed to an intended subject. The remaining twenty indexed cards and 187 shared-sender rows have no general merge authorization. `legacy/six-bound-originals.json`, `legacy/ops/`. |
 
 **Current release.** Independent composition review approves inactive dev17
 `314681c5` with protected data `31a8082a` and receipt
@@ -214,11 +117,44 @@ A fresh enrolled client and a company peer read the correction. An outsider
 could not see it. The answer cited the correct ID and distinguished both
 values. Seven full company comparisons found no unrelated changes across 22
 tables. Native Production calls settled USD 0.151148. Originals:
-`canary-evidence/`, `/tmp/mrcall-ai-kit/mq-dec-r4-m3verify/`. In the detached
-email fixture the UID used for billing differs from the native archive owner.
-After the corrected prompt matched Production, the installed company fence
-detected inconsistent profile bindings before the first source completed.
-Keep the original intent and reconcile the native journal before resumption.
+`canary-evidence/`, `/tmp/mrcall-ai-kit/mq-dec-r4-m3verify/`. In the detached email fixture a mismatched archive owner and then the
+native company fence refused before any reservation. The recovered fixture
+used the same pending original, a separate writable company and the enrolled
+payer's exact model, budget and prompt. Two emails retained one person,
+both links, the prior version, corrected quantity, negation and planned status.
+Replay added no charge. The namesake remained distinct. Six real K3 calls
+settled USD 0.127690. The semantic check below failed. Receipts:
+`email-canary/live/fence-recovery/`, `/tmp/mrcall-ai-kit/mq-dec-r4-m3verify/`.
+
+**Automatic source fidelity.** The first card inferred a year and stated
+an unsupported absence of prior relationships. Its terminal journal no
+longer retains the intermediate extraction. For the namesake, the retained
+extraction described an unnamed colleague. The committed CREATE identified
+that colleague with another candidate's email and reference. The installed
+validator accepted both observed proposals and an UPDATE inventing payment
+and shipment. It correctly accepted three supported controls. The earliest
+proved divergence for the namesake lies between extraction and commit. Raw
+evidence: `/tmp/mrcall-ai-kit/mq-dec-sourcefidelity/{red.py,red.log}`.
+
+Review this M2 amendment before implementing it. Extend the existing bounded
+decision, validation and commit path for automatic ingestion CREATE/UPDATE.
+Use the original source for new facts. An UPDATE may also retain information
+from its exact eligible target at the checked version. Extraction and other
+candidate cards can suggest identity but cannot supply facts about this
+subject. Check the entire card, including chronology and attribution. A
+missing year, unknown contact history or unnamed person remains unknown.
+Require independently checked supporting context before a changed proposal
+can commit. For a partial source view, use verifiable slices of the bound
+original or keep the unsupported claim out. Feedback and any independent
+semantic check use the existing bounded operation and native reservations.
+A refusal, budget limit, uncertain response, stale version or process restart
+must preserve the appropriate receipt, unfinished source, historical version,
+and replay protections. No extra inference on a terminal replay. Exercise the
+three original failures, complete supported controls, contradictory dates,
+namesakes, source truncation, concurrency and two independent companies.
+Recapture affected role requests and substantiate all changed inference
+shapes, including any new semantic check. Require source-grounded real
+writes at the consumer before legacy maintenance or fleet promotion.
 
 **Installed answer and billing defects.** The first production-method answer
 omitted the original October 4 email and attributed its facts to a later
@@ -233,8 +169,8 @@ resolver handles membership and ambiguity. Raw evidence in `paid/out/`,
 `closure/r4-credit-free-diagnosis.log` and
 `/tmp/mrcall-ai-kit/mq-dec-{sourcepath,answergrade,creditactual}/`.
 
-**Next action and repair scope.** Review the following M4 repair before
-product edits. The lead retains live dispatch. All delegated repairs and local
+**M4 repair scope.** The original-source and balance repair passed fresh
+plan review before implementation at `33a2ca10`. The lead retains live dispatch. All delegated repairs and local
 regressions have USD 0 external spend.
 
 - Extend the existing search and read tools so a visible card can lead to
@@ -262,6 +198,14 @@ regressions have USD 0 external spend.
   authorized selected-business read at each step. Retain the former image
   digest and rehearse its restoration. The gateway records this dependency
   against this single operational plan.
+- Gateway TEST pipeline 3153177862 refused promotion on four configurator
+  outage/judge regressions, also reproduced on unchanged `2bf3a56b`.
+  Preserve the existing retryable-status set, wait limits and budget. Read
+  the SDK's typed HTTP status before its changing presentation text, retain
+  legacy error handling and keep unknown models unpriced. Exercise real SDK
+  exceptions through the loopback provider, checking the original error,
+  number of attempts and the judge's actual HTTP outcome. Re-run the full
+  normal pipeline before any deployment. Original: `gateway/release/`.
 - Build a new immutable engine release, compare against R4 as well as dev16,
   and review its actual composition. Preserve current guard allocations,
   admission history, original failed slot and external spend. Rehearse and
@@ -272,7 +216,8 @@ regressions have USD 0 external spend.
   explicitly bound evidence. Grade the 20 answers under the requested
   two-profile, five-case, two-session design. Keep the failed R4 observation
   separate. Control the first repaired question before dispatching the rest.
-  Verify the credit leg once with its retained-receipt recovery. Hold fleet
+  Verify the credit leg once. Recover its retained receipt through a status-only
+  request and confirm one debit after a fresh reread. Hold fleet
   promotion and historical maintenance until their installed gates pass.
 
 Historical DeepSeek, reservation pricing and next-publication test inputs are
@@ -410,7 +355,11 @@ write leaves correction and persistence acceptance unmet, even if unit tests pas
   USD 2, Mario USD 2, direct USD 0.50, credits USD 0.50. Count prior spend
   and uncertain liabilities against their own allocations. Preserve the
   separate daily-job, headless and classifier controls.
-- Preserve the strict ordinary two-clone case on the installed candidate.
+- Verify both ordinary clone effects on the installed candidate. Café Production
+  must create one draft and send zero messages. MrCall Support must send one
+  message to the controlled recipient and create no draft for that primary source.
+  Preserve both held sources and their existing drafts. Verify delivery and
+  confirm replay produces no duplicate effect or charge.
   Grade 20 independent authenticated company answers: five original cases,
   twice on each of production and Mario. Check current source revisions for
   production method, filing versus grant and disputed dates, certification,
