@@ -2954,10 +2954,21 @@
             "role": null,
             "spent_usd": "0.000051",
             "why": "ranking of economy / MNEMONIC / ranking"
+          },
+          {
+            "at": "2026-12-04T08:52:48Z",
+            "bound_usd": "0.2",
+            "check": "smoke inclusionai/ling-3.2-air",
+            "kind": "smoke",
+            "model": "inclusionai/ling-3.2-air",
+            "outcome": "failed: no lookup_order call (stop_reason=max_tokens)",
+            "role": null,
+            "spent_usd": "0.000676",
+            "why": "ranking of economy / MEMORY_EXTRACT / ranking"
           }
         ],
         "opened_at": "2026-12-04T08:50:21Z",
-        "reserved_usd": "0.212677",
+        "reserved_usd": "0.013353",
         "run": "2026-12-04T08:50:11Z",
         "settled_at": null,
         "spent_usd": null

@@ -428,6 +428,14 @@
       "model": "z-ai/glm-5.3-flash:tee",
       "outcome": "passed",
       "run": "2026-12-04T08:50:11Z"
+    },
+    {
+      "at": "2026-12-04T08:52:48Z",
+      "detail": "no lookup_order call (stop_reason=max_tokens)",
+      "metadata_sha256": "e9ac17d2c88ef9b0dcfb4f1962309eb83078b26c6e302134bd1a0aa60cb9b274",
+      "model": "inclusionai/ling-3.2-air",
+      "outcome": "failed",
+      "run": "2026-12-04T08:50:11Z"
     }
   ],
   "stops": [
