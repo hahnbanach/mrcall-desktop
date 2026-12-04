@@ -211,10 +211,22 @@ before one funded native job. Rebuild the immutable release on protected
 published bytes and obtain a fresh composition verdict before touching a
 live process.
 
-**Next action.** Review this coverage repair, publish the approved plan, then
-implement it in an isolated worktree. All seven live services remain on dev16.
-Canary, rollback, final review, publication, fleet verification and legacy
-assessment remain open.
+The coverage amendment passed fresh review before implementation and is
+published in `ca88d199`. On December 4 the reconciler pulled that commit and
+restarted all seven processes on dev16. Process arguments and declarations
+match the previous bindings. Fresh authenticated Desktop-engine RPC reads
+confirm the saved policy on Production, Mario and Support. The four live
+acceptance allocations are unopened. The protected monthly ledger retains
+USD 8.690759 after USD 1.309241 settled. The published workflow is enabled
+and has a schedule; the Actions API has no recorded scheduled run. The two
+manual publication receipts and their settlement remain the evidence for
+execution. Originals: `morning-verify/summary.json`,
+`canary-evidence/before-*-settings.json`.
+
+**Next action.** Verify the coverage implementation and native dry-run.
+Publish the reviewed repair, dispatch one budget-checked publisher and bind
+the repaired package to its result. Canary, rollback, final review, publication,
+fleet verification and legacy assessment remain open.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 
