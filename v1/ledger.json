@@ -3720,10 +3720,21 @@
             "role": null,
             "spent_usd": "0.000037",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-04T14:03:03Z",
+            "bound_usd": "0.2",
+            "check": "smoke deepseek/deepseek-v4-pro",
+            "kind": "smoke",
+            "model": "deepseek/deepseek-v4-pro",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000642",
+            "why": "metadata changed (models parameters, models forced_tool)"
           }
         ],
         "opened_at": "2026-12-04T14:02:53Z",
-        "reserved_usd": "0.200077",
+        "reserved_usd": "0.000719",
         "run": "2026-12-04T14:02:25Z",
         "settled_at": null,
         "spent_usd": null
