@@ -444,6 +444,14 @@
       "model": "x-ai/grok-4.6",
       "outcome": "passed",
       "run": "2026-12-04T08:50:11Z"
+    },
+    {
+      "at": "2026-12-04T08:53:17Z",
+      "detail": "",
+      "metadata_sha256": "d05a57d47c2f849021d005fb5eeb9c1434434b84af60049890113a088d534611",
+      "model": "openai/gpt-6.1-sol",
+      "outcome": "passed",
+      "run": "2026-12-04T08:50:11Z"
     }
   ],
   "stops": [
