@@ -67,9 +67,10 @@ candidates — the identity-index matches for the entity's own identifiers, neve
 the sender's, and hybrid-search results — and decides UPDATE, CREATE, SKIP or
 REVIEW; the validator refuses a second CREATE of an entity a candidate already
 corroborates, and the harness commits in one transaction
-([mnemonic-decisions.md](../features/mnemonic-decisions.md)). While the merge
-gate is unhealthy the role is shown no candidate, so every entity becomes a
-fresh memory.
+([mnemonic-decisions.md](../features/mnemonic-decisions.md)). When the merge check fails, the worker saves the extracted
+manifest and leaves comparisons pending. It can still correct a fact at a
+unique eligible target. Once comparisons resume, it processes the remaining
+children and records completion for the original source.
 
 The candidates come from the company store, so the worker matches against
 the entities every colleague's mail produced, not only this account's

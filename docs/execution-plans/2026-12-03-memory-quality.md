@@ -62,8 +62,8 @@ the two settled profile ledger entries.
 
 ### Current status and decisions
 
-**M1 is approved. M2 needs a supplemental review of unhealthy ingestion.
-M3 and M4 are open.** Private originals are under
+**M1 and M2 are approved, including unhealthy ingestion and concurrent
+fact corrections. M3 and M4 are open.** Private originals are under
 `~/.local/state/codex-evidence/mq-dec-delivery/` unless an absolute location is
 given. Customers' source material stays there. The expanded brief and plan
 passed fresh reviews and were published before implementation in `b4ff9e7b`.
@@ -185,26 +185,14 @@ the rebuilt package, including every saved role, with the original sources
 and obtain the composition verdict. Run the authenticated canary and all
 M3/M4 gates below. Assess and repair legacy data after live prevention passes.
 
-The full measurement and LLM suite exposes two tests whose inputs have
-changed independently of the behavior they check. The historical DeepSeek
-snapshot test needs its original strict-compatible tool definition. The
-direct-price reservation test needs a known, priced model in its existing
-price fixture. Bind these tests to those specific inputs and verify that the
-former distinguishes the two snapshots for the same request and the latter
-charges additional schema bytes while refusing unsupported options. Keep the
-runtime, price catalogue and scoring rules intact. Re-run both complete suites
-with the resulting protected resource. Originals:
-`/tmp/mrcall-ai-kit/mq-dec-fullcapture/log/{summary.json,counterproof.log}`.
-
-The additional synthetic next-publication test is fixed to a 2026 October
-base whose CHAT prompt is stale. Native isolated replay of actual paid
-checkpoint `5846855e` qualifies K3 (9/11), Sonnet (10/11) and GLM
-(11/11) on the current prompt. Four of five freshness tests pass on its
-provisional result. Start the remaining synthetic publication from the
-protected revision whose measured bytes match the source checkout. Retain
-the end-to-end synthetic checkpoint, derivation and tamper refusal. Refuse
-an unmatched base, keep production freshness checks intact, and repeat on
-the actual published resources. Original: `/tmp/mrcall-ai-kit/mq-dec-protected-replay/out/`.
+The complete measurement and LLM suite also covers the historical DeepSeek
+wire format and a deterministic direct reservation price (fixture correction
+`f01b2399`). The next-publication test binds its synthetic successor to the
+protected parent that matches the checkout (`f65f1131`). Native offline
+replay of checkpoint `5846855e` qualifies K3 at 9/11, Sonnet at 10/11 and
+GLM at 11/11. Wait for the official publication before staging the three
+resources and rerunning the full suites. Originals:
+`/tmp/mrcall-ai-kit/mq-dec-{fullcapture,protected-replay}/`.
 
 ### Prevent blind entity creation when the merge health check fails
 
@@ -217,20 +205,18 @@ explicitly expects the duplicate. This establishes a separate failure path;
 the captured historical run had a healthy check.
 `/tmp/mrcall-ai-kit/mq-dec-unhealthycause/{trace.md,healthy.log,unhealthy.log}`.
 
-When the worker suppresses candidate retrieval, leave new automatic work
-that needs identity comparison retryable until retrieval is available.
-Preserve the extracted manifest, completed child receipts, cancellation,
-tenant boundaries and the budget. On repeated attempts while unhealthy,
-the affected source stays pending, with unchanged entity count and no
-additional extraction or decision charge. Preserve safe, exact-target fact corrections and terminal
-replay, including mixed sources in either child order. A lost or ambiguous
-fact target must not authorize creating an entity. On recovery, resume only
-unfinished children, use the normal writer and link both original sources.
-Keep consolidation's unhealthy brake. Verify two companies, namesakes, new
-subjects, a restarted worker, previous-version retention and successful
-checkpoint after recovery. Obtain M2 integration re-review and include the
-installed healthy/unhealthy/recovery proof in M4 composition. Confirm current
-case and prompt hashes against the paid qualifications before reusing them.
+The M2 reviewer approved `a6058f9f` after reproducing the concurrent
+ambiguity in `13a4222a`. Ingestion retains the extraction manifest and defers
+comparison-dependent children. An exact fact correction checks identity,
+version, eligibility and uniqueness again under the write lock, including
+when recording a terminal decision. Repeated attempts while the target
+remains ambiguous add no decision or charge. Both mixed-source orders and
+two companies recover their unfinished children. The focused run passed 176
+tests. A separate 23-process rehearsal covers competing writes, changed
+eligibility and old-reader visibility. The canary still requires installed
+evidence with real inference. Originals in
+`/tmp/mrcall-ai-kit/mq-dec-{healthgate,healthfix,packager4-race}/` and
+`closure/lead-uniqueness.log`.
 
 ## M1 - Reproduce and establish the actual failure boundaries
 

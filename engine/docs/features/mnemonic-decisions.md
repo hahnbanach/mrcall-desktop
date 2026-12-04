@@ -141,8 +141,14 @@ unusable. `workers/merge_canary_gate.py` decides when it runs: with no stored
 verdict or an unhealthy one, on the first memory pass since the daemon started,
 and when the healthy stamp is a day old.
 
-An unhealthy verdict brakes both paths. Ingestion's role is shown no candidate,
-so every extracted entity becomes a fresh memory. Consolidation decides no pair
+When the canary reports an unhealthy merge, ingestion keeps the extracted
+manifest and defers children that need an identity comparison. An exact
+company fact can still be corrected if its category and key identify one
+eligible row. The writer checks the target and its version again in the
+transaction that settles the decision. Repeated attempts while comparison
+is unavailable reuse the manifest and completed child receipts. Recovery
+processes the remaining children before the source checkpoint advances.
+Consolidation decides no pair
 for the run and says so (`merge_suspended`, `pairs_pending_review`); pruning
 still runs. The post-update run passes its worker's verdict; the Settings
 button and `zylch memory-sweep` consult the canary, under its policy, before

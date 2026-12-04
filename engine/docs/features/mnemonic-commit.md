@@ -460,10 +460,13 @@ The sender is never injected: an automatic event's observation is the whole
 message and is never mined for identity, so a name-only entity reaches the
 role with no identity at all rather than with the sender's. The caller class is
 `automatic_observation`, the origin `automatic` with the admitted item's stage,
-the decision client the merge-routed model. The merge-gate brake
-(`merge_enabled` off) keeps its meaning as an empty candidate set: search and
-identifier lookups return nothing, exact reads stay, and every entity becomes a
-fresh blob. `process_pipeline.py` reaches the mail and WhatsApp batches
+the decision client the merge-routed model. When the merge health check disables retrieval, the parent retains
+its manifest and leaves comparison-dependent children pending. The worker
+can correct a uniquely pinned eligible fact. It checks the category, key,
+target ID and version under the company write lock. While a target remains
+ambiguous, a retry uses the saved manifest and makes no decision call.
+Terminal children replay from their receipts. A health deferral preserves
+the source for the ordinary bounded preparation run after recovery. `process_pipeline.py` reaches the mail and WhatsApp batches
 only; a calendar event and a MrCall conversation are ingested per item through
 the worker's own coroutines and the job facade, and both are tested there.
 
