@@ -1,3 +1,19 @@
+## 2026-12-03 — Desktop and memory before installed composition review
+
+Linux Desktop 0.1.57 has hosted sign-in and restart acceptance. The
+[mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) owns
+the exact native draft, Gmail and publication receipts, including the saved-body
+and recipient-edit qualifications. The ARM64 installer is signed. An outstanding
+Apple agreement prevents notarization. Native Mac execution is unverified.
+The original 17-target cleanup has zero remaining targets in Drafts. Fourteen
+originals are in recoverable Trash and the whereabouts of three are unknown.
+
+- Provisioning/membership, same-value Settings catalog reload, product chat,
+  approval isolation, Calendar and broader security verification remain open with
+  their existing owners. Source checks make no paid preparation call.
+
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns the source-grounded memory release. The installed dev16 client preserves the synthetic correction across a fresh session. The staged successor still needs the shared-contact identity repair, current model resources and canary acceptance.
+
 ## 2026-12-03 — Initial memory correction pending
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns M10 and blob quality through deployment. Its next check corrects the existing synthetic Cafe124 entity and verifies its identity and history across a fresh client read.

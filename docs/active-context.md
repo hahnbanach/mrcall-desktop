@@ -35,9 +35,10 @@ databases have completed internal draft retirement with zero provider mutations.
 
 Linux Desktop 0.1.57 has hosted sign-in and restart acceptance. The
 [mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) owns
-the exact native draft, Gmail and publication receipts, including the saved-body
-and recipient-edit qualifications. The ARM64 installer is signed. An outstanding
-Apple agreement prevents notarization. Native Mac execution is unverified.
+the native draft, Gmail and public installer receipts, including the saved-body
+and recipient-edit qualifications. Linux staging 0.1.58 retains a selected
+model after restart. A signed 0.1.58 staging DMG opens on Apple Silicon and
+starts its sidecar. An outstanding Apple agreement prevents notarization.
 The original 17-target cleanup has zero remaining targets in Drafts. Fourteen
 originals are in recoverable Trash and the whereabouts of three are unknown.
 
@@ -95,15 +96,18 @@ The old failed support generation stays fenced.
   pairing does not establish wider kernel CLI or installed FULL acceptance.
 - Qonto packaged/provider comparison, Stripe GUI acceptance, live PEC, Windows
   imports and Intel installer acceptance retain their existing owners.
-- Provisioning/membership, same-value Settings catalog reload, product chat,
-  approval isolation, Calendar and broader security verification remain open with
-  their existing owners. Source checks make no paid preparation call.
+- Provisioning/membership, product chat, approval isolation, Calendar and
+  broader security verification retain their existing owners.
 - Broader spoken voice detail, repetition and latency, K3 funded-credit behavior
   and mnemonic corpus/model acceptance remain separate verification boundaries.
 
 ## Next
 
-The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns the source-grounded memory release. The installed dev16 client preserves the synthetic correction across a fresh session. The staged successor still needs the shared-contact identity repair, current model resources and canary acceptance.
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
+owns protected model publication, installed acceptance and rollout. Dev16
+preserves the synthetic correction across a fresh client. The staged engine
+retains separate identities at shared business contacts. Its live canary
+depends on publication of the current CHAT qualifications.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,
