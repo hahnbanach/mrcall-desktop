@@ -3337,10 +3337,21 @@
             "role": "REANALYZE",
             "spent_usd": "0.004625",
             "why": "ranking of economy / REANALYZE / ranking"
+          },
+          {
+            "at": "2026-12-04T09:53:13Z",
+            "bound_usd": "2",
+            "check": "REANALYZE on openai/gpt-6-luna",
+            "kind": "measure",
+            "model": "openai/gpt-6-luna",
+            "outcome": "REANALYZE: passed",
+            "role": "REANALYZE",
+            "spent_usd": "0.002818",
+            "why": "ranking of economy / REANALYZE / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.157723",
+        "reserved_usd": "2.160541",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
