@@ -3568,10 +3568,21 @@
             "role": "INTENT",
             "spent_usd": "0.003829",
             "why": "ranking of economy / INTENT / ranking"
+          },
+          {
+            "at": "2026-12-04T10:06:59Z",
+            "bound_usd": "2",
+            "check": "CHAT on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "CHAT: passed",
+            "role": "CHAT",
+            "spent_usd": "0.016586",
+            "why": "ranking of economy / CHAT / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.620318",
+        "reserved_usd": "2.636904",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
