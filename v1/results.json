@@ -451,12 +451,12 @@
       "run": "2026-12-04T09:10:14Z"
     },
     {
-      "at": "2026-12-04T10:00:40Z",
+      "at": "2026-12-04T14:02:55Z",
       "detail": "",
-      "metadata_sha256": "df46932f2df6a04ad13dc58cac8632c81411785d642b853b80aa8301a220be68",
+      "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
       "model": "deepseek/deepseek-v4.1-flash-1017",
       "outcome": "passed",
-      "run": "2026-12-04T09:10:14Z"
+      "run": "2026-12-04T14:02:25Z"
     }
   ],
   "stops": [
