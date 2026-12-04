@@ -53,7 +53,10 @@ jobs:
             ${{ runner.temp }}/receipt/native/stapler.log
             ${{ runner.temp }}/receipt/native/spctl.exit
             ${{ runner.temp }}/receipt/native/spctl.log
-            ${{ runner.temp }}/receipt/native/window.log
+            ${{ runner.temp }}/receipt/native/quarantine.log
+            ${{ runner.temp }}/receipt/native/workspace.json
+            ${{ runner.temp }}/receipt/native/window-control.json
+            ${{ runner.temp }}/receipt/native/diagnostic.json
             ${{ runner.temp }}/receipt/native/version.txt
             ${{ runner.temp }}/receipt/native/result.txt
             ${{ runner.temp }}/receipt/native/failure.txt

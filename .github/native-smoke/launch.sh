@@ -18,12 +18,7 @@ mkdir -m 700 "$report"
 trap 'echo "Failed at native step line $LINENO" > "$report/failure.txt"' ERR
 tmp=$(mktemp -d)
 mount="$tmp/volume"
-pid=
 finish() {
-    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
-        kill "$pid" 2>/dev/null || true
-        wait "$pid" 2>/dev/null || true
-    fi
     if /sbin/mount | /usr/bin/grep -Fq " on $mount ("; then
         /usr/bin/hdiutil detach "$mount" -quiet || return 1
     fi
@@ -41,6 +36,10 @@ hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$tmp/installer.dmg" > "
 app="$tmp/install/MrCall Desktop.app"
 ditto "$mount/MrCall Desktop.app" "$app"
 hdiutil detach "$mount" -quiet
+for file in "$archive" "$tmp/installer.dmg" "$app"; do
+    if xattr -p com.apple.quarantine "$file" >/dev/null 2>&1; then value=present; else value=absent; fi
+    printf '%s %s\n' "$(basename "$file")" "$value" >> "$report/quarantine.log"
+done
 codesign --verify --deep --strict --verbose=2 "$app" > "$report/signature.log" 2>&1
 codesign --display --verbose=4 "$app" > "$report/signature-details.log" 2>&1
 [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$version" ]]
@@ -59,35 +58,19 @@ for tool in 'stapler' 'spctl'; do
         echo "$?" > "$report/$tool.exit"
     fi
 done
-cat > "$tmp/visible.swift" <<'SWIFT'
-import CoreGraphics
-import Foundation
-guard let wanted = Int(CommandLine.arguments[1]) else { exit(2) }
-let end = Date().addingTimeInterval(45)
-while Date() < end {
-    if let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as? [[String:Any]] {
-        for window in windows {
-            guard let pid = window[kCGWindowOwnerPID as String] as? Int, pid == wanted,
-                  let layer = window[kCGWindowLayer as String] as? Int, layer == 0,
-                  let box = window[kCGWindowBounds as String] as? [String:Any],
-                  let width = box["Width"] as? Double, width >= 200,
-                  let height = box["Height"] as? Double, height >= 120 else { continue }
-            print("Visible main process window PID \(pid) dimensions \(width) x \(height)")
-            exit(0)
-        }
-    }
-    Thread.sleep(forTimeInterval: 0.4)
-}
-exit(1)
-SWIFT
-xcrun swiftc "$tmp/visible.swift" -o "$tmp/visible"
-clean=(/usr/bin/env -i HOME="$tmp/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR="$tmp/private-tmp" ZYLCH_HOME="$tmp/home/.zylch" XDG_CACHE_HOME="$tmp/cache" /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))')
-"${clean[@]}" "$sidecar" --version > "$report/sidecar-version.log" 2>&1
+here=$(cd "$(dirname "$0")" && pwd)
+xcrun swiftc -swift-version 5 "$here/WorkspaceLaunch.swift" -o "$tmp/open-bundle"
+clean=(/usr/bin/env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR="$TMPDIR")
+"${clean[@]}" ZYLCH_HOME="$tmp/engine-profile" "$sidecar" --version > "$report/sidecar-version.log" 2>&1
 grep -Fq "$engine_version" "$report/sidecar-version.log"
 printf '%s\n' "$engine_version" > "$report/version.txt"
-"${clean[@]}" "$app/Contents/MacOS/MrCall Desktop" --user-data-dir="$tmp/user-data" > "$report/launch.log" 2>&1 &
-pid=$!
-"$tmp/visible" "$pid" > "$report/window.log"
-kill -0 "$pid"
-ps -p "$pid" -o pid=,command= > "$report/running.log"
+control=0
+"${clean[@]}" "$tmp/open-bundle" "/System/Applications/Calculator.app" "$tmp" "$report/window-control.json" control || control=$?
+status=0
+"${clean[@]}" "$tmp/open-bundle" "$app" "$tmp" "$report/workspace.json" target || status=$?
+python3 "$here/crash_receipt.py" "$report/workspace.json" "$app" "$tmp/electron.log" "$report/diagnostic.json"
+if [[ "$control" -ne 0 || "$status" -ne 0 ]]; then
+    printf 'Native observer control exited %d; target exited %d\n' "$control" "$status" > "$report/failure.txt"
+    exit 1
+fi
 printf '%s\n' "Window and native sidecar verified for $version" > "$report/result.txt"
