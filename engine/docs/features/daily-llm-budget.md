@@ -24,9 +24,11 @@ never prompts or credentials. All usage rows in the profile database count,
 including historical rows keyed by old email addresses. Changing the display
 email therefore cannot reset the allowance. SDK automatic retries are disabled.
 
-Successful validated usage is recorded and the hold closed atomically. Failed,
-missing-usage or uncertain responses retain their reservation; no timeout or
-restart releases possibly incurred liability, and no hold is ever deleted.
+Successful validated usage is recorded and the hold closed atomically.
+A direct provider refusal that establishes no billable work settles at zero.
+A connection failure, an ambiguous OpenRouter HTTP error or missing usage
+retains the reservation. The credits route requires its matching billing
+receipt. A timeout or restart preserves any unresolved liability.
 Settled spending resets at UTC midnight; a late result settles on its completion
 day. Existing in-flight charges remain committed if the limit is reduced.
 
@@ -177,7 +179,15 @@ it returns the engine's supported provider models, without needing a personal
 key or contacting a paid endpoint. Entries contain `id`, `label`, `provider`.
 The active snapshot supplies model and endpoint pricing. The daily publishing
 job checks changed selections against the measured corpus on the protected
-model-table branch. Each profile validates downloaded tables and retains its
+model-table branch. Before dispatch it recaptures each supported request
+through the engine and compares its actual messages and tool definitions to
+the committed cases. A prompt change stages new measurements against the
+same reference and eligible published choices. A partial checkpoint survives
+until the required observations are complete. CHAT and TASK_SOLVE rank by
+OpenRouter's observed verified airline accuracy. A direct ranking can retain
+a previously published choice when its benchmark disappears, using evidence
+for the exact model release, current passing qualification, price ceiling
+and endpoint checks. Each profile validates downloaded tables and retains its
 last good copy. The engine includes fallback resources for offline startup.
 The release workflow verifies the embedded snapshot's freshness and checks
 the actual frozen sidecar for its model resources.
