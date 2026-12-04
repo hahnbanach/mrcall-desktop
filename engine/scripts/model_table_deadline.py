@@ -35,6 +35,7 @@ from datetime import datetime, timedelta
 import measurement_common as common
 
 DEADLINE_MINUTES = 90
+K3_CORPUS_LIMIT_MINUTES = 20
 LIMIT_MINUTES = {"smoke": 7, "smoke-k3": 21, "measure": 10, "corpus": 20}
 
 
@@ -47,10 +48,16 @@ def _k3() -> str | None:
     return k3_reasoning.MODEL
 
 
+def legacy_measurement_minutes(role: str | None) -> int:
+    return LIMIT_MINUTES["corpus" if role in common.CORPUS_ROLES else "measure"]
+
+
 def limit_minutes(kind: str, role: str | None, model: str | None = None) -> int:
     """The most a check of `kind` on `role` (and `model`) may take (module docstring)."""
     if kind == "measure":
-        return LIMIT_MINUTES["corpus" if role in common.CORPUS_ROLES else "measure"]
+        if role in common.CORPUS_ROLES and model is not None and model == _k3():
+            return K3_CORPUS_LIMIT_MINUTES
+        return legacy_measurement_minutes(role)
     if model is None or model == _k3() or _k3() is None:
         return LIMIT_MINUTES["smoke-k3"]  # unknown: the worst case
     return LIMIT_MINUTES["smoke"]

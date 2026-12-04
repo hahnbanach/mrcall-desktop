@@ -138,6 +138,7 @@ def judged(runner, case_id: str, *, force=False) -> dict:
     with rec.failure_location(runner, case_id):
         row = runner.run_case(case_id, force=force)
         row.update(rec.judge(cases.case(case_id), row, runner.seeded))
+        runner.ledger.record_grade(row["intent_id"], row["verdict"])
     return row
 
 

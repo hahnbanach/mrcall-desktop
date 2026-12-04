@@ -370,3 +370,42 @@ def test_failed_after_the_intent():
     assert "synthetic private assertion detail" not in diagnostic and "warning" not in diagnostic
     assert failed.value.spent_usd == cap and not failed.value.timed_out
     assert not list(tmp_path.rglob("pytest.xml"))
+
+
+def test_k3_corpus_child_and_deadline_use_the_same_extended_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(job.deadline_of, "K3_CORPUS_LIMIT_MINUTES", 45)
+    start = datetime(2026, 12, 4, 18, 13, tzinfo=timezone.utc)
+    deadline = job.deadline_of.Deadline(start, 90)
+    for role in CORPUS:
+        assert deadline.late("measure", role, start + timedelta(minutes=45), K3) is None
+        assert "may take 45 min" in deadline.late(
+            "measure", role, start + timedelta(minutes=46), K3
+        )
+    assert job.deadline_of.limit_minutes("measure", "MNEMONIC", FLASH) == 20
+    assert job.deadline_of.limit_minutes("measure", "CHAT", K3) == 10
+
+    first, second = edges.dt.current_case_ids("MNEMONIC")[:2]
+
+    def journal(kwargs, command):
+        profile = Path(kwargs["env"]["MNEMONIC_CORPUS_PROFILE_DIR"])
+        profile.mkdir()
+        rows = [
+            {"intent_id": "a", "case_id": first, "bound_micro_usd": 8204},
+            SETTLED,
+            {"graded_intent_id": "a", "verdict": "pass"},
+            {"intent_id": "b", "case_id": second, "bound_micro_usd": 8214},
+        ]
+        (profile / "corpus-intents.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in rows)
+        )
+
+    run, seen = stopped(journal)
+    measure = edges.Measurement(tmp_path, Decimal("2"), K3, run=run)
+    with pytest.raises(edges.Incomplete, match="stopped at its time limit of 45 min") as raised:
+        measure("MNEMONIC", K3, {})
+    assert raised.value.timed_out
+    assert seen["timeout"] == 2700
+    assert raised.value.spent_usd == Decimal("0.009126")
+    assert f"graded 1/10 corpus cases (1 passed); first failure: {second} (open intent)" in str(
+        raised.value
+    )

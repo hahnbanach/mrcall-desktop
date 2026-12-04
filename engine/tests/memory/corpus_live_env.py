@@ -375,6 +375,9 @@ class Ledger:
         }
         self._append({**record, "cost_micro_usd": int(cost_micro), "at": utc_now().isoformat()})
 
+    def record_grade(self, intent_id: str, verdict: str) -> None:
+        self._append({"graded_intent_id": intent_id, "verdict": verdict})
+
     def record_failure(self, location: str, kind: str) -> None:
         self._append({"failed_case": location, "failure_kind": kind})
 

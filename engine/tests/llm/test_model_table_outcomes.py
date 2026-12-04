@@ -210,3 +210,43 @@ def test_an_outcome_stands_for_its_window_only():
     assert kept["smokes"] == [] and kept["stops"] == doc["stops"]  # the stop still stands
     gone = outcomes.prune(doc, at + 15 * DAY, fp, hashes)
     assert gone["smokes"] == [] and gone["stops"] == []
+
+
+def test_only_a_longer_k3_corpus_limit_readmits_the_timed_out_inputs(monkeypatch):
+    roles = job.edges_of.common.CORPUS_ROLES
+    hashes = {role: (CS, PH) for role in (*roles, "CHAT")}
+    now = NOW + DAY
+
+    def fp(model):
+        return "fp"
+
+    doc = job.results_of.empty()
+    for model, role in [(K3, r) for r in hashes] + [(SONNET, "MNEMONIC")]:
+        doc = outcomes.add_stop(
+            doc, "old", model, role, hashes[role], "fp", NOW.strftime(outcomes.STAMP), ""
+        )
+        doc["stops"][-1].pop("limit_minutes")
+    expected = {(K3, r) for r in hashes} | {(SONNET, "MNEMONIC")}
+    for limit in (19, 20):
+        monkeypatch.setattr(job.deadline_of, "K3_CORPUS_LIMIT_MINUTES", limit)
+        assert outcomes.live(doc, now, fp, hashes)[1].keys() == expected
+    monkeypatch.setattr(job.deadline_of, "K3_CORPUS_LIMIT_MINUTES", 45)
+    assert outcomes.live(doc, now, fp, hashes)[1].keys() == {(SONNET, "MNEMONIC"), (K3, "CHAT")}
+    assert outcomes.prune(doc, now, fp, hashes) == doc
+    updated = outcomes.add_stop(
+        doc, "new", K3, "MNEMONIC", hashes["MNEMONIC"], "fp", now.strftime(outcomes.STAMP), ""
+    )
+    outcomes.check(updated)
+    assert updated["stops"][:-1] == doc["stops"]
+    assert updated["stops"][-1]["limit_minutes"] == 45
+    assert (K3, "MNEMONIC") in outcomes.live(updated, now, fp, hashes)[1]
+    monkeypatch.setattr(job.deadline_of, "K3_CORPUS_LIMIT_MINUTES", 20)
+    assert outcomes.live(updated, now, fp, hashes)[1].keys() == expected
+
+
+@pytest.mark.parametrize("value", [True, "45", 0, 3.5, 91, None])
+def test_corrupt_explicit_stop_time_limit_is_refused(value):
+    stop = dict.fromkeys(outcomes.STOP_FIELDS, "x")
+    stop.update(at=NOW.strftime(outcomes.STAMP), limit_minutes=value)
+    with pytest.raises(ValueError, match="invalid time limit"):
+        outcomes.check({"stops": [stop]})

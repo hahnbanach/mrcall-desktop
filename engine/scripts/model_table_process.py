@@ -147,7 +147,8 @@ def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, st
         "unexpected_error",
     }
     try:
-        intents, settled, failures = {}, set(), []
+        intents, settled, graded = {}, set(), set()
+        failures, grades = [], {}
         cost = held = 0
         allowed = set(cases) | controls
         rows = path.read_text(encoding="utf-8").splitlines()
@@ -159,6 +160,21 @@ def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, st
             row = json.loads(line, object_pairs_hook=_unique_journal_fields)
             if not isinstance(row, dict):
                 return None
+            if set(row) == {"graded_intent_id", "verdict"}:
+                key, verdict = row["graded_intent_id"], row["verdict"]
+                if (
+                    not isinstance(key, str)
+                    or key not in settled
+                    or key in graded
+                    or verdict not in ("pass", "noncritical", "critical_failure")
+                ):
+                    return None
+                case = intents[key]["case_id"]
+                if case not in cases:
+                    return None
+                graded.add(key)
+                grades[case] = verdict
+                continue
             if set(row) == {"failed_case", "failure_kind"}:
                 location, kind = row["failed_case"], row["failure_kind"]
                 if not isinstance(location, str) or not isinstance(kind, str):
@@ -228,7 +244,13 @@ def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, st
         f"(settled USD {Decimal(cost - held) / scale}, held USD {Decimal(held) / scale}, "
         f"open intent bounds USD {Decimal(unresolved) / scale})"
     )
-    return Decimal(cost + unresolved) / scale, accounting + location
+    progress = (
+        f"; graded {len(grades)}/{len(cases)} corpus cases "
+        f"({sum(verdict == 'pass' for verdict in grades.values())} passed)"
+        if grades
+        else ""
+    )
+    return Decimal(cost + unresolved) / scale, accounting + progress + location
 
 
 def _journal_amount(value: object) -> int:

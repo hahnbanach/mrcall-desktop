@@ -223,7 +223,11 @@ def test_interrupted_corpus_keeps_earlier_grades_and_records_the_failed_case(tmp
             corpus.judged(runner, next_case)
         assert runner.rows == [graded] and runner.ledger.committed_micro() == committed
         records = lines(runner.ledger.path)
+        assert records[-2] == {"graded_intent_id": graded["intent_id"], "verdict": "pass"}
         assert records[-1] == {"failed_case": next_case, "failure_kind": "cap_exceeded"}
+        cost, progress = edges.corpus_intents_accounting(runner.ledger.path, [first, next_case])
+        assert cost == Decimal(committed) / 1_000_000
+        assert "graded 1/2 corpus cases (1 passed)" in progress
     finally:
         corpus.close()
 

@@ -28,10 +28,10 @@ A smoke that sent nothing (spent nothing) is not kept, nor an outcome of
 a model today's snapshot does not hold (no fingerprint). Within a run no
 smoke is sent twice.
 
-**Stops** (`stops`: one entry per model and role). A measurement stopped at
+**Stops** (`stops`: one entry per model, role and time limit). A measurement stopped at
 its time limit (`model_table_deadline.limit_minutes`) is not tried again for
 `STOP_DAYS` (14), unless the role's case-set or prompt hash or the model's
-request metadata changes: a chronically slow model is not paid for daily.
+request metadata changes, or a longer effective child limit applies.
 A corpus run's stop is kept for the three memory roles it measures.
 
 **Pruning** (`prune`, with the publication): what no longer stands goes.
@@ -44,6 +44,7 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 
+import model_table_deadline as deadline
 import model_table_decide as decide
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -81,6 +82,10 @@ def check(doc: dict) -> None:
                 raise ValueError(f"results.json: {name} entry {number} lacks {', '.join(fields)}")
             if name == "smokes" and entry["outcome"] not in OUTCOMES:
                 raise ValueError(f"results.json: smokes entry {number} has no outcome")
+            if name == "stops" and "limit_minutes" in entry:
+                limit = entry["limit_minutes"]
+                if type(limit) is not int or not 1 <= limit <= deadline.DEADLINE_MINUTES:
+                    raise ValueError(f"results.json: stops entry {number} has an invalid time limit")
             _when(entry["at"])
 
 
@@ -100,13 +105,25 @@ def add_smoke(doc, run, model, metadata, at, outcome, detail) -> dict:
     return out
 
 
+def _stop_limit(entry: dict) -> int:
+    return entry.get("limit_minutes", deadline.legacy_measurement_minutes(entry["role"]))
+
+
 def add_stop(doc, run, model, role, hashes, metadata, at, detail) -> dict:
-    """A copy of `doc` with this time-limit stop, replacing the pair's last."""
+    """Replace the stop for this model, role and effective time limit."""
     out = copy.deepcopy(doc)
-    entry = {"run": run, "model": model, "role": role, "metadata_sha256": metadata, "at": at}
+    entry = {
+        "run": run,
+        "model": model,
+        "role": role,
+        "metadata_sha256": metadata,
+        "at": at,
+        "limit_minutes": deadline.limit_minutes("measure", role, model),
+    }
     entry.update(case_set_sha256=hashes[0], prompt_sha256=hashes[1], detail=detail)
     stops = out.get("stops", [])
-    out["stops"] = [e for e in stops if (e["model"], e["role"]) != (model, role)] + [entry]
+    key = model, role, entry["limit_minutes"]
+    out["stops"] = [e for e in stops if (e["model"], e["role"], _stop_limit(e)) != key] + [entry]
     return out
 
 
@@ -149,11 +166,13 @@ def live(doc: dict, now: datetime, fp, hashes: dict) -> tuple[dict, dict]:
                 f"smoke failed at {e['at']}{detail}; it re-enters only after a passing smoke",
             )
     for e in doc.get("stops", []):
-        if _stands_stop(e, now, fp, hashes):
+        time_limit = deadline.limit_minutes("measure", e["role"], e["model"])
+        if _stands_stop(e, now, fp, hashes) and time_limit <= _stop_limit(e):
             until = (_when(e["at"]) + timedelta(days=STOP_DAYS)).strftime(STAMP)
             stops[(e["model"], e["role"])] = (
                 f"stopped at its time limit at {e['at']}; not tried again before {until} "
-                "unless the role's cases or prompt or the model's request metadata change"
+                "unless the role's cases or prompt or the model's request metadata change, "
+                "or a longer child time limit applies"
             )
     return smokes, stops
 

@@ -268,12 +268,12 @@ class Measurement:
             return self._corpus(model, scores, out, cap)
         return self._harness(role, model, scores, out, cap)
 
-    def _start(self, command: list[str], env: dict, role: str):
+    def _start(self, command: list[str], env: dict, role: str, model: str):
         """Run one measurement process under its time limit
         (`model_table_deadline.limit_minutes`): stopped there, it is a
         process that failed, and what its ledger recorded is charged."""
         self.commands.append((command, {k: v for k, v in env.items() if k.startswith(CORPUS_ENV)}))
-        minutes = deadline_of.limit_minutes("measure", role)
+        minutes = deadline_of.limit_minutes("measure", role, model)
         try:
             return self.run(
                 command,
@@ -308,7 +308,7 @@ class Measurement:
         command += ["--out", str(out), "--cap", str(cap)] + (["--dry-run"] if self.dry else [])
         # Its disposable profile (and key file) is made under `out`, where
         # `model_table_process.sweep_keys` finds it should the job be killed.
-        done = self._start(command, _environment({"TMPDIR": str(out)}), role)
+        done = self._start(command, _environment({"TMPDIR": str(out)}), role, model)
         try:  # receipts, plus the bound of every missing receipt and open intent
             ledger = Ledger(out / "ledger.jsonl", 0)
             spent = Decimal(ledger.committed()) / MICRO
@@ -360,7 +360,7 @@ class Measurement:
         command = [self.python, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
         command += [f"--junitxml={report}", CORPUS_TESTS]
         try:
-            done = self._start(command, _environment(contract), common.CORPUS_ROLES[0])
+            done = self._start(command, _environment(contract), common.CORPUS_ROLES[0], model)
             diagnostic = corpus_exit(done, report, CORPUS_TESTS)
         finally:
             (profile / ".env").unlink(missing_ok=True)  # the key's one copy on disk
