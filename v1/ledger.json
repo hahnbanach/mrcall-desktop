@@ -3381,10 +3381,21 @@
             "role": "DEDUP",
             "spent_usd": "0.005785",
             "why": "ranking of economy / DEDUP / ranking"
+          },
+          {
+            "at": "2026-12-04T09:56:33Z",
+            "bound_usd": "2",
+            "check": "DEDUP on meta/muse-ember",
+            "kind": "measure",
+            "model": "meta/muse-ember",
+            "outcome": "DEDUP: passed",
+            "role": "DEDUP",
+            "spent_usd": "0.003323",
+            "why": "ranking of economy / DEDUP / ranking"
           }
         ],
         "opened_at": "2026-12-04T09:10:40Z",
-        "reserved_usd": "4.493252",
+        "reserved_usd": "2.496575",
         "run": "2026-12-04T09:10:14Z",
         "settled_at": null,
         "spent_usd": null
