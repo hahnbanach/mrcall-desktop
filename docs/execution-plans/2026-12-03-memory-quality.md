@@ -229,7 +229,8 @@ The authenticated production balance and quote resolve the selected business.
 Its balance is zero. Native preflight refuses generation before any debit. M2 writer and corpus review approved
 `1a559341` and `79767c7e`. Main `4e8f535b` binds the original source and
 exact prior card in the audit. Each of the three affected memory scores now
-has a fresh measurement identity. No R5 measurement or installed write has been dispatched.
+has a fresh measurement identity. R5 has no current qualified publication or
+installed write. The scheduled job's failed measurement is recorded below.
 
 **Protected model refresh.** The offline rehearsal against `31a8082a` found
 two independent failures before a paid run. The publisher excludes an existing
@@ -282,6 +283,76 @@ the bundled binary with an isolated synthetic home. Prove the normal two-session
 Settings save/reopen on Linux and exercise the signed application and bundled
 sidecar on Apple Silicon. Keep notarization and Gatekeeper results explicit.
 The real RPC trace is required before approving an installer for publication.
+
+**R5 resumption.** GitHub main and the primary checkout both started at
+`4602c722`. The publisher work originated at `4e8f535b` in
+`memory/protected-refresh-20261204`. The old merge at
+`/home/mal/worktrees/mrcall-desktop-m10-ordinary-preservation` retains its
+`MERGE_HEAD` at `05bf7a20` and its pending changes. The signed release is
+still pending. The Linux milestone independently verified four Settings
+RPCs and two normal packaged sessions using the frozen executable from
+`4602c722` and the prior model publication. Originals:
+`/tmp/mrcall-ai-kit/mq-dec-frozenexecute/evidence/` and
+`/tmp/mrcall-ai-kit/mq-dec-frozenmilestone/review.md`.
+
+The initial source suite against `4602c722` and data `31a8082a` ended with
+1,503 passes, five skips and five measurement failures. The two optional
+identity tests pass. The four optional credit cases pass on the corrected
+disposable PostgreSQL adapter. These runs precede the publisher changes.
+Originals: `/tmp/mrcall-ai-kit/mq-dec-r5-suite/initial/`.
+
+Scheduled job `47349628372` used source `4602c722`, settled USD 0.626199,
+and moved the ledger head to `e6525ac1`. Its three paid smokes succeeded.
+Its K3 corpus child cost USD 0.625480, produced no manifest, and left no
+measurement checkpoint. The final update received GitHub GH006. The reported
+pytest warning does not identify the child failure. The original report and
+workflow log are in `job6/scheduled-47349628372/`. The current protection
+requires one pull request approval and lists no bypass for the publisher.
+The previously verified publisher policy allowed its ledger fast-forwards
+with administrator enforcement and force pushes and deletion disabled.
+Verify an authorized publisher route before opening another paid job.
+
+The live ledger read after that job counts USD 6.530614 spent or held,
+including the original USD 0.177749 uncertain HTTP 429 hold. The working
+ceiling leaves USD 29.469386 total and USD 5.127369 in protected CI.
+See `balances/*-r5-resumption-e6525ac1.json`. The original simulations at
+`/tmp/mrcall-ai-kit/mq-dec-protectedexecute/` pass 22 empirical arms before
+the scheduled charge and refuse the higher-cost scenario. The fresh
+publisher review returns REVISE. Replaying the same empirical inputs on
+`e6525ac1` completes 20 of 22, retains 52 checkpoints, and leaves
+USD 0.355386. The two outstanding CHAT arms do not fit their projections.
+The higher-cost replay completes 15 and also leaves publication unchanged.
+See `job6/offline-e6525ac1/`. Complete all required references first and
+order subsequent mandatory arms by descending native projection while
+retaining metadata gates and exact bounds. Keep a safe terminal diagnostic
+for an incomplete corpus child. The revised ordering simulation on
+`e6525ac1` completes all 22 under empirical costs with USD 0.204919 left and
+reproduces the published measurements from its checkpoints. Its higher-cost
+run stops after eight and leaves the published measurement unchanged.
+Originals: `job6/offline-e6525ac1-ordered/`. The re-review approves source
+integration of `23c4a77c648dc693c79721c03278af6686d22ad5`, now on main. It confirms three
+independent focused checks. The revision's focused suite passes 45 tests.
+The controlled corpus child reports the failed test ID and counts the exact
+USD 0.312345 open intent without exposing assertion text. The original
+scheduled child failure remains unidentified. The next action is to verify the
+authorized GitHub write route, re-read the four funding allocations and
+dispatch the reviewed protected publisher. CI and installed proof are still
+open. The exact review is retained at `job6/publisher-23c4a77c-review.md`.
+
+The authenticated selected-business balance is still zero, with a free
+one-credit quote (USD 0.011) and no generation. Original:
+`closure/r5-credit-read-20261204T151134Z.json`. The read-only Apple history
+check `47362400910` on verification branch `38de82eb` returns HTTP 403 for
+the required agreement. No installer was submitted. Original:
+`desktop/staging-r5/apple-history-47362400910.log`. Continue inactive and
+synthetic checks within their scope. The sealed R5 package, live writes,
+20 answers, two ordinary clones, canary, rollback and fleet transition
+remain pending at this checkpoint. The verified R4 controls and rollback
+reserve remain the predecessors. A read-only process and listener check
+confirms three R4 and four dev16 services, the allocated 2 GiB rollback file
+and over 28 GiB of independent free working space
+(`job6/host-predecessor-resumption.json`). Historical remediation remains
+gated by installed prevention evidence.
 
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:

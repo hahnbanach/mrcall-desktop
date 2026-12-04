@@ -1,3 +1,11 @@
+## 2026-12-04 — R4 canary before publisher integration
+
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
+owns the installed dev17 candidate from `314681c5`. It includes the published
+CHAT measurements and retains separate identities at shared business contacts.
+The reviewed candidate is under enrolled-client and source-grounding checks.
+The expanded filesystem holds the cold backups and a separate rollback reserve.
+
 ## 2026-12-04 — Memory before the protected CHAT publication
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)

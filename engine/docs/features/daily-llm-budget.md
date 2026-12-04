@@ -183,8 +183,12 @@ job checks changed selections against the measured corpus on the protected
 model-table branch. Before dispatch it recaptures each supported request
 through the engine and compares its actual messages and tool definitions to
 the committed cases. A prompt change stages new measurements against the
-same reference and eligible published choices. A partial checkpoint survives
-until the required observations are complete. CHAT and TASK_SOLVE rank by
+same reference and eligible published choices. A stale memory corpus puts the
+required reference measurements first and orders the remaining required arms
+by their native cost projections. Each measurement must fit the current
+monthly allowance and uses the admitted amount in its native runner, up to
+USD 2. A partial checkpoint survives until the required observations are
+complete. CHAT and TASK_SOLVE rank by
 OpenRouter's observed verified airline accuracy. A direct ranking can retain
 a previously published choice when its benchmark disappears, using evidence
 for the exact model release, current passing qualification, price ceiling
