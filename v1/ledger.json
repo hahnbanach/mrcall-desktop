@@ -4172,10 +4172,21 @@
             "role": "CHAT",
             "spent_usd": "0.064518",
             "why": "pick of economy / CHAT / ranking"
+          },
+          {
+            "at": "2026-12-06T18:36:49Z",
+            "bound_usd": "2",
+            "check": "CHAT on anthropic/claude-sonnet-5",
+            "kind": "measure",
+            "model": "anthropic/claude-sonnet-5",
+            "outcome": "CHAT: failed",
+            "role": "CHAT",
+            "spent_usd": "0.789878",
+            "why": "pick of economy / CHAT / anthropic_ranking"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "5.37221",
+        "reserved_usd": "4.162088",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
