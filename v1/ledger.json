@@ -4007,10 +4007,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.574266",
             "why": "re-measure MNEMONIC under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T17:56:31Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on anthropic/claude-sonnet-5",
+            "kind": "measure",
+            "model": "anthropic/claude-sonnet-5",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.296834",
+            "why": "re-measure MNEMONIC under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "4.004538",
+        "reserved_usd": "2.301372",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
