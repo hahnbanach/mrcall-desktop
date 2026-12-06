@@ -637,18 +637,18 @@
       "run": "2026-12-04T18:47:28Z"
     },
     {
-      "at": "2026-12-06T14:30:34Z",
-      "detail": "",
-      "metadata_sha256": "1b428ceabce1b44090397a109ae82c8bca038a6d663513cb54c04397f0f66be2",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "outcome": "passed",
-      "run": "2026-12-06T14:30:04Z"
-    },
-    {
       "at": "2026-12-06T17:22:25Z",
       "detail": "",
       "metadata_sha256": "35c602ef55721cf66b03d50fe8de1cbcf4853067331ffef9a050fb563d46ed83",
       "model": "google/gemma-4-31b-it",
+      "outcome": "passed",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "at": "2026-12-06T17:22:29Z",
+      "detail": "",
+      "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
       "outcome": "passed",
       "run": "2026-12-06T17:22:10Z"
     }

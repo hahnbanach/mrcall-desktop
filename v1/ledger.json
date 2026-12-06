@@ -3963,10 +3963,21 @@
             "role": null,
             "spent_usd": "0.000061",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-06T17:22:29Z",
+            "bound_usd": "0.2",
+            "check": "smoke deepseek/deepseek-v4.1-flash-1017",
+            "kind": "smoke",
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000086",
+            "why": "metadata changed (models parameters)"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "0.200061",
+        "reserved_usd": "0.000147",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
