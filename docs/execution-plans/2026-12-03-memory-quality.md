@@ -727,9 +727,42 @@ head and provenance before starting the installed acceptance. Originals:
 Run `47678584887` has a complete native K3 reference at `f106a6fe`. Its
 three current role checkpoints pass with 9/10 mnemonic, 6/6 extraction
 and 13/13 merge judgments, no critical flag and no partial case sets.
-The native measurement settled USD 0.871201. The publisher continues to
-the required comparisons; these checkpoints are not a table publication.
+The native measurement settled USD 0.871201 before the subsequent
+comparisons. These checkpoints are not a table publication.
 Originals: `job6/phased-window.gs5Ocb/k3-protected-f106a6fe-{results,ledger}.json`.
+
+**Paid window outcome.** Run `47678584887` completes all 19 measurements
+without a deadline stop. Protected `6282dea4` retains 51 complete role
+checkpoints for the 16 corpus arms and three CHAT arms. The separate safe
+case artifact identifies the new K3 non-passing case as
+`customer_price_correction`, noncritical. In this run the fifth source
+audit, `supported_update`, passes. Neither fact identifies a missing result
+in the old run `47401329736`. All four published assets remain byte-identical
+to `fe732b0a`, and every earlier ledger row is preserved.
+
+GLM 5.3 qualifies OpenRouter CHAT with 11/11. Sonnet 5 scores 10/11 with
+mechanical bars met and no critical issue. That exact result does not
+qualify direct CHAT against the unchanged 11/11 K3 floor. Sonnet 5.5's
+retained exact CHAT result also scores 10/11. Opus 5.5 is above the Economy
+price ceiling and its USD 2.17 projection exceeds the USD 2 arm limit.
+The current eligible direct catalogue contains no other Economy candidate.
+Haiku is excluded by the unchanged Anthropic family rule. The workflow
+retains case details for the native corpus, not the differing CHAT case for
+either Sonnet result. Their aggregate judgments are not a case diagnosis.
+The `economy` and `balanced` direct CHAT cells remain the publication
+blockers. Do not retry the already scored arms or change their gates.
+
+This window settles USD 4.162088, bringing December CI accounted use to
+USD 13.498532 and aggregate use or holds to USD 15.464354. The head-bound
+exception is consumed; USD 3.551468 under its former temporary cap is not
+available for another dispatch. Keep the 51 new checkpoints and all old
+accounting. The next gate needs a genuinely eligible direct candidate with
+new qualifying evidence under the unchanged caps, or a demonstrated
+assessment defect that justifies changed inputs. R5 package assembly,
+installed memory, both ordinary clones, canary, final rollout, rollback
+and historical maintenance remain open. R4 stays in service.
+Originals: `job6/phased-window.gs5Ocb/paid-47678584887/` and
+`balances/*-r5-phased-settled.json`.
 
 **Live read-only recheck.** The active balance read at `fe732b0a` counts
 USD 11.302266 spent or held across all routes, with CI December use of

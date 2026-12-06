@@ -105,10 +105,11 @@ The old failed support generation stays fenced.
 ## Next
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
-owns R5 qualification, installed acceptance and rollout. Main contains the
-reviewed publisher. The protected ledger advances, but the current memory
-corpus stops before writing a qualification record. Recover case-bound
-evidence before another paid attempt. The private credits test needs a
+owns R5 qualification, installed acceptance and rollout. The protected
+branch holds a complete K3 reference and current memory qualifications.
+Direct CHAT still has no qualifying result in Economy or Balanced, so the
+published table remains unchanged and R5 is not installed. Keep all valid
+checkpoints and the original accounting. The private credits test needs a
 funded business and the public Mac installer needs an accepted Apple agreement.
 The host retains the R4 canary and an allocated 2 GiB rollback reserve.
 

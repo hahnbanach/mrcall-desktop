@@ -1,3 +1,13 @@
+## 2026-12-06 — R5 checkpoint before case-bound qualification
+
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
+owns R5 qualification, installed acceptance and rollout. Main contains the
+reviewed publisher. The protected ledger advances, but the current memory
+corpus stops before writing a qualification record. Recover case-bound
+evidence before another paid attempt. The private credits test needs a
+funded business and the public Mac installer needs an accepted Apple agreement.
+The host retains the R4 canary and an allocated 2 GiB rollback reserve.
+
 ## 2026-12-04 — R5 checkpoint before the manual publisher proved its write path
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
