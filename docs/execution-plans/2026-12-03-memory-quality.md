@@ -624,6 +624,61 @@ table and R4 canary in place meanwhile. No time extension or spend is admitted
 by this amendment. Any dispatch requires a new live ledger read, a bound for
 the entire proof and a fresh review under the governing allocations.
 
+The native runner gate approves `6c6d481d`. Two real child counterexamples
+from `2508aa74` had accepted changed company-store settings and a changed
+persisted extraction prompt. Both now refuse without dispatch. The hard
+stop between audit controls retains ten primary rows and four audit
+judgments. The resumed record has ten primary rows, six audit judgments and
+four other controls backed by nineteen distinct intents. A completed replay
+adds no intent or usage. A separate hard stop leaves `supported_update`
+open; resume preserves its bound and issues no new intent. An independent
+loopback-only stop also preserves the original native SQLite hold of USD
+0.162552 and all prior usage. The 62 focused checks pass. The protected
+publication freshness check is already red on `bfd55f79` while four role
+inputs lack a current publication. Originals:
+`job6/resume-offline.YQYSEE/`, `job6/resume-native-hold-6c6d481d/` and
+`job6/resume-baseline.9cPkxk/`.
+
+**Publisher continuation.** Reuse the native checkpoint inside the existing
+publisher's single per-arm reservation and leased scratch directory. For the
+exact K3 reference on a separately reviewed manual ref, run the primary cases
+first, then reopen the same private profile and evidence in a fresh child to
+run the remaining controls and final aggregation. The first child can use at
+most 45 minutes. Both children together must fit inside an admitted
+80-minute measurement envelope and the publisher's 90-minute deadline. Keep
+K3's normal 20-minute limit and the one-child path for ordinary scheduling.
+Only a clean completed primary phase or its measured time stop may enter the
+second child, with the time actually remaining. The resumed runner must
+refuse before dispatch when a prior intent is open or any already charged
+case lacks evidence. Keep the existing accounting fallback and settle once
+from the cumulative journal, not once per child. A child failure supplies no
+qualification. Close and remove the disposable key file at the outer boundary.
+
+Extend the protected publisher's safe run report with allow-listed case and
+control identities, observed severity or outcome, input and receipt bindings,
+and the exact recorded accounting. Publish no raw response, host path,
+profile, capability or key. Safe partial diagnostics are not replayable
+qualification results. The existing protected checkpoints continue to carry
+only complete arms and the last qualified table stays in force until all
+roles pass. Exercise both phase commands with real controlled children behind
+one reservation, timeout/leftover deadline, input mismatch, negative canary,
+open intent and replay from the current protected head. Do not retry an open
+unit or rerun the previous 45-minute single-child workflow. The manual
+workflow and any exception to the normal monthly cap require a specific
+remaining-work projection, fresh review and a new one-use head binding.
+
+**Live read-only recheck.** The active balance read at `fe732b0a` counts
+USD 11.302266 spent or held across all routes, with CI December use of
+USD 9.336444 and ordinary CI headroom of USD 0.663556. The balance reader's
+USD 15.55 display includes the consumed manual exception and does not
+authorize it again. The selected business has zero credits and native
+preflight refuses before paid work. Apple read-only history run `47675905216`
+reports agreement-required HTTP 403. No notarization upload occurred. The
+host continues to run three R4 and four dev16 processes. Originals:
+`balances/*-resume-r5-readonly.json`, `closure/r5-credit-read-20261206T165438Z.json`,
+`desktop/staging-r5/apple-history-47675905216.log` and
+`rollout-r5/observation-1796576257360731221.json`.
+
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
 `/tmp/mrcall-ai-kit/mq-dec-fullcapture/final-314681c5/summary.json`.
