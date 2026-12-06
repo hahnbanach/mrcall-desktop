@@ -590,6 +590,40 @@ the scoring, source-fidelity and publication requirements unchanged.
 R5 installation, live acceptance, both ordinary clones, canary, rollout
 and rollback are still open. Keep historical repair out of this window.
 
+**Case checkpoint and resume gate.** Main is still `bfd55f79`. Protected
+head `fe732b0a` retains the publication at `71b0d310`; its intervening
+scheduled smoke settled USD 0.000040. The observed 45-minute run lost its
+native rows. No implementation can recover them from aggregate grades.
+
+Extend the existing native corpus runner, intent journal and record writer.
+Checkpoint the full graded primary row and each independent source-fidelity
+judgment immediately, then each canary/refusal result. Use durable writes in
+the private measurement work directory. Bind checkpoints to the exact arm,
+provider, run mode, synthetic profile, selected cases, effective corpus and
+request inputs, grader and runtime/snapshot identities. Reopen the original
+disposable profile and seeded target map, never create a fresh ledger to
+resume it. Validate the checkpoint rows against their settled intents,
+including charge, call count, case and source-audit request identity. Reject
+duplicate, malformed, incompatible and orphaned evidence before dispatch.
+Restore valid failing and passing grades alike. Missing evidence is not a
+passing or failed grade. Do not retry an open or already charged case with
+no valid result implicitly. Retain all historical spend, native holds and
+intent bounds. A controlled stop between dispatches may resume the next
+unstarted unit; an interrupted in-flight unit remains a separate explicit
+recovery decision after assessment of its liability and fixture state.
+
+The lead owns publisher integration, accounting and all live dispatch. First
+prove the native child boundary offline with an actual terminated subprocess,
+restart on its persisted inputs, no dispatch or charge for completed cases,
+final current-case validation, and separate open-intent and malformed-input
+controls. Preserve the ordinary dry, single-case and record-only paths.
+Do not treat a partial journal as a publishable result or export the private
+profile or key. Use those results to review the publisher's bounded resume
+route and retained evidence before integration and live CI; keep the prior
+table and R4 canary in place meanwhile. No time extension or spend is admitted
+by this amendment. Any dispatch requires a new live ledger read, a bound for
+the entire proof and a fresh review under the governing allocations.
+
 Historical DeepSeek, reservation pricing and next-publication test inputs are
 bound in `f01b2399` and `f65f1131`. Full results:
 `/tmp/mrcall-ai-kit/mq-dec-fullcapture/final-314681c5/summary.json`.
