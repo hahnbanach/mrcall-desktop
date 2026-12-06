@@ -3952,9 +3952,21 @@
         "spent_usd": "0.00004"
       },
       {
-        "calls": [],
+        "calls": [
+          {
+            "at": "2026-12-06T17:22:25Z",
+            "bound_usd": "0.2",
+            "check": "smoke google/gemma-4-31b-it",
+            "kind": "smoke",
+            "model": "google/gemma-4-31b-it",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000061",
+            "why": "metadata changed (models parameters)"
+          }
+        ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "0.2",
+        "reserved_usd": "0.000061",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
