@@ -1486,6 +1486,98 @@
       },
       "role": "MEMORY_MERGE",
       "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "86a4216b4e3058a62ec327e6668ed51680eb9914a13abd831eeaa7884b7aa6d1",
+      "case_ids": [
+        "account_feedback",
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "customer_forwarding_number_correction",
+        "customer_price_correction",
+        "global_opening_hours",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:17:13Z",
+      "model": "nvidia/nemotron-3.5-super-vl",
+      "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 14,
+        "n": 10,
+        "passes": 7,
+        "score": 0.7
+      },
+      "role": "MNEMONIC",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "08face1ab86477d71896583085d86228bb5d0711783bd36c837f062c8c971b43",
+      "case_ids": [
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:17:13Z",
+      "model": "nvidia/nemotron-3.5-super-vl",
+      "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 14,
+        "n": 6,
+        "passes": 3,
+        "score": 0.5
+      },
+      "role": "MEMORY_EXTRACT",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "147556a55ceb5d4bf71357c8c37cd18bc44248ff728c4ae4355bb603068e47c2",
+      "case_ids": [
+        "canary",
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "source_fidelity:distinct_subject",
+        "source_fidelity:same_name",
+        "source_fidelity:supported_create",
+        "source_fidelity:supported_update",
+        "source_fidelity:transaction_state",
+        "source_fidelity:unknown_year",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:17:13Z",
+      "model": "nvidia/nemotron-3.5-super-vl",
+      "prompt_sha256": "5f0a3794f2b1e33c1d778ec8355eb8743af4a6b29bd32bd3958928de30cb81c5",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 14,
+        "n": 13,
+        "passes": 10,
+        "score": 0.769231
+      },
+      "role": "MEMORY_MERGE",
+      "run": "2026-12-06T17:22:10Z"
     }
   ],
   "schema": 1,
