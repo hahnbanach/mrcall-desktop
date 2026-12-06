@@ -142,6 +142,15 @@ def test_killed_child_resumes_from_case_evidence_without_repaying(trial, tmp_pat
     trial("wrong-input", success=False, MNEMONIC_CORPUS_RESUME="1", MNEMONIC_CORPUS_CAP_USD="9")
     assert (profile / ".env").read_bytes() == settings
     assert journal.read_bytes() == prefix and usage(profile) == spent
+    (profile / ".env").write_bytes(
+        b"".join(
+            b"MEMORY_KEY=BBBBBBBBBBBBBBBBBBBBBB\n" if line.startswith(b"MEMORY_KEY=") else line
+            for line in settings.splitlines(keepends=True)
+        )
+    )
+    trial("different-company-store", success=False, MNEMONIC_CORPUS_RESUME="1")
+    assert not manifest.exists() and journal.read_bytes() == prefix and usage(profile) == spent
+    (profile / ".env").write_bytes(settings)
     # A missing charged case is not recovered by resubmitting it.
     incomplete = json.loads(path.read_text())
     incomplete["state"]["units"].pop("check:source-fidelity:supported_create")

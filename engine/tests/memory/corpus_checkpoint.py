@@ -76,9 +76,13 @@ def identity(runner):
         "catalogue": corpus_fidelity.digest(catalogue.layers()),
         "working_source": hashlib.sha256(diff).hexdigest(),
         "checkpoint_code": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "profile_settings": hashlib.sha256(
+            (runner.profile.profile_dir / ".env").read_bytes()
+        ).hexdigest(),
         "workspace": corpus_fidelity.digest(
             {
                 "root": str(runner.profile.root.resolve()),
+                "profile": str(runner.profile.profile_dir.resolve()),
                 "record": str(Path(os.environ["MNEMONIC_CORPUS_RECORD_DIR"]).resolve()),
                 "prefix": os.environ.get("MNEMONIC_CORPUS_PREFIX"),
             }
