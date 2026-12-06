@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from datetime import datetime, timezone
 from decimal import ROUND_UP, Decimal
 from pathlib import Path
@@ -18,6 +19,29 @@ DAY = "2026-12-06"
 CAP = Decimal("17.05")
 MAXIMUM = Decimal("7.713556")
 MEASURE = job.edges_of.Measurement
+
+
+def release_hashes():
+    engine = job.rm.ENGINE.resolve()
+    sys.path.insert(0, str(engine))
+    import tests
+
+    if Path(tests.__file__).resolve().parent != engine / "tests":
+        raise SystemExit("The current checkout's qualification readers are not loaded.")
+    roles = (*job.edges_of.common.CORPUS_ROLES, "CHAT")
+    return {role: job.edges_of.dt.current_hashes(role) for role in roles}
+
+
+def bind_hashes(measure_hashes, expected):
+    def present(role):
+        actual = measure_hashes(role)
+        if role in expected and actual != expected[role]:
+            raise RuntimeError(
+                f"The exact current release identity is unavailable for {role}"
+            )
+        return actual
+
+    return present
 
 
 def bind(data: Path):
@@ -33,7 +57,7 @@ def bind(data: Path):
     return files
 
 
-def preview(files, raw, work, start):
+def preview(files, raw, work, start, hashes):
     req = json.loads(job.rm.REQUIREMENTS.read_bytes())
     baseline = json.loads(files["measured.json"])
     reference = req["reference"]
@@ -82,7 +106,7 @@ def preview(files, raw, work, start):
         read=lambda: dict(files),
         push=mock_push,
         sources=lambda _: raw,
-        hashes=measure.hashes,
+        hashes=bind_hashes(measure.hashes, hashes),
         measurable=measure.measurable,
         smoke=lambda _: {"passed": True, "spent_usd": Decimal("0.01"), "detail": None},
         measure=disabled,
@@ -93,6 +117,9 @@ def preview(files, raw, work, start):
         now=lambda: start,
     )
     summary = job.Run(edges, job.rm.ROLES, CAP, False, 90)()
+    any_reference = any(
+        entry["role"] in roles and entry["model"] == reference for entry in attempted
+    )
     report = {
         "mode": "zero_inference_projection",
         "protected_head": HEAD,
@@ -100,14 +127,17 @@ def preview(files, raw, work, start):
         "monthly_cap_usd": str(CAP),
         "maximum_exposure_usd": str(MAXIMUM),
         "projection": summary.get("spend"),
-        "would_publish_with_simulated_qualification": summary["code"] == 0,
+        "live_release_identities": hashes,
+        "includes_phased_reference": any_reference,
+        "would_publish_with_simulated_qualification": summary["code"] == 0
+        and any_reference,
         "problems": summary["problems"],
         "measurements": attempted,
     }
     Path("r5-qualification-preview.json").write_text(
         json.dumps(report, indent=2) + "\n"
     )
-    if summary["code"] != 0:
+    if summary["code"] != 0 or not any_reference:
         raise SystemExit(
             "The full fresh projection does not permit publication. No inference sent."
         )
@@ -131,19 +161,21 @@ def main():
             "The paid window requires the reviewed ref, date and fresh metadata."
         )
     files = bind(args.data)
+    hashes = release_hashes()
     job.deadline_of.K3_CORPUS_PRIMARY_MINUTES = 45
     job.deadline_of.K3_CORPUS_LIMIT_MINUTES = 80
     req = json.loads(job.rm.REQUIREMENTS.read_bytes())
     raw = job.rm.read_sources(args.fixture, req)
     # Start the paid publisher's clock after the zero-inference preflight,
     # using the precise metadata just used to price every projected arm.
-    preview(files, raw, args.work, start)
+    preview(files, raw, args.work, start, hashes)
     if args.mode == "preview":
         return 0
     bind(args.data)
     if datetime.now(timezone.utc).date().isoformat() != DAY:
         raise SystemExit("The reviewed paid window has expired. No inference sent.")
     edges = job.edges_of.default(args.data, None, args.work, CAP)
+    edges.hashes = bind_hashes(edges.hashes, hashes)
     edges.sources = lambda _: raw
     job.MONTHLY_CAP_USD = CAP
     return job.main(
