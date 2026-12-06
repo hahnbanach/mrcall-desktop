@@ -429,6 +429,7 @@ class Runner:
         self.seeded = Seeded()
         self.storage = BlobStorage(get_session, embedder or EmbeddingEngine(MemoryConfig()))
         self.rows: List[dict] = []
+        self.checkpoint = None
 
     def _bound(self, request: dict) -> int:
         """One request's reservation bound, priced exactly as ``budget.reserve`` prices it:

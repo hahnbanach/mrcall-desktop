@@ -151,6 +151,16 @@ def test_killed_child_resumes_from_case_evidence_without_repaying(trial, tmp_pat
     trial("different-company-store", success=False, MNEMONIC_CORPUS_RESUME="1")
     assert not manifest.exists() and journal.read_bytes() == prefix and usage(profile) == spent
     (profile / ".env").write_bytes(settings)
+
+    with sqlite3.connect(profile / "zylch.db") as db:
+        (prompt,) = db.execute(
+            "SELECT agent_prompt FROM agent_prompts WHERE agent_type = 'memory_message'"
+        ).fetchone()
+        db.execute("UPDATE agent_prompts SET agent_prompt = 'changed native extraction input'")
+    trial("different-extraction-input", success=False, MNEMONIC_CORPUS_RESUME="1")
+    assert not manifest.exists() and journal.read_bytes() == prefix and usage(profile) == spent
+    with sqlite3.connect(profile / "zylch.db") as db:
+        db.execute("UPDATE agent_prompts SET agent_prompt = ?", (prompt,))
     # A missing charged case is not recovered by resubmitting it.
     incomplete = json.loads(path.read_text())
     incomplete["state"]["units"].pop("check:source-fidelity:supported_create")

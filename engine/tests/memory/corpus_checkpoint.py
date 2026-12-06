@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3
 import subprocess
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 from scripts import model_table_process
@@ -14,6 +16,7 @@ from tests.memory import corpus_fidelity, corpus_live_env as env
 from tests.memory import corpus_live_record as rec
 from zylch.llm.roles import catalogue
 from zylch.memory.mnemonic.contracts import MAX_DECISION_ATTEMPTS
+from zylch.storage import Storage, database
 
 FILE = "corpus-checkpoint.json"
 CHECKS = {
@@ -50,6 +53,9 @@ def atomic(path: Path, text: str) -> None:
 
 
 def identity(runner):
+    stored_prompt = Storage().get_agent_prompt(runner.profile.owner, "memory_message")
+    if stored_prompt != env.EXTRACTION_PROMPT:
+        raise InvalidCheckpoint("The saved extraction prompt differs from the corpus input")
     manifest = rec.manifest_for(runner, include_accounting=False)
     # Bind the actual code and effective catalogue, not just version labels.
     # An uncommitted controlled transport has a distinct replay identity.
@@ -92,6 +98,22 @@ def identity(runner):
     }
 
 
+def store_identity():
+    """The actual private and shared SQLite state, reading committed WAL rows too."""
+    result = []
+    for engine in (database.get_engine(), database.current_memory_engine()):
+        if engine is None or engine.url.database is None:
+            raise InvalidCheckpoint("The original qualification stores are not attached")
+        path = Path(engine.url.database).resolve(strict=True)
+        digest = hashlib.sha256()
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+            conn.execute("BEGIN")
+            for line in conn.iterdump():
+                digest.update(line.encode() + b"\n")
+        result.append(digest.hexdigest())
+    return result
+
+
 class Checkpoint:
     def __init__(self, runner, *, resume):
         self.runner = runner
@@ -116,6 +138,8 @@ class Checkpoint:
                 raise ValueError("Damaged checkpoint")
             if state["binding"] != self.binding or state["schema"] != 1:
                 raise ValueError("Different corpus inputs")
+            if state["stores"] != store_identity():
+                raise ValueError("The original corpus stores have changed since the checkpoint")
             self.seed, self.units = state["seed"], state["units"]
             if (
                 not isinstance(self.seed["ids"], dict)
@@ -236,7 +260,13 @@ class Checkpoint:
             raise ValueError("A charged case has no checkpoint")
 
     def _write(self):
-        state = {"schema": 1, "binding": self.binding, "seed": self.seed, "units": self.units}
+        state = {
+            "schema": 1,
+            "binding": self.binding,
+            "seed": self.seed,
+            "units": self.units,
+            "stores": store_identity(),
+        }
         text = json.dumps(
             {"state": state, "sha256": corpus_fidelity.digest(state)}, allow_nan=False
         )
