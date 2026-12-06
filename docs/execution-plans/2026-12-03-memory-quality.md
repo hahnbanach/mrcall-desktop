@@ -724,6 +724,13 @@ qualification result. Recover its settled ledger, case outcomes, protected
 head and provenance before starting the installed acceptance. Originals:
 `job6/phased-window.gs5Ocb/` and `balances/*-r5-phased-before-paid.json`.
 
+Run `47678584887` has a complete native K3 reference at `f106a6fe`. Its
+three current role checkpoints pass with 9/10 mnemonic, 6/6 extraction
+and 13/13 merge judgments, no critical flag and no partial case sets.
+The native measurement settled USD 0.871201. The publisher continues to
+the required comparisons; these checkpoints are not a table publication.
+Originals: `job6/phased-window.gs5Ocb/k3-protected-f106a6fe-{results,ledger}.json`.
+
 **Live read-only recheck.** The active balance read at `fe732b0a` counts
 USD 11.302266 spent or held across all routes, with CI December use of
 USD 9.336444 and ordinary CI headroom of USD 0.663556. The balance reader's
