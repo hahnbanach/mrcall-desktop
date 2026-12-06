@@ -4095,10 +4095,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.126189",
             "why": "re-measure MNEMONIC under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T18:12:35Z",
+            "bound_usd": "2",
+            "check": "MEMORY_EXTRACT on openai/gpt-6-luna",
+            "kind": "measure",
+            "model": "openai/gpt-6-luna",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MEMORY_EXTRACT",
+            "spent_usd": "0.007978",
+            "why": "re-measure MEMORY_EXTRACT under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "5.17098",
+        "reserved_usd": "3.178958",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
