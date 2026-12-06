@@ -168,6 +168,8 @@ class Run(checks.Checks, publish.Publish):
         self.edges, self.roles, self.cap, self.dry_run = edges, roles, cap, dry_run
         self.now = edges.now()
         self.deadline = deadline_of.Deadline(self.now, minutes or deadline_of.DEADLINE_MINUTES)
+        if self.edges.set_measurement_deadline is not None:
+            self.edges.set_measurement_deadline(self.deadline.at)
         self.results: dict | None = None
         self.published: dict = {}
         self.s = {"run": self.now.strftime(STAMP), "status": "failed", "code": 1}

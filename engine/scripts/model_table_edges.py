@@ -65,6 +65,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -74,12 +75,19 @@ from typing import Callable
 import derive_thresholds as dt
 import measurement_common as common
 import model_table_coverage as coverage
+import model_table_corpus_attempt as corpus_attempt
 import model_table_deadline as deadline_of
 import model_table_decide as decide
 import model_table_measured as measured_of
 import resolve_models as rm
 from model_table_branch import FILES, DataBranch
-from model_table_process import corpus_exit, corpus_intents_accounting, limited_run, sweep_keys
+from model_table_process import (
+    GRACE_SECONDS,
+    corpus_exit,
+    corpus_intents_accounting,
+    limited_run,
+    sweep_keys,
+)
 
 logger = logging.getLogger(__name__)
 __all__ = ["FILES", "DataBranch", "limited_run"]
@@ -109,6 +117,7 @@ class Edges:
     lock: Callable[[], object] = field(default=contextlib.nullcontext)
     historical: Callable[[dict, dict], dict] | None = None
     measure_bounded: Callable[[str, str, dict, Decimal], dict] | None = None
+    set_measurement_deadline: Callable[[datetime], None] | None = None
 
 
 class Smoke:
@@ -200,6 +209,7 @@ class Measurement:
         self.work, self.cap, self.reference = Path(work), Decimal(cap), reference
         self.dry, self.python, self.run = dry, python, run or limited_run
         self.count = 0
+        self.deadline_at: datetime | None = None
         # Each process started: its argv and its corpus variables (never the key).
         self.commands: list[tuple[list[str], dict]] = []
 
@@ -268,12 +278,13 @@ class Measurement:
             return self._corpus(model, scores, out, cap)
         return self._harness(role, model, scores, out, cap)
 
-    def _start(self, command: list[str], env: dict, role: str, model: str):
+    def _start(self, command: list[str], env: dict, role: str, model: str, *, seconds=None):
         """Run one measurement process under its time limit
         (`model_table_deadline.limit_minutes`): stopped there, it is a
         process that failed, and what its ledger recorded is charged."""
         self.commands.append((command, {k: v for k, v in env.items() if k.startswith(CORPUS_ENV)}))
         minutes = deadline_of.limit_minutes("measure", role, model)
+        timeout = minutes * 60 if seconds is None else seconds
         try:
             return self.run(
                 command,
@@ -282,14 +293,61 @@ class Measurement:
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=minutes * 60,
+                timeout=timeout,
             )
         except subprocess.TimeoutExpired as stopped:
             logger.debug(f"[model-table] measurement {role} stopped after {minutes} min")
-            why = f"stopped at its time limit of {minutes} min"
+            why = (f"stopped at its time limit of {minutes} min" if seconds is None
+                   else "stopped at its admitted phase time limit")
             done = subprocess.CompletedProcess(stopped.cmd, -2, "", why)
             done.timed_out = True
             return done
+
+    def set_deadline(self, at: datetime):
+        self.deadline_at = at
+
+    def _phased_corpus(self, command, report, contract, model, profile):
+        """Both children use the same admission, ledger, private profile and wall clock."""
+        role = common.CORPUS_ROLES[0]
+        primary = deadline_of.K3_CORPUS_PRIMARY_MINUTES
+        total = deadline_of.limit_minutes("measure", role, model)
+        if self.deadline_at is None or not 0 < primary < total:
+            raise RuntimeError("Corpus phases require an admitted total deadline")
+        end = time.monotonic() + total * 60
+
+        def remainder():
+            absolute = (self.deadline_at - datetime.now(timezone.utc)).total_seconds()
+            return min(end - time.monotonic(), absolute) - GRACE_SECONDS
+
+        def expired():
+            result = subprocess.CompletedProcess(command, -2, "", "corpus deadline exhausted")
+            result.timed_out = True
+            return result
+
+        seconds = min(remainder(), primary * 60 - GRACE_SECONDS)
+        if seconds <= 0:
+            raise Incomplete("The corpus deadline expired before dispatch", Decimal(0),
+                             common.CORPUS_ROLES)
+        node = "test_the_corpus_runs_on_one_profile_behind_intents_and_under_the_cap"
+        first = self._start(
+            [*command[:-1], f"{CORPUS_TESTS}::{node}"], _environment(contract), role, model,
+            seconds=seconds,
+        )
+        progress = corpus_attempt.progress(profile, model)
+        if not progress["cases"] or (first.returncode and not getattr(first, "timed_out", False)):
+            return first
+        report.unlink(missing_ok=True)
+        seconds = remainder()
+        if seconds <= 0:
+            return expired()
+        resumed = self._start(
+            command, _environment({**contract, "MNEMONIC_CORPUS_RESUME": "1"}), role, model,
+            seconds=seconds,
+        )
+        if resumed.returncode and getattr(first, "timed_out", False):
+            resumed.timed_out = True
+            resumed.stderr = "primary phase reached its limit and resume did not complete"
+        return resumed
 
     def _result(self, role: str, rows: list[dict], cases: list[str], spent: Decimal) -> dict:
         """The arm's result from its rows of `role`, or Incomplete (module docstring)."""
@@ -360,15 +418,23 @@ class Measurement:
         command = [self.python, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
         command += [f"--junitxml={report}", CORPUS_TESTS]
         try:
-            done = self._start(command, _environment(contract), common.CORPUS_ROLES[0], model)
+            if deadline_of.K3_CORPUS_PRIMARY_MINUTES and model == deadline_of._k3():
+                done = self._phased_corpus(command, report, contract, model, profile)
+            else:
+                done = self._start(command, _environment(contract), common.CORPUS_ROLES[0], model)
             diagnostic = corpus_exit(done, report, CORPUS_TESTS)
         finally:
             (profile / ".env").unlink(missing_ok=True)  # the key's one copy on disk
             report.unlink(missing_ok=True)
+            try:
+                corpus_attempt.retain(out, profile, model)
+            except OSError:
+                logger.warning("Could not retain safe corpus progress")
         path = record / f"{CORPUS_PREFIX}-manifest.json"
         if not path.is_file():  # its intents say what it spent; unreadable: its whole cap
             spent, accounting = corpus_intents_accounting(
-                profile / "corpus-intents.jsonl", dt.current_case_ids("MNEMONIC")
+                profile / "corpus-intents.jsonl", dt.current_case_ids("MNEMONIC"),
+                corpus_attempt.audit_units(),
             ) or (cap, "charged at the admitted bound")
             why = f"the corpus runner wrote no record: {diagnostic}; {accounting}"
             stopped = getattr(done, "timed_out", False)
@@ -382,7 +448,8 @@ class Measurement:
         spent = sum((Decimal(str(v)) for v in totals.values()), Decimal(0))
         if done.returncode and manifest.get("mode") == ("dry" if self.dry else "live"):
             accounted = corpus_intents_accounting(
-                profile / "corpus-intents.jsonl", dt.current_case_ids("MNEMONIC")
+                profile / "corpus-intents.jsonl", dt.current_case_ids("MNEMONIC"),
+                corpus_attempt.audit_units(),
             )
             accounting = accounted[1] if accounted else "charged from the corpus record"
             raise Incomplete(
@@ -477,6 +544,7 @@ def default(data: Path, fixture: Path | None, work: Path | None, budget: Decimal
         smoke=smoke,
         measure=measure,
         measure_bounded=measure,
+        set_measurement_deadline=measure.set_deadline,
         project=measure.project,
         preflight=preflight,
         verify_requests=verify_requests,

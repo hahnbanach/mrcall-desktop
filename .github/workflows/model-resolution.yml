@@ -110,10 +110,32 @@ jobs:
             --deadline-minutes "$deadline" \
             --work "$RUNNER_TEMP/model-table-job"
 
+      - name: Collect safe corpus case outcomes
+        if: always()
+        run: |
+          python -B - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "model-table-job"
+          reports = [json.loads(p.read_text()) for p in
+                     sorted(root.glob("run-*/measure-*/corpus-progress.json"))]
+          Path("corpus-case-outcomes.json").write_text(json.dumps(reports, indent=2) + "\n")
+          PY
+
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: model-table-report
           path: model-table-report.md
+          if-no-files-found: warn
+
+      - name: Upload safe corpus case outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corpus-case-outcomes
+          path: corpus-case-outcomes.json
           if-no-files-found: warn

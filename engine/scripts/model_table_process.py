@@ -36,6 +36,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree
@@ -82,9 +83,10 @@ def limited_run(command, *, timeout=None, **kwargs):
         kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if sys.platform.startswith("linux"):
         kwargs["preexec_fn"] = _die_with_parent(os.getpid())
+    stop_at = None if timeout is None else time.monotonic() + timeout
     proc = subprocess.Popen(command, start_new_session=True, **kwargs)
     try:
-        out, err = proc.communicate(timeout=timeout)
+        out, err = proc.communicate(timeout=None if stop_at is None else stop_at - time.monotonic())
     except subprocess.TimeoutExpired:
         out, err = _stop(proc, GRACE_SECONDS)
         raise subprocess.TimeoutExpired(command, timeout, out, err) from None
@@ -122,7 +124,9 @@ def corpus_exit(done: subprocess.CompletedProcess, report: Path, test_file: str)
     return status
 
 
-def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, str] | None:
+def corpus_intents_accounting(
+    path: Path, cases: list[str], audit_units=()
+) -> tuple[Decimal, str] | None:
     """Report exact journal accounting and an allow-listed failure location."""
     controls = {
         "startup",
@@ -136,6 +140,7 @@ def corpus_intents_accounting(path: Path, cases: list[str]) -> tuple[Decimal, st
         "check:budget",
         "check:unpriced",
     }
+    controls.update(audit_units)
     categories = {
         "cap_exceeded",
         "intent_missing",
