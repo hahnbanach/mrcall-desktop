@@ -145,6 +145,23 @@ answer) keeps its intent open at its bound and is never sent again. A resumed
 run skips every cell with an intent, except a cell refused once, which still
 gets its second attempt.
 
+The separate memory corpus qualification writes each primary judgment,
+source audit and canary or refusal result to the original disposable profile
+as it completes. `MNEMONIC_CORPUS_QUALIFICATION=1` enables this for a full
+corpus with explicit profile and record directories.
+`MNEMONIC_CORPUS_RESUME=1` reopens the same private profile. It validates
+the input identities, actual private and company stores, and cumulative
+intent journal before dispatch. It reuses both passing and failing judgments.
+An open intent, an already charged case missing a valid result, or mismatched
+inputs refuse resume without releasing spend or liabilities.
+
+In a reviewed staged publisher run, the same arm can span two subprocesses
+under one reservation and absolute deadline. The normal publisher uses one
+child. The protected results accept only full native records. The workflow's
+separate diagnostic artifact carries safe case identities and observed
+judgments, which cannot be substituted for a complete qualification. The
+private checkpoint, profile and key are not uploaded.
+
 `DIR/results.jsonl` holds per cell the tool calls, text, usage, cost, latency
 and the scoring of `scripts/measurement_scoring.py` (label match, critical,
 mechanical bars). It also names the refusals: `refusals` on the cell's row.
@@ -162,9 +179,10 @@ disagree. An arm cut short (a transport failure, a refusal, a skip, the
 cap) is not a measurement. It is kept out of `results` and named in the
 role's `incomplete` (`{arm: why}`), so the resolver treats the model as
 unmeasured rather than failed, and thresholds derive from complete arms
-only. MEMORY_EXTRACT and MEMORY_MERGE are both judged on the corpus's
-joint verdicts: a case fails both roles when either the extraction or the
-decision went wrong, which is conservative for each. Everything is judged
+only. MEMORY_EXTRACT and MEMORY_MERGE share the automatic cases' joint
+verdicts: a case fails both roles when either the extraction or the decision
+went wrong. MEMORY_MERGE also includes the six source-fidelity judgments and
+the negative merge canary. Everything is judged
 on the first repetition. The second
 repetition's answers are recorded in the role's `second_repetition`, the first
 and second label result of each repeated case, and change no pass or fail.
@@ -276,9 +294,9 @@ superseded: its stale rows leave the arm incomplete until an exclusion
 decides.
 
 **Corpus records.** One corpus record per arm, chosen by this rule: the
-latest record that holds a live result for every corpus case. A corpus run is
-one pytest invocation per arm, so a re-run replaces the arm's record rather
-than adding a run to it. The records the plan omits:
+latest record that holds a live result for every corpus case. The archived
+runs each use one invocation of the complete corpus. The records the plan
+omits:
 
 | Record | Arm | Why omitted |
 |---|---|---|
