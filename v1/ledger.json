@@ -4062,10 +4062,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.085106",
             "why": "re-measure MNEMONIC under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T18:04:30Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on google/gemini-4-hydrogen",
+            "kind": "measure",
+            "model": "google/gemini-4-hydrogen",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.238085",
+            "why": "re-measure MNEMONIC under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "4.768786",
+        "reserved_usd": "3.006871",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
