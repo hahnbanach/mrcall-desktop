@@ -667,6 +667,47 @@ unit or rerun the previous 45-minute single-child workflow. The manual
 workflow and any exception to the normal monthly cap require a specific
 remaining-work projection, fresh review and a new one-use head binding.
 
+The independent publisher milestone approves `0b6eb0bb`. The original
+publisher timeout reproduced a false mismatch during normal preparation
+teardown after a settled automatic case. The completed case now reopens
+under the same reservation after the actual publisher timeout and SIGINT.
+The final record uses nineteen distinct settled intents for the twenty
+expected units. The pre-timeout case occurs exactly once. Originals:
+`job6/publisher-timeout-review-0b6eb0bb/`. The exact candidate passes all 44
+focused publisher, workflow and native process tests in
+`job6/publisher-phases-offline.Titx4O/`.
+
+The recorded-input projection on `fe732b0a` with the old 45-minute envelope
+admits no corpus retry. With an 80-minute envelope it completes a simulated
+publication across 16 outstanding corpus arms, three additional CHAT
+measurements and two smokes at USD 7.480611, reserving at most USD 7.713556.
+Publication provenance matches the simulated native
+rankings. A simulated 77-minute reference leaves completed arm evidence but
+does not publish an incomplete table. Originals:
+`job6/publisher-resume-rehearsal.pUqeOQ/` and
+`job6/publisher-resume-rehearsal.Mtmvhf/`. These are transport-free projections
+on the preserved input fixture, not a current provider quote or published
+qualification.
+
+For the staged K3 route, prepare a manual-only ref bound to `fe732b0a` and
+the reviewed date. Allow a zero-dispatch metadata read first. Before the
+paid mode, reconcile the fresh source snapshot, protected head, observed
+active monetary controls and the maximum for the full remaining proof.
+The projected one-use December cap is USD 17.05, USD 1.50 above the consumed
+December 4 exception. That yields at most USD 7.713556 of new admitted
+exposure at this head before any further usage; preserve the USD 36 working
+ceiling under the EUR 40 authorization and the existing limits of every
+other route. No additional authorization is inferred from a failed run.
+If the exact fresh projection cannot fit or another run advances the head,
+do not dispatch against this binding. A separate exact-source review must
+approve the actual manual config, balance read and paid gate. Only the lead
+triggers the paid workflow.
+
+The zero-inference CHAT metadata reread `47677576106` confirms the current
+screened Sonnet 5 model, its airline benchmark, and the current K3, Ling and
+GLM prices. It does not replace the exact full-publisher projection.
+Original: `job6/current-chat-metadata-47677576106.json`.
+
 **Live read-only recheck.** The active balance read at `fe732b0a` counts
 USD 11.302266 spent or held across all routes, with CI December use of
 USD 9.336444 and ordinary CI headroom of USD 0.663556. The balance reader's
