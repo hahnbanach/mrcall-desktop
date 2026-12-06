@@ -4139,10 +4139,21 @@
             "role": "MEMORY_EXTRACT",
             "spent_usd": "0.059748",
             "why": "re-measure MEMORY_EXTRACT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T18:28:01Z",
+            "bound_usd": "2",
+            "check": "MEMORY_EXTRACT on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "MNEMONIC: failed; MEMORY_EXTRACT: failed; MEMORY_MERGE: failed",
+            "role": "MEMORY_EXTRACT",
+            "spent_usd": "0.015113",
+            "why": "re-measure MEMORY_EXTRACT under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "5.2555",
+        "reserved_usd": "3.270613",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null

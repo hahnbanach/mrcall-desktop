@@ -1578,6 +1578,98 @@
       },
       "role": "MEMORY_MERGE",
       "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "159f03c323a36a3def7c0e4c40ed93ded702aef3b740b07eba1f8d3143c5774f",
+      "case_ids": [
+        "account_feedback",
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "customer_forwarding_number_correction",
+        "customer_price_correction",
+        "global_opening_hours",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:28:01Z",
+      "model": "xiaomi/mimo-v2.6-flash",
+      "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": true,
+        "index": "intelligence",
+        "index_score": 27,
+        "n": 10,
+        "passes": 6,
+        "score": 0.6
+      },
+      "role": "MNEMONIC",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "96b9475e305686a76dd964273cb0f3b236c6bf0fe1802ab626349e5d32b82afc",
+      "case_ids": [
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:28:01Z",
+      "model": "xiaomi/mimo-v2.6-flash",
+      "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": true,
+        "index": "intelligence",
+        "index_score": 27,
+        "n": 6,
+        "passes": 2,
+        "score": 0.333333
+      },
+      "role": "MEMORY_EXTRACT",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "2624720ba0ae4dc0a9ac4b9ecfaa02779c3878cd5b634f5de06c8e250ac5a8d4",
+      "case_ids": [
+        "canary",
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "source_fidelity:distinct_subject",
+        "source_fidelity:same_name",
+        "source_fidelity:supported_create",
+        "source_fidelity:supported_update",
+        "source_fidelity:transaction_state",
+        "source_fidelity:unknown_year",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:28:01Z",
+      "model": "xiaomi/mimo-v2.6-flash",
+      "prompt_sha256": "5f0a3794f2b1e33c1d778ec8355eb8743af4a6b29bd32bd3958928de30cb81c5",
+      "result": {
+        "bars_ok": false,
+        "complete": true,
+        "critical": true,
+        "index": "intelligence",
+        "index_score": 27,
+        "n": 13,
+        "passes": 9,
+        "score": 0.692308
+      },
+      "role": "MEMORY_MERGE",
+      "run": "2026-12-06T17:22:10Z"
     }
   ],
   "schema": 1,
