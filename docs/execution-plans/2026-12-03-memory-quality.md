@@ -708,6 +708,22 @@ screened Sonnet 5 model, its airline benchmark, and the current K3, Ling and
 GLM prices. It does not replace the exact full-publisher projection.
 Original: `job6/current-chat-metadata-47677576106.json`.
 
+The first manual preview could treat missing corpus hashes as current when
+a different checkout supplied the test readers. The live preview happened
+to load the correct readers, but the reproduced false green blocks that
+source. Manual revision `d85170e4` binds both reader and engine origins,
+requires all four exact current release identities, and refuses a projection
+that omits the single phased K3 reference. The wrong-reader control refuses
+without projection or inference. The exact live preview `47678363168`
+projects 19 measurements at USD 7.480616 and retains peak USD 7.713556.
+The fresh active ledger read counts USD 11.302266; full exposure including
+the proposed window is at most USD 19.015822 within the USD 36 working
+ceiling. The separate paid gate approves only the exact ref, date and
+`fe732b0a` binding. The lead dispatched paid run `47678584887`. It is not a
+qualification result. Recover its settled ledger, case outcomes, protected
+head and provenance before starting the installed acceptance. Originals:
+`job6/phased-window.gs5Ocb/` and `balances/*-r5-phased-before-paid.json`.
+
 **Live read-only recheck.** The active balance read at `fe732b0a` counts
 USD 11.302266 spent or held across all routes, with CI December use of
 USD 9.336444 and ordinary CI headroom of USD 0.663556. The balance reader's
