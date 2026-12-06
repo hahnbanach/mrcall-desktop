@@ -14,7 +14,10 @@ a later run. Bench: ``corpus_live_env.py``; readers, verdicts, checks and record
 ``corpus_live_record.py``. Environment: ``MNEMONIC_CORPUS_CASE`` (one case, a second
 intent on purpose, its row appended to the record), ``MNEMONIC_CORPUS_ROOT``
 (scratch home), ``MNEMONIC_CORPUS_RECORD_DIR``, ``MNEMONIC_CORPUS_RECORD_ONLY=1``
-(rewrite the record's totals from the profile ledger, no dispatch).
+(rewrite the record's totals from the profile ledger, no dispatch). In a full
+qualification, ``MNEMONIC_CORPUS_RESUME=1`` reopens only the exact private
+profile and checkpoints. A partially dispatched case cannot be retried by
+resume, and a partial checkpoint is not a qualification record.
 
 Milestone 10 runs it on OpenRouter (``corpus_live_provider.py``): the key is the
 provider's (``OPENROUTER_API_KEY``; ``ANTHROPIC_API_KEY`` with
@@ -28,6 +31,7 @@ measurement's cap. Its record feeds ``MNEMONIC``, ``MEMORY_EXTRACT`` and
 from __future__ import annotations
 
 import json
+import fcntl
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -41,6 +45,7 @@ from zylch.storage.database import get_session
 from zylch.storage.models import Blob, Email, LlmReservation, LlmUsage
 
 from tests.memory import corpus_live_env as env
+from tests.memory import corpus_checkpoint as cp
 from tests.memory import corpus_live_provider as provider
 from tests.memory import corpus_live_record as rec
 from tests.memory import mnemonic_cases as cases
@@ -94,11 +99,33 @@ def corpus(tmp_path_factory):
     transport = env.Transport(dry=not LIVE, arm=arm)
     reopened = Path(profile_dir) if profile_dir else None
     cap = os.environ.get(CAP_VAR) or env.CAP_USD
-    runner = env.Runner(patcher, root, transport, secret, embedder, cap, profile_dir=reopened)
-    runner.case_ids, runner.checks = selected(os.environ), {}
-    yield runner
-    close()
-    patcher.undo()
+    resume = os.environ.get("MNEMONIC_CORPUS_RESUME") == "1"
+    checkpoint = os.environ.get("MNEMONIC_CORPUS_QUALIFICATION") == "1" and not (
+        SINGLE_CASE or RECORD_ONLY
+    )
+    if resume and (not checkpoint or not reopened or not all(
+        (reopened / name).is_file() for name in (cp.FILE, ".env", "zylch.db")
+    )):
+        raise cp.InvalidCheckpoint("Resume requires the original private qualification profile")
+    lock = None
+    try:
+        if checkpoint:
+            if reopened is None or not os.environ.get("MNEMONIC_CORPUS_RECORD_DIR"):
+                raise cp.InvalidCheckpoint("Qualification requires private profile and record directories")
+            reopened.mkdir(mode=0o700, parents=True, exist_ok=True)
+            lock = os.open(reopened / "corpus-checkpoint.lock", os.O_CREAT | os.O_RDWR, 0o600)
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        runner = env.Runner(
+            patcher, root, transport, secret, embedder, cap, profile_dir=reopened, resume=resume
+        )
+        runner.case_ids, runner.checks = selected(os.environ), {}
+        runner.checkpoint = cp.Checkpoint(runner, resume=resume) if checkpoint else None
+        yield runner
+    finally:
+        close()
+        patcher.undo()
+        if lock is not None:
+            os.close(lock)
 
 
 @pytest.fixture
@@ -135,10 +162,17 @@ def is_automatic(case_id: str) -> bool:
 
 
 def judged(runner, case_id: str, *, force=False) -> dict:
+    checkpoint = getattr(runner, "checkpoint", None)
     with rec.failure_location(runner, case_id):
+        if checkpoint is not None and case_id in checkpoint.units:
+            row = checkpoint.units[case_id]
+            runner.rows.append(row)
+            return row
         row = runner.run_case(case_id, force=force)
         row.update(rec.judge(cases.case(case_id), row, runner.seeded))
         runner.ledger.record_grade(row["intent_id"], row["verdict"])
+        if checkpoint is not None:
+            checkpoint.save(case_id, row)
     return row
 
 
@@ -150,7 +184,10 @@ def test_the_corpus_runs_on_one_profile_behind_intents_and_under_the_cap(live):
         automatic.sort(key=lambda i: live.intent_bound(cases.case(i)), reverse=True)
     first = automatic[0] if automatic else ids[0]
     with rec.failure_location(live, first):
-        live.start(ids, first_case=first)
+        if live.checkpoint is None or live.checkpoint.seed is None:
+            live.start(ids, first_case=first)
+            if live.checkpoint is not None:
+                live.checkpoint.seeded()
     run_automatic(live, automatic, force=SINGLE_CASE)
     for case_id in [i for i in ids if not is_automatic(i)]:
         judged(live, case_id, force=SINGLE_CASE)
@@ -192,9 +229,20 @@ def check_profile(live, tmp_path, monkeypatch):
         ("unpriced_refusal", rec.unpriced_refusal_check),
     ):
         with rec.failure_location(live, location):
-            live.checks[location] = check(live)
+            if live.checkpoint is not None and location in live.checkpoint.units:
+                live.checks[location] = live.checkpoint.units[location]
+            else:
+                live.checks[location] = check(live)
+                if live.checkpoint is not None and location != "source_fidelity":
+                    live.checkpoint.save(location, live.checks[location])
     with rec.failure_location(live, "truncation_refusal"):
-        live.checks["truncation_refusal"] = rec.truncation_check(live, tmp_path, monkeypatch)
+        location = "truncation_refusal"
+        if live.checkpoint is not None and location in live.checkpoint.units:
+            live.checks[location] = live.checkpoint.units[location]
+        else:
+            live.checks[location] = rec.truncation_check(live, tmp_path, monkeypatch)
+            if live.checkpoint is not None:
+                live.checkpoint.save(location, live.checks[location])
     checks = live.checks
 
     allowed = (
@@ -221,6 +269,7 @@ def check_profile(live, tmp_path, monkeypatch):
         assert 1 <= truncated["wire_calls"] <= c.MAX_DECISION_ATTEMPTS
     with rec.failure_location(live, "profile_budget"):
         assert live.ledger.committed_micro() <= live.ledger.cap
+    live.checks_verified = True
 
 
 def test_the_record_is_written_without_the_key_or_a_host_path(live, tmp_path_factory):
@@ -237,7 +286,16 @@ def test_the_record_is_written_without_the_key_or_a_host_path(live, tmp_path_fac
     else:
         if set(live.case_ids) != {row["case_id"] for row in live.rows if "verdict" in row}:
             pytest.fail("The corpus ended before every case was graded")
+        if live.checkpoint is not None:
+            expected = set(cp.CHECKS) | set(live.case_ids) | {
+                cp.AUDIT + key for key in rec.corpus_fidelity.bindings()
+            }
+            if not getattr(live, "checks_verified", False) or set(live.checkpoint.units) != expected:
+                pytest.fail("The corpus ended before every control was verified")
+            live.checkpoint._validate()
         manifest, mode = rec.manifest_for(live), "append" if SINGLE_CASE else "refuse"
+        if live.checkpoint is not None and os.environ.get("MNEMONIC_CORPUS_RESUME") == "1":
+            mode = "rewrite"
         written = rec.write_record(
             record_dir, prefix, manifest, live.rows, forbidden, existing=mode
         )

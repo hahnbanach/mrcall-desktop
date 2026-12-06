@@ -173,8 +173,9 @@ def failure_location(runner: env.Runner, location: str):
 def checked(runner: env.Runner, name: str, fn):
     """A check's dispatch is a paid dispatch: behind an intent, retryable, settled like a case's."""
     bound = runner.bound_for("global_opening_hours") * c.MAX_DECISION_ATTEMPTS
-    op, usage, cost = runner.dispatch(runner.ledger.admit(f"check:{name}", bound, force=True), fn)
-    return op, {"calls": len(usage), "cost_usd": cost / 1e6}
+    intent = runner.ledger.admit(f"check:{name}", bound, force=True)
+    op, usage, cost = runner.dispatch(intent, fn)
+    return op, {"calls": len(usage), "cost_usd": cost / 1e6, "intent_id": intent["intent_id"]}
 
 
 def canary_check(runner: env.Runner) -> dict:
@@ -292,7 +293,7 @@ def ledger_fields(runner: env.Runner) -> dict:
     }
 
 
-def manifest_for(runner: env.Runner) -> dict:
+def manifest_for(runner: env.Runner, *, include_accounting=True) -> dict:
     from zylch.llm.roles import catalogue
 
     arm, incidents = runner.profile.arm, cases.FIXTURES / "incidents.json"
@@ -319,7 +320,7 @@ def manifest_for(runner: env.Runner) -> dict:
         "excluded": list(env.EXCLUDED),
         "checks": runner.checks,
         "record_only_rewrites": 0,
-        **ledger_fields(runner),
+        **(ledger_fields(runner) if include_accounting else {}),
     }
 
 

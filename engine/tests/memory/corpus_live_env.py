@@ -142,7 +142,8 @@ class Profile:
 
     @classmethod
     def boot(
-        cls, monkeypatch, root: Path, *, secret: str, profile_dir=None, arm=None, budget=CAP_USD
+        cls, monkeypatch, root: Path, *, secret: str, profile_dir=None, arm=None, budget=CAP_USD,
+        resume=False,
     ):
         """Mint or reopen the profile; never mint a second one under ``root`` (a second ledger)."""
         if profile_dir is not None and (profile_dir / ".env").exists():
@@ -154,7 +155,16 @@ class Profile:
             if measured and measured != (arm or provider.dry_arm()).model:
                 # One profile, one ledger, one arm: a second arm gets its own profile.
                 raise ProfileExists(f"{profile_dir.name} measures {measured}; boot another")
+            if resume and (
+                saved.get("LLM_PROVIDER") != arm.provider
+                or saved.get(arm.secret_name) != secret
+                or micro_usd(saved.get("LLM_DAILY_BUDGET_USD", "-1")) != micro_usd(budget)
+                or any(saved.get(role) != arm.model for role in provider.ROLE_KEYS)
+            ):
+                raise CorpusRefused("The private profile settings differ from the original run")
         else:
+            if resume:
+                raise CorpusRefused("The original qualification profile is missing")
             taken = sorted(p.name for p in (root / ".zylch" / "profiles").glob("corpus-*"))
             if taken:
                 raise ProfileExists(
@@ -163,11 +173,13 @@ class Profile:
             owner, key = "corpus-" + secrets.token_hex(6), secrets.token_urlsafe(16)
             profile_dir = profile_dir or root / ".zylch" / "profiles" / owner
         profile = cls(root, profile_dir, owner, key, secret, arm or provider.dry_arm(), budget)
-        profile.write_env()
+        if not resume:
+            profile.write_env()
         profile.point_at(monkeypatch)
         reopen()
         os.chmod(profile_dir / ".env", 0o600)
-        Storage().store_agent_prompt(owner, "memory_message", EXTRACTION_PROMPT, {})
+        if not resume:
+            Storage().store_agent_prompt(owner, "memory_message", EXTRACTION_PROMPT, {})
         return profile
 
     def write_env(self, *, budget: str | None = None, extra: Sequence[str] = ()) -> None:
@@ -384,13 +396,16 @@ class Ledger:
     def _append(self, record: dict) -> None:
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
 
 
 class Runner:
     """One disposable profile, the corpus on it, and every dispatch behind an intent."""
 
     def __init__(
-        self, monkeypatch, root, transport, secret, embedder, cap_usd=CAP_USD, profile_dir=None
+        self, monkeypatch, root, transport, secret, embedder, cap_usd=CAP_USD, profile_dir=None,
+        resume=False,
     ):
         from zylch.memory import EmbeddingEngine, MemoryConfig
         from zylch.memory.blob_storage import BlobStorage
@@ -408,6 +423,7 @@ class Runner:
             profile_dir=profile_dir,
             arm=transport.arm,
             budget=cap_usd,
+            resume=resume,
         )
         self.ledger = Ledger(self.profile, cap_usd)
         self.seeded = Seeded()

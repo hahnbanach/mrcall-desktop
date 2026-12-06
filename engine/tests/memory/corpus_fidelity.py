@@ -108,7 +108,13 @@ def measure(runner):
     from zylch.llm.client import make_llm_client
 
     checks = {}
+    checkpoint = getattr(runner, "checkpoint", None)
     for case, proposal in inputs():
+        key = case["id"]
+        unit = "check:source-fidelity:" + key
+        if checkpoint is not None and unit in checkpoint.units:
+            checks[key] = checkpoint.units[unit]
+            continue
         query = source_fidelity.request(case["original"], case["prior"], proposal)
         if runner.transport.dry:
             answer = (
@@ -150,9 +156,8 @@ def measure(runner):
                     )
                 )
 
-        key = case["id"]
         bound = provider.bound(runner.profile.arm, query)
-        intent = runner.ledger.admit("check:source-fidelity:" + key, bound)
+        intent = runner.ledger.admit(unit, bound)
         result, usage, cost = runner.dispatch(intent, check)
         if (
             len(captured) != 1
@@ -168,4 +173,6 @@ def measure(runner):
             "intent_id": intent["intent_id"],
             "cost_micro_usd": cost,
         }
+        if checkpoint is not None:
+            checkpoint.save(unit, checks[key])
     return checks
