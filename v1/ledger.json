@@ -4161,10 +4161,21 @@
             "role": "CHAT",
             "spent_usd": "0.037079",
             "why": "pick of economy / CHAT / ranking"
+          },
+          {
+            "at": "2026-12-06T18:36:02Z",
+            "bound_usd": "2",
+            "check": "CHAT on z-ai/glm-5.3",
+            "kind": "measure",
+            "model": "z-ai/glm-5.3",
+            "outcome": "CHAT: passed",
+            "role": "CHAT",
+            "spent_usd": "0.064518",
+            "why": "pick of economy / CHAT / ranking"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "5.307692",
+        "reserved_usd": "3.37221",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
