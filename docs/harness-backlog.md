@@ -207,6 +207,7 @@ split indexes.**
 
 | doc | lines at review | verdict | date |
 |---|---|---|---|
+| docs/execution-plans/2026-12-03-memory-quality.md | 929 | keep whole — one operational plan for the shared qualification, installed acceptance and rollback | 2026-12-06 |
 | docs/execution-plans/2026-11-20-main-is-the-hosted-line.md | 492 | keep whole — one hosted-line delivery and compatible recovery contract, read by milestone | 2026-11-24 |
 | docs/execution-plans/2026-11-18-engine-owned-mail-sync.md | 429 | keep whole — one engine mail-sync delivery contract and acceptance, read by milestone | 2026-11-24 |
 | docs/ipc-contract.md | 1218 | keep whole — it is the method index, retrieved by traversal; splitting it buys more reads, not fewer | 2026-08-26 |
