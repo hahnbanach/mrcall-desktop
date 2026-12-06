@@ -379,6 +379,98 @@
       },
       "role": "MEMORY_MERGE",
       "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "874489170077c1777dd6fbbc43b586fa04cd4ed373392f65498b75c136de29a4",
+      "case_ids": [
+        "account_feedback",
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "customer_forwarding_number_correction",
+        "customer_price_correction",
+        "global_opening_hours",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T17:51:23Z",
+      "model": "google/gemini-4-neon",
+      "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 62,
+        "n": 10,
+        "passes": 10,
+        "score": 1.0
+      },
+      "role": "MNEMONIC",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "1dea3668cfcc3d136bea59394f4c5fe8394c2e07c729b7b681ce63ccec888e69",
+      "case_ids": [
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T17:51:23Z",
+      "model": "google/gemini-4-neon",
+      "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 62,
+        "n": 6,
+        "passes": 6,
+        "score": 1.0
+      },
+      "role": "MEMORY_EXTRACT",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "c381e439de9ac105681372dd852c4f1d218b9759563cb94aeb4cb9b0e85b161e",
+      "case_ids": [
+        "canary",
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "source_fidelity:distinct_subject",
+        "source_fidelity:same_name",
+        "source_fidelity:supported_create",
+        "source_fidelity:supported_update",
+        "source_fidelity:transaction_state",
+        "source_fidelity:unknown_year",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T17:51:23Z",
+      "model": "google/gemini-4-neon",
+      "prompt_sha256": "5f0a3794f2b1e33c1d778ec8355eb8743af4a6b29bd32bd3958928de30cb81c5",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 62,
+        "n": 13,
+        "passes": 13,
+        "score": 1.0
+      },
+      "role": "MEMORY_MERGE",
+      "run": "2026-12-06T17:22:10Z"
     }
   ],
   "schema": 1,

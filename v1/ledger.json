@@ -3996,10 +3996,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.558924",
             "why": "re-measure MNEMONIC under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T17:51:23Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on google/gemini-4-neon",
+            "kind": "measure",
+            "model": "google/gemini-4-neon",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.574266",
+            "why": "re-measure MNEMONIC under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "3.430272",
+        "reserved_usd": "2.004538",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
