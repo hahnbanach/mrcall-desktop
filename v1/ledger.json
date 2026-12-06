@@ -4018,10 +4018,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.296834",
             "why": "re-measure MNEMONIC under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T17:58:43Z",
+            "bound_usd": "2",
+            "check": "MEMORY_MERGE on moonshotai/kimi-k3.1-pro",
+            "kind": "measure",
+            "model": "moonshotai/kimi-k3.1-pro",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MEMORY_MERGE",
+            "spent_usd": "0.178579",
+            "why": "re-measure MEMORY_MERGE under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "4.301372",
+        "reserved_usd": "2.479951",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
