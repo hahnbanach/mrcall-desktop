@@ -4040,10 +4040,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.104577",
             "why": "re-measure MNEMONIC under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T18:02:36Z",
+            "bound_usd": "2",
+            "check": "MEMORY_MERGE on openai/gpt-6.2-sol",
+            "kind": "measure",
+            "model": "openai/gpt-6.2-sol",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: failed",
+            "role": "MEMORY_MERGE",
+            "spent_usd": "0.099152",
+            "why": "re-measure MEMORY_MERGE under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "4.584528",
+        "reserved_usd": "2.68368",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null

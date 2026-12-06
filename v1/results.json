@@ -750,6 +750,98 @@
       },
       "role": "MEMORY_MERGE",
       "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "5416c5653a5019859b1577a7be4a58b94ab0e54bc34a1f3c521f063a253492e8",
+      "case_ids": [
+        "account_feedback",
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "customer_forwarding_number_correction",
+        "customer_price_correction",
+        "global_opening_hours",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:02:36Z",
+      "model": "openai/gpt-6.2-sol",
+      "prompt_sha256": "9d4a1fdfe1f5fbb8e4f3876e602c24e3c729e05f7786f4d59a71a64164715d1b",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 57,
+        "n": 10,
+        "passes": 10,
+        "score": 1.0
+      },
+      "role": "MNEMONIC",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "d7563334fddfc66211f5d8e220ad1c45cdfc35dd02fe38aa3dd29fd4c737f89d",
+      "case_ids": [
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:02:36Z",
+      "model": "openai/gpt-6.2-sol",
+      "prompt_sha256": "352eaba92e38fd718125eb3572a6b429b6a4b35be57ba4498ebcb6b6f3f84cc1",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "intelligence",
+        "index_score": 57,
+        "n": 6,
+        "passes": 6,
+        "score": 1.0
+      },
+      "role": "MEMORY_EXTRACT",
+      "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "3374fd992a7e98f75337e446adc2a1b4e04de382ab68858eff732e2f7a0e7745",
+      "case_ids": [
+        "canary",
+        "contradictory_legacy_fact_rule",
+        "corroborated_same_person",
+        "multi_entity_source",
+        "planned_not_completed",
+        "shared_switchboard",
+        "source_fidelity:distinct_subject",
+        "source_fidelity:same_name",
+        "source_fidelity:supported_create",
+        "source_fidelity:supported_update",
+        "source_fidelity:transaction_state",
+        "source_fidelity:unknown_year",
+        "unrelated_same_name_people"
+      ],
+      "case_set_sha256": "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
+      "measured_at": "2026-12-06T18:02:36Z",
+      "model": "openai/gpt-6.2-sol",
+      "prompt_sha256": "5f0a3794f2b1e33c1d778ec8355eb8743af4a6b29bd32bd3958928de30cb81c5",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": true,
+        "index": "intelligence",
+        "index_score": 57,
+        "n": 13,
+        "passes": 12,
+        "score": 0.923077
+      },
+      "role": "MEMORY_MERGE",
+      "run": "2026-12-06T17:22:10Z"
     }
   ],
   "schema": 1,
