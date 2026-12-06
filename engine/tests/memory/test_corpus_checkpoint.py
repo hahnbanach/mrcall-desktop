@@ -2,6 +2,7 @@
 
 import json
 import os
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -41,6 +42,8 @@ def pytest_configure():
     def after_save(self, unit, row):
         save(self, unit, row)
         if stop == 'between' and unit == 'check:source-fidelity:supported_create':
+            pause()
+        if stop == 'interrupt_automatic' and row.get('caller_class') == 'automatic_observation':
             pause()
 
     dispatch = Runner.dispatch
@@ -113,9 +116,13 @@ def trial(tmp_path):
                         tmp_path / f"{label}.log"
                     )
                     time.sleep(0.05)
+                if stop == "interrupt_automatic":
+                    child.send_signal(signal.SIGINT)
+                    assert child.wait(timeout=10) == 2
             finally:
-                child.kill()
-                assert child.wait(timeout=10) == -9
+                if child.poll() is None:
+                    child.kill()
+                    assert child.wait(timeout=10) == -9
 
     return invoke
 
@@ -209,3 +216,26 @@ def test_killed_child_preserves_and_refuses_open_intent(trial, tmp_path):
     trial("blocked-resume", success=False, MNEMONIC_CORPUS_RESUME="1")
     assert journal.read_bytes() == prefix and usage(profile) == spent
     assert not (tmp_path / "record/trial-manifest.json").exists()
+
+
+def test_sigint_unwind_after_a_paid_automatic_case_keeps_its_evidence(trial, tmp_path):
+    trial("first", stop="interrupt_automatic")
+    profile = tmp_path / "profile"
+    path = profile / FILE
+    previous = json.loads(path.read_text())["state"]["units"]
+    assert len(previous) == 1
+    journal = profile / "corpus-intents.jsonl"
+    prefix, spent = journal.read_bytes(), usage(profile)
+    with sqlite3.connect(profile / "zylch.db") as db:
+        assert db.execute("SELECT running FROM preparation_state").fetchall() == [(0,)]
+
+    trial("resume", MNEMONIC_CORPUS_RESUME="1")
+    resumed = json.loads(path.read_text())["state"]["units"]
+    assert len(resumed) == 20 and {unit: resumed[unit] for unit in previous} == previous
+    assert journal.read_bytes().startswith(prefix) and set(usage(profile)) > set(spent)
+    intents = [
+        row["case_id"]
+        for row in map(json.loads, journal.read_text().splitlines())
+        if "case_id" in row
+    ]
+    assert len(intents) == len(set(intents)) == 19

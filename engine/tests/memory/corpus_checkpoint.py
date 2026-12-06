@@ -109,7 +109,20 @@ def store_identity():
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
             conn.execute("BEGIN")
             for line in conn.iterdump():
+                # SIGINT can unwind a finished automatic item's outer batch.
+                # Admit that normal running/stop-reason transition only. Keep
+                # the durable pause, counters, policy and preparation attempts.
+                if line.startswith('INSERT INTO "preparation_state" VALUES('):
+                    continue
                 digest.update(line.encode() + b"\n")
+            if conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'preparation_state'"
+            ).fetchone():
+                states = conn.execute(
+                    "SELECT owner, paused, run_id, attempted, completed, failed, item_limit, pid, "
+                    "started FROM preparation_state ORDER BY owner"
+                ).fetchall()
+                digest.update(json.dumps(states).encode())
         result.append(digest.hexdigest())
     return result
 
