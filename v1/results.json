@@ -597,14 +597,6 @@
       "run": "2026-12-04T09:10:14Z"
     },
     {
-      "at": "2026-12-04T14:02:55Z",
-      "detail": "",
-      "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "outcome": "passed",
-      "run": "2026-12-04T14:02:25Z"
-    },
-    {
       "at": "2026-12-04T14:03:03Z",
       "detail": "",
       "metadata_sha256": "e0745a48712111aa12391d216f639b63c836ce5044c950da9b9e09fb260a4331",
@@ -651,6 +643,14 @@
       "model": "xiaomi/mimo-v2.6-flash",
       "outcome": "passed",
       "run": "2026-12-04T18:47:28Z"
+    },
+    {
+      "at": "2026-12-06T14:30:34Z",
+      "detail": "",
+      "metadata_sha256": "1b428ceabce1b44090397a109ae82c8bca038a6d663513cb54c04397f0f66be2",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "outcome": "passed",
+      "run": "2026-12-06T14:30:04Z"
     }
   ],
   "stops": [
