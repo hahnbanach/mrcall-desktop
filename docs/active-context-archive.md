@@ -1,3 +1,27 @@
+## 2026-12-06 — Prior canary, clone and gateway evidence
+
+Production, Mario and Support run the dev17 canary from `314681c5`. The
+other four hosted engines run dev16 from `626d303d`. The canary writer window
+verified protected data, process identities, arguments and listeners.
+Both normal operator clones install the actual public HTTPS `v0.76.1` tag;
+164 files, complete retained dependencies and public provenance match. Café Production is the routed operator MCP profile.
+
+The two ordinary Café examinations retain one exact draft and zero sends.
+MrCall's ordinary send has one verified received/Sent reply, zero drafts and
+stable same-key recovery. Separate installed controls retain a human-edited draft
+and hold a human-answered source before generation. Both gateway realms run
+`2bf3a56b` with the exact published endpoint snapshot; free quote checks have
+zero inference. Their evidence and recorded versions remain in the delivery plan.
+The old failed support generation stays fenced.
+
+- Scoped kernel FULL and both public installations pass. Current ordinary dev16
+  formatter proof has one Sent, zero drafts, semantic approval and same-key
+  accounting. Its uncontrolled recipient remains unobserved; dev14's separate
+  controlled recipient proof remains historical. The extra controlled 518 case
+  fails and stays separate. Gmail A/B/C terminal checks pass with the stated
+  composed qualification. Public artifact verification passes. The primary
+  delivery plan and external closure receipts retain completion/review state.
+
 ## 2026-12-06 — R5 checkpoint before case-bound qualification
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)

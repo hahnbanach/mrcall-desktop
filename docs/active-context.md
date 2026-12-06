@@ -20,10 +20,9 @@ what is *current*, targeting ≤ ~120 lines.
 ## State now
 
 Production, Mario and Support run the dev17 canary from `314681c5`. The
-other four hosted engines run dev16 from `626d303d`. The canary writer window
-verified protected data, process identities, arguments and listeners.
-Both normal operator clones install the actual public HTTPS `v0.76.1` tag;
-164 files, complete retained dependencies and public provenance match. Café Production is the routed operator MCP profile.
+other four hosted engines run dev16 from `626d303d`. Both normal operator
+clones use the public HTTPS `v0.76.1` installation. Café Production is the
+routed operator MCP profile.
 
 The [mailbox implementation](mailbox-drafts.md) uses existing primary IMAP/SMTP
 app passwords. The engine owns the current mailbox draft, SMTP transmission and
@@ -75,23 +74,19 @@ keeps engine provider, model, budget and preparation controls separate from
 headless operator and direct kernel classifier controls; see
 [setup](operator-setup.md#ai-execution-and-controls).
 
-The two ordinary Café examinations retain one exact draft and zero sends.
-MrCall's ordinary send has one verified received/Sent reply, zero drafts and
-stable same-key recovery. Separate installed controls retain a human-edited draft
-and hold a human-answered source before generation. Both gateway realms run
-`2bf3a56b` with the exact published endpoint snapshot; free quote checks have
-zero inference. Their evidence and recorded versions remain in the delivery plan.
-The old failed support generation stays fenced.
+The current ordinary clone controls require an exact draft without sending
+for Café Production, and an exact received and Sent reply without creating a
+draft for Support. The original failed Support generation stays fenced. TEST
+and production gateway deployments run `8c6fc7b8`. The authenticated selected
+business has a free balance and quote route. The
+[memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns the
+installed gateway and ordinary clone receipts.
 
 ## Unresolved
 
-- Scoped kernel FULL and both public installations pass. Current ordinary dev16
-  formatter proof has one Sent, zero drafts, semantic approval and same-key
-  accounting. Its uncontrolled recipient remains unobserved; dev14's separate
-  controlled recipient proof remains historical. The extra controlled 518 case
-  fails and stays separate. Gmail A/B/C terminal checks pass with the stated
-  composed qualification. Public artifact verification passes. The primary
-  delivery plan and external closure receipts retain completion/review state.
+- Ordinary dev16 acceptance does not include receipt by its uncontrolled
+  recipient. Later installed ordinary-clone coverage remains with the
+  [memory delivery plan](execution-plans/2026-12-03-memory-quality.md).
 - Native automatic bootstrap, broad RPC parity, customer reply quality and full
   Desktop packaging retain the parent operator obligations. Historical MCP helper
   pairing does not establish wider kernel CLI or installed FULL acceptance.

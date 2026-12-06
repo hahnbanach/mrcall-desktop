@@ -756,13 +756,18 @@ This window settles USD 4.162088, bringing December CI accounted use to
 USD 13.498532 and aggregate use or holds to USD 15.464354. The head-bound
 exception is consumed; USD 3.551468 under its former temporary cap is not
 available for another dispatch. Keep the 51 new checkpoints and all old
-accounting. The next gate needs a genuinely eligible direct candidate with
-new qualifying evidence under the unchanged caps, or a demonstrated
+accounting. The post-window reader `balance-post-phased.py` records zero
+ordinary CI headroom, preserves the USD 3.498532 ordinary-cap overage in
+the aggregate and refuses another extended dispatch. The observed three
+R4 and four dev16 processes remain in place. The next gate needs a genuinely
+eligible direct candidate with new qualifying evidence under the unchanged caps, or a demonstrated
 assessment defect that justifies changed inputs. R5 package assembly,
 installed memory, both ordinary clones, canary, final rollout, rollback
 and historical maintenance remain open. R4 stays in service.
 Originals: `job6/phased-window.gs5Ocb/paid-47678584887/` and
-`balances/*-r5-phased-settled.json`.
+`balances/*-r5-phased-settled.json`, the corrected ordinary ledger
+`balances/*-r5-post-phased-normal-ledger.json` and the read-only
+`rollout-r5/observation-1796582611976719249.json`.
 
 **Live read-only recheck.** The active balance read at `fe732b0a` counts
 USD 11.302266 spent or held across all routes, with CI December use of
