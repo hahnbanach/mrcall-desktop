@@ -3974,10 +3974,21 @@
             "role": null,
             "spent_usd": "0.000086",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-06T17:22:33Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on moonshotai/kimi-k3",
+            "kind": "measure",
+            "model": "moonshotai/kimi-k3",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.871201",
+            "why": "re-measure MNEMONIC under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "2.000147",
+        "reserved_usd": "0.871348",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
