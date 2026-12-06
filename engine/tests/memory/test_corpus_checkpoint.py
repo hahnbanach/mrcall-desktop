@@ -63,6 +63,8 @@ def trial(tmp_path):
         "HOME": str(home),
         "PATH": os.environ.get("PATH", os.defpath),
         "PYTHONPATH": str(tmp_path),
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
         "MNEMONIC_CORPUS_QUALIFICATION": "1",
         "MNEMONIC_CORPUS_PROFILE_DIR": str(tmp_path / "profile"),
         "MNEMONIC_CORPUS_ROOT": str(tmp_path / "root"),
