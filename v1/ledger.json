@@ -4073,10 +4073,21 @@
             "role": "MNEMONIC",
             "spent_usd": "0.238085",
             "why": "re-measure MNEMONIC under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T18:06:48Z",
+            "bound_usd": "2",
+            "check": "MNEMONIC on openai/gpt-6.1-terra",
+            "kind": "measure",
+            "model": "openai/gpt-6.1-terra",
+            "outcome": "MNEMONIC: passed; MEMORY_EXTRACT: passed; MEMORY_MERGE: passed",
+            "role": "MNEMONIC",
+            "spent_usd": "0.03792",
+            "why": "re-measure MNEMONIC under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "5.006871",
+        "reserved_usd": "3.044791",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
