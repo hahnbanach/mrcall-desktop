@@ -25,9 +25,15 @@ def release_hashes():
     engine = job.rm.ENGINE.resolve()
     sys.path.insert(0, str(engine))
     import tests
+    import zylch
 
-    if Path(tests.__file__).resolve().parent != engine / "tests":
-        raise SystemExit("The current checkout's qualification readers are not loaded.")
+    if (
+        Path(tests.__file__).resolve().parent != engine / "tests"
+        or Path(zylch.__file__).resolve().parent != engine / "zylch"
+    ):
+        raise SystemExit(
+            "The current checkout's engine and qualification readers are not loaded."
+        )
     roles = (*job.edges_of.common.CORPUS_ROLES, "CHAT")
     return {role: job.edges_of.dt.current_hashes(role) for role in roles}
 
@@ -117,9 +123,15 @@ def preview(files, raw, work, start, hashes):
         now=lambda: start,
     )
     summary = job.Run(edges, job.rm.ROLES, CAP, False, 90)()
-    any_reference = any(
+    reference_count = sum(
         entry["role"] in roles and entry["model"] == reference for entry in attempted
     )
+    measured = json.loads(files["measured.json"])["roles"]
+    complete = all(
+        job.measured_of.key(measured[role]) == tuple(key)
+        for role, key in hashes.items()
+    )
+    eligible = summary["code"] == 0 and reference_count == 1 and complete
     report = {
         "mode": "zero_inference_projection",
         "protected_head": HEAD,
@@ -128,16 +140,16 @@ def preview(files, raw, work, start, hashes):
         "maximum_exposure_usd": str(MAXIMUM),
         "projection": summary.get("spend"),
         "live_release_identities": hashes,
-        "includes_phased_reference": any_reference,
-        "would_publish_with_simulated_qualification": summary["code"] == 0
-        and any_reference,
+        "phased_reference_count": reference_count,
+        "simulated_release_inputs_current": complete,
+        "would_publish_with_simulated_qualification": eligible,
         "problems": summary["problems"],
         "measurements": attempted,
     }
     Path("r5-qualification-preview.json").write_text(
         json.dumps(report, indent=2) + "\n"
     )
-    if summary["code"] != 0 or not any_reference:
+    if not eligible:
         raise SystemExit(
             "The full fresh projection does not permit publication. No inference sent."
         )
