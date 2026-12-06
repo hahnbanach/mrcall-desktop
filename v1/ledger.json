@@ -4150,10 +4150,21 @@
             "role": "MEMORY_EXTRACT",
             "spent_usd": "0.015113",
             "why": "re-measure MEMORY_EXTRACT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-06T18:34:35Z",
+            "bound_usd": "2",
+            "check": "CHAT on inclusionai/ling-3.1-flash",
+            "kind": "measure",
+            "model": "inclusionai/ling-3.1-flash",
+            "outcome": "CHAT: failed",
+            "role": "CHAT",
+            "spent_usd": "0.037079",
+            "why": "pick of economy / CHAT / ranking"
           }
         ],
         "opened_at": "2026-12-06T17:22:23Z",
-        "reserved_usd": "5.270613",
+        "reserved_usd": "3.307692",
         "run": "2026-12-06T17:22:10Z",
         "settled_at": null,
         "spent_usd": null
