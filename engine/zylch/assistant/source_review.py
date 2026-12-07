@@ -83,6 +83,8 @@ class SourceReview:
     company_required: bool = False
     support: list = field(default_factory=list)
     review_calls: list = field(default_factory=list)
+    synthesis_failed: bool = False
+    synthesis_retried: bool = False
     partial: str = ""
     follow_up: str = ""
     language: str = "en"
@@ -147,7 +149,20 @@ class SourceReview:
         if current != self.session or (current is not None and current.is_expired()):
             raise RetrievalDeferred("The authenticated source session changed or expired.")
 
+    def can_retry_synthesis(self, last_duration):
+        remaining = self.final_seconds - (time.monotonic() - self.started)
+        return not self.synthesis_retried and remaining >= max(60, last_duration * 1.1 + 5)
+
     def unresolved(self):
+        if self.synthesis_failed:
+            messages = {
+                "en": "I opened the source records, but could not complete a verified answer to this question.",
+                "it": "Ho aperto le fonti, ma non sono riuscito a completare una risposta verificata alla domanda.",
+                "de": "Ich habe die Quellen geöffnet, konnte die Antwort auf diese Frage aber nicht verifizieren.",
+                "fr": "J’ai consulté les sources sans pouvoir terminer une réponse vérifiée à cette question.",
+                "es": "Consulté las fuentes, pero no pude completar una respuesta verificada a esta pregunta.",
+            }
+            return messages.get(self.language, messages["en"])
         return UNVERIFIED.get(self.language, UNVERIFIED["en"])
 
     def observe(self, blocks, results):

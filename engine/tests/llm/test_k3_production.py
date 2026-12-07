@@ -335,3 +335,16 @@ def test_router_local_revocation_before_http_settles_zero(ledger, monkeypatch):
             c.create_message_sync(messages=[{"role": "user", "content": "fixture"}])
     assert budget_snapshot("fixture")["reserved_usd"] == 0
     assert budget_snapshot("fixture")["spent_usd"] == 0
+
+
+def test_low_effort_requires_the_complete_bounded_original_audit_shape():
+    from zylch.llm.k3_source_audit import CAP, TASK, output_format
+    from zylch.assistant.source_review import REVIEW_POLICY
+
+    packet = {"question": "Which account is current?", "reads": {"R1": {"complete": True, "tool": "read_email", "text": "Dated record."}}}
+    audit = {**req(), "system": TASK + "\n" + REVIEW_POLICY, "messages": [{"role":"user","content":json.dumps(packet)}],
+             "output_config":{"effort":"low", "format":output_format()}, "max_tokens":CAP}
+    assert request_bound(audit) > 0 and k3.chat_request(audit)["provider"]["only"] == ["digitalocean"]
+    for change in ({"tools":[{"name":"unrelated"}]}, {"max_tokens":CAP+1}, {"system":"unrelated"}, {"messages":[{"role":"user","content":"{}"}]}, {"output_config":{"effort":"low"}}):
+        with pytest.raises(BudgetError):
+            request_bound({**audit, **change})

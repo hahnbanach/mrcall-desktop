@@ -489,28 +489,57 @@ class ZylchAIAgent(BaseConversationalAgent):
 
     async def _source_verdict(self, review, draft, final, clock):
         messages = review.request(draft, final)
-        return await self._review_message(review, messages, REVIEW_POLICY, clock)
+        from ..llm import k3_source_audit
+        from ..llm.k3_reasoning import MODEL as K3
+
+        if getattr(self.client, "model", None) != K3 or not review.has_original():
+            return await self._review_message(review, messages, REVIEW_POLICY, clock)
+        policy = k3_source_audit.TASK + "\n" + REVIEW_POLICY
+        text = await self._review_message(review, messages, policy, clock, source_audit=True)
+        first = review.review_calls[-1]
+        retryable = first["stop"] == "max_tokens" or (first["stop"] == "end_turn" and not text.strip())
+        review.synthesis_failed = not object_reply(text)
+        if retryable and review.can_retry_synthesis(first["duration_seconds"]):
+            review.synthesis_retried = True
+            text = await self._review_message(
+                review, messages, policy + "\n" + k3_source_audit.RETRY, clock,
+                purpose="answer_retry", source_audit=True,
+            )
+            review.synthesis_failed = not object_reply(text)
+        return text
 
     async def _review_json(self, review, fields, instruction, clock, purpose):
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
         return await self._review_message(review, messages, instruction, clock, purpose)
 
-    async def _review_message(self, review, messages, policy, clock, purpose="answer"):
+    async def _review_message(self, review, messages, policy, clock, purpose="answer", source_audit=False):
         check_prompt_budget(system=policy, messages=messages, tools=[])
         guard = self._source_policy(review)
         from ..llm.k3_reasoning import MODEL as K3
         controls = {}
         if getattr(self.client, "model", None) == K3:
             controls = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "max"}}
-        cap = 4096 if purpose == "answer" else 2048
+        answer = purpose in ("answer", "answer_retry")
+        cap = min(self.max_tokens, 4096 if answer else 2048)
+        if source_audit:
+            from ..llm.k3_source_audit import output_format
+
+            controls["output_config"] = {"effort": "low", "format": output_format()}
         started = time.monotonic()
         response = await review.dispatch(lambda: self.client.create_message(
-            messages=messages, system=policy, max_tokens=min(self.max_tokens, cap), run_clock=clock,
+            messages=messages, system=policy, max_tokens=cap, run_clock=clock,
             **guard, **controls,
-        ), purpose, final=purpose == "answer", input_bytes=len(messages[0]["content"].encode()))
+        ), purpose, final=answer, input_bytes=len(messages[0]["content"].encode()))
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
+        if source_audit:
+            record = review.review_calls[-1]
+            record.update(effort="low", output_cap=cap, visible_chars=len(text),
+                          remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
+            reasoning = getattr(response, "reported_reasoning_tokens", None)
+            if reasoning is not None:
+                record["reasoning_tokens"] = reasoning
         return text if response.stop_reason == "end_turn" else ""
 
     def _source_policy(self, review):

@@ -5,6 +5,7 @@ import time
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from tests.rpc.test_company_memory_candidate import (
@@ -44,8 +45,22 @@ def coverage_case(journey, monkeypatch):
         monkeypatch.setattr(firebase_auth, "verify_firebase_id_token", verify)
         set_session(uid=OWNER, email=owner, id_token=token, expires_at_ms=expiry * 1000)
         monkeypatch.setenv("MEMORY_KEY", "")
-        early = scenario in {"early_conflict", "early_malformed", "early_lookup"}
-        model = journey.configure(MODELS[1] if scenario == "early_conflict" else MODELS[-1])
+        terminal = scenario in {
+            "audit_length",
+            "audit_empty",
+            "audit_twice",
+            "audit_deadline",
+            "audit_denied",
+            "audit_refusal",
+        }
+        early = terminal or scenario in {"early_conflict", "early_malformed", "early_lookup"}
+        model = journey.configure(
+            MODELS[1] if terminal or scenario == "early_conflict" else MODELS[-1]
+        )
+        if scenario == "audit_deadline":
+            from zylch.assistant.source_review import SourceReview
+
+            monkeypatch.setattr(SourceReview, "final_seconds", 45)
         question = "Which berth did the buoy inspection team assign?"
         statement = "The inspection team assigned berth Q11."
         counter = "The quay register assigns berth P2."
@@ -210,6 +225,46 @@ def coverage_case(journey, monkeypatch):
                 if "candidates" in payload:
                     selected = next(c for c in payload["candidates"] if c["family"] == "projects")
                     return json.dumps({"open": [selected["id"]]})
+                if terminal:
+                    assert (
+                        body["reasoning"] == {"effort": "low"}
+                        and body["response_format"]["type"] == "json_schema"
+                    )
+                    if scenario == "audit_denied":
+                        import os
+                        from pathlib import Path
+
+                        settings = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
+                        old = settings.read_text()
+                        assert "LLM_DAILY_BUDGET_USD=20" in old
+                        settings.write_text(
+                            old.replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
+                        )
+                    if len(model.requests) == 3 or scenario == "audit_twice":
+                        reason = (
+                            "stop" if scenario in {"audit_empty", "audit_refusal"} else "length"
+                        )
+                        message = {
+                            "role": "assistant",
+                            "content": None,
+                            "reasoning": "private reasoning must never become an answer",
+                        }
+                        if scenario == "audit_refusal":
+                            message["refusal"] = "policy refusal"
+                        return httpx.Response(
+                            200,
+                            json={
+                                "model": model.model,
+                                "usage": {
+                                    "prompt_tokens": 2665,
+                                    "completion_tokens": 4096,
+                                    "cost": "0.00002",
+                                },
+                                "choices": [{"finish_reason": reason, "message": message}],
+                            },
+                        )
+                    assert model.requests[2]["messages"][-1] == body["messages"][-1]
+                    assert model.requests[2]["messages"][0] != body["messages"][0]
                 assert payload["draft"] == ""
                 assert all("discovery_only" not in r for r in payload["reads"].values())
                 if scenario == "early_malformed":
@@ -260,9 +315,32 @@ def coverage_case(journey, monkeypatch):
             elif early:
                 assert receipt["reviews"][0]["purpose"] == "answer"
                 assert all(
-                    r["input_bytes"] < 16000 and r["stop"] == "end_turn" for r in receipt["reviews"]
+                    r["input_bytes"] < 16000 and (terminal or r["stop"] == "end_turn")
+                    for r in receipt["reviews"]
                 )
-                if scenario == "early_malformed":
+                if terminal:
+                    first = receipt["reviews"][0]
+                    assert (
+                        first["effort"] == "low"
+                        and first["output_cap"] == 4096
+                        and first["visible_chars"] == 0
+                    )
+                    assert (
+                        "reasoning_tokens" not in first and first["usage"]["output_tokens"] == 4096
+                    )
+                    assert first["stop"] == (
+                        "invalid_response"
+                        if scenario == "audit_refusal"
+                        else "end_turn"
+                        if scenario == "audit_empty"
+                        else "max_tokens"
+                    )
+                    assert "private reasoning" not in result["response"]
+                if scenario in {"audit_twice", "audit_deadline", "audit_denied", "audit_refusal"}:
+                    assert "could not complete a verified answer" in result[
+                        "response"
+                    ] and not receipt.get("support")
+                elif scenario == "early_malformed":
                     assert "could not verify" in result["response"]
                     assert "unverified model prose" not in result["response"] and not receipt.get(
                         "support"
@@ -277,6 +355,15 @@ def coverage_case(journey, monkeypatch):
                 if scenario == "early_lookup":
                     assert receipt["coverage"]["trigger"] == "missing_source"
                     assert len(model.requests) == 6
+                elif terminal and scenario not in {
+                    "audit_deadline",
+                    "audit_denied",
+                    "audit_refusal",
+                }:
+                    assert len(model.requests) == 4 and len(receipt["reviews"]) == 2
+                    assert receipt["reviews"][1]["purpose"] == "answer_retry"
+                    if scenario != "audit_twice":
+                        assert receipt["reviews"][1]["reasoning_tokens"] == 3
                 else:
                     assert len(model.requests) == 3
             elif project:
@@ -377,6 +464,12 @@ def coverage_case(journey, monkeypatch):
         "early_conflict",
         "early_malformed",
         "early_lookup",
+        "audit_length",
+        "audit_empty",
+        "audit_twice",
+        "audit_deadline",
+        "audit_denied",
+        "audit_refusal",
     ],
 )
 def test_scoped_retrieval_after_repeated_discovery(coverage_case, journey, scenario):

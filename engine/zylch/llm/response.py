@@ -140,6 +140,13 @@ class LLMResponse:
         return getattr(self._raw, "stop_reason", None)
 
     @property
+    def reported_reasoning_tokens(self) -> Optional[int]:
+        usage = getattr(self._raw, "usage", None)
+        details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
+        value = details.get("reasoning_tokens") if isinstance(details, dict) else None
+        return value if type(value) is int and value >= 0 else None
+
+    @property
     def complete_text_only(self) -> bool:
         blocks = getattr(self._raw, "content", None)
         return (self.original_stop_reason == "end_turn" and not getattr(self._raw, "refusal", None)

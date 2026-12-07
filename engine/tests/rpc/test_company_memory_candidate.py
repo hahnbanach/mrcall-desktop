@@ -176,7 +176,13 @@ class ScriptedProvider:
         if "/" in self.model:
             assert body["plugins"] == [{"id": "context-compression", "enabled": False}]
         if self.model == MODELS[1]:
-            assert body["reasoning"] == {"effort": "max"}
+            if body.get("response_format"):
+                from zylch.llm.k3_source_audit import output_format
+                assert body["reasoning"] == {"effort": "low"}
+                assert body["response_format"]["json_schema"]["schema"] == output_format()["schema"]
+                assert not body.get("tools")
+            else:
+                assert body["reasoning"] == {"effort": "max"}
             assert body["provider"]["allow_fallbacks"] is False
             assert body["provider"]["only"] == ["digitalocean"]
             if body.get("tools"):
@@ -199,6 +205,8 @@ class ScriptedProvider:
         response = self.replies[index]
         if callable(response):
             response = response(body)
+        if isinstance(response, httpx.Response):
+            return response
         tool_blocks = response if isinstance(response, list) else []
         if self.model == MODELS[1]:
             message = {"role": "assistant", "content": None if tool_blocks else response}
@@ -218,7 +226,8 @@ class ScriptedProvider:
                 200,
                 json={
                     "model": self.model,
-                    "usage": {"prompt_tokens": 100, "completion_tokens": 10, "cost": "0.00002"},
+                    "usage": {"prompt_tokens": 100, "completion_tokens": 10, "cost": "0.00002",
+                              "completion_tokens_details": {"reasoning_tokens": 3}},
                     "choices": [
                         {
                             "finish_reason": "tool_calls" if tool_blocks else "stop",
