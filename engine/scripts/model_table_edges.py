@@ -263,8 +263,9 @@ class Measurement:
         recovery = self.chat_recovery.get(model) if role == "CHAT" else None
         if recovery:
             recovery.validate("scripted" if self.dry else "live", self.hashes(role), scores)
-            case = next(c for c in run.document["cases"] if c["id"] == recovery.missing)
-            return projection.harness_cell(run, model, case, projection.client_for(model))[1]
+            client = projection.client_for(model)
+            return sum(projection.harness_cell(run, model, c, client)[1] for c in run.document["cases"]
+                       if c["id"] in recovery.remaining_cases)
         return projection.role_arm(run, model)[2]
 
     def __call__(self, role: str, model: str, scores: dict, cap: Decimal | None = None) -> dict:
@@ -383,7 +384,8 @@ class Measurement:
         command = [self.python, str(DRIVER), "--role", role, "--arms", str(out / "arms.json")]
         command += ["--out", str(out), "--cap", str(cap)] + (["--dry-run"] if self.dry else [])
         if recovery:
-            command += ["--chat-case", recovery.missing]
+            for case_id in recovery.remaining_cases:
+                command += ["--chat-case", case_id]
         # Its disposable profile (and key file) is made under `out`, where
         # `model_table_process.sweep_keys` finds it should the job be killed.
         done = self._start(command, _environment({"TMPDIR": str(out)}), role, model)

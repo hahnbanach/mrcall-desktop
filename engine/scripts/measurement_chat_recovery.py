@@ -18,10 +18,14 @@ class Recovery:
     mode: str
     index: str
     score: float
-    missing: str
+    missing: str | tuple[str, ...]
     prior_spend: Decimal
     rows: list
     binding: dict
+
+    @property
+    def remaining_cases(self):
+        return (self.missing,) if isinstance(self.missing, str) else self.missing
 
     def validate(self, mode, hashes, scores):
         if (
@@ -32,19 +36,20 @@ class Recovery:
             raise ValueError("CHAT recovery mode, benchmark or request identity changed")
 
     def combine(self, fresh):
-        if len(fresh) != 1 or fresh[0]["case_id"] != self.missing:
-            raise ValueError("CHAT recovery must supply exactly the missing result")
-        row = fresh[0]
-        if (
-            row["arm"] != self.model
-            or row["role"] != "CHAT"
-            or row["repetition"] != 1
-            or row["mode"] != self.mode
-            or row.get("arm_score") != self.score
-            or (row["case_set_sha256"], row["prompt_sha256"]) != self.hashes
-        ):
-            raise ValueError("New CHAT result belongs to a different measurement")
-        return [*self.rows, row]
+        expected = set(self.remaining_cases)
+        if len(fresh) != len(expected) or {r["case_id"] for r in fresh} != expected:
+            raise ValueError("CHAT recovery must supply exactly the missing results")
+        for row in fresh:
+            if (
+                row["arm"] != self.model
+                or row["role"] != "CHAT"
+                or row["repetition"] != 1
+                or row["mode"] != self.mode
+                or row.get("arm_score") != self.score
+                or (row["case_set_sha256"], row["prompt_sha256"]) != self.hashes
+            ):
+                raise ValueError("New CHAT result belongs to a different measurement")
+        return [*self.rows, *fresh]
 
 
 def load(path: Path, sha256, source, model, hashes, benchmark, call, *, mode="live"):

@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--cap", type=Decimal, required=True, help="hard cap in USD")
     parser.add_argument("--dry-run", action="store_true", help="scripted transport, no network")
-    parser.add_argument("--chat-case", choices=["chat-04", "chat-12"])
+    parser.add_argument("--chat-case", action="append", choices=["chat-04", "chat-12"])
     args = parser.parse_args(argv)
     if args.chat_case and args.role != "CHAT":
         parser.error("--chat-case requires CHAT")
@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     ctx = Context(ledger, results, key, catalogue.layers()[0]["version"], http)
     with measurement_profile(key, args.cap):
         if args.chat_case:
-            only = {("CHAT", arm["id"], args.chat_case) for arm in given["CHAT"]}
+            only = {("CHAT", arm["id"], case_id) for arm in given["CHAT"] for case_id in args.chat_case}
             return measure_roles.run_all(ctx, runs, False, only=only)
         return measure_roles.run_all(ctx, runs, False)
 

@@ -2,7 +2,7 @@
  "schema": 1,
  "role": "CHAT",
  "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
- "case_set_sha256": "4cf35a32cb68e8abe850d45630e5b9f3b53a2ff25a390a3e4e07f4e927604685",
+ "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
  "requests": [
   {
    "case_id": "chat-01",
@@ -6303,7 +6303,7 @@
     "messages": [
      {
       "role": "user",
-      "content": "Prepara una bozza per Chiara Lodi con il preventivo: 250 maniglie MX-40 private label a 6,80 € l'una, più 90 € di impianto logo."
+      "content": "Prepara una bozza per Chiara Lodi all’indirizzo chiara@lodiarredamenti.example con il preventivo per 250 maniglie MX-40 private label con logo inciso: 6,80 € + IVA cad. (1.700,00 €), impianto logo 90 € una tantum, consegna in 4 settimane dall’approvazione del logo."
      },
      {
       "role": "assistant",

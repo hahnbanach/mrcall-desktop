@@ -44,14 +44,27 @@ def attest_source(archive, digest, model, call, hashes):
     return r, cost
 
 
-def migrate(model, checkpoint, records, old_cases, old_requests, binding, changed="chat-12"):
+def migrate(
+    model,
+    checkpoint,
+    records,
+    old_cases,
+    old_requests,
+    binding,
+    changed="chat-12",
+    *,
+    prior_incomplete=False,
+):
     results.validate_cases(checkpoint)
     result = checkpoint["result"]
     original = (old_requests["case_set_sha256"], old_requests["prompt_sha256"])
     if (
         checkpoint["model"] != model
         or checkpoint["role"] != "CHAT"
-        or (checkpoint["case_set_sha256"], checkpoint["prompt_sha256"]) != original
+        or (
+            not prior_incomplete
+            and (checkpoint["case_set_sha256"], checkpoint["prompt_sha256"]) != original
+        )
     ):
         raise ValueError("CHAT checkpoint identity mismatch")
     current = common.load_requests("CHAT")
@@ -92,6 +105,8 @@ def migrate(model, checkpoint, records, old_cases, old_requests, binding, change
                 raise ValueError("Conflicting prior CHAT verdicts")
             seen.add(cid)
             if a["status"] != "scored":
+                if a["status"] != "error" or (prior_incomplete and cid != "chat-04"):
+                    raise ValueError("Unsupported incomplete original CHAT outcome")
                 continue
             flags = {k: a[k] for k in ("label_match", "bars_ok", "critical")}
             digests = [*a["request_hashes"], a["answer_sha256"]]
@@ -113,25 +128,29 @@ def migrate(model, checkpoint, records, old_cases, old_requests, binding, change
                 prompt_sha256=current["prompt_sha256"],
             )
     aggregate = measured.aggregate(list(rows.values()), list(old))
-    if not aggregate["complete"] or any(result[k] != v for k, v in aggregate.items()):
+    if prior_incomplete:
+        if seen != set(old) or set(old).difference(rows) != {"chat-04"} or len(records) != 1:
+            raise ValueError("Unexpected incomplete CHAT case set")
+    elif not aggregate["complete"] or any(result[k] != v for k, v in aggregate.items()):
         raise ValueError("Original case outcomes do not reproduce the protected aggregate")
     charge = sum(cost for _, cost in records)
     if not 0 < charge < 2:
         raise ValueError("No cumulative CHAT arm headroom")
     del rows[changed]
+    remaining = tuple(cid for cid in old if cid not in rows)
     return Recovery(
         model,
         (current["case_set_sha256"], current["prompt_sha256"]),
         "live",
         result["index"],
         result["index_score"],
-        changed,
+        remaining[0] if len(remaining) == 1 else remaining,
         charge,
         list(rows.values()),
         {
             **binding,
             "model": model,
-            "recovered_case": changed,
+            "recovered_cases": list(remaining),
             "prior_spent_usd": str(charge),
             "prior_case_binding": checkpoint["case_binding"],
             "index": result["index"],
