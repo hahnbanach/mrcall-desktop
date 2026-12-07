@@ -46,6 +46,21 @@ source-ingestion fidelity, ordinary clones, rollback and fleet reopening
 require their individual installed receipts. The private funded credit leg
 and Apple notarization retain their external prerequisites.
 
+### Recover an explicit email extraction skip for a known subject
+
+The installed correction source reached the email extractor intact. Its
+literal SKIP closed the parent before identity lookup. The earlier person
+card and first source link remained unchanged. Preserve that terminal event
+and its charge. On a fresh event, only a personal address in the source body
+with one company-scoped indexed person can admit a semantic second look.
+The reviewer receives the owner's policy, full source and revision-pinned
+card. An excluded, unrelated or ambiguous source remains skipped. A cited
+correction enters the existing child decision and audit under an UPDATE-only
+restriction. Persist the target revision in the extraction manifest for
+resume. Verify the installed failure with captured transport, genuine
+skips, identity boundaries, interrupted decisions and unchanged role inputs.
+A fresh separately bound installation must repeat the frozen source series.
+
 ### Qualification evidence and previous entry conditions
 
 
