@@ -53,6 +53,36 @@ async def read_only_company_registry_and_pinned_pages(env, monkeypatch):
         async def run(tool, **kw):
             return await agent._execute_off_loop(tool, kw)
 
+        from unittest.mock import Mock
+
+        with monkeypatch.context() as patch:
+            lookup = Mock(side_effect=AssertionError("Invalid input reached company storage"))
+            patch.setattr(store, "connection", lookup)
+            for tool in (read, history):
+                for invalid in (
+                    {},
+                    {"project": "opaque"},
+                    {"path": "notes.txt"},
+                    {"project": None, "path": None},
+                    {"project": None, "path": "notes.txt"},
+                    {"project": "opaque", "path": None},
+                    {"project": PROJECT, "path": "hidden.txt"},
+                ):
+                    refused = await run(tool, **invalid)
+                    assert refused.status is ToolStatus.ERROR and refused.data is None
+            for tool, invalid in (
+                (search, {"query": None}),
+                (search, {"query": "", "offset": False}),
+                (history, {"project": "opaque", "path": "notes.txt", "limit": 21}),
+                (read, {"project": "opaque", "path": "notes.txt", "revision": None}),
+                (read, {"project": "opaque", "path": "notes.txt", "encoding": None}),
+                (read, {"project": "opaque", "path": "notes.txt", "offset": 1}),
+                (read, {"project": "opaque", "path": "notes.txt", "sha256": "wrong"}),
+            ):
+                refused = await run(tool, **invalid)
+                assert refused.status is ToolStatus.ERROR and refused.data is None
+            lookup.assert_not_called()
+
         seen = []
         offset = 0
         while offset is not None:

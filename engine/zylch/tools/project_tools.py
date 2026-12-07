@@ -1,3 +1,4 @@
+import re
 from typing import ClassVar
 
 from zylch.services import project_store as store
@@ -50,13 +51,35 @@ class ProjectReadTool(Tool):
         except Exception as error:
             raise RetrievalDeferred("Company source permission could not be established") from error
 
+    def validate(self, params):
+        if set(params) - self.fields.keys() or not all(k in params for k in self.required):
+            store.invalid()
+        if "project" in params:
+            store.validate_project(params["project"])
+            if params["project"] == RESERVED_PROJECT:
+                store.invalid("Reserved project")
+        if "path" in params:
+            store.validate_path(params["path"])
+        if "query" in params and (
+            not isinstance(params["query"], str) or len(params["query"]) > 256
+        ):
+            store.invalid("Invalid project search phrase")
+        if "limit" in params and store.integer(params["limit"], 1) > 20:
+            store.invalid("Request up to 20 items per page")
+        if "offset" in params:
+            store.integer(params["offset"])
+        if "revision" in params:
+            store.integer(params["revision"], 1)
+        if "sha256" in params and (
+            not isinstance(params["sha256"], str)
+            or not re.fullmatch("[0-9a-f]{64}", params["sha256"])
+        ):
+            store.invalid("Invalid project digest")
+
     async def execute(self, validation_only=False, **params):
         try:
+            self.validate(params)
             self.check()
-            if params.get("project") == RESERVED_PROJECT:
-                store.invalid("Reserved project")
-            if set(params) - self.fields.keys() or not all(k in params for k in self.required):
-                store.invalid()
             data = self.fetch(**params)
             if data.pop("space_id") != self.space:
                 store.invalid("Company source binding changed")
@@ -87,9 +110,6 @@ class ProjectHistory(ProjectReadTool):
     required: ClassVar[list] = list(LOCATION)
 
     def fetch(self, project, path, limit=10, offset=0):
-        store.page(limit, offset)
-        if limit > 20:
-            store.invalid("Request up to 20 revisions per page")
         result = store.listing(project, path, limit, offset)
         end = offset + len(result["items"])
         return {**result, "next_offset": end if end < result["total"] else None}
@@ -111,8 +131,16 @@ class ReadProject(ProjectReadTool):
     }
     required: ClassVar[list] = list(LOCATION)
 
+    def validate(self, params):
+        super().validate(params)
+        validate_continuation(
+            params.get("revision"),
+            params.get("offset", 0),
+            params.get("sha256"),
+            params.get("encoding", "utf8"),
+        )
+
     def fetch(self, project, path, revision=None, offset=0, sha256=None, encoding="utf8"):
-        validate_continuation(revision, offset, sha256, encoding)
         result = store.read(project, path, revision)
         return document_page(result, project, path, revision, offset, sha256, encoding)
 
