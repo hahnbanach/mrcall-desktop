@@ -4247,10 +4247,21 @@
             "role": "CHAT",
             "spent_usd": "0.071658",
             "why": "re-measure CHAT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-07T16:18:36Z",
+            "bound_usd": "2",
+            "check": "CHAT on xiaomi/mimo-v2.6-flash",
+            "kind": "measure",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "CHAT: failed",
+            "role": "CHAT",
+            "spent_usd": "0.022972",
+            "why": "re-measure CHAT under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-07T16:09:53Z",
-        "reserved_usd": "3.148704",
+        "reserved_usd": "1.171676",
         "run": "2026-12-07T16:09:40Z",
         "settled_at": null,
         "spent_usd": null
