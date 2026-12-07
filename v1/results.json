@@ -2404,6 +2404,77 @@
       },
       "role": "CHAT",
       "run": "2026-12-07T17:20:35Z"
+    },
+    {
+      "case_binding": "90fd3526b31b155b776a2eb82706be1ea13b3f5f0f10359998e0241fa95df000",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
+      "measured_at": "2026-12-07T17:21:22Z",
+      "model": "google/gemini-3.5-flash-lite",
+      "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+      "result": {
+        "bars_ok": true,
+        "chat_recovery": {
+          "artifact_id": 16081390260,
+          "destination_case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
+          "github_run": 47862660976,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.793333,
+          "ledger_run": "2026-12-07T16:09:40Z",
+          "metadata_sha256": "69aed3824f0885f4a10a5b533d0f2530358915e38bde08eb7df1a3b31a5a95af",
+          "metadata_smoke_at": "2026-12-03T20:27:29Z",
+          "model": "google/gemini-3.5-flash-lite",
+          "new_measurement": "measure-3-fyg2m1po",
+          "new_run": "run-20261207T172035Z-8_5c2l7k",
+          "new_source_sha": "c81adf818e9ddcfdd2ab66acbab5ccd8a57b36b1",
+          "new_spent_usd": "0.007346",
+          "prior_case_binding": "a04519f61cc7e98d74de2a6ec57fd92f3afe91603769745773af344a45a5e648",
+          "prior_permaslug": null,
+          "prior_spent_usd": "0.079207",
+          "protected_head": "44c815ad068530634880121d155d8ff23c7dc48e",
+          "recovered_cases": [
+            "chat-12"
+          ],
+          "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
+          "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
+          "sources": [
+            {
+              "artifact_id": 16081390260,
+              "github_run": 47862660976,
+              "ledger_run": "2026-12-07T16:09:40Z",
+              "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
+            },
+            {
+              "artifact_id": 16081252321,
+              "github_run": 47867453332,
+              "ledger_run": "2026-12-07T16:32:24Z",
+              "zip_sha256": "dc0dba274be1e56815969575e7000ea1c6c7ebbe863016dd6d34ad3a5044a64e"
+            }
+          ],
+          "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
+        },
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.793333,
+        "n": 11,
+        "passes": 10,
+        "score": 0.909091
+      },
+      "role": "CHAT",
+      "run": "2026-12-07T17:20:35Z"
     }
   ],
   "schema": 1,
