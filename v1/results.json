@@ -2475,6 +2475,71 @@
       },
       "role": "CHAT",
       "run": "2026-12-07T17:20:35Z"
+    },
+    {
+      "case_binding": "0c431728c8b19174a00febf70992760e5566fbbe78d46a269fab26ae37ecf6a1",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
+      "measured_at": "2026-12-07T17:21:32Z",
+      "model": "xiaomi/mimo-v2.6-flash",
+      "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+      "result": {
+        "bars_ok": true,
+        "chat_recovery": {
+          "artifact_id": 16081390260,
+          "destination_case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
+          "github_run": 47862660976,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7786668,
+          "ledger_run": "2026-12-07T16:09:40Z",
+          "metadata_sha256": "0d5e8d4e4d0c29ee582d2c6e3e14f180898c2b13a8825d8a3d9e2260e8ba8048",
+          "metadata_smoke_at": "2026-12-04T18:47:59Z",
+          "model": "xiaomi/mimo-v2.6-flash",
+          "new_measurement": "measure-4-grr4gx8g",
+          "new_run": "run-20261207T172035Z-8_5c2l7k",
+          "new_source_sha": "c81adf818e9ddcfdd2ab66acbab5ccd8a57b36b1",
+          "new_spent_usd": "0.003889",
+          "prior_case_binding": "bdce8e7cfb238b9d07bce68b3cb0371c0d37d102148e6bfa08273c00c1660601",
+          "prior_permaslug": null,
+          "prior_spent_usd": "0.022972",
+          "protected_head": "44c815ad068530634880121d155d8ff23c7dc48e",
+          "recovered_cases": [
+            "chat-12"
+          ],
+          "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
+          "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
+          "sources": [
+            {
+              "artifact_id": 16081390260,
+              "github_run": 47862660976,
+              "ledger_run": "2026-12-07T16:09:40Z",
+              "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
+            }
+          ],
+          "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
+        },
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.7786668,
+        "n": 11,
+        "passes": 10,
+        "score": 0.909091
+      },
+      "role": "CHAT",
+      "run": "2026-12-07T17:20:35Z"
     }
   ],
   "schema": 1,
