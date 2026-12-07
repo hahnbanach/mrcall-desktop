@@ -245,6 +245,11 @@ git fetch origin refs/heads/model-table:refs/remotes/origin/model-table
 python scripts/measurement_provenance.py
 ```
 
+The [December 7 publication receipts](publications/2026-12-07/README.md)
+supply the original case outcomes for replaying historical CHAT measurements
+across revisions of the approval fixture.
+
+
 The verifier reconstructs the bootstrap in a temporary checkout of the original
 source at `08858d1f4b83e822eca35094834ad88961715fc5`. It runs that revision's
 derivation plan on its recorded inputs and snapshot, then compares the output

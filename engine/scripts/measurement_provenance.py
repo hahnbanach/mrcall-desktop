@@ -14,6 +14,7 @@ from pathlib import Path
 
 import derive_thresholds as derive
 import measurement_common as common
+import measurement_publication_receipts as receipts_of
 import measurement_runs as runs
 import model_table_decide as decide
 import model_table_measured as daily
@@ -90,11 +91,28 @@ def valid_release(slug):
     return True
 
 
-def replay(before, checkpoint, requirements, table=None, possible_pool=None, ranked_pool=None):
+def replay(
+    before,
+    checkpoint,
+    requirements,
+    table=None,
+    possible_pool=None,
+    ranked_pool=None,
+    *,
+    validated_recovery=False,
+):
     """Replay the paid observations and promote complete remeasurements using the native gate."""
+    optional = OPTIONAL_RAW_FIELDS | ({"chat_recovery"} if validated_recovery else set())
     least = None
     if ranked_pool is not None and ranked_pool != possible_pool:
-        least = replay(copy.deepcopy(before), checkpoint, requirements, table, ranked_pool)
+        least = replay(
+            copy.deepcopy(before),
+            checkpoint,
+            requirements,
+            table,
+            ranked_pool,
+            validated_recovery=validated_recovery,
+        )
     journal.check(checkpoint)
     keys = set()
     hashes = {}
@@ -108,7 +126,7 @@ def replay(before, checkpoint, requirements, table=None, possible_pool=None, ran
         pair = key[2:]
         result = entry["result"]
         if (
-            set(result) - OPTIONAL_RAW_FIELDS != RAW_FIELDS
+            set(result) - optional != RAW_FIELDS
             or ("model_permaslug" in result and not valid_release(result["model_permaslug"]))
             or not runs.valid_score(result)
             or not result["complete"]
@@ -128,7 +146,7 @@ def replay(before, checkpoint, requirements, table=None, possible_pool=None, ran
                 and daily.result_key(place, held) == pair
                 and held.get("measured_at") == entry["measured_at"]
             ):
-                raw = {k: v for k, v in held.items() if k in RAW_FIELDS | OPTIONAL_RAW_FIELDS}
+                raw = {k: v for k, v in held.items() if k in RAW_FIELDS | optional}
                 if records.dump(raw) != records.dump(result):
                     raise ValueError(f"Conflicting measurement at {entry['measured_at']}: {key}")
 
@@ -229,6 +247,8 @@ def verify(resource, data_ref=PROTECTED, repo=common.ENGINE.parent):
         if git(repo, "show", f"{parent}:{MEASURED}") != proven:
             raise ValueError(f"{parent}: previous publication is not the proven measurement")
         checkpoint = json.loads(git(repo, "show", f"{parent}:{RESULTS}"))
+        observation_count = len(checkpoint["results"])
+        checkpoint = receipts_of.verified_checkpoint(repo, commit, checkpoint, git)
         before = json.loads(proven)
         changed_hashes = any(
             daily.key(before["roles"][e["role"]]) != (e["case_set_sha256"], e["prompt_sha256"])
@@ -236,10 +256,16 @@ def verify(resource, data_ref=PROTECTED, repo=common.ENGINE.parent):
             if e["role"] in before["roles"]
         )
         context = publication_context(repo, parent, commit) if changed_hashes else ()
-        proven = replay(before, checkpoint, requirements, *context)
+        proven = replay(
+            before,
+            checkpoint,
+            requirements,
+            *context,
+            validated_recovery=commit == receipts_of.PUBLICATION,
+        )
         if proven != git(repo, "show", f"{commit}:{MEASURED}"):
             raise ValueError(f"{commit}: checkpoint {parent} does not reproduce the publication")
-        receipts.append((parent, commit, len(checkpoint["results"])))
+        receipts.append((parent, commit, observation_count))
     if resource != proven:
         raise ValueError(f"Packaged measured.json differs from the proven data at {tip}")
     problems = derive.check_measured(json.loads(resource))

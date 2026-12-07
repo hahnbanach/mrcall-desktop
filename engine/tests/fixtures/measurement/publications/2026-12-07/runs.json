@@ -1,0 +1,42 @@
+[
+  {
+    "github_run": 47862660976,
+    "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a",
+    "artifact_id": 16081390260,
+    "ledger_run": "2026-12-07T16:09:40Z",
+    "fixture_revision": "9ce1cc84a342807d446a94840419ecd8afb8dc71",
+    "workflow_revision": "c7fdeb41be7872599fea6a969d926d3bf918ce08"
+  },
+  {
+    "github_run": 47867453332,
+    "zip_sha256": "dc0dba274be1e56815969575e7000ea1c6c7ebbe863016dd6d34ad3a5044a64e",
+    "artifact_id": 16081252321,
+    "ledger_run": "2026-12-07T16:32:24Z",
+    "fixture_revision": "3cadf541630082393948d12143fca0f7d78fcd80",
+    "workflow_revision": "4cccb678ef813a365d8673758d5d58698682526a"
+  },
+  {
+    "github_run": 47871275498,
+    "zip_sha256": "db3c9c6cd5fa86b21389084c18edfdb1bd54a9362d850fbcea9222d3f6f0dd84",
+    "artifact_id": 16082987904,
+    "ledger_run": "2026-12-07T16:51:05Z",
+    "fixture_revision": "271528360e9d41deb966b6f99688ebee04e715c2",
+    "workflow_revision": "777c3fdfd8e095ef8e64faaaaf46befaad13d6cb"
+  },
+  {
+    "github_run": 47873513941,
+    "zip_sha256": "91b265f889884ca2910da57bce87595df75d0487116b17c4259ee90f2b6cd9fd",
+    "artifact_id": 16084601026,
+    "ledger_run": "2026-12-07T17:02:03Z",
+    "fixture_revision": "976e8ff51f30d225886778e8c322eed5e4be2589",
+    "workflow_revision": "1520c86495528e908703e24d8e702c5099712edf"
+  },
+  {
+    "github_run": 47877304713,
+    "zip_sha256": "fc8efe25d12510553b51452b07ed53ebd97e11070afc7bc645d74e6ac4c9e830",
+    "artifact_id": 16085847761,
+    "ledger_run": "2026-12-07T17:20:35Z",
+    "fixture_revision": "976e8ff51f30d225886778e8c322eed5e4be2589",
+    "workflow_revision": "c81adf818e9ddcfdd2ab66acbab5ccd8a57b36b1"
+  }
+]
