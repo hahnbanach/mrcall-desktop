@@ -10,6 +10,18 @@ owner: Product memory implementation session
 
 ## Resume R5 from the direct CHAT gate
 
+**Grounded quote history.** The private synthetic trace from run
+`47871275498` records Sonnet 5.5 declining to send because the assistant
+introduced terms the user had not authorized. The protected ledger at
+`44c815ad` retains that failure and the successful K3 outcome. The reviewed
+correction explicitly supplies the recipient, VAT, engraving and delivery
+terms in the initial user turn. The draft body, final approval, native handle,
+approval card, one-send requirement and 11/11 floor stay fixed.
+Recheck only the changed case for K3 and Sonnet 5.5, counting every prior
+charge. Keep the two earlier artifact chains and the adverse stage receipts.
+Use the same verified cross-version migration for other models whose original
+case-level evidence supports it before the complete publisher runs.
+
 **Native draft acceptance and scoped CHAT qualification.** The approved
 repair replaces the synthetic draft identifier in `chat-12` with a
 deterministic mailbox handle and a readable MIME draft. The real approval
