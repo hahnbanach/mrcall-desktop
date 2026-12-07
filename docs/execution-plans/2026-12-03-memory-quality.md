@@ -21,9 +21,12 @@ package evidence directory and a fresh independent composition review.
 
 ## Resume R5 from the direct CHAT gate
 
-**Current hosted state (December 7, 20:11 UTC).** Production, Mario
-and Support run the preceding R5 canary `2b967823` after the verified
-operational rollback from `5e838bfe`. Four hosted engines run dev16.
+**Current hosted state (December 7, 20:42 UTC).** Production, Mario
+and Support run the integrated R5 canary `dea41953`. Its sealed manifest
+digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
+The switch receipt is `rollout-dea41953/mal-window-1796675135092700199`.
+Four hosted engines run dev16. The prior candidate `5e838bfe` completed
+its operational rollback to `2b967823` before this switch.
 The restoration receipt is `rollout-5e838bfe/mal-window-1796674229870322858`.
 The four spending admissions and original pause states survived the rollback. The sealed
 manifest digest is `f402c770bbf7267c038fb784ad4fd1fdb9bbfc4daa58091d1703178e1bba0854`.
@@ -147,6 +150,48 @@ Validate the actual read-only entry with unrelated synthetic companies, assertio
 A fresh reviewer checks composition and the actual reversible three-profile switch from the running R5 canary, with exact rollback to its prior executable and guards. The lead opens a fresh receipt-bound test window. Repeat the original five questions twice on each authenticated owner with empty histories, independent conversation identities and the unmodified grading rubric. Check underlying primary sources through the lawful reader. Record any inaccessible original, whether the answer accurately reports it, and any outstanding acceptance criterion. Neither a plausible inferred date nor a source-free answer becomes a pass. Review all twenty answers, complete evidence calls, relevant revisions, charges and side effects before fleet promotion. The delivery plan still governs ordinary client acceptance, legacy maintenance, Desktop, rollback, documentation closure and final review.
 
 The acceptance exercise establishes only the source access and factual claims it actually observes. A successful read through one clone does not grant another actor Drive access. A matching archived summary does not establish that the official receipt was opened. The package and installed acceptance remain pending at planning time.
+
+### Recover relevant originals from the authorized corpus
+
+The first live answer on `dea41953` used 37 tool results. The alternative
+lookup returned six memory cards with no accessible links. A previous actual
+search on the same question found the card with the primary email at position
+17 of 25. The current authorized linked reader returns the exact 3,024-character
+original. The selector opened three accounting documents. The saved response
+hash cannot distinguish an explicit selection from the first-three fallback.
+The question fails unchanged. The other nineteen intents on this binding
+remain unspent. Seven ordinary memory client checks passed, including correction,
+replay and isolation. All six email stages passed independent semantic review
+with 17 actual calls. The validated transfer to `dea41953` is bound to the
+unchanged worker, dependencies, enrollment, sources and model identities.
+
+The G2 repair extends existing authorized retrieval and ranking. Discover a
+sufficient pool of potentially relevant originals, including lawful links of
+less highly ranked memory summaries, before narrowing results for model context.
+Preserve provenance, scope, revision, identifiers and representative text in
+the bounded ranking input. Remove accidental preference for discovery order
+and for documents from the source family already exhausted. Give the planning,
+selection and claim-verification calls their respective unambiguous response
+contracts. A malformed selection triggers a bounded evidence-based recovery.
+Keep the existing time, admission, cancellation, logging and disclosure
+boundaries. Retain every prior failed intent and reservation.
+
+Before another switch, qualify the candidate wheel with an actual provider on a
+detached installation against an authenticated snapshot of authorized sources
+and the real acceptance ledger. Match the ordinary read-only request, source
+access, billing roles and model route. Record selected source identities,
+read coverage, answer, holds, resolution and side effects privately. Source
+bytes and known claims stay out of product code and prompt examples. Include
+the previously failing question and a blind representative checkpoint selected
+by the independent verifier. Judge each against the original evidence. A
+synthetic pass alone cannot authorize this switch. The three-profile test
+still owns the definitive live twenty-answer check. Promote the tested source
+only after passing the separate installed, rollback and final release gates.
+
+The operator authorizes all necessary release tests without a total spending
+ceiling. Preserve original spending and uncertain holds. A measured temporary
+test allocation may increase through the verified ledger procedure. Customer
+daily settings retain their existing policy.
 
 ### Qualification evidence and previous entry conditions
 
