@@ -100,15 +100,11 @@ installed gateway and ordinary clone receipts.
 ## Next
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md#resume-r5-from-the-direct-chat-gate)
-owns R5 qualification, installed acceptance and rollout. The protected
-branch holds a complete K3 reference and current memory qualifications.
-Direct CHAT still has no qualifying result in Economy or Balanced, so the
-published table remains unchanged and R5 is not installed. The corrected CHAT assessment has live 11/11 results for K3 and DeepSeek
-V4 Pro 0813. Two incomplete arms retain ten verdicts each. Their missing
-deadline assessments precede the remaining challenger measurements.
-The operator authorizes necessary live tests. Each window binds fresh
-admission to the protected ledger and preserves earlier charges.
-The private credits test needs a
+owns R5 qualification, installed acceptance and rollout. The protected branch holds current 11/11 CHAT checkpoints for K3 and Sonnet 5.5.
+Both passed the grounded native draft approval case without a critical issue.
+The release still requires full protected publication and installed acceptance.
+Each paid window binds its exposure to the current ledger and preserves earlier
+charges. The private credits test needs a
 funded business and the public Mac installer needs an accepted Apple agreement.
 The host retains the R4 canary and an allocated 2 GiB rollback reserve.
 

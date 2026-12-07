@@ -22,6 +22,17 @@ The old failed support generation stays fenced.
   composed qualification. Public artifact verification passes. The primary
   delivery plan and external closure receipts retain completion/review state.
 
+## 2026-12-07 — Partial CHAT qualification
+
+The protected
+branch holds a complete K3 reference and current memory qualifications.
+Direct CHAT still has no qualifying result in Economy or Balanced, so the
+published table remains unchanged and R5 is not installed. The corrected CHAT assessment has live 11/11 results for K3 and DeepSeek
+V4 Pro 0813. Two incomplete arms retain ten verdicts each. Their missing
+deadline assessments precede the remaining challenger measurements.
+The operator authorizes necessary live tests. Each window binds fresh
+admission to the protected ledger and preserves earlier charges.
+
 ## 2026-12-07 — Offline CHAT review
 
 The offline comparison reproduces a deadline scoring error on both routes.
