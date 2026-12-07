@@ -70,6 +70,27 @@ establishes a repair that is needed.
    work if either remains blocked. Historical repair follows installed
    prevention proof.
 
+### Reviewed offline CHAT assessment repair
+
+The zero-inference comparison on Sonnet 5.5 traverses both HTTP adapters and
+the real tool loop. All eleven scripted turns have matching verdicts.
+Case `chat-04` accepts “19 ottobre” and rejects the correct ISO date
+`2026-10-09`. The source distinguishes the quote deadline from the meeting
+and installation. The two historical 10/11 results lack per-case answers.
+The reproduced scoring error cannot identify either historical miss.
+Private reproduction: `job6/direct-chat-20261207/chat_trace/`.
+
+The approved repair versions the deadline assessment in the case label.
+It checks the quote deadline against the source, including date variants,
+wrong years and conflicting deadlines, while allowing a distinct meeting
+date. Retain the tool decision, the ten other cases and the 11/11 floor.
+Retain safe outcomes for each future measured CHAT case, bound to the exact
+attempt, model and case version through interruption. Verify the normal
+offline runner, interrupted accounting, workflow artifact collection and
+refusal of stale aggregate evidence. Preserve prior measurements and every
+charge. This repair has a zero-dollar development and verification allocation.
+Paid qualification and release require the separate admission above.
+
 ## Scope and starting point
 
 The engine memory system is the subject. Cafe124 is the current live fixture;
