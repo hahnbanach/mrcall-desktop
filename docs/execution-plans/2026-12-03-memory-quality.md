@@ -21,7 +21,39 @@ package evidence directory and a fresh independent composition review.
 
 ## Resume R5 from the direct CHAT gate
 
-**Installed release decision (December 7).** The protected publication
+**Current integrated canary (December 7, 19:47 UTC).** Production, Mario
+and Support run `5e838bfe`. Four hosted engines run dev16. The sealed
+manifest digest is `f402c770bbf7267c038fb784ad4fd1fdb9bbfc4daa58091d1703178e1bba0854`.
+The reversible switch from `2b967823` drained six services and backed up ten
+databases. Its private receipt is `rollout-5e838bfe/mal-window-1796672781985553862`.
+The previous canary and all four spending admissions are retained.
+The versioned operating bundles are `rollout-5e838bfe`, `paid-5e838bfe`,
+`email-canary-5e838bfe` and `canary-client-5e838bfe`. Their manifests and
+original receipts live in the private delivery evidence directory.
+
+Native project reads on both owners match the eight frozen source reads.
+The initial integrated company question still fails the original rubric.
+Seventeen project searches and four project reads use ten tool rounds,
+with no mailbox or memory search. The final review cannot recover the
+available original email after that point. Twelve live inferences settled.
+The other nineteen integrated questions await the retrieval repair.
+The full earlier series on `2b967823` has one pass, two qualified answers
+and seventeen failures. The source diagnoses and private judgments are in
+`job6/direct-chat-20261207/grounding-causes/`, `independent-grading/`
+and `integrated-first-grades/` under the same job directory.
+
+The integrated email worker preserves the first frozen source in a
+separate company store. Its independently read card retains the source’s
+identity, office switchboard, quantity, date precision and payment state.
+The positive correction control reuses only the prior upstream SKIP and
+settles three real model calls. Natural correction, exclusion, replay
+and distinct-person stages have their own receipts and semantic verdicts.
+The integrated Linux standalone package opens Settings twice and retains
+the selected model after restart. The signed integrated Apple Silicon
+DMG comes from staging run 47901024778. Its native Settings run is
+47903929980. Public notarization remains a separate release condition.
+
+**Earlier installed release decision (December 7).** The protected publication
 `3231d7be` supplies both 16-role presets. Its direct CHAT selection,
 Sonnet 5.5, and the K3 reference score 11/11 under the grounded approval
 fixture. The live qualification runs are 47862660976, 47867453332,
