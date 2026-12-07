@@ -1,0 +1,322 @@
+"""One reviewed full native publisher window, with a zero-inference projection."""
+
+import argparse
+import hashlib
+import json
+import os
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_UP
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import r5_grounded_stage as stage
+
+job = stage.job
+D = Decimal
+HEAD = "331eac5c0cdb4c0032c46332b064d2214a0f678e"
+REF = "refs/heads/verify/memory-r5-grounded-publisher-20261207"
+RECEIPT_SHA = "91b265f889884ca2910da57bce87595df75d0487116b17c4259ee90f2b6cd9fd"
+QUALIFIED = stage.MODELS
+ARMS = (*stage.RECOVERABLE[2:-1], "inclusionai/ling-3.1-flash", "z-ai/glm-5.3", stage.PARTIAL)
+USED = D("15.779817")
+MAXIMUM = D("11.837984")
+CAP = USED + MAXIMUM
+ASSETS = {
+    "snapshot.json",
+    "table.json",
+    "measured.json",
+    "direct-coverage.json",
+    "results.json",
+    "ledger.json",
+}
+
+
+def validate_sources(data, archives):
+    if stage.git(data, "rev-parse", "HEAD").decode().strip() != HEAD:
+        raise ValueError("Protected publication head changed")
+    files = job.edges_of.DataBranch(data).read()
+    with TemporaryDirectory() as work:
+        prior = Path(work) / "prior"
+        stage.git(data, "worktree", "add", "--detach", str(prior), stage.HEAD)
+        try:
+            old_files, pool = stage.source_pool(prior, archives)
+        finally:
+            stage.git(data, "worktree", "remove", str(prior))
+    if any(old_files[k] != files[k] for k in ASSETS - {"ledger.json", "results.json"}):
+        raise ValueError("An existing published input changed since the stage")
+    ledger = job.records.check_ledger(json.loads(files["ledger.json"]))
+    if job.records.month_used(ledger, stage.DATE[:7]) != USED:
+        raise ValueError("Unreviewed monthly ledger")
+    month = ledger["months"][stage.DATE[:7]]
+    if any(not entry.get("settled_at") for entry in month):
+        raise ValueError("An earlier reservation remains unsettled")
+    prior = {
+        m: sum(
+            (
+                D(c["spent_usd"])
+                for e in month
+                for c in e["calls"]
+                if c.get("role") == "CHAT" and c["model"] == m
+            ),
+            D(0),
+        )
+        for m in ARMS
+    }
+    if sum(2 - v for v in prior.values()) + job.decide.SMOKE_CAP_USD != MAXIMUM:
+        raise ValueError("Cumulative arm reservations differ from approved limits")
+    latest = stage.one([e for e in month if e["run"] == "2026-12-07T17:02:03Z"])
+    checkpoint = {}
+    for model in QUALIFIED:
+        source = pool.pop(model)
+        call = stage.one([c for c in latest["calls"] if c["model"] == model])
+        record, charge = stage.attest_source(
+            archives / "16084601026", RECEIPT_SHA, model, call, stage.HASHES
+        )
+        current = stage.one(
+            [
+                r
+                for r in json.loads(files["results.json"])["results"]
+                if r["model"] == model
+                and r["role"] == "CHAT"
+                and (r["case_set_sha256"], r["prompt_sha256"]) == stage.HASHES
+            ]
+        )
+        job.results_of.validate_cases(current)
+        result = current["result"]
+        proof = result["chat_recovery"]
+        entry = stage.one(record["outcomes"])
+        cid = source.remaining_cases[0]
+        case = stage.one(
+            [c for c in job.edges_of.common.load_document("CHAT")["cases"] if c["id"] == cid]
+        )
+        if (
+            entry["case_id"] != cid
+            or entry["case_sha256"]
+            != job.edges_of.common.sha256_hex(job.edges_of.common.canonical(case))
+            or entry["status"] != "scored"
+            or entry["arm"] != model
+            or entry["repetition"] != 1
+            or entry["attempt"] != 1
+            or current["run"] != latest["run"]
+            or (proof["new_run"], proof["new_measurement"])
+            != (record["run"], record["measurement"])
+            or proof["sources"] != source.binding["sources"]
+            or D(proof["new_spent_usd"]) != charge
+            or D(proof["prior_spent_usd"]) != source.prior_spend
+            or proof["new_source_sha"] != "1520c86495528e908703e24d8e702c5099712edf"
+            or not proof["metadata_sha256"]
+        ):
+            raise ValueError("Unbound current qualified checkpoint")
+        row = dict(
+            source.rows[0],
+            case_id=cid,
+            mode="live",
+            scoring={k: entry[k] for k in ("bars_ok", "critical", "label_match")},
+        )
+        rebuilt = job.measured_of.aggregate(source.combine([row]), current["case_ids"])
+        if (
+            any(result[k] != v for k, v in rebuilt.items())
+            or rebuilt["passes"] != 11
+            or not rebuilt["complete"]
+            or rebuilt["critical"]
+            or not rebuilt["bars_ok"]
+        ):
+            raise ValueError("Current checkpoint did not reproduce eleven passing cases")
+        checkpoint[model] = current
+    return files, pool, prior, checkpoint
+
+
+class Publisher(job.Run):
+    def _verify(self):
+        static = json.loads((job.rm.ROLES / "snapshot.json").read_bytes())
+        for model in (*QUALIFIED, *self.pool):
+            spec = self.ctx["by_id"].get(model)
+            if not spec:
+                continue
+            result = self.checkpoint[model]["result"] if model in QUALIFIED else None
+            source = self.pool.get(model)
+            fp = self._fp(model)
+            if not fp or fp != stage.outcomes.fingerprint(static, model, spec.get("direct_id")):
+                raise RuntimeError("Published request metadata changed for " + model)
+            if result:
+                if (
+                    fp != result["chat_recovery"]["metadata_sha256"]
+                    or spec["scores"].get(result["index"]) != result["index_score"]
+                ):
+                    raise RuntimeError("Qualified checkpoint benchmark or metadata changed")
+            else:
+                source.validate("live", self.ctx["hashes"]["CHAT"], spec["scores"])
+                source.binding["metadata_sha256"] = fp
+            slug = result.get("model_permaslug") if result else source.binding["prior_permaslug"]
+            if spec.get("direct_id") and slug != self.ctx["coverage"].observed.slug(model):
+                raise RuntimeError("The direct model release changed for " + model)
+        return super()._verify()
+
+
+def run(args, raw, preview, favorable, bound_data):
+    files, pool, prior, checkpoint = bound_data
+    memory = dict(files)
+    edges = job.edges_of.default(args.data, None, args.work, CAP)
+    measure = edges.measure_bounded
+    measure.chat_recovery = pool
+    edges.sources = lambda _: raw
+    attempts = []
+
+    def bound(role, model):
+        if role != "CHAT" or model not in ARMS:
+            raise RuntimeError("Unreviewed native publisher dispatch")
+        return 2 - prior[model]
+
+    def scoped(role, model, scores, cap):
+        if not 0 < cap <= bound(role, model) or model in [a["model"] for a in attempts]:
+            raise RuntimeError("Unexpected or duplicate dispatch")
+        cases = job.edges_of.dt.current_case_ids(role)
+        source = pool.get(model)
+        missing = list(source.remaining_cases) if source else cases
+        amount = measure.project(role, model, scores).quantize(D("0.000001"), rounding=ROUND_UP)
+        attempts.append(
+            dict(
+                model=model,
+                cases=missing,
+                prior_usd=str(prior[model]),
+                maximum_usd=str(bound(role, model)),
+                projected_usd=str(amount),
+            )
+        )
+        if not preview:
+            return measure(role, model, scores, cap)
+        index = job.edges_of.common.requirements()["roles"][role]["index"]
+        rows = [
+            dict(
+                case_id=cid,
+                arm=model,
+                role=role,
+                arm_score=scores.get(index),
+                repetition=1,
+                mode="live",
+                status="scored",
+                scoring=dict(label_match=favorable, bars_ok=True, critical=False),
+                case_set_sha256=stage.HASHES[0],
+                prompt_sha256=stage.HASHES[1],
+            )
+            for cid in missing
+        ]
+        combined = source.combine(rows) if source else rows
+        return dict(
+            results={role: job.measured_of.aggregate(combined, cases)},
+            case_ids={role: cases},
+            spent_usd=amount,
+        )
+
+    def refuse(*_):
+        raise RuntimeError("Unexpected smoke or unbounded dispatch")
+
+    original_smoke = edges.smoke
+    smoked = set()
+
+    def smoke(model):
+        if model != "z-ai/glm-5.3" or model in smoked:
+            raise RuntimeError("Unexpected smoke")
+        smoked.add(model)
+        if preview:
+            return dict(passed=True, spent_usd=job.decide.SMOKE_EXPECTED_USD, detail=None)
+        return original_smoke(model)
+
+    edges.smoke = smoke
+    edges.measure = refuse
+    edges.measure_bounded = scoped
+    edges.measurement_bound = bound
+    if preview:
+        edges.read = lambda: dict(memory)
+        edges.push = lambda updates, _: memory.update({k: v.encode() for k, v in updates.items()})
+        edges.preflight = lambda: None
+    pub = Publisher(edges, job.rm.ROLES, CAP, False, 90)
+    pub.pool = pool
+    pub.checkpoint = checkpoint
+    summary = pub()
+    receipt = dict(
+        mode="zero-inference" if preview else "paid",
+        conditional_verdict="pass" if favorable else "fail",
+        protected_head=HEAD,
+        as_of=raw["read_at"],
+        attempts=attempts,
+        status=summary["status"],
+        code=summary["code"],
+        problems=summary["problems"],
+        spend=summary.get("spend"),
+        calls=summary["calls"],
+        deferred=summary["deferred"],
+    )
+    if preview and summary["code"] == 0:
+        table = json.loads(memory["table.json"])
+        measured = json.loads(memory["measured.json"])
+        direct = json.loads(memory["direct-coverage.json"])
+        old = json.loads(files["measured.json"])["roles"]
+        release_roles = (*job.edges_of.common.CORPUS_ROLES, "CHAT")
+        native = all(
+            measured["roles"][role] == v for role, v in old.items() if role not in release_roles
+        ) and all(
+            job.measured_of.key(measured["roles"][role]) == job.edges_of.dt.current_hashes(role)
+            for role in release_roles
+        )
+        current = job.measured_of.key(measured["roles"]["CHAT"]) == stage.HASHES
+        sizes = {k: len(v["roles"]) for k, v in table["presets"].items()}
+        if (
+            not native
+            or not current
+            or sizes != {"balanced": 16, "economy": 16}
+            or not direct["cells"]
+            or not summary["status"].startswith("published")
+        ):
+            raise ValueError("The ordinary publisher did not produce the complete release assets")
+        receipt.update(
+            presets=sizes,
+            release_hashes={
+                k: job.measured_of.key(v)
+                for k, v in measured["roles"].items()
+                if k in (*job.edges_of.common.CORPUS_ROLES, "CHAT")
+            },
+            assets={k: hashlib.sha256(memory[k]).hexdigest() for k in sorted(ASSETS)},
+        )
+    return receipt
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("preview", "paid"), required=True)
+    for name in ("data", "archives", "work"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--fixture", type=Path)
+    args = parser.parse_args()
+
+    def admitted():
+        return (
+            not args.fixture
+            and os.environ.get("GITHUB_REF") == REF
+            and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+            and datetime.now(timezone.utc).date().isoformat() == stage.DATE
+        )
+
+    if args.mode == "paid" and not admitted():
+        raise SystemExit("Paid admission requires the reviewed ref, date and fresh metadata")
+    bound_data = validate_sources(args.data, args.archives)
+    raw = job.rm.read_sources(args.fixture, json.loads(job.rm.REQUIREMENTS.read_bytes()))
+    projections = [run(args, raw, True, positive, bound_data) for positive in (True, False)]
+    report = dict(
+        mode="zero-inference", maximum_usd=str(MAXIMUM), month_cap=str(CAP), projections=projections
+    )
+    Path("r5-qualification-preview.json").write_text(json.dumps(report, indent=2))
+    if any(p["code"] for p in projections):
+        raise SystemExit("Full native projection did not publish")
+    if args.mode == "preview":
+        return 0
+    if not admitted():
+        raise SystemExit("Admission expired")
+    receipt = run(args, raw, False, False, validate_sources(args.data, args.archives))
+    Path("model-table-report.md").write_text(json.dumps(receipt, indent=2))
+    return receipt["code"]
+
+
+if __name__ == "__main__":
+    job.process.interrupt_on_terminate()
+    raise SystemExit(main())
