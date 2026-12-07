@@ -10,6 +10,19 @@ owner: Product memory implementation session
 
 ## Resume R5 from the direct CHAT gate
 
+**Scoped live CHAT recovery.** Run `47862660976` settles USD 1.171676.
+Its terminal ledger is `b0a7b48b`. K3 and three other arms have complete
+aggregates. Sonnet 5.5 and Gemini Flash Lite each have ten scored rows and
+one unscored `chat-04`. Artifact `16081390260` retains all eleven case
+identities per arm, the live route and binding hashes, and settled accounting.
+The approved recovery validates the authenticated artifact and the matching
+ledger and benchmark, reruns only the missing case in each partial arm through
+the ordinary runner, and combines old and new rows through the existing
+aggregator. Each arm retains its cumulative USD 2 ceiling. The new reservation
+counts only the additional dispatch. A fresh scoped preview and independent
+review precede paid dispatch. Current-response failures retain a safe phase
+and category. Reusing an old failed verdict never changes that verdict.
+
 **Current decision after the offline investigation.** Both transports reproduce
 the same deadline scoring defect in `chat-04`. The repaired qualification
 runner uses the unchanged eleven candidate requests and a separate, fixed
