@@ -2056,6 +2056,75 @@
       },
       "role": "CHAT",
       "run": "2026-12-07T16:51:05Z"
+    },
+    {
+      "case_binding": "a558443b1201f1c45ac008b31ca7a34d2ffa972d134f252887b1c0987e45fcef",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "4cf35a32cb68e8abe850d45630e5b9f3b53a2ff25a390a3e4e07f4e927604685",
+      "measured_at": "2026-12-07T16:52:17Z",
+      "model": "anthropic/claude-sonnet-5.5",
+      "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+      "result": {
+        "bars_ok": true,
+        "chat_recovery": {
+          "artifact_id": 16081390260,
+          "destination_case_set_sha256": "4cf35a32cb68e8abe850d45630e5b9f3b53a2ff25a390a3e4e07f4e927604685",
+          "github_run": 47862660976,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.788,
+          "ledger_run": "2026-12-07T16:09:40Z",
+          "metadata_sha256": "ad80a6f41df7b33f39db1a60f0359e9acbf6654ab02c6dabe44a1073936c3afd",
+          "model": "anthropic/claude-sonnet-5.5",
+          "new_measurement": "measure-2-zfuljki1",
+          "new_run": "run-20261207T165105Z-ih106k4s",
+          "new_source_sha": "777c3fdfd8e095ef8e64faaaaf46befaad13d6cb",
+          "new_spent_usd": "0.048776",
+          "prior_case_binding": "a1f4bbd489b6251e826f90fb285b3dae9e8062fea0ddfd6da8df752d34c2a452",
+          "prior_permaslug": "anthropic/claude-sonnet-5.5-20260928",
+          "prior_spent_usd": "0.841837",
+          "protected_head": "cc9776fb0187113d4c421db6c4e3e0068105ca89",
+          "recovered_case": "chat-12",
+          "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
+          "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
+          "sources": [
+            {
+              "artifact_id": 16081390260,
+              "github_run": 47862660976,
+              "ledger_run": "2026-12-07T16:09:40Z",
+              "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
+            },
+            {
+              "artifact_id": 16081252321,
+              "github_run": 47867453332,
+              "ledger_run": "2026-12-07T16:32:24Z",
+              "zip_sha256": "dc0dba274be1e56815969575e7000ea1c6c7ebbe863016dd6d34ad3a5044a64e"
+            }
+          ],
+          "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
+        },
+        "complete": true,
+        "critical": true,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.788,
+        "model_permaslug": "anthropic/claude-sonnet-5.5-20260928",
+        "n": 11,
+        "passes": 10,
+        "score": 0.909091
+      },
+      "role": "CHAT",
+      "run": "2026-12-07T16:51:05Z"
     }
   ],
   "schema": 1,
