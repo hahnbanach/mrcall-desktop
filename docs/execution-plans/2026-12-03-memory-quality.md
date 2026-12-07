@@ -223,6 +223,22 @@ held drafts and every original invocation fenced. A fresh ordinary window
 requires distinct sources, preserved liabilities and an explicit accounting
 of its headless context and output configuration.
 
+The independently reviewed detached candidate `df25e0f0` reproduces all ten
+historic tool results over six rounds. Its synthesis receives 7,215 bytes
+including the full 3,024-character primary email. The installed wheel passes
+twelve controlled authenticated scenarios and 31 focused tests. These checks
+qualify the candidate for a fresh paid original question. Preserve the sealed
+blind question for a separate trial after the original answer passes independent
+grading. The previous timeout and open reservation remain attributable to
+`47b0c71c`. Production, Mario and Support currently run `dea41953`.
+
+For the next ordinary clone exercise use the CLI's supported 32,768-token
+output setting. The offline reproduction with the same CLI admits the expanded
+skill request under this setting. Verify the actual configured limit and
+the normal provider and native mail effects through both live launchers.
+Bind fresh credentials, original messages and a window long enough for both
+observed mailbox reviews, while retaining the earlier held drafts and cost.
+
 ### Qualification evidence and previous entry conditions
 
 
