@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 
 from zylch.auth import get_session
 
+from .source_coverage import SourceCoverage
+
 
 READ_POLICY = """
 For questions about this company's facts, actively discover and open material originals this turn.
@@ -48,11 +50,11 @@ On the final check return the best supported parts now. Never present inaccessib
 """.strip()
 
 UNVERIFIED = {
-    "en": "I could not verify the following from the sources available to this account.",
-    "it": "Le fonti accessibili a questo account non consentono di verificare quanto segue.",
-    "de": "Die zugänglichen Quellen reichen nicht aus, um Folgendes zu bestätigen.",
-    "fr": "Les sources accessibles à ce compte ne permettent pas de vérifier ce qui suit.",
-    "es": "Las fuentes accesibles para esta cuenta no permiten verificar lo siguiente.",
+    "en": "I could not verify the following from the records examined.",
+    "it": "Le fonti esaminate non consentono di verificare quanto segue.",
+    "de": "Die geprüften Quellen reichen nicht aus, um Folgendes zu bestätigen.",
+    "fr": "Les sources examinées ne permettent pas de vérifier ce qui suit.",
+    "es": "Las fuentes examinadas no permiten verificar lo siguiente.",
 }
 
 
@@ -61,6 +63,7 @@ class SourceReview:
     question: str
     session: object = field(default_factory=get_session, repr=False)
     reads: dict = field(default_factory=dict)
+    coverage: SourceCoverage = field(default_factory=SourceCoverage)
     source_calls: dict = field(default_factory=dict)
     recheck_partial: bool = False
     pages: dict = field(default_factory=dict)
@@ -85,6 +88,7 @@ class SourceReview:
     def observe(self, blocks, results):
         if self.support and results:
             self.recheck_partial = True
+        entries = []
         calls = {block.id: block for block in blocks if block.type == "tool_use"}
         for row in results:
             block = calls[row["tool_use_id"]]
@@ -92,11 +96,13 @@ class SourceReview:
             handle = f"R{len(self.reads) + 1}"
             item = {
                 "tool": block.name,
+                "outcome": "unavailable",
                 "complete": False,
                 "sha256": hashlib.sha256(wire.encode()).hexdigest(),
             }
             seen = any(r["sha256"] == item["sha256"] for r in self.reads.values())
             self.reads[handle] = item
+            entries.append(item)
             if block.name in {
                 "read_company_project",
                 "read_document",
@@ -106,6 +112,7 @@ class SourceReview:
                 self.source_calls[handle] = (block.name, dict(block.input))
             if block.name == "read_email" and isinstance(block.input.get("email_id"), str):
                 self.email_attempts.add(block.input["email_id"])
+                item["source_linked"] = bool(block.input.get("source_blob_id"))
             try:
                 reply = json.loads(wire)
             except (ValueError, TypeError):
@@ -115,7 +122,10 @@ class SourceReview:
             if not isinstance(reply, dict) or reply.get("status") != "success":
                 continue
             data = reply.get("data")
-            if not seen and self._new_evidence(block.name, data):
+            evidence = self._new_evidence(block.name, data)
+            item["outcome"] = "empty" if not evidence else "repeat" if seen else "new"
+            self.coverage.track(block.name, data, handle, block.input)
+            if not seen and evidence:
                 self._discard_partial()
             if block.name == "search_local_memory" and isinstance(data, dict) and data.get("found"):
                 for index, card in enumerate(data.get("results", [])):
@@ -154,6 +164,8 @@ class SourceReview:
                     )
             elif block.name == "read_document" and data.get("text"):
                 item.update(complete=True, path=data.get("path"), text=data["text"])
+
+        self.coverage.add_round(entries)
 
     def _discard_partial(self):
         self.partial = ""
@@ -228,9 +240,10 @@ class SourceReview:
         fields = {"question": self.question, "draft": draft, "reads": self.reads, "final": final}
         return [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
 
-    def record_check(self, payload, text, usage):
+    def record_check(self, payload, text, usage, purpose="answer"):
         self.review_calls.append(
             {
+                "purpose": purpose,
                 "input_sha256": hashlib.sha256(payload.encode()).hexdigest(),
                 "output_sha256": hashlib.sha256(text.encode()).hexdigest(),
                 "usage": {k: v for k, v in usage.items() if isinstance(v, (int, float))},
@@ -341,6 +354,7 @@ class SourceReview:
             "revision",
             "offset",
             "requested_revision",
+            "source_linked",
         )
         receipt = {
             "checks": self.checks,
@@ -355,6 +369,8 @@ class SourceReview:
                 for key, read in self.reads.items()
             ],
         }
+        if self.coverage.decision:
+            receipt["coverage"] = {**self.coverage.decision, "rounds": self.coverage.rounds}
         if self.review_calls:
             receipt["reviews"] = self.review_calls
         if self.support:
