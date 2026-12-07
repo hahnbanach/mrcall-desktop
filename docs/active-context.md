@@ -99,12 +99,14 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md#resume-r5-from-the-direct-chat-gate)
 owns R5 qualification, installed acceptance and rollout. The protected
 branch holds a complete K3 reference and current memory qualifications.
 Direct CHAT still has no qualifying result in Economy or Balanced, so the
-published table remains unchanged and R5 is not installed. Keep all valid
-checkpoints and the original accounting. The private credits test needs a
+published table remains unchanged and R5 is not installed. The next check
+compares the OpenRouter-based qualification with native Anthropic CHAT
+without paid inference. Keep all valid checkpoints and the original
+accounting. The private credits test needs a
 funded business and the public Mac installer needs an accepted Apple agreement.
 The host retains the R4 canary and an allocated 2 GiB rollback reserve.
 

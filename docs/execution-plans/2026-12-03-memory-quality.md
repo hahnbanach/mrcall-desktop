@@ -8,6 +8,68 @@ owner: Product memory implementation session
 
 # Deliver reliable company memory on the installed engine
 
+## Resume R5 from the direct CHAT gate
+
+**What is ready.** The corpus runner and its recovery are integrated in
+`f893f3cd` on `main`. Protected head `6282dea4` retains 51 complete role
+checkpoints from run `47678584887`. Reuse exact-current evidence, including the K3
+reference, all measured memory arms and GLM 5.3's passing OpenRouter CHAT.
+No installed R5 memory acceptance follows from those results.
+
+**What blocks the package.** The Economy and Balanced direct Anthropic CHAT
+rankings have no passing model. Both Sonnet results are 10/11 against the
+unchanged 11/11 floor. The differing CHAT cases are not in the retained
+artifacts. The published table and R4 canary stay in place.
+The December 7 metadata-only run `47853070639` finds the same candidates,
+prices and benchmarks in scope with no inference. The active balance counts
+USD 15.942115 across routes, with zero ordinary CI headroom. Originals:
+`job6/handoff-20261207/current-direct-catalogue.json` and
+`balances/*-r5-next-session-readonly.json`.
+
+**Who does what.** Start in
+`/home/mal/worktrees/mq-dec-protected-refresh` on
+`memory/protected-refresh-20261204`. Leave the old ordinary-preservation
+merge untouched. The lead runs `doc-start`, delegates one bounded assignment
+at a time with an owner and spending limit, and owns decisions, independent
+review, paid dispatch, live writes and release verification. Keep this file
+as the only operational plan. Delegate implementation only after the evidence
+establishes a repair that is needed.
+
+1. **Start with a zero-inference diagnosis.** Use the December 7 catalogue
+   receipt above. Refresh it through `verify/memory-r5-current-route-20261204`
+   when the inputs need a current reread. In the first bounded debugger
+   assignment, trace an affected Sonnet arm from
+   `engine/scripts/model_table_measure.py` and `measurement_runtime.py`
+   to the actual product CHAT route for an Anthropic direct policy. The
+   qualification runner uses OpenRouter even for the Sonnet candidates.
+   Compare the effective model ID, request, tool loop and response/scoring
+   adapters on the frozen 11 cases using captured or scripted transport,
+   without inference. Check whether usable exact case evidence already
+   exists. Record a reproducible scoring or transport discrepancy if one
+   affects qualification. A route difference by itself is not a diagnosis
+   of the missing Sonnet case and does not justify another paid run.
+2. **Decide from the evidence.** If the catalogue contains a new eligible
+   direct candidate, bind its exact model, endpoint, airline metric and
+   price, then project only the missing CHAT qualification. If the offline
+   investigation demonstrates a material assessment defect, review the
+   smallest correction or route-specific proof before implementation. Keep
+   the score floor, benchmarks, price ceilings and USD 2 per-arm cap. Any
+   revised measurement must preserve safe case-level evidence and its
+   accounting even on interruption, and must not overwrite an accurate old
+   result or rerun already valid arms. If neither condition is met, record
+   the exact missing evidence rather than repeating the same test.
+3. **Carry an admitted result through release.** Before spending, reread
+   `balance-post-phased.py`, bind total maximum exposure and its route
+   allocation, and obtain a fresh verdict. Ordinary December CI has no
+   headroom, and all prior manual increases are consumed. After an actual
+   qualifying publication, use the existing `package-r5`, `paid-r5`,
+   `rollout-r5` and `desktop/staging-r5` procedures. Finish installed memory
+   acceptance, the 20 grounded answers, both ordinary clones, canary,
+   rollout and rollback in the gate order below. Recheck business credit and
+   Apple's agreement for their respective tests, and continue independent
+   work if either remains blocked. Historical repair follows installed
+   prevention proof.
+
 ## Scope and starting point
 
 The engine memory system is the subject. Cafe124 is the current live fixture;
@@ -63,7 +125,9 @@ the two settled profile ledger entries.
 ### Current status and decisions
 
 **M1 is approved. M2 approval covers unhealthy ingestion and concurrent
-fact corrections. M2 is open for automatic source fidelity. M3 and M4 are open.** Private originals are under
+fact corrections. Automatic source fidelity has reviewed source and corpus
+evidence but still needs the installed prevention proof. M3 and M4 are open.**
+Private originals are under
 `~/.local/state/codex-evidence/mq-dec-delivery/` unless an absolute location is
 given. Customers' source material stays there. The expanded brief and plan
 passed fresh reviews and were published before implementation in `b4ff9e7b`.
