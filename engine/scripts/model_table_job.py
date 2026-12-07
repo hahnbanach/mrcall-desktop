@@ -364,6 +364,8 @@ class Run(checks.Checks, publish.Publish):
                 self.unavailable = f"unavailable: {type(err).__name__}: {err}"
         bound = check.bound
         if check.kind == "measure" and self.edges.measure_bounded is not None:
+            if self.edges.measurement_bound:
+                bound = min(bound, self.edges.measurement_bound(check.role, check.model))
             bound = min(bound, self.spend.remaining())
             expected = self.state["projected"][(check.role, check.model)]
             if bound <= 0 or expected > bound:

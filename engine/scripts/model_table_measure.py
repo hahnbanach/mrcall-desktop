@@ -67,7 +67,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--cap", type=Decimal, required=True, help="hard cap in USD")
     parser.add_argument("--dry-run", action="store_true", help="scripted transport, no network")
+    parser.add_argument("--chat-case", choices=["chat-04"])
     args = parser.parse_args(argv)
+    if args.chat_case and args.role != "CHAT":
+        parser.error("--chat-case requires CHAT")
     common.importable()
     key = DRY_KEY if args.dry_run else os.environ.get(KEY_ENV, "").strip()
     if not key:
@@ -100,6 +103,9 @@ def main(argv: list[str] | None = None) -> int:
         http = measurement_dry.scripted_http(measurement_dry.default_answer)
     ctx = Context(ledger, results, key, catalogue.layers()[0]["version"], http)
     with measurement_profile(key, args.cap):
+        if args.chat_case:
+            only = {("CHAT", arm["id"], args.chat_case) for arm in given["CHAT"]}
+            return measure_roles.run_all(ctx, runs, False, only=only)
         return measure_roles.run_all(ctx, runs, False)
 
 

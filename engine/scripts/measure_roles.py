@@ -126,6 +126,8 @@ def run_cell(
     agent = run.role in common.AGENT_ROLES
     client, guard = cell_client(ctx, cell, other_profile=agent, attempt=attempt)
     judging = False
+    phase = "candidate"
+    category = "local"
     started, answer, error = time.perf_counter(), None, None
     try:
         with call_site(f"measurement.{run.role.lower()}"):
@@ -144,6 +146,7 @@ def run_cell(
                 if rule["model"] == arm["id"] or rule["transport"] != "openrouter":
                     raise ValueError("The deadline assessment requires its independent judge")
                 judging = True
+                phase = "judge_request"
                 query = assessment.request(case, answer["text"])
                 judge, judge_guard = cell_client(
                     ctx, cell, other_profile=False, attempt=attempt, model=rule["model"]
@@ -151,12 +154,14 @@ def run_cell(
                 judge_guard.dispatches = guard.dispatches
                 guard = judge_guard
                 with call_site("measurement.chat.deadline_assessment"):
+                    phase = "judge_transport"
                     response = judge.create_message_sync(
                         **query, run_clock=clock_for(ctx, entry["capture_now"])
                     )
                 receipt = guard.dispatches[-1]
                 if receipt.get("cost") is None:
                     raise ValueError("Missing deadline judge receipt")
+                phase = "judge_response"
                 match = assessment.verdict(response, answer["text"], rule["date"])
                 answer["deadline_assessment"] = {
                     **assessment.binding(case, answer["text"]),
@@ -166,6 +171,7 @@ def run_cell(
     except CapExceeded as exc:
         error = str(exc)
     except Exception as exc:  # noqa: BLE001 - recorded, never retried
+        category = "invalid_value" if isinstance(exc, ValueError) else "exception"
         error = f"{type(exc).__name__}: {exc}"
     failed = [d for d in guard.dispatches if "error" in d]
     if guard.cap_hit or (error and "daily budget" in error and not failed):
@@ -184,6 +190,8 @@ def run_cell(
     else:
         status = "scored"
     row = base_row(run, arm, case, repetition, status, error, attempt)
+    if run.role == "CHAT" and status != "scored":
+        row["failure"] = {"phase": phase, "category": "transport" if failed else category}
     if ctx.ledger.refusals(cell.key):
         row["refusals"] = ctx.ledger.refusals(cell.key)
     usage = {"input_tokens": 0, "output_tokens": 0}
@@ -311,10 +319,10 @@ def disagreements(rows: list[dict], runs: list[RoleRun]) -> set:
     return found
 
 
-def run_all(ctx: Context, runs: list[RoleRun], repeat: bool) -> int:
+def run_all(ctx: Context, runs: list[RoleRun], repeat: bool, *, only=None) -> int:
     """The first repetition, then (``repeat``) the reference's second on the disagreements."""
     try:
-        measure(ctx, runs)
+        measure(ctx, runs, only=only)
         if repeat:
             measure(ctx, runs, 2, only=disagreements(ctx.results.rows, runs))
     except CapExceeded as stop:

@@ -118,6 +118,7 @@ class Edges:
     historical: Callable[[dict, dict], dict] | None = None
     measure_bounded: Callable[[str, str, dict, Decimal], dict] | None = None
     set_measurement_deadline: Callable[[datetime], None] | None = None
+    measurement_bound: Callable[[str, str], Decimal] | None = None
 
 
 class Smoke:
@@ -206,6 +207,7 @@ class Measurement:
     """A role's measurement of one model (see the module docstring)."""
 
     def __init__(self, work, cap, reference, *, dry=False, python=sys.executable, run=None):
+        self.chat_recovery = {}
         self.work, self.cap, self.reference = Path(work), Decimal(cap), reference
         self.dry, self.python, self.run = dry, python, run or limited_run
         self.count = 0
@@ -258,6 +260,11 @@ class Measurement:
             run = measure_roles.load_runs([role], arms, check_fresh=False)[0]
         except SystemExit as refused:  # load_runs refuses by exiting
             raise RuntimeError(f"refused: {refused}") from None
+        recovery = self.chat_recovery.get(model) if role == "CHAT" else None
+        if recovery:
+            recovery.validate("scripted" if self.dry else "live", self.hashes(role), scores)
+            case = next(c for c in run.document["cases"] if c["id"] == recovery.missing)
+            return projection.harness_cell(run, model, case, projection.client_for(model))[1]
         return projection.role_arm(run, model)[2]
 
     def __call__(self, role: str, model: str, scores: dict, cap: Decimal | None = None) -> dict:
@@ -361,6 +368,12 @@ class Measurement:
     def _harness(self, role: str, model: str, scores: dict, out: Path, cap: Decimal) -> dict:
         from measurement_ledger import Ledger, LedgerCorrupt
 
+        recovery = self.chat_recovery.get(model) if role == "CHAT" else None
+        if recovery:
+            recovery.validate("scripted" if self.dry else "live", self.hashes(role), scores)
+            if cap + recovery.prior_spend > decide.MEASURE_USD:
+                raise ValueError("CHAT recovery exceeds the cumulative arm cap")
+            rm.write_atomically(out / "chat-recovery.json", json.dumps(recovery.binding), durable=True)
         if role == "CHAT":
             from measurement_chat_evidence import attempt
 
@@ -369,6 +382,8 @@ class Measurement:
         (out / "arms.json").write_text(json.dumps([self._arm(role, model, scores)]), "utf-8")
         command = [self.python, str(DRIVER), "--role", role, "--arms", str(out / "arms.json")]
         command += ["--out", str(out), "--cap", str(cap)] + (["--dry-run"] if self.dry else [])
+        if recovery:
+            command += ["--chat-case", recovery.missing]
         # Its disposable profile (and key file) is made under `out`, where
         # `model_table_process.sweep_keys` finds it should the job be killed.
         done = self._start(command, _environment({"TMPDIR": str(out)}), role, model)
@@ -394,7 +409,15 @@ class Measurement:
                 raise Incomplete("CHAT: mismatched measurement mode or inputs", spent, (role,))
         rows = [r for r in _lines(out / "results.jsonl") if (r["role"], r["arm"]) == (role, model)]
         cases = dt.current_case_ids(role)
+        if recovery:
+            try:
+                rows = recovery.combine(rows)
+            except ValueError as err:
+                raise Incomplete(str(err), spent, (role,)) from err
         result = self._result(role, rows, cases, spent)
+        if recovery:
+            result["chat_recovery"] = {**recovery.binding, "new_measurement": out.name,
+                                       "new_run": out.parent.name, "new_spent_usd": str(spent)}
         if not ledger.rows() or ledger.totals()["open_intents"]:
             raise Incomplete(
                 f"{role}: unresolved dispatch ledger", spent if ledger.rows() else cap, (role,)

@@ -56,6 +56,11 @@ def _outcome(row, manifest, cases):
         raise ValueError("Unknown CHAT case status")
     outcome = {k: row[k] for k in ("arm", "case_id", "repetition", "attempt", "status")}
     outcome["case_sha256"] = cases[row["case_id"]]
+    if failure := row.get("failure"):
+        if (failure.get("phase") not in {"candidate", "judge_request", "judge_transport", "judge_response"}
+                or failure.get("category") not in {"transport", "invalid_value", "exception", "local"}):
+            raise ValueError("Unknown CHAT failure category")
+        outcome["failure"] = {k: failure[k] for k in ("phase", "category")}
     if status == "scored":
         score = row["scoring"]
         outcome.update({k: score[k] for k in ("label_match", "critical", "bars_ok")})
@@ -144,8 +149,20 @@ def collect(path):
         issues.add("unavailable_dispatch_accounting")
         accounting = {"unresolved_admission_bound": cap}
         open_intents = None
+    source = directory / "chat-recovery.json"
+    recovery = {}
+    if source.exists():
+        try:
+            prior = json.loads(source.read_bytes())
+            recovery["prior_artifact_id"] = int(prior["artifact_id"])
+            recovery["prior_zip_sha256"] = prior["zip_sha256"]
+            if len(bytes.fromhex(recovery["prior_zip_sha256"])) != 32:
+                raise ValueError("Invalid prior digest")
+        except (ValueError, KeyError, TypeError, OSError):
+            issues.add("unusable_prior_binding")
+            recovery = {}
     return {
-        **manifest,
+        **manifest, **recovery,
         "run": directory.parent.name,
         "measurement": directory.name,
         "outcomes": outcomes,
