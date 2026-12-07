@@ -27,54 +27,23 @@ remain unverified. Keep the published table and hosted fleet in service.
 Private evidence: `job6/direct-chat-20261207/offline-repair/` and
 `balances/*-r5-chat-offline-gate.json`.
 
-**What is ready.** The corpus runner and its recovery are integrated in
-`f893f3cd` on `main`. Protected head `6282dea4` retains 51 complete role
-checkpoints from run `47678584887`. Reuse exact-current evidence, including the K3
-reference, all measured memory arms and GLM 5.3's passing OpenRouter CHAT.
-No installed R5 memory acceptance follows from those results.
+**Retained evidence and ownership.** Protected head `6282dea4` retains 51
+complete role checkpoints. Reuse the exact-current memory evidence. Historical
+CHAT results document the earlier label and cannot qualify the corrected
+ranking. The catalogue receipt from run `47853070639` contains the December 7
+models, prices and benchmarks. Refresh metadata without inference when stale.
 
-**What blocks the package.** The Economy and Balanced direct Anthropic CHAT
-rankings have no passing model. Both Sonnet results are 10/11 against the
-unchanged 11/11 floor. The differing CHAT cases are not in the retained
-artifacts. The published table and R4 canary stay in place.
-The December 7 metadata-only run `47853070639` finds the same candidates,
-prices and benchmarks in scope with no inference. The active balance counts
-USD 15.942115 across routes, with zero ordinary CI headroom. Originals:
-`job6/handoff-20261207/current-direct-catalogue.json` and
-`balances/*-r5-next-session-readonly.json`.
+Continue in `/home/mal/worktrees/mq-dec-protected-refresh` on
+`memory/protected-refresh-20261204`. The lead delegates one bounded assignment
+at a time and owns diagnosis, spending, independent review and release.
+The old ordinary-preservation merge stays untouched.
 
-**Who does what.** Start in
-`/home/mal/worktrees/mq-dec-protected-refresh` on
-`memory/protected-refresh-20261204`. Leave the old ordinary-preservation
-merge untouched. The lead runs `doc-start`, delegates one bounded assignment
-at a time with an owner and spending limit, and owns decisions, independent
-review, paid dispatch, live writes and release verification. Keep this file
-as the only operational plan. Delegate implementation only after the evidence
-establishes a repair that is needed.
-
-1. **Start with a zero-inference diagnosis.** Use the December 7 catalogue
-   receipt above. Refresh it through `verify/memory-r5-current-route-20261204`
-   when the inputs need a current reread. In the first bounded debugger
-   assignment, trace an affected Sonnet arm from
-   `engine/scripts/model_table_measure.py` and `measurement_runtime.py`
-   to the actual product CHAT route for an Anthropic direct policy. The
-   qualification runner uses OpenRouter even for the Sonnet candidates.
-   Compare the effective model ID, request, tool loop and response/scoring
-   adapters on the frozen 11 cases using captured or scripted transport,
-   without inference. Check whether usable exact case evidence already
-   exists. Record a reproducible scoring or transport discrepancy if one
-   affects qualification. A route difference by itself is not a diagnosis
-   of the missing Sonnet case and does not justify another paid run.
-2. **Decide from the evidence.** If the catalogue contains a new eligible
-   direct candidate, bind its exact model, endpoint, airline metric and
-   price, then project only the missing CHAT qualification. If the offline
-   investigation demonstrates a material assessment defect, review the
-   smallest correction or route-specific proof before implementation. Keep
-   the score floor, benchmarks, price ceilings and USD 2 per-arm cap. Any
-   revised measurement must preserve safe case-level evidence and its
-   accounting even on interruption, and must not overwrite an accurate old
-   result or rerun already valid arms. If neither condition is met, record
-   the exact missing evidence rather than repeating the same test.
+1. Recheck the protected ledger and CI route allocation. The December 7
+   balance admits zero paid requests. Existing manual increases are consumed.
+2. With available funding, independently review exact model and judge bindings,
+   conservative exposure, route allocation and the minimum missing CHAT arms.
+   Keep the 11/11 floor, benchmarks, price ceilings and USD 2 per-arm cap.
+   Preserve previous liabilities and all current non-CHAT evidence.
 3. **Carry an admitted result through release.** Before spending, reread
    `balance-post-phased.py`, bind total maximum exposure and its route
    allocation, and obtain a fresh verdict. Ordinary December CI has no
