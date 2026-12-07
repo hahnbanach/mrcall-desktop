@@ -21,6 +21,7 @@ from zylch.qonto.logging import install as install_finance_logging, tool_event
 
 from .budget import PROMPT_TOKEN_BUDGET, TOOL_RESULT_MAX_CHARS
 from .budget import bound_tool_result, check_prompt_budget
+from .source_coverage import ROUND_LIMIT
 from .source_review import READ_POLICY, REVIEW_POLICY, SourceReview
 from .models import ModelSelector
 from .prompts import get_system_prompt_base
@@ -358,12 +359,12 @@ class ZylchAIAgent(BaseConversationalAgent):
         step = 0
         direct_draft = None
         while True:
-            if direct_draft is not None or response.stop_reason != "tool_use" or (review and step >= 10):
+            if direct_draft is not None or response.stop_reason != "tool_use" or (review and step >= ROUND_LIMIT):
                 draft = direct_draft or "".join(b.text for b in response.content if hasattr(b, "text"))
                 direct_draft = None
                 if not review:
                     return draft
-                final = review.checks >= 2 or step >= 10
+                final = review.checks >= 2 or step >= ROUND_LIMIT
                 audit = await self._source_verdict(review, draft, final, clock)
                 assistant_message, guidance = review.evaluate(audit, draft, final)
                 if guidance is None:
@@ -376,10 +377,14 @@ class ZylchAIAgent(BaseConversationalAgent):
                     system_blocks=system_blocks, run_clock=clock, turn_id=turn_id, step=step, review=review,
                 )
                 continue
-            if step >= 10 and not self.unlimited_voice:
+            if step >= ROUND_LIMIT and not self.unlimited_voice:
                 raise RuntimeError(
                     "Chat stopped after 10 tool rounds. Review progress before continuing."
                 )
+            if review:
+                stalled = review.coverage.stalled_family(response.content)
+                if stalled:
+                    return await review.coverage.recover(self, review, stalled, clock, turn_id)
             step += 1
             logger.debug(
                 f"[chat turn={turn_id} step={step}] tool_use stop_reason"
@@ -453,15 +458,24 @@ class ZylchAIAgent(BaseConversationalAgent):
 
     async def _source_verdict(self, review, draft, final, clock):
         messages = review.request(draft, final)
-        check_prompt_budget(system=REVIEW_POLICY, messages=messages, tools=[])
+        return await self._review_message(review, messages, REVIEW_POLICY, clock)
+
+    async def _review_json(self, review, fields, instruction, clock, purpose):
+        import json
+
+        messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
+        return await self._review_message(review, messages, REVIEW_POLICY + "\n" + instruction, clock, purpose)
+
+    async def _review_message(self, review, messages, policy, clock, purpose="answer"):
+        check_prompt_budget(system=policy, messages=messages, tools=[])
         guard = self._source_policy(review)
         response = await self.client.create_message(
-            messages=messages, system=REVIEW_POLICY, max_tokens=self.max_tokens, run_clock=clock,
+            messages=messages, system=policy, max_tokens=self.max_tokens, run_clock=clock,
             **guard,
         )
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
-        review.record_check(messages[0]["content"], text, self.last_usage)
+        review.record_check(messages[0]["content"], text, self.last_usage, purpose)
         return text if response.stop_reason == "end_turn" else ""
 
     def _source_policy(self, review):
