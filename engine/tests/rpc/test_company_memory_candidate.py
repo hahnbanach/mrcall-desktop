@@ -650,6 +650,7 @@ def test_linked_card_requires_an_attempt_to_open_its_original():
     search = SimpleNamespace(type="tool_use", id="a", name="search_local_memory", input={})
     review.observe([search], [{"tool_use_id": "a", "content": formatted({"found": True, "results": [card]})}])
     claim = review_json([(card["content"], "R1.1", "13 crates")])
+    assert review.evaluate('{"kind":"ordinary"}', "An unfounded claim.", False)[0] is None
     assert review.evaluate(claim, card["content"], False)[0] is None
     opened = SimpleNamespace(type="tool_use", id="b", name="read_email", input={"email_id": "dispatch-mail"})
     review.observe([opened], [{"tool_use_id": "b", "content": '{"status":"error","data":null}'}])

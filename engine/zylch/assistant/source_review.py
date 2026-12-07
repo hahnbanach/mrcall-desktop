@@ -201,7 +201,18 @@ class SourceReview:
             and not self.company_required
             and not any(
                 r["tool"]
-                in {"search_company_projects", "company_project_history", "read_company_project"}
+                in {
+                    "search_company_projects",
+                    "company_project_history",
+                    "read_company_project",
+                    "search_local_memory",
+                    "read_email",
+                    "search_local_emails",
+                    "search_emails",
+                    "search_provider_emails",
+                    "download_attachment",
+                    "read_document",
+                }
                 for r in self.reads.values()
             )
         ):
