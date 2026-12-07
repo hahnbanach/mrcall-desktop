@@ -3,7 +3,6 @@
 import asyncio
 import atexit
 import contextvars
-import copy
 import hashlib
 import logging
 import os
@@ -13,6 +12,7 @@ from datetime import datetime
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from ..llm import LLMClient, make_llm_client, routed_model
+from ..llm.budget_pricing import DailyBudgetExceeded
 from ..llm.client import RunClock
 from ..llm.exceptions import LLMPromptTooLargeError
 from ..llm.response import assistant_blocks, without_reasoning
@@ -21,6 +21,7 @@ from zylch.qonto.logging import install as install_finance_logging, tool_event
 
 from .budget import PROMPT_TOKEN_BUDGET, TOOL_RESULT_MAX_CHARS
 from .budget import bound_tool_result, check_prompt_budget
+from .source_review import READ_POLICY, REVIEW_POLICY, SourceReview
 from .models import ModelSelector
 from .prompts import get_system_prompt_base
 from .transcript import turn_context, user_turn, with_history_cache
@@ -180,6 +181,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         self.triggered_instructions = triggered_instructions or []
         self.conversation_history: List[Dict[str, Any]] = []
         self.message_count = 0
+        self.last_source_review = None
         # Usage dict from the most recent LLM call — exposed for tests
         # and observability. Reset at the start of each process_message.
         self.last_usage: Dict[str, int] = {}
@@ -232,6 +234,13 @@ class ZylchAIAgent(BaseConversationalAgent):
         )
 
         finance_history.check_before_disclosure()
+        from ..services.request_policy import is_read_only
+        from ..services.task_assignment_draft_policy import current as assignment_policy
+
+        scoped = (is_read_only() and self.customer_service_instructions is None
+                  and not finance_history.is_managed() and assignment_policy() is None)
+        review = SourceReview(user_message) if scoped else None
+        self.last_source_review = None
         self.last_truncations = []
 
         # A new turn (brief D3): the earlier turns' reasoning goes, this turn's
@@ -284,6 +293,9 @@ class ZylchAIAgent(BaseConversationalAgent):
         # Wrap system as a single cached text block. Anthropic caches the
         # full prefix (tools + system) up to this marker, and the history
         # breakpoint below extends caching through the latest turn.
+        if review:
+            system_prompt += "\n\n" + READ_POLICY
+
         system_blocks = [
             {
                 "type": "text",
@@ -313,9 +325,52 @@ class ZylchAIAgent(BaseConversationalAgent):
         except Exception:
             pass
 
-        # Handle tool use loop
+        try:
+            assistant_message = await self._finish_turn(
+                response, review, system_blocks, clock, turn_id, approval_callback, action_failures
+            )
+        except (DailyBudgetExceeded, LLMPromptTooLargeError) as error:
+            if not review:
+                raise
+            assistant_message = (review.partial or review.unresolved()) + "\n\n" + str(error)
+        if review:
+            source_tool = self.tool_map.get("read_company_project")
+            if source_tool:
+                source_tool.check_disclosure()
+            self.last_source_review = review.receipt()
+
+        finance_history.check_before_disclosure()
+        # Add final response to history
+        self.conversation_history.append({"role": "assistant", "content": assistant_message})
+
+        self.message_count += 1
+
+        return assistant_message
+
+    async def _finish_turn(
+        self, response, review, system_blocks, clock, turn_id, approval_callback, action_failures,
+    ):
         step = 0
-        while response.stop_reason == "tool_use":
+        direct_draft = None
+        while True:
+            if direct_draft is not None or response.stop_reason != "tool_use" or (review and step >= 10):
+                draft = direct_draft or "".join(b.text for b in response.content if hasattr(b, "text"))
+                direct_draft = None
+                if not review:
+                    return draft
+                final = review.checks >= 2 or step >= 10
+                audit = await self._source_verdict(review, draft, final, clock)
+                assistant_message, guidance = review.evaluate(audit, draft, final)
+                if guidance is None:
+                    return assistant_message
+                self.conversation_history.extend([
+                    {"role": "assistant", "content": draft or "I need more evidence."},
+                    {"role": "user", "content": "Evidence review requests further verification: " + guidance},
+                ])
+                response = await self._create_message_within_budget(
+                    system_blocks=system_blocks, run_clock=clock, turn_id=turn_id, step=step,
+                )
+                continue
             if step >= 10 and not self.unlimited_voice:
                 raise RuntimeError(
                     "Chat stopped after 10 tool rounds. Review progress before continuing."
@@ -334,19 +389,21 @@ class ZylchAIAgent(BaseConversationalAgent):
             # Extract tool calls from response
             tool_results, direct_response = await self._execute_tools(
                 response.content, approval_callback, turn_id=turn_id, step=step,
-                action_failures=action_failures,
+                action_failures=action_failures, retain_direct_result=review is not None,
             )
+
+            if review:
+                review.observe(response.content, tool_results)
 
             # Check for direct response tools (e.g., get_tasks)
             # These tools return pre-formatted output that should be returned as-is
-            if direct_response:
+            if direct_response and not review:
                 logger.info("Direct response from tool, skipping second LLM call")
                 # Add assistant's tool use to history
                 self.conversation_history.append(
                     {"role": "assistant", "content": assistant_content}
                 )
                 # Add the direct response as assistant message
-                self.conversation_history.append({"role": "assistant", "content": direct_response})
                 finance_history.check_before_disclosure()
                 return direct_response
 
@@ -355,6 +412,10 @@ class ZylchAIAgent(BaseConversationalAgent):
 
             # Add tool results to history
             self.conversation_history.append({"role": "user", "content": tool_results})
+
+            if direct_response and review:
+                direct_draft = direct_response
+                continue
 
             # Continue conversation with tool results (with current date/time)
             response = await self._create_message_within_budget(
@@ -376,19 +437,19 @@ class ZylchAIAgent(BaseConversationalAgent):
             except Exception:
                 pass
 
-        # Extract final text response
-        assistant_message = ""
-        for block in response.content:
-            if hasattr(block, "text"):
-                assistant_message += block.text
-
-        finance_history.check_before_disclosure()
-        # Add final response to history
-        self.conversation_history.append({"role": "assistant", "content": assistant_message})
-
-        self.message_count += 1
-
-        return assistant_message
+    async def _source_verdict(self, review, draft, final, clock):
+        messages = review.request(draft, final)
+        check_prompt_budget(system=REVIEW_POLICY, messages=messages, tools=[])
+        source_tool = self.tool_map.get("read_company_project")
+        guard = {"before_source_disclosure": source_tool.check_disclosure} if source_tool else {}
+        response = await self.client.create_message(
+            messages=messages, system=REVIEW_POLICY, max_tokens=self.max_tokens, run_clock=clock,
+            **guard,
+        )
+        self.last_usage = dict(response.usage)
+        text = "".join(b.text for b in response.content if hasattr(b, "text"))
+        review.record_check(messages[0]["content"], text, self.last_usage)
+        return text if response.stop_reason == "end_turn" else ""
 
     async def _create_message_within_budget(
         self,
@@ -446,6 +507,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         step: int = 0,
         *,
         action_failures: Optional[List[Dict[str, str]]] = None,
+        retain_direct_result: bool = False,
     ) -> tuple[List[Dict[str, Any]], str | None]:
         """Execute tool calls from response.
 
@@ -646,8 +708,8 @@ class ZylchAIAgent(BaseConversationalAgent):
                         f"Tool {tool_name} is a direct response tool - will skip second LLM call"
                     )
                     direct_response = tool_result.message
-                    # Don't add to results - we're returning directly
-                    continue
+                    if not retain_direct_result:
+                        continue
 
                 # Format result for Anthropic, within the per-result budget.
                 formatted_result = self._format_tool_result(tool_result)

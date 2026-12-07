@@ -21,6 +21,10 @@ class BudgetError(RuntimeError):
     """Paid work is paused; callers must preserve unfinished work."""
 
 
+class DailyBudgetExceeded(BudgetError):
+    pass
+
+
 # Direct-transport prices come from the one price source (`roles/prices.py`:
 # the model snapshot's direct ids, a dated id as its alias; 10a's allowlist
 # went at the switch-over). A read-only mapping view that looks each id up when asked, so

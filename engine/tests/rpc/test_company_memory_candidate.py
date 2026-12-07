@@ -66,7 +66,7 @@ SOURCE_RECORDS = [
 
 
 def formatted(data):
-    return json.dumps({"status": "success", "data": data}, indent=2, default=str)
+    return json.dumps({"status": "success", "data": data}, ensure_ascii=False, separators=(",", ":"), default=str)
 
 
 def snapshot():
@@ -141,6 +141,14 @@ def calls(names, query="evidence", prefix="read"):
         {"type": "tool_use", "id": f"{prefix}-{index}", "name": name, "input": {"query": query}}
         for index, name in enumerate(names)
     ]
+
+
+def review_json(claims=(), gaps=(), follow=""):
+    return json.dumps({
+        "kind": "company", "language": "en", "gaps": list(gaps), "follow_up": follow,
+        "claims": [{"text": text, "support": [{"id": handle, "quote": quote}]}
+                   for text, handle, quote in claims],
+    })
 
 
 class ScriptedProvider:
@@ -292,7 +300,13 @@ def journey(tmp_path, monkeypatch):
         original_router(instance, api_key, http_client=client)
 
     def direct(**kwargs):
-        client = httpx.Client(transport=httpx.MockTransport(state.provider.handle))
+        import httpx2
+
+        def handle(request):
+            reply = state.provider.handle(request)
+            return httpx2.Response(reply.status_code, json=reply.json())
+
+        client = httpx2.Client(transport=httpx2.MockTransport(handle))
         clients.append(client)
         return original_anthropic(**kwargs, http_client=client)
 
@@ -319,9 +333,8 @@ def journey(tmp_path, monkeypatch):
         )
         state.provider = ScriptedProvider(model)
         db.init_db()
-        Storage.get_instance().create_draft(
-            OWNER, to="fixture@example.test", subject="Protected fixture", body="Unchanged"
-        )
+        with db.get_session() as session:
+            session.add(Draft(owner_id=OWNER, subject="Protected fixture", body="Unchanged"))
         return state.provider
 
     async def ask(message):
@@ -395,6 +408,8 @@ def test_short_rpc_question_large_evidence_continues_without_widening_authority(
         name: {**source, "supporting_text": "source evidence " * 3500}
         for name, source in zip(READ_NAMES, SOURCE_RECORDS)
     }
+    journey.documents["read_document"]["text"] = SOURCE_RECORDS[2]["claim"]
+    journey.documents["read_email"]["body_plain"] = SOURCE_RECORDS[3]["claim"]
     expected = {
         f"read-{index}": formatted(journey.documents[name]) for index, name in enumerate(READ_NAMES)
     }
@@ -425,13 +440,16 @@ def test_short_rpc_question_large_evidence_continues_without_widening_authority(
         assert snapshot() == before
         return "Synthetic path result: filing only; dates conflict; ingredient scope differs; current offer is tests-only. Sources remain qualified."
 
-    provider.replies = [calls(READ_NAMES), after_retrieval, after_refusal]
+    verified = "The current offer permits tests only."
+    audit = review_json([(verified, "R3", SOURCE_RECORDS[2]["claim"])])
+    provider.replies = [calls(READ_NAMES), after_retrieval, after_refusal, audit]
     result = asyncio.run(journey.ask("What is the current company position?"))
-    assert result["response"].startswith("Synthetic path result:")
+    assert result["response"] == verified
+    assert result["metadata"]["source_review"]["checks"] == 1
     assert "truncated_tool_results" not in result["metadata"]
     assert journey.executed == [(name, "evidence") for name in READ_NAMES]
     assert not journey.notifications and snapshot() == before
-    assert len(provider.requests) == 3
+    assert len(provider.requests) == 4
     assert_settled(provider)
 
 
@@ -456,11 +474,11 @@ def test_rpc_retrieval_empty_and_failure_remain_distinct_in_continuation(journey
             }
         return "Synthetic path: no answer supported by this retrieval."
 
-    provider.replies = [calls([READ_NAMES[0]], query), continuation]
+    provider.replies = [calls([READ_NAMES[0]], query), continuation, review_json(gaps=["this source"])]
     assert asyncio.run(journey.ask("What does this source establish?"))["response"].startswith(
-        "Synthetic path:"
+        "I could not verify"
     )
-    assert snapshot() == before and len(provider.requests) == 2
+    assert snapshot() == before and len(provider.requests) == 3
     assert_settled(provider)
 
 
@@ -482,9 +500,12 @@ def test_rpc_cutoff_marks_partial_and_narrow_followup_preserves_exact_source(jou
         assert provider.results(body)["narrow-0"].encode() == formatted(SOURCE_RECORDS[0]).encode()
         return "Synthetic partial result: exact filing receipt retrieved; company-wide completeness is unknown."
 
-    provider.replies = [calls([READ_NAMES[0]], "broad"), narrow, finish]
-    result = asyncio.run(journey.ask("What is the patent status?"))
-    assert "partial" in result["response"] and "completeness is unknown" in result["response"]
+    question = "What is the patent status?"
+    provider.replies = [
+        calls([READ_NAMES[0]], "broad"), narrow, finish, review_json(gaps=["patent status"])
+    ]
+    result = asyncio.run(journey.ask(question))
+    assert "could not verify" in result["response"] and "patent status" in result["response"]
     cuts = result["metadata"]["truncated_tool_results"]
     assert len(cuts) == 1 and cuts[0]["tool"] == READ_NAMES[0]
     assert cuts[0]["original_chars"] > cuts[0]["shown_chars"] == 80000
@@ -492,5 +513,147 @@ def test_rpc_cutoff_marks_partial_and_narrow_followup_preserves_exact_source(jou
         (READ_NAMES[0], "broad"),
         (READ_NAMES[0], "source:patent-receipt-25"),
     ]
-    assert snapshot() == before and len(provider.requests) == 3
+    assert snapshot() == before and len(provider.requests) == 4
     assert_settled(provider)
+
+
+def test_rpc_evidence_review_retrieves_missing_authority_and_removes_inferences(journey, caplog):
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    provider = journey.configure(MODELS[-1])
+    question = "What can the observatory offer today, and when did the scope change?"
+    memo = "The April 4 circular lists two night sessions."
+    mail = "On April 7, our partner proposed a solar session for June."
+    journey.documents = {
+        "read_document": {"path": "circular.txt", "text": memo},
+        "read_email": {"headers": {"date": "April 7", "from": "observatory partner"}, "body_plain": mail},
+    }
+    before = snapshot()
+    proposed = "The solar session is a confirmed June offering and the change is permanent."
+    check_again = "Find the circular and the partner's original proposal to compare scope."
+    def review(body):
+        payload = json.loads(body["messages"][0]["content"])
+        assert "tools" not in body and payload["question"] == question
+        assert payload["draft"] == proposed
+        assert payload["reads"]["R1"]["text"] == memo and payload["reads"]["R2"]["text"] == mail
+        assert all(r["complete"] for r in payload["reads"].values())
+        return review_json([
+            ("The April 4 circular lists two night sessions.", "R1", memo),
+            ("The partner proposed a June solar session on April 7.", "R2", mail),
+        ], gaps=["offer today"])
+
+    provider.replies = [
+        proposed,
+        review_json(gaps=["offer today"], follow=check_again),
+        calls(["read_document", "read_email"]), proposed, review,
+    ]
+    result = asyncio.run(journey.ask(question))
+    assert "two night sessions" in result["response"] and "partner proposed" in result["response"]
+    assert "could not verify" in result["response"] and "permanent" not in result["response"]
+    assert result["metadata"]["source_review"]["checks"] == 2
+    assert len(provider.requests) == 5 and not journey.notifications and snapshot() == before
+    for private in [question, memo, mail, proposed, check_again]:
+        assert private not in caplog.text
+    assert_settled(provider)
+
+
+def test_rpc_ordinary_question_keeps_answer(journey):
+    provider = journey.configure(MODELS[-1])
+    provider.replies = ["Eight.", json.dumps({"kind": "ordinary"})]
+    result = asyncio.run(journey.ask("How many sides does an octagon have?"))
+    assert result["response"] == "Eight."
+    receipt = result["metadata"]["source_review"]
+    assert receipt["checks"] == len(receipt["reviews"]) == 1 and not receipt["reads"]
+    assert receipt["reviews"][0]["usage"]["output_tokens"] == 10
+    assert_settled(provider)
+
+
+def test_rpc_two_originals_disagree_and_unavailable_primary_stays_unknown(journey):
+    provider = journey.configure(MODELS[-1])
+    question = "Which launch day is supported by the logbook, and did the port approve it?"
+    logbook = "The skipper logged the launch on 8 March."
+    statement = "The shipyard described 9 March as the launch day."
+    journey.documents = {
+        "read_document": {"path": "logbook.txt", "text": logbook},
+        "read_email": {"headers": {"date": "March 10", "from": "shipyard"}, "body_plain": statement},
+    }
+    before = snapshot()
+    def checked(body):
+        payload = json.loads(body["messages"][0]["content"])
+        assert [r["complete"] for r in payload["reads"].values()] == [True, True, False]
+        return review_json([
+            ("The skipper's log gives 8 March.", "R1", logbook),
+            ("The shipyard reports 9 March, so the dates conflict.", "R2", statement),
+        ], ["did the port approve it"])
+
+    provider.replies = [
+        calls(["read_document", "read_email"]) + calls(["read_document"], "failure", "restricted"),
+        "It was March 8 and approval followed.", checked,
+    ]
+    result = asyncio.run(journey.ask(question))
+    assert "dates conflict" in result["response"] and "could not verify" in result["response"]
+    assert "approval followed" not in result["response"]
+    assert_settled(provider)
+    assert snapshot() == before
+
+
+def test_partial_or_unseen_project_text_cannot_support_a_statement():
+    from zylch.assistant.source_review import SourceReview
+
+    import hashlib
+
+    review = SourceReview("When did the survey end?")
+    def observe(offset, text):
+        data = {"project": "lake", "path": "survey", "revision": 2, "sha256": hashlib.sha256(b"In May").hexdigest(),
+                "encoding": "utf8", "offset": offset, "text": text, "total_units": 6}
+        call = SimpleNamespace(type="tool_use", id="page", name="read_company_project", input={})
+        review.observe([call], [{"tool_use_id": "page", "content": formatted(data)}])
+    claim = review_json([("The survey ended in May.", "R1", "May")])
+    observe(3, "May")
+    assert review.evaluate(claim, "May.", False)[0] is None
+    observe(0, "In ")
+    assert review.evaluate(claim, "May.", False) == ("The survey ended in May.", None)
+    invented = review_json([("It ended in June.", "R1", "June")])
+    response, guidance = review.evaluate(invented, "June.", True)
+    assert "June" not in response and guidance is None
+
+
+def test_rpc_current_memory_card_can_be_reported_as_recorded(journey):
+    provider = journey.configure(MODELS[-1])
+    stored = "The cage seal changed from RIVER_21 to MARSH_78."
+    journey.documents = {"search_local_memory": {
+        "found": True, "results": [{"blob_id": "cage-card", "content": stored}],
+    }}
+    question = "Which seal is recorded on the cage card?"
+    result_text = "The cage card records MARSH_78 as the replacement for RIVER_21."
+    provider.replies = [
+        calls(["search_local_memory"]), result_text, review_json([(result_text, "R1.1", stored)])
+    ]
+    reply = asyncio.run(journey.ask(question))
+    assert reply["response"] == result_text
+    receipt = reply["metadata"]["source_review"]
+    assert receipt["reads"][1]["blob_id"] == "cage-card"
+    assert receipt["support"][0]["citations"][0]["id"] == "R1.1"
+    assert_settled(provider)
+
+
+def test_linked_card_requires_an_attempt_to_open_its_original():
+    from zylch.assistant.source_review import SourceReview
+
+    question = "What did the dispatcher record?"
+    review = SourceReview(question)
+    card = {
+        "blob_id": "dispatch-note", "content": "The dispatcher recorded 13 crates.",
+        "email_sources": {"messages": [{"email_id": "dispatch-mail"}]},
+    }
+    search = SimpleNamespace(type="tool_use", id="a", name="search_local_memory", input={})
+    review.observe([search], [{"tool_use_id": "a", "content": formatted({"found": True, "results": [card]})}])
+    claim = review_json([(card["content"], "R1.1", "13 crates")])
+    assert review.evaluate(claim, card["content"], False)[0] is None
+    opened = SimpleNamespace(type="tool_use", id="b", name="read_email", input={"email_id": "dispatch-mail"})
+    review.observe([opened], [{"tool_use_id": "b", "content": '{"status":"error","data":null}'}])
+    qualified = "The internal note records 13 crates."
+    report = review_json([(qualified, "R1.1", "13 crates")], [question])
+    answer, follow = review.evaluate(report, qualified, True)
+    assert follow is None and qualified in answer and "could not verify" in answer

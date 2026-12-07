@@ -712,6 +712,8 @@ class ChatService:
                 "metadata": {
                     "execution_time_ms": round(execution_time_ms, 2),
                     "tools_available": len(self.agent.tools),
+                    **({"source_review": self.agent.last_source_review}
+                       if getattr(self.agent, "last_source_review", None) else {}),
                     **self._truncation_metadata(),
                 },
             }

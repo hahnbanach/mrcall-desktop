@@ -945,6 +945,8 @@ async def chat_send(params: Dict[str, Any], notify: NotifyFn) -> Any:
     """
     from zylch.services import operator_reply_origin
 
+    from zylch.qonto.logging import private_scope as private_chat_logs
+
     scheduled_origin = operator_reply_origin.validate(params)
     from zylch.services.chat_service import ChatService
     from zylch.services.request_policy import (
@@ -1133,6 +1135,7 @@ async def chat_send(params: Dict[str, Any], notify: NotifyFn) -> Any:
         with (
             finance_history.turn_scope(history_guard),
             progress,
+            private_chat_logs() if mutation_policy == READ_ONLY_POLICY else nullcontext(),
             policy_scope(mutation_policy),
             assignment_scope(assignment_root),
             revocable_turn(turn),

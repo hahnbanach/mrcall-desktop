@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from sqlalchemy import func, inspect, select
 
-from .budget_pricing import BudgetError, micro_usd, request_bound, usage_cost
+from .budget_pricing import BudgetError, DailyBudgetExceeded, micro_usd, request_bound, usage_cost
 
 
 @dataclass(frozen=True)
@@ -178,7 +178,7 @@ def reserve(request_kwargs, transport, *, quote=None):
                 "AI paused: recorded provider usage exceeded its bound; pricing reconciliation is required."
             )
         if cap is not None and (cap == 0 or spent + held + amount > cap):
-            raise BudgetError(
+            raise DailyBudgetExceeded(
                 f"AI paused: daily budget ${cap / 1e6:.2f}; "
                 f"used or reserved ${(spent + held) / 1e6:.2f}. "
                 f"This request needs up to ${amount / 1e6:.2f}. "

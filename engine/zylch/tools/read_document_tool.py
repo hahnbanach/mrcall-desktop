@@ -37,6 +37,8 @@ def _extract_pdf_text(path: str) -> str:
     """
     from pypdf import PdfReader  # local import — keeps tool importable without pypdf
 
+    from zylch.services.request_policy import is_read_only
+
     reader = PdfReader(path)
     parts: List[str] = []
     for idx, page in enumerate(reader.pages, start=1):
@@ -45,6 +47,8 @@ def _extract_pdf_text(path: str) -> str:
         except Exception as e:
             logger.warning(f"[read_document] pypdf page {idx} extract failed: {e}")
             page_text = ""
+        if is_read_only() and not page_text.strip():
+            raise ValueError(f"No readable text for page {idx}; source coverage is incomplete")
         parts.append(f"--- page {idx} ---\n{page_text}")
     return "\n\n".join(parts)
 

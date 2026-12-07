@@ -151,7 +151,9 @@ def test_every_offloaded_name_is_a_tool_that_exists():
     import ast
     from pathlib import Path
 
-    registered = set()
+    from zylch.tools.project_tools import ProjectHistory, ReadProject, SearchProjects
+
+    registered = {tool.tool_name for tool in (SearchProjects, ProjectHistory, ReadProject)}
     tools_dir = Path(core.__file__).resolve().parent.parent / "tools"
     for path in tools_dir.glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))

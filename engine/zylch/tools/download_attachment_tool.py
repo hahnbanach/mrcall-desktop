@@ -79,7 +79,12 @@ class DownloadAttachmentTool(Tool):
             return result
 
         # Try internal UUID first, then fall back to gmail_id
-        email = self.storage.get_email_by_supabase_id(owner_id, email_id)
+        from zylch.services.request_policy import is_read_only
+
+        if is_read_only():
+            email = self.storage.get_email_by_supabase_id(owner_id, email_id, active_mailboxes_only=True)
+        else:
+            email = self.storage.get_email_by_supabase_id(owner_id, email_id)
         if not email:
             email = self.storage.get_email_by_id(owner_id, email_id)
         if not email:
