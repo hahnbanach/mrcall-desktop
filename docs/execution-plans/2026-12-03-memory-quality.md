@@ -232,6 +232,19 @@ blind question for a separate trial after the original answer passes independent
 grading. The previous timeout and open reservation remain attributable to
 `47b0c71c`. Production, Mario and Support currently run `dea41953`.
 
+The paid original on `df25e0f0` fails all four substantive checks. The user
+receives a generic verification message in 236 seconds. Five reads recover
+the complete original. The final audit on the enrolled K3 route returns HTTP
+200, reaches the 4,096-token output limit and returns empty visible content.
+Three settled calls cost USD 0.127243. The blind intent remains unused.
+Qualify lower reasoning effort for this source audit on the same enrolled
+provider and model. Keep normal CHAT requests and protected role identities
+intact. Allow a bounded second attempt for an empty or truncated review while
+there is time for a useful response and normal admission permits the call.
+Apply the same source, quote, conflict and attribution checks on both attempts.
+Exercise the actual request shape, refusal, retry, accounting and deadline.
+Repeat the paid original before consuming the blind intent.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
