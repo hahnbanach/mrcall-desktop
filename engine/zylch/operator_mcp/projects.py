@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import os
 
 from cs.operator_read import ReadError
+from zylch.services.project_pages import document_page, validate_continuation
 from zylch.rpc.projects import METHODS
 from zylch.services import project_store as store
 from zylch.services.operator_instructions import PROJECT as RESERVED_PROJECT
@@ -110,40 +110,12 @@ class ProjectService:
         return self._listing(result, limit, offset)
 
     async def read(self, grant, project, path, revision=None, offset=0, sha256=None, encoding='utf8'):
-        if (type(offset) is not int or offset < 0 or encoding not in ('utf8', 'base64')
-                or offset and (revision is None or sha256 is None)):
-            raise ReadError('Invalid project continuation; supply exact revision and sha256')
-        result = await self._call(grant, 'projects.read', {'project': project, 'path': path, 'revision': revision})
         try:
-            raw = store.decode(result['content_base64'])
-            if (type(result['size']) is not int or len(raw) != result['size']
-                    or hashlib.sha256(raw).hexdigest() != result['sha256']
-                    or type(result['revision']) is not int or result['revision'] < 1
-                    or result['project'] != project or result['path'] != path
-                    or revision is not None and result['revision'] != revision
-                    or sha256 is not None and sha256 != result['sha256']):
-                raise ValueError()
-        except (KeyError, ValueError, store.ProjectError):
-            raise ReadError('Project document integrity or continuation mismatch') from None
-        out = {k: v for k, v in result.items() if k != 'content_base64'}
-        continuation = {'project': project, 'path': path, 'revision': result['revision'], 'sha256': result['sha256'], 'encoding': encoding}
-        if encoding == 'utf8':
-            try:
-                payload = raw.decode('utf-8')
-            except UnicodeError:
-                return {**out, 'status': 'binary', 'complete': False,
-                        'next_read': {**continuation, 'encoding': 'base64', 'offset': 0}}
-        else:
-            payload = raw
-        if offset > len(payload):
-            raise ReadError('Invalid project offset')
-        end = min(len(payload), offset + 8192)
-        page = payload[offset:end]
-        return {**out, 'status': 'available', 'encoding': encoding, 'offset': offset,
-                'offset_unit': 'characters' if encoding == 'utf8' else 'bytes',
-                'text' if encoding == 'utf8' else 'content_base64': page if encoding == 'utf8' else base64.b64encode(page).decode('ascii'),
-                'returned_units': end - offset, 'total_units': len(payload), 'complete': end == len(payload),
-                'next_read': None if end == len(payload) else {**continuation, 'offset': end}}
+            validate_continuation(revision, offset, sha256, encoding)
+            result = await self._call(grant, 'projects.read', {'project': project, 'path': path, 'revision': revision})
+            return document_page(result, project, path, revision, offset, sha256, encoding)
+        except store.ProjectError as error:
+            raise ReadError(str(error)) from None
 
     @staticmethod
     def _encode(content, encoding):

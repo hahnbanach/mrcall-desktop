@@ -100,6 +100,13 @@ class ChatService:
 
         # Create all tools using factory (returns tuple: tools, session_state)
         tools, session_state = await ToolFactory.create_all_tools(config, current_business_id=None)
+        if is_read_only():
+            from zylch.qonto import history as finance_history
+            from zylch.services.task_assignment_draft_policy import current
+            from zylch.tools.project_tools import project_read_tools
+
+            if not finance_history.is_managed() and current() is None:
+                tools.extend(project_read_tools(owner_id))
         logger.info(f"Created {len(tools)} tools")
 
         # Create model selector

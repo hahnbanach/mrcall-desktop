@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 
-from sqlalchemy import Connection, Engine, and_, func, insert, select, update
+from sqlalchemy import Connection, Engine, String, and_, cast, func, insert, or_, select, update
 
 from zylch.storage.models import ProjectDocument, ProjectRevision, ProjectSpace
 
@@ -282,3 +282,25 @@ def listing(
                 ).mappings()
             ]
         return {"space_id": space, "items": items, "total": total, "limit": limit, "offset": offset}
+
+def search_documents(query: str, limit: int, offset: int) -> dict[str, Any]:
+    from zylch.services.operator_instructions import PROJECT as reserved_project
+
+    page(limit, offset)
+    if not isinstance(query, str) or len(query) > 256 or limit > 20:
+        invalid("Use a search phrase up to 256 characters and a page size up to 20")
+    with connection() as (conn, space):
+        matches = select(*META_COLUMNS).join(
+            D, and_(D.c.project == R.c.project, D.c.path == R.c.path, D.c.revision == R.c.revision)
+        ).where(D.c.project != reserved_project)
+        if query:
+            phrase = func.lower(query)
+            matches = matches.where(or_(*(
+                func.instr(func.lower(value), phrase) > 0
+                for value in (R.c.project, R.c.path, cast(R.c.content, String))
+            )))
+        rows = list(conn.execute(
+            matches.order_by(R.c.project, R.c.path).limit(limit + 1).offset(offset)
+        ).mappings())
+        return {"space_id": space, "items": [metadata(row) for row in rows[:limit]],
+                "next_offset": offset + limit if len(rows) > limit else None}

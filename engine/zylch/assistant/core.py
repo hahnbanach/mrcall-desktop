@@ -66,6 +66,9 @@ logger = logging.getLogger(__name__)
 # not a blanket rule. Forgetting to add a blocking tool costs latency;
 # adding an interruptible one costs correctness — the list errs toward
 # the loop on purpose.
+_PROJECT_READ_TOOLS = frozenset({"search_company_projects", "company_project_history", "read_company_project"})
+
+
 _BLOCKING_TOOLS = frozenset(
     {
         # IMAP / SMTP
@@ -83,6 +86,7 @@ _BLOCKING_TOOLS = frozenset(
         # Embedding (ONNX) + full-corpus SQLite scans
         "search_local_memory",
         "search_local_emails",
+        *_PROJECT_READ_TOOLS,
         "update_memory",
         "create_memory",
         # neonize (synchronous Go bindings) + WhatsApp SQLite
@@ -420,12 +424,15 @@ class ZylchAIAgent(BaseConversationalAgent):
             f"[chat turn={turn_id} step={step}] prompt estimate={estimated} tokens"
             f" budget={PROMPT_TOKEN_BUDGET}"
         )
+        source_tool = self.tool_map.get("read_company_project")
+        source_policy = {"before_source_disclosure": source_tool.check_disclosure} if source_tool else {}
         return await self.client.create_message(
             messages=messages,
             system=system_blocks,
             tools=tools,
             max_tokens=self.max_tokens,
             run_clock=run_clock,
+            **source_policy,
         )
 
     # Tools that return pre-formatted output and should bypass the second LLM call
@@ -465,11 +472,16 @@ class ZylchAIAgent(BaseConversationalAgent):
                 except Exception:
                     input_keys = []
 
+                log_payload = (
+                    self.customer_service_instructions is None
+                    and not finance_history.is_managed()
+                    and tool_name not in _PROJECT_READ_TOOLS
+                )
                 logger.info(
                     f"[chat turn={tid} step={step}] tool={tool_name}"
                     f" input_keys={input_keys} status=executing"
                 )
-                if self.customer_service_instructions is None and not finance_history.is_managed():
+                if log_payload:
                     logger.debug(
                         f"[chat turn={tid} step={step}] tool={tool_name}"
                         f" full_input={tool_input}"
@@ -649,7 +661,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                         f" (budget {TOOL_RESULT_MAX_CHARS})"
                     )
                     self.last_truncations.append(cut)
-                if self.customer_service_instructions is None and not finance_history.is_managed():
+                if log_payload:
                     logger.debug(f"Formatted tool result sent to agent:\n{formatted_result}")
 
                 results.append(

@@ -12,7 +12,7 @@ import contextvars
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Callable, Dict, List, Literal, Optional, Union
 
 # The response objects live in response.py; callers keep importing them from here.
 from .response import LLMResponse, TextBlock, ToolUseBlock, _coerce_messages  # noqa: F401
@@ -254,6 +254,7 @@ class LLMClient:
         max_tokens: int = 4096,
         model: Optional[str] = None,
         run_clock: Optional[RunClock] = None,
+        before_source_disclosure: Optional[Callable[[], None]] = None,
         **kwargs: Any,
     ) -> LLMResponse:
         """Send a Messages-API request and return a unified
@@ -333,6 +334,8 @@ class LLMClient:
         check_dispatch()
         finance_history.check_before_disclosure()
         publication_guard.check_before_disclosure()
+        if before_source_disclosure is not None:
+            before_source_disclosure()
         quote = self._client.quote(request_kwargs := sdk_request(request_kwargs, "proxy")) if self.transport == "proxy" else None
         finance_history.check_before_disclosure()
         publication_guard.check_before_disclosure()
@@ -341,6 +344,8 @@ class LLMClient:
         reservation = reserve(request_kwargs, self.transport, quote=quote)
         try:
             record_dispatch()
+            if before_source_disclosure is not None:
+                before_source_disclosure()
             if evidence_recheck is not None:
                 evidence_recheck()
             finance_history.check_before_disclosure()
@@ -399,6 +404,8 @@ class LLMClient:
         finance_history.check_before_disclosure()
         publication_guard.check_before_disclosure()
 
+        if before_source_disclosure is not None:
+            before_source_disclosure()
         return response
 
 
