@@ -8,6 +8,17 @@ owner: Product memory implementation session
 
 # Deliver reliable company memory on the installed engine
 
+## Protected historical replay before staging
+
+The approved repair verifies all recorded CHAT case revisions before selecting
+the revision authorized by the publication source. Reconstructed outcomes must
+match the original authenticated case artifacts and protected accounting.
+The replay rejects unknown fields, duplicate evidence, altered artifacts and
+missing observations. The package gate runs the offline provenance CLI against
+the complete protected history at `3231d7be`. The source binding for
+`326be8f7` remains immutable. A corrected release uses a separately versioned
+package evidence directory and a fresh independent composition review.
+
 ## Resume R5 from the direct CHAT gate
 
 **Grounded quote history.** The private synthetic trace from run
