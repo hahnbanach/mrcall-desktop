@@ -58,6 +58,7 @@ from .authorization import (
     issue_grant,
     revoke_grant,
 )
+from .email_correction import EmailCorrection
 from .commit import submit
 from .contracts import (
     AUTOMATIC,
@@ -249,7 +250,7 @@ def _from_replay(parent: MemoryEvent, replay: MnemonicResult) -> Ingestion:
     return Ingestion(replay.outcome, parent.event_id, replay.reason, committed_ids=replay.committed_ids)
 
 
-def _extract(parent: MemoryEvent, extract: Callable[[], Sequence[str]]) -> List[str]:
+def _extract(parent: MemoryEvent, extract: Callable[[], Sequence[str] | EmailCorrection]):
     """Run the worker's extraction under the parent's own grant.
 
     A refusal before a grant exists (a read-only origin, another account) and
@@ -261,7 +262,7 @@ def _extract(parent: MemoryEvent, extract: Callable[[], Sequence[str]]) -> List[
     grant = issue_grant(parent)
     try:
         with dispatch_scope(grant):
-            return [str(entity) for entity in (extract() or ())]
+            return extract()
     finally:
         revoke_grant(grant)
 
@@ -271,7 +272,7 @@ def ingest(
     *,
     owner_id: str,
     company_key: str,
-    extract: Callable[[], Sequence[str]],
+    extract: Callable[[], Sequence[str] | EmailCorrection],
     client: Any = None,
     context: Optional[CommitContext] = None,
     stop_requested: Optional[Callable[[], bool]] = None,
@@ -320,9 +321,17 @@ def ingest(
     except journal.JournalError as exc:
         return Ingestion(RETRYABLE_FAILURE, parent.event_id, str(exc))
 
+    pin = None
     if stored is None:
         try:
-            entities = _extract(parent, extract)
+            extracted = _extract(parent, extract)
+            if isinstance(extracted, EmailCorrection):
+                if source.kind != "email":
+                    raise ValueError("email correction outside email ingestion")
+                pin = (extracted.blob_id, extracted.version)
+                entities = [extracted.suggestion]
+            else:
+                entities = [str(entity) for entity in (extracted or ())]
         except MnemonicRefusal as exc:
             if parent.cancellation.cancelled:
                 # A stop before the grant: the source is untouched and retried.
@@ -336,7 +345,7 @@ def ingest(
             # retryable instead of parked in review.
             logger.warning(f"[ingestion] extraction refused source={parent.source_ref}: {exc}")
             return Ingestion(RETRYABLE_FAILURE, parent.event_id, f"extraction refused: {exc}")
-        except (BudgetError, CompanyFenced):
+        except (BudgetError, CompanyFenced, RetrievalDeferred):
             raise
         except Exception as exc:  # noqa: BLE001 - extraction failed; the source is retried
             logger.error(f"[ingestion] extraction failed source={parent.source_ref}: {exc}")
@@ -354,15 +363,26 @@ def ingest(
             )
         children = [_child(parent, index, entity) for index, entity in enumerate(entities)]
         try:
-            manifest.record_manifest(parent, lease, entities, children)
+            manifest.record_manifest(parent, lease, entities, children, correction_pin=pin)
         except journal.JournalError as exc:
             return _journal_failure(parent, exc)
     else:
-        children = [_child(parent, entry["index"], entry["content"]) for entry in stored]
+        if len(stored) == 1 and "email_correction" in stored[0]:
+            entry = stored[0]
+            correction = EmailCorrection(**entry["email_correction"])
+            pin = (correction.blob_id, correction.version)
+            children = [_child(parent, entry["index"], correction.suggestion)]
+        else:
+            children = [_child(parent, entry["index"], entry["content"]) for entry in stored]
 
     if len(source.text) > MAX_OBSERVATION_CHARS:
         context = replace(context or default_context(owner_id), complete_source=source.text)
-    return _decide_children(parent, children, client, context, stop_requested)
+    if pin:
+        context = replace(context or default_context(owner_id), pinned=(tuple(pin),))
+    return _decide_children(
+        parent, children, client, context, stop_requested,
+        allow_actions=(UPDATE,) if pin else (CREATE, UPDATE),
+    )
 
 
 def _oversized(entities: Sequence[str]) -> str:
@@ -386,6 +406,8 @@ def _decide_children(
     client: Any,
     context: Optional[CommitContext],
     stop_requested: Optional[Callable[[], bool]] = None,
+    *,
+    allow_actions: Sequence[str] = (CREATE, UPDATE),
 ) -> Ingestion:
     from .turn import revoke
 
@@ -406,7 +428,7 @@ def _decide_children(
             child,
             client=client,
             context=context,
-            allow_actions=(CREATE, UPDATE),
+            allow_actions=allow_actions,
             parent_event_id=parent.event_id,
         )
         results.append(result)

@@ -61,6 +61,15 @@ resume. Verify the installed failure with captured transport, genuine
 skips, identity boundaries, interrupted decisions and unchanged role inputs.
 A fresh separately bound installation must repeat the frozen source series.
 
+The semantic reviewer uses the enrolled extraction client in the same parent
+allowance. The original role request hashes do not measure its extra prompt.
+Qualification of this branch requires separately attributable live replies
+on both the frozen correction and a genuine skip for a known subject. A
+pending correction manifest identifies the target and revision separately
+from ordinary extracted entities. An older reader cannot turn it into an
+unrestricted child on rollback. The repair changes the engine wheel and
+requires a new sealed installation.
+
 ### Qualification evidence and previous entry conditions
 
 

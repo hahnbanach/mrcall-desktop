@@ -374,7 +374,7 @@ def pinned(
             "content": blob["content"],
             "updated_at": blob.get("updated_at"),
             "namespace": blob.get("namespace", ""),
-            "source": "consolidation",
+            "source": "observation-id" if event.source_kind == "email" else "consolidation",
             "shared_identifiers": len(shared),
             "score": 0.0,
         }

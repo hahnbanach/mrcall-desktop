@@ -264,3 +264,86 @@ def test_distinct_source_messages_preserve_shared_mailbox_on_one_person(profile)
         (key, "shared_email", "team@alpha.example"),
     }
     assert links(EmailBlob, "email_id", "mail-1") == links(EmailBlob, "email_id", "mail-2") == {key}
+
+
+def _known_person(profile, content=LUCA, address="luca@alpha.example", kind="email"):
+    storage = BlobStorage(get_session, profile.embedder)
+    row = seeding.store_blob(storage, OWNER_A, f"user:{COMPANY_A}", content)
+    seeding.add_person_identifiers(OWNER_A, row["id"], [(kind, address)])
+    return storage.get_blob(row["id"], OWNER_A)
+
+
+_CORRECTION = "My order is corrected to 23 folders."
+_IDENTITY = "I am Luca Bianchi, luca@alpha.example."
+_REVIEW = json.dumps(dict(decision="UPDATE", identity_quote=_IDENTITY,
+                          prior_quote="wrote about the order", correction_quote=_CORRECTION))
+
+
+@pytest.mark.parametrize("concurrent_update", [False, True])
+def test_skipped_email_correction_resumes_only_pinned_update(profile, monkeypatch, concurrent_update):
+    from tests.workers.ingestion_env import Crash, resume
+
+    card = _known_person(profile)
+    mail = seed_email(body=f"{_IDENTITY} {_CORRECTION}")
+    updated = LUCA + "\n- " + _CORRECTION
+    worker = make_worker(["SKIP", _REVIEW], [update_decision(card["id"], card["updated_at"], updated, "PERSON")])
+    with monkeypatch.context() as patch:
+        def crash(*args, **kwargs):
+            raise Crash()
+        patch.setattr(ingestion, "submit", crash)
+        with pytest.raises(Crash):
+            run(worker, "process_email", mail)
+    packet = json.loads(worker.client._client.messages.create.call_args_list[1].kwargs["messages"][0]["content"])
+    assert packet["existing_card"] == LUCA and packet["card_revision"] == card["updated_at"]
+    assert packet["owner_instructions"] == worker._custom_prompt and mail["body_plain"] in packet["email"]
+    entry = parent_of(mail["id"])["payload"]["manifest"][0]
+    assert "content" not in entry
+    assert entry["email_correction"]["blob_id"] == card["id"]
+    assert entry["email_correction"]["version"] == card["updated_at"]
+    resume(profile)
+    if concurrent_update:
+        changed = LUCA + "\n- an independent correction"
+        seeding.update_blob(BlobStorage(get_session, profile.embedder), card["id"], OWNER_A, changed)
+        assert not run(worker, "process_email", mail)
+        assert parent_of(mail["id"])["state"] == "review"
+        assert blobs() == {card["id"]: changed} and not links(EmailBlob, "email_id", mail["id"])
+        assert worker.decision_client._client.messages.create.call_count == 0
+        return
+    assert run(worker, "process_email", mail)
+    assert blobs() == {card["id"]: updated} and links(EmailBlob, "email_id", mail["id"]) == {card["id"]}
+    assert parent_of(mail["id"])["state"] == "committed"
+    assert worker.client._client.messages.create.call_count == 2
+
+
+@pytest.mark.parametrize("kind,body,count", [
+    ("email", "Luca Bianchi corrected his order, call +12025550180.", 1),
+    ("shared_email", _IDENTITY, 1),
+    ("email", _IDENTITY + " Also kim@alpha.example.", 1),
+    ("duplicate", _IDENTITY, 1),
+    ("email", _IDENTITY + " Could you advertise this event?", 2),
+])
+def test_email_skip_preserves_unattributed_or_unrelated_sources(profile, kind, body, count):
+    _known_person(profile, kind="email" if kind == "duplicate" else kind)
+    if kind == "duplicate":
+        _known_person(profile, content=LUCA.replace("Luca Bianchi", "A different contact"))
+    original = blobs()
+    mail = seed_email(body=body, sender="luca@alpha.example")
+    worker = make_worker(["SKIP", '{"decision":"SKIP"}'], [])
+    assert run(worker, "process_email", mail) and blobs() == original
+    assert parent_of(mail["id"])["state"] == "skipped"
+    assert worker.client._client.messages.create.call_count == count
+    assert worker.decision_client._client.messages.create.call_count == 0
+
+
+@pytest.mark.parametrize("review,decision,expected", [
+    ('{"decision":"UPDATE"}', None, "pending"),
+    (_REVIEW.replace("23 folders", "499 folders"), None, "pending"),
+    (_REVIEW, create_decision(LUCA, "PERSON"), "review"),
+])
+def test_email_correction_cannot_create_or_checkpoint_bad_evidence(profile, review, decision, expected):
+    card = _known_person(profile)
+    mail = seed_email(body=f"{_IDENTITY} {_CORRECTION}")
+    worker = make_worker(["SKIP", review], [decision] * 3 if decision else [])
+    assert not run(worker, "process_email", mail)
+    assert blobs() == {card["id"]: LUCA} and not email_processed(mail["id"])
+    assert parent_of(mail["id"])["state"] == expected

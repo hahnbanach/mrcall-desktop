@@ -41,6 +41,8 @@ def record_manifest(
     lease: str,
     entities: Sequence[str],
     children: Sequence[MemoryEvent],
+    *,
+    correction_pin: Optional[tuple[str, str]] = None,
 ) -> None:
     """Persist a source's extraction and open its children, in one transaction.
 
@@ -61,6 +63,8 @@ def record_manifest(
     """
     if len(entities) != len(children):
         raise JournalError("every extracted entity needs exactly one child event")
+    if correction_pin and (parent.source_kind != "email" or len(entities) != 1):
+        raise JournalError("a pinned correction requires exactly one email child")
     try:
         with company_transaction(write=True) as session:
             row = owns(session, parent.event_id, lease)
@@ -69,6 +73,13 @@ def record_manifest(
                 {"event_id": child.event_id, "index": index, "content": entity}
                 for index, (child, entity) in enumerate(zip(children, entities))
             ]
+            if correction_pin:
+                entry = manifest[0]
+                entry["email_correction"] = {
+                    "suggestion": entry.pop("content"),
+                    "blob_id": correction_pin[0],
+                    "version": correction_pin[1],
+                }
             row.payload = {**dict(row.payload or {}), "manifest": manifest}
             row.updated_at = _now()
             for child in children:

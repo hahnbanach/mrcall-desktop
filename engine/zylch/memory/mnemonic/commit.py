@@ -189,6 +189,10 @@ def _decide_and_commit(
             else candidates_for(event, context)
         )
         if context.pinned and not intact(context.pinned, candidates):
+            if event.source_kind == "email":
+                return settle(MnemonicResult.review_needed(
+                    event.event_id, "the email correction target changed after extraction"
+                ), None)
             # A consolidation pair whose member changed or vanished: its hint
             # was built from the texts it was paired at, so it is settled here,
             # unpaid, and the next consolidation pairs the changed blobs afresh.

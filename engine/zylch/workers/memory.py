@@ -477,7 +477,19 @@ class MemoryWorker:
             source = self._source(
                 "email", email_id, self._format_email_data(email, contact_email), "memory:email"
             )
-            outcome = self._ingest(source, lambda: self._extract_entities(email, contact_email))
+
+            def extract():
+                entities = self._extract_entities(email, contact_email)
+                if entities:
+                    return entities
+                from zylch.memory.mnemonic.email_correction import review_skip
+
+                return review_skip(
+                    self, email.get("body_plain") or email.get("snippet") or "",
+                    source.text, self._get_extraction_prompt(),
+                )
+
+            outcome = self._ingest(source, extract)
             if outcome.advances_checkpoint:
                 self.storage.mark_email_processed(self.owner_id, email_id)
                 return True
