@@ -66,8 +66,11 @@ allowance. The original role request hashes do not measure its extra prompt.
 Qualification of this branch requires separately attributable live replies
 on both the frozen correction and a genuine skip for a known subject. A
 pending correction manifest identifies the target and revision separately
-from ordinary extracted entities. An older reader cannot turn it into an
-unrestricted child on rollback. The repair changes the engine wheel and
+from ordinary extracted entities. The child rechecks the body's personal
+address against the company identity index before each decision and under
+the company write lock. Loss of exclusive ownership sends the correction to
+review without editing or linking the card. An older reader cannot turn a
+pending correction into an unrestricted child on rollback. The repair changes the engine wheel and
 requires a new sealed installation.
 
 ### Qualification evidence and previous entry conditions

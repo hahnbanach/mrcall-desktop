@@ -11,6 +11,7 @@ from zylch.memory.response_validation import (
 )
 from zylch.services.preparation import RetrievalDeferred
 
+from .authorization import MnemonicRefusal
 from .candidates import identity_pairs_of, parse_header
 
 
@@ -39,6 +40,21 @@ def _addresses(text):
     return {
         ("email", value.rstrip(".")) for kind, value in identity_pairs_of(text) if kind == "email"
     }
+
+
+def require_current_binding(event, pinned, *, session=None):
+    if event.source_kind != "email" or not pinned:
+        return
+    from zylch.storage.storage import Storage
+
+    identifiers = event.subject_hint.identifiers if event.subject_hint else ()
+    if len(identifiers) == 1 and identifiers[0][0] == "email" and len(pinned) == 1:
+        ids = Storage.find_blobs_by_identifiers(
+            event.owner_id, list(identifiers), personal_only=True, raise_errors=True, session=session
+        )
+        if ids == [pinned[0][0]]:
+            return
+    raise MnemonicRefusal("the email correction target no longer has a unique personal address")
 
 
 def review_skip(worker, body, source, policy):

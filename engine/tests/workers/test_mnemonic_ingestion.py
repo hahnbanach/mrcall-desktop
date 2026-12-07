@@ -347,3 +347,48 @@ def test_email_correction_cannot_create_or_checkpoint_bad_evidence(profile, revi
     assert not run(worker, "process_email", mail)
     assert blobs() == {card["id"]: LUCA} and not email_processed(mail["id"])
     assert parent_of(mail["id"])["state"] == expected
+
+
+@pytest.mark.parametrize("when,kind", [("restart", "shared_email"), ("dispatch", "email")])
+def test_email_correction_requires_unique_person_until_commit(profile, monkeypatch, when, kind):
+    from tests.workers.ingestion_env import Crash, resume
+
+    card = _known_person(profile)
+    mail = seed_email(body=f"{_IDENTITY} {_CORRECTION}")
+    updated = LUCA + "\n- " + _CORRECTION
+    worker = make_worker(
+        ["SKIP", _REVIEW], [update_decision(card["id"], card["updated_at"], updated, "PERSON")]
+    )
+    competing = LUCA.replace("Luca Bianchi", "A different person")
+    if kind == "shared_email":
+        competing = competing.replace("Email:", "Shared email:")
+
+    if when == "restart":
+        def crash(*args, **kwargs):
+            raise Crash()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ingestion, "submit", crash)
+            with pytest.raises(Crash):
+                run(worker, "process_email", mail)
+        resume(profile)
+        _known_person(profile, competing, kind=kind)
+    else:
+        provider = worker.decision_client._client.messages.create
+        respond = provider.side_effect
+
+        def collide(**kwargs):
+            if provider.call_count == 1:
+                _known_person(profile, competing, kind=kind)
+            return respond(**kwargs)
+
+        provider.side_effect = collide
+
+    assert not run(worker, "process_email", mail)
+    assert parent_of(mail["id"])["state"] == "review"
+    assert blobs()[card["id"]] == LUCA and len(blobs()) == 2
+    assert not email_processed(mail["id"]) and not links(EmailBlob, "email_id", mail["id"])
+    if when == "restart":
+        assert worker.decision_client._client.messages.create.call_count == 0
+    else:
+        assert worker.decision_client._client.messages.create.call_count >= 1

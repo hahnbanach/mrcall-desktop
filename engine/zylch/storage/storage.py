@@ -5,6 +5,7 @@ All queries scoped by owner_id for data isolation.
 
 import json
 import logging
+from contextlib import nullcontext
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -1191,6 +1192,7 @@ class Storage:
         *,
         raise_errors: bool = False,
         personal_only: bool = False,
+        session=None,
     ) -> List[str]:
         """Look up blob ids that share at least one identifier with the
         given set.
@@ -1226,7 +1228,7 @@ class Storage:
             return []
 
         try:
-            with get_session() as session:
+            with (get_session() if session is None else nullcontext(session)) as session:
                 clauses = [
                     and_(
                         PersonIdentifier.kind == k,

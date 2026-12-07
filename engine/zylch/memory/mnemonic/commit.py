@@ -60,6 +60,7 @@ from .contracts import CREATE, FACT, MAX_DECISION_ATTEMPTS, MERGE, UPDATE, Candi
 from .fence import CompanyFenced
 from .interactive_person import PersonAttribution
 from .pairs import PAIR_CHANGED, admits_merge, intact
+from .email_correction import require_current_binding
 from .wiring import CommitContext, candidates_for, default_context, require_exact_fact
 from .proposals import MnemonicResult, Proposal
 
@@ -183,6 +184,10 @@ def _decide_and_commit(
         fact_version=initial_candidates[0].updated_at if initial_candidates else None,
     )
     for attempt in range(MAX_DECISION_ATTEMPTS):
+        try:
+            require_current_binding(event, context.pinned)
+        except MnemonicRefusal as exc:
+            return settle(MnemonicResult.review_needed(event.event_id, str(exc)), None)
         candidates = (
             initial_candidates
             if attempt == 0 and initial_candidates is not None
@@ -446,6 +451,7 @@ def _commit(
             # door: a turn cancelled or a policy flipped while the model was
             # thinking must stop the write, not merely the next dispatch.
             authorize_request(event)
+            require_current_binding(event, context.pinned, session=session)
             if proposal.action == UPDATE and source_fidelity.requires_check(event, proposal):
                 source_fidelity.require_eligible(session, event, proposal.target)
             if context.exact_facts_only:
