@@ -22,6 +22,14 @@ The old failed support generation stays fenced.
   composed qualification. Public artifact verification passes. The primary
   delivery plan and external closure receipts retain completion/review state.
 
+## 2026-12-07 — Offline CHAT review
+
+The offline comparison reproduces a deadline scoring error on both routes.
+The repaired runner exercises an independent semantic assessment for that case
+with scripted transport. A live qualification requires fresh CI funding.
+The historical Sonnet answers are unavailable and the CI allocation has zero headroom. Keep all valid checkpoints and the original
+accounting.
+
 ## 2026-12-07 — Direct CHAT investigation
 
 The next check

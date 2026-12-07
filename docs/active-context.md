@@ -103,11 +103,12 @@ The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md#resume-r
 owns R5 qualification, installed acceptance and rollout. The protected
 branch holds a complete K3 reference and current memory qualifications.
 Direct CHAT still has no qualifying result in Economy or Balanced, so the
-published table remains unchanged and R5 is not installed. The offline comparison reproduces a deadline scoring error on both routes.
-The repaired runner exercises an independent semantic assessment for that case
-with scripted transport. A live qualification requires fresh CI funding.
-The historical Sonnet answers are unavailable and the CI allocation has zero headroom. Keep all valid checkpoints and the original
-accounting. The private credits test needs a
+published table remains unchanged and R5 is not installed. The corrected CHAT assessment has live 11/11 results for K3 and DeepSeek
+V4 Pro 0813. Two incomplete arms retain ten verdicts each. Their missing
+deadline assessments precede the remaining challenger measurements.
+The operator authorizes necessary live tests. Each window binds fresh
+admission to the protected ledger and preserves earlier charges.
+The private credits test needs a
 funded business and the public Mac installer needs an accepted Apple agreement.
 The host retains the R4 canary and an allocated 2 GiB rollback reserve.
 
