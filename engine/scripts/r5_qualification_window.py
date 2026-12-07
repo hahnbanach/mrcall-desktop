@@ -21,9 +21,9 @@ HEAD = "331eac5c0cdb4c0032c46332b064d2214a0f678e"
 REF = "refs/heads/verify/memory-r5-grounded-publisher-20261207"
 RECEIPT_SHA = "91b265f889884ca2910da57bce87595df75d0487116b17c4259ee90f2b6cd9fd"
 QUALIFIED = stage.MODELS
-ARMS = (*stage.RECOVERABLE[2:-1], "inclusionai/ling-3.1-flash", "z-ai/glm-5.3", stage.PARTIAL)
+ARMS = stage.RECOVERABLE[2:-1]
 USED = D("15.779817")
-MAXIMUM = D("11.837984")
+MAXIMUM = D("7.396883")
 CAP = USED + MAXIMUM
 verify_requests = cache(job.edges_of.verify_requests)
 ASSETS = {
@@ -67,7 +67,7 @@ def validate_sources(data, archives):
         )
         for m in ARMS
     }
-    if sum(2 - v for v in prior.values()) + job.decide.SMOKE_CAP_USD != MAXIMUM:
+    if sum(2 - v for v in prior.values()) != MAXIMUM:
         raise ValueError("Cumulative arm reservations differ from approved limits")
     latest = stage.one([e for e in month if e["run"] == "2026-12-07T17:02:03Z"])
     checkpoint = {}
@@ -203,7 +203,30 @@ class Publisher(job.Run):
                 raise RuntimeError("The direct model release changed for " + model)
         return super()._verify()
 
+    def _blocked(self, check):
+        if check.kind in ("smoke", "measure"):
+            if (
+                check.kind != "measure"
+                or check.role != "CHAT"
+                or len(self.s["calls"]) >= len(ARMS)
+                or check.model != ARMS[len(self.s["calls"])]
+            ):
+                raise RuntimeError("The live publisher requested an unreviewed admission")
+        return super()._blocked(check)
+
     def _files(self, rec, snapshot, decision):
+        if tuple(call["model"] for call in self.s["calls"]) != ARMS or any(
+            not call["outcome"].startswith("CHAT: ") for call in self.s["calls"]
+        ):
+            raise RuntimeError("Missing complete reviewed measurement before publication")
+        prior = self.results
+        try:
+            return self._checked_files(rec, snapshot, decision)
+        except BaseException:
+            self.results = prior
+            raise
+
+    def _checked_files(self, rec, snapshot, decision):
         updates, table = super()._files(rec, snapshot, decision)
         roles = self.ctx["measured"]["roles"]
         release = (*job.edges_of.common.CORPUS_ROLES, "CHAT")
@@ -223,11 +246,24 @@ class Publisher(job.Run):
             for p in presets.values()
         ):
             raise RuntimeError("Incomplete native role or direct CHAT coverage")
-        coverage = json.loads(
-            updates.get("direct-coverage.json") or rec["published"]["direct-coverage.json"]
-        )
-        if any(p + "/CHAT" not in coverage.get("chat_cells", {}) for p in presets):
-            raise RuntimeError("Missing authenticated direct CHAT publication evidence")
+        model = QUALIFIED[1]
+        spec = stage.one([c for c in self.ctx["pool"] if c["id"] == model])
+        result = roles["CHAT"]["results"][model]
+        observed = self.ctx["coverage"].observed
+        airline = observed.observe_airline(observed.slug(model))
+        if (
+            not airline
+            or airline["accuracy"] != result["index_score"]
+            or airline["model_permaslug"] != result["model_permaslug"]
+        ):
+            raise RuntimeError(
+                "Native selected CHAT candidate lacks a current matching airline benchmark"
+            )
+        for preset in presets.values():
+            pick = preset["roles"]["CHAT"]["anthropic_ranking"][0]
+            if (pick["id"], pick["direct_id"]) != (model, spec["direct_id"]):
+                raise RuntimeError("Native direct CHAT head differs from the qualified candidate")
+        self.direct_airline = airline
         return updates, table
 
 
@@ -290,18 +326,7 @@ def run(args, raw, preview, favorable, bound_data):
     def refuse(*_):
         raise RuntimeError("Unexpected smoke or unbounded dispatch")
 
-    original_smoke = edges.smoke
-    smoked = set()
-
-    def smoke(model):
-        if model != "z-ai/glm-5.3" or model in smoked:
-            raise RuntimeError("Unexpected smoke")
-        smoked.add(model)
-        if preview:
-            return dict(passed=True, spent_usd=job.decide.SMOKE_EXPECTED_USD, detail=None)
-        return original_smoke(model)
-
-    edges.smoke = smoke
+    edges.smoke = refuse
     edges.measure = refuse
     edges.measure_bounded = scoped
     edges.measurement_bound = bound
@@ -332,6 +357,10 @@ def run(args, raw, preview, favorable, bound_data):
         sizes = {k: len(v["roles"]) for k, v in table["presets"].items()}
         receipt.update(
             presets=sizes,
+            native_direct_airline=pub.direct_airline,
+            direct_chat={
+                k: v["roles"]["CHAT"]["anthropic_ranking"][0] for k, v in table["presets"].items()
+            },
             release_hashes={
                 k: job.measured_of.key(v)
                 for k, v in measured["roles"].items()
