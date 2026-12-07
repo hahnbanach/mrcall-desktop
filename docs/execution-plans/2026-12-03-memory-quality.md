@@ -21,8 +21,11 @@ package evidence directory and a fresh independent composition review.
 
 ## Resume R5 from the direct CHAT gate
 
-**Current integrated canary (December 7, 19:47 UTC).** Production, Mario
-and Support run `5e838bfe`. Four hosted engines run dev16. The sealed
+**Current hosted state (December 7, 20:11 UTC).** Production, Mario
+and Support run the preceding R5 canary `2b967823` after the verified
+operational rollback from `5e838bfe`. Four hosted engines run dev16.
+The restoration receipt is `rollout-5e838bfe/mal-window-1796674229870322858`.
+The four spending admissions and original pause states survived the rollback. The sealed
 manifest digest is `f402c770bbf7267c038fb784ad4fd1fdb9bbfc4daa58091d1703178e1bba0854`.
 The reversible switch from `2b967823` drained six services and backed up ten
 databases. Its private receipt is `rollout-5e838bfe/mal-window-1796672781985553862`.
@@ -46,8 +49,12 @@ The integrated email worker preserves the first frozen source in a
 separate company store. Its independently read card retains the source’s
 identity, office switchboard, quantity, date precision and payment state.
 The positive correction control reuses only the prior upstream SKIP and
-settles three real model calls. Natural correction, exclusion, replay
-and distinct-person stages have their own receipts and semantic verdicts.
+settles three real model calls. The natural second source corrects the same card with both source
+links and a retained prior version. Terminal replay settles zero calls. A
+distinct same-name subject leaves the prior card untouched. Under the
+captured upstream SKIP, a greeting from the known person receives a live
+exclusion decision. Independent semantic grading of the complete series
+remains due alongside the physical and billing receipts.
 The integrated Linux standalone package opens Settings twice and retains
 the selected model after restart. The signed integrated Apple Silicon
 DMG comes from staging run 47901024778. Its native Settings run is

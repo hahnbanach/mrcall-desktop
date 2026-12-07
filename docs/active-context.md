@@ -19,7 +19,8 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Production, Mario and Support run the integrated R5 canary from `5e838bfe`. The
+Production, Mario and Support run the R5 canary from `2b967823` after the
+verified rollback of the integrated canary from `5e838bfe`. The
 other four hosted engines run dev16 from `626d303d`. Both normal operator
 clones use the public HTTPS `v0.76.1` installation. Café Production is the
 routed operator MCP profile.
