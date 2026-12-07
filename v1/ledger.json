@@ -4351,10 +4351,21 @@
             "role": "CHAT",
             "spent_usd": "0.042263",
             "why": "current native mailbox approval, unchanged verified CHAT rows"
+          },
+          {
+            "at": "2026-12-07T17:02:42Z",
+            "bound_usd": "1.109387",
+            "check": "CHAT on anthropic/claude-sonnet-5.5",
+            "kind": "measure",
+            "model": "anthropic/claude-sonnet-5.5",
+            "outcome": "CHAT: passed",
+            "role": "CHAT",
+            "spent_usd": "0.08588",
+            "why": "current native mailbox approval, unchanged verified CHAT rows"
           }
         ],
         "opened_at": "2026-12-07T17:02:17Z",
-        "reserved_usd": "1.15165",
+        "reserved_usd": "0.128143",
         "run": "2026-12-07T17:02:03Z",
         "settled_at": null,
         "spent_usd": null
