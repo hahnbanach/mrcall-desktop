@@ -1,26 +1,22 @@
-"""One-use R5 native draft qualification. Only the two incremental checkpoints may be written."""
+"""Authenticate the staged migration evidence against its original protected head."""
 
 from __future__ import annotations
 
-import argparse
 import json
-import os
 import subprocess
 import sys
-from datetime import datetime, timezone
 from decimal import Decimal
-from pathlib import Path
 
 import model_table_job as job
-import model_table_outcomes as outcomes
+from measurement_chat_migration import attest_source, migrate
+
 
 sys.path.insert(0, str(job.rm.ENGINE.resolve()))
-from measurement_chat_migration import attest_source, migrate
+
 
 REPO = job.rm.ENGINE.parent
 HEAD = "44c815ad068530634880121d155d8ff23c7dc48e"
 BASE = "3cadf541630082393948d12143fca0f7d78fcd80"
-REF = "refs/heads/verify/memory-r5-grounded-draft-20261207"
 DATE = "2026-12-07"
 MODELS = ("moonshotai/kimi-k3", "anthropic/claude-sonnet-5.5")
 PRIOR = (
@@ -42,8 +38,6 @@ HASHES = (
     "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
 )
 USED = Decimal("15.651674")
-MAXIMUM = Decimal("2.847510")
-CAP = USED + MAXIMUM
 
 
 def git(repo, *args):

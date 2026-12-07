@@ -2,13 +2,17 @@
 
 import argparse
 import hashlib
+import io
+import zipfile
 import json
 import os
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_UP
+from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import model_table_outcomes as outcomes
 import r5_grounded_stage as stage
 
 job = stage.job
@@ -21,6 +25,7 @@ ARMS = (*stage.RECOVERABLE[2:-1], "inclusionai/ling-3.1-flash", "z-ai/glm-5.3", 
 USED = D("15.779817")
 MAXIMUM = D("11.837984")
 CAP = USED + MAXIMUM
+verify_requests = cache(job.edges_of.verify_requests)
 ASSETS = {
     "snapshot.json",
     "table.json",
@@ -123,20 +128,67 @@ def validate_sources(data, archives):
         ):
             raise ValueError("Current checkpoint did not reproduce eleven passing cases")
         checkpoint[model] = current
+    reports = {
+        47862660976: (
+            16080136588,
+            "d766cf62861806a880edc4f10b4566036d1c2ac2fe4cabe2e2707882d4d32e1e",
+        ),
+        47867453332: (
+            16081138711,
+            "26b50cfcbca191fb1b825486d1c97931ead6f10a83405dea9cd9a0587f51b5e1",
+        ),
+    }
+    for model, source in pool.items():
+        smoke = stage.one(
+            [
+                r
+                for r in json.loads(old_files["results.json"])["smokes"]
+                if r["model"] == model and r["outcome"] == "passed"
+            ]
+        )
+        fp = smoke["metadata_sha256"]
+        for original in source.binding["sources"]:
+            aid, digest = reports[original["github_run"]]
+            blob = (archives / str(aid)).read_bytes()
+            if hashlib.sha256(blob).hexdigest() != digest:
+                raise ValueError("Unverified original metadata report")
+            when = datetime.strptime(original["ledger_run"], outcomes.STAMP).replace(
+                tzinfo=timezone.utc
+            )
+            smokes, _ = outcomes.live({"smokes": [smoke]}, when, lambda _: fp, {})
+            with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                if z.namelist() != ["model-table-report.md"]:
+                    raise ValueError("Unexpected original metadata report archive")
+                lines = z.read("model-table-report.md").decode().splitlines()
+            if (
+                smokes.get(model, (None,))[0] != "passed"
+                or f"- cached: {model}: {smokes[model][1]}" not in lines
+            ):
+                raise ValueError(
+                    "The original live request metadata were not authenticated for " + model
+                )
+        source.binding["metadata_sha256"] = fp
+        source.binding["metadata_smoke_at"] = smoke["at"]
     return files, pool, prior, checkpoint
 
 
 class Publisher(job.Run):
     def _verify(self):
-        static = json.loads((job.rm.ROLES / "snapshot.json").read_bytes())
         for model in (*QUALIFIED, *self.pool):
             spec = self.ctx["by_id"].get(model)
             if not spec:
+                if model in QUALIFIED:
+                    raise RuntimeError("The qualified model left the live catalogue")
                 continue
             result = self.checkpoint[model]["result"] if model in QUALIFIED else None
             source = self.pool.get(model)
             fp = self._fp(model)
-            if not fp or fp != stage.outcomes.fingerprint(static, model, spec.get("direct_id")):
+            expected = (
+                result["chat_recovery"]["metadata_sha256"]
+                if result
+                else source.binding["metadata_sha256"]
+            )
+            if not fp or fp != expected:
                 raise RuntimeError("Published request metadata changed for " + model)
             if result:
                 if (
@@ -146,11 +198,37 @@ class Publisher(job.Run):
                     raise RuntimeError("Qualified checkpoint benchmark or metadata changed")
             else:
                 source.validate("live", self.ctx["hashes"]["CHAT"], spec["scores"])
-                source.binding["metadata_sha256"] = fp
             slug = result.get("model_permaslug") if result else source.binding["prior_permaslug"]
             if spec.get("direct_id") and slug != self.ctx["coverage"].observed.slug(model):
                 raise RuntimeError("The direct model release changed for " + model)
         return super()._verify()
+
+    def _files(self, rec, snapshot, decision):
+        updates, table = super()._files(rec, snapshot, decision)
+        roles = self.ctx["measured"]["roles"]
+        release = (*job.edges_of.common.CORPUS_ROLES, "CHAT")
+        if any(job.measured_of.key(roles[r]) != job.edges_of.dt.current_hashes(r) for r in release):
+            raise RuntimeError("The native assets do not match the reviewed release")
+        old = json.loads(rec["published"]["measured.json"])["roles"]
+        if any(roles[r] != v for r, v in old.items() if r not in release):
+            raise RuntimeError("Unrelated measured evidence changed")
+        if any(
+            roles["CHAT"]["results"][m]["passes"] != 11 or not roles["CHAT"]["results"][m]["pass"]
+            for m in QUALIFIED
+        ):
+            raise RuntimeError("The qualified current CHAT checkpoints were not published")
+        presets = table["presets"]
+        if set(presets) != {"balanced", "economy"} or any(
+            len(p["roles"]) != 16 or not p["roles"]["CHAT"]["anthropic_ranking"]
+            for p in presets.values()
+        ):
+            raise RuntimeError("Incomplete native role or direct CHAT coverage")
+        coverage = json.loads(
+            updates.get("direct-coverage.json") or rec["published"]["direct-coverage.json"]
+        )
+        if any(p + "/CHAT" not in coverage.get("chat_cells", {}) for p in presets):
+            raise RuntimeError("Missing authenticated direct CHAT publication evidence")
+        return updates, table
 
 
 def run(args, raw, preview, favorable, bound_data):
@@ -160,6 +238,7 @@ def run(args, raw, preview, favorable, bound_data):
     measure = edges.measure_bounded
     measure.chat_recovery = pool
     edges.sources = lambda _: raw
+    edges.verify_requests = verify_requests
     attempts = []
 
     def bound(role, model):
@@ -250,25 +329,7 @@ def run(args, raw, preview, favorable, bound_data):
     if preview and summary["code"] == 0:
         table = json.loads(memory["table.json"])
         measured = json.loads(memory["measured.json"])
-        direct = json.loads(memory["direct-coverage.json"])
-        old = json.loads(files["measured.json"])["roles"]
-        release_roles = (*job.edges_of.common.CORPUS_ROLES, "CHAT")
-        native = all(
-            measured["roles"][role] == v for role, v in old.items() if role not in release_roles
-        ) and all(
-            job.measured_of.key(measured["roles"][role]) == job.edges_of.dt.current_hashes(role)
-            for role in release_roles
-        )
-        current = job.measured_of.key(measured["roles"]["CHAT"]) == stage.HASHES
         sizes = {k: len(v["roles"]) for k, v in table["presets"].items()}
-        if (
-            not native
-            or not current
-            or sizes != {"balanced": 16, "economy": 16}
-            or not direct["cells"]
-            or not summary["status"].startswith("published")
-        ):
-            raise ValueError("The ordinary publisher did not produce the complete release assets")
         receipt.update(
             presets=sizes,
             release_hashes={

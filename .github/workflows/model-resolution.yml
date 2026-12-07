@@ -100,7 +100,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir "$RUNNER_TEMP/r5-prior"
-          for id in 16081390260 16081252321 16082987904 16084601026; do
+          for id in 16081390260 16081252321 16082987904 16084601026 16080136588 16081138711; do
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/r5-prior/$id"
           done
 
