@@ -22,6 +22,12 @@ The old failed support generation stays fenced.
   composed qualification. Public artifact verification passes. The primary
   delivery plan and external closure receipts retain completion/review state.
 
+## 2026-12-07 — Direct CHAT investigation
+
+The next check
+compares the OpenRouter-based qualification with native Anthropic CHAT
+without paid inference.
+
 ## 2026-12-06 — R5 checkpoint before case-bound qualification
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md)
