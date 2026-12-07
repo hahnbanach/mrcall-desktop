@@ -1,11 +1,98 @@
 {
   "cells": {
+    "balanced/MEMORY_EXTRACT": {
+      "as_of": "2026-12-07T12:00:32.981Z",
+      "direct_id": "claude-opus-5-5",
+      "index": "intelligence",
+      "model": "anthropic/claude-opus-5.5",
+      "qualification_sha256": "d8db7ea75cc15ae61ecf69e993b950b05e8157162785e0e36e401b1e9a807e6c",
+      "record": {
+        "agentic_index": null,
+        "coding_index": null,
+        "cyber_index": 29,
+        "decision_index": null,
+        "display_name": "Claude Opus 5.5 (Max, Default Fallback)",
+        "economics_index": 60,
+        "engineering_index": 65,
+        "finance_and_accounting_index": 59,
+        "healthcare_and_medical_index": 58,
+        "intelligence_index": 59,
+        "legal_index": 58,
+        "model_permaslug": "anthropic/claude-opus-5.5-20260921",
+        "multilingual_index": null,
+        "openness_index": null,
+        "pricing": {
+          "completion": "0.000022",
+          "prompt": "0.0000044"
+        },
+        "source": "artificial-analysis",
+        "strategy_and_ops_index": 61
+      }
+    },
+    "balanced/MEMORY_MERGE": {
+      "as_of": "2026-12-07T12:00:32.981Z",
+      "direct_id": "claude-opus-5-5",
+      "index": "intelligence",
+      "model": "anthropic/claude-opus-5.5",
+      "qualification_sha256": "997a8d057d225d567fee001ae634e9fe5ff9c766032ef424d99dcb13613538ec",
+      "record": {
+        "agentic_index": null,
+        "coding_index": null,
+        "cyber_index": 29,
+        "decision_index": null,
+        "display_name": "Claude Opus 5.5 (Max, Default Fallback)",
+        "economics_index": 60,
+        "engineering_index": 65,
+        "finance_and_accounting_index": 59,
+        "healthcare_and_medical_index": 58,
+        "intelligence_index": 59,
+        "legal_index": 58,
+        "model_permaslug": "anthropic/claude-opus-5.5-20260921",
+        "multilingual_index": null,
+        "openness_index": null,
+        "pricing": {
+          "completion": "0.000022",
+          "prompt": "0.0000044"
+        },
+        "source": "artificial-analysis",
+        "strategy_and_ops_index": 61
+      }
+    },
+    "balanced/MNEMONIC": {
+      "as_of": "2026-12-07T12:00:32.981Z",
+      "direct_id": "claude-opus-5-5",
+      "index": "intelligence",
+      "model": "anthropic/claude-opus-5.5",
+      "qualification_sha256": "6b931235b2cc7f3ae5187f20f1519dad62487843fe8725eb8732c40dc594f733",
+      "record": {
+        "agentic_index": null,
+        "coding_index": null,
+        "cyber_index": 29,
+        "decision_index": null,
+        "display_name": "Claude Opus 5.5 (Max, Default Fallback)",
+        "economics_index": 60,
+        "engineering_index": 65,
+        "finance_and_accounting_index": 59,
+        "healthcare_and_medical_index": 58,
+        "intelligence_index": 59,
+        "legal_index": 58,
+        "model_permaslug": "anthropic/claude-opus-5.5-20260921",
+        "multilingual_index": null,
+        "openness_index": null,
+        "pricing": {
+          "completion": "0.000022",
+          "prompt": "0.0000044"
+        },
+        "source": "artificial-analysis",
+        "strategy_and_ops_index": 61
+      }
+    },
     "economy/MEMORY_EXTRACT": {
       "as_of": "2026-10-02T12:02:28.440Z",
       "direct_id": "claude-sonnet-5",
       "index": "intelligence",
       "model": "anthropic/claude-sonnet-5",
-      "qualification_sha256": "905ae1eb1307ce9036ffe190fd4503cc75ab1d07fbf36005367f91eb7152de26",
+      "qualification_sha256": "95d386aeb711d3ab25705f7921ffd7e8b24fe016d4c99991adaa30383129894e",
       "record": {
         "agentic_index": 43.6,
         "coding_index": 71.5,
@@ -24,7 +111,7 @@
       "direct_id": "claude-sonnet-5",
       "index": "intelligence",
       "model": "anthropic/claude-sonnet-5",
-      "qualification_sha256": "b6dd8baf0c27831b3bdd4374cd00ce9704b3129607624217de3db5f5c757df78",
+      "qualification_sha256": "7f80b2c28c1c30d1148861482e36f18cae71940573f16caf9e74658b2174e93a",
       "record": {
         "agentic_index": 43.6,
         "coding_index": 71.5,
@@ -43,7 +130,7 @@
       "direct_id": "claude-sonnet-5",
       "index": "intelligence",
       "model": "anthropic/claude-sonnet-5",
-      "qualification_sha256": "ec1a4a0846a1de5fae90ca4338fae0d041a227a55b7a703801c206ddf007d8b7",
+      "qualification_sha256": "e9839ae831616f86eadaf8919bd8b3710a50138c21266349be7926ee05607578",
       "record": {
         "agentic_index": 43.6,
         "coding_index": 71.5,
@@ -59,5 +146,5 @@
     }
   },
   "schema": 1,
-  "table_version": "6bbeef67a7b796ea03d8593c55ed9a4ed70a9fe6308f3d44d00b23ec924213a7"
+  "table_version": "016f4fc89372cdd60f08c557111dc1e0f1007e3fdf163671d4356a98a6a40f25"
 }
