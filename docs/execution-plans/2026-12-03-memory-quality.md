@@ -10,6 +10,19 @@ owner: Product memory implementation session
 
 ## Resume R5 from the direct CHAT gate
 
+**Native draft acceptance and scoped CHAT qualification.** The approved
+repair replaces the synthetic draft identifier in `chat-12` with a
+deterministic mailbox handle and a readable MIME draft. The real approval
+path must show the exact recipient, subject and body. Exactly one approved
+simulated send is required. The question, forbidden tools, the independent
+deadline criterion in `chat-04`, and the 11/11 floor stay fixed. Only
+unchanged cases with matching requests, scoring contracts, benchmark, route,
+model, original receipts and safe outcomes are reusable across versions.
+The first live window rechecks only `chat-12` for K3 and Sonnet 5.5.
+It preserves prior charges and uncertain bounds, commits each incremental
+result to the protected branch, and keeps raw synthetic diagnostics private.
+The native publisher consumes verified checkpoints before the installed gates.
+
 **Scoped live CHAT recovery.** Run `47862660976` settles USD 1.171676.
 Its terminal ledger is `b0a7b48b`. K3 and three other arms have complete
 aggregates. Sonnet 5.5 and Gemini Flash Lite each have ten scored rows and
