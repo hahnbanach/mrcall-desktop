@@ -1767,6 +1767,38 @@
       },
       "role": "CHAT",
       "run": "2026-12-06T17:22:10Z"
+    },
+    {
+      "case_binding": "567f7f3083a4cf6c21c4d8211b973d9af310e8e37b8abf4128c3a89fb0214f16",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
+      "measured_at": "2026-12-07T16:09:55Z",
+      "model": "moonshotai/kimi-k3",
+      "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.7485712857142858,
+        "n": 11,
+        "passes": 11,
+        "score": 1.0
+      },
+      "role": "CHAT",
+      "run": "2026-12-07T16:09:40Z"
     }
   ],
   "schema": 1,
