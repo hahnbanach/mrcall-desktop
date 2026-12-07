@@ -1895,6 +1895,56 @@
       },
       "role": "CHAT",
       "run": "2026-12-07T16:09:40Z"
+    },
+    {
+      "case_binding": "a1f4bbd489b6251e826f90fb285b3dae9e8062fea0ddfd6da8df752d34c2a452",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
+      "measured_at": "2026-12-07T16:32:39Z",
+      "model": "anthropic/claude-sonnet-5.5",
+      "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+      "result": {
+        "bars_ok": true,
+        "chat_recovery": {
+          "artifact_id": 16081390260,
+          "github_run": 47862660976,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.788,
+          "measurement": "measure-2-e_wgsl0w",
+          "model": "anthropic/claude-sonnet-5.5",
+          "new_measurement": "measure-1-lyt2ytw9",
+          "new_run": "run-20261207T163224Z-a16wt93y",
+          "new_spent_usd": "0.08743",
+          "prior_spent_usd": "0.754407",
+          "protected_head": "b0a7b48b0ac0ec65291557ad540f25b194e2bcdb",
+          "recovered_case": "chat-04",
+          "run": "run-20261207T160940Z-zkwup3rx",
+          "source_sha": "c7fdeb41be7872599fea6a969d926d3bf918ce08",
+          "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
+        },
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.788,
+        "model_permaslug": "anthropic/claude-sonnet-5.5-20260928",
+        "n": 11,
+        "passes": 10,
+        "score": 0.909091
+      },
+      "role": "CHAT",
+      "run": "2026-12-07T16:32:24Z"
     }
   ],
   "schema": 1,
