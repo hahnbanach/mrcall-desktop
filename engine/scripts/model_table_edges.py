@@ -361,12 +361,19 @@ class Measurement:
     def _harness(self, role: str, model: str, scores: dict, out: Path, cap: Decimal) -> dict:
         from measurement_ledger import Ledger, LedgerCorrupt
 
+        if role == "CHAT":
+            from measurement_chat_evidence import attempt
+
+            expected = attempt([model], self.hashes(role), self.dry, cap)
+            rm.write_atomically(out / "chat-attempt.json", json.dumps(expected), durable=True)
         (out / "arms.json").write_text(json.dumps([self._arm(role, model, scores)]), "utf-8")
         command = [self.python, str(DRIVER), "--role", role, "--arms", str(out / "arms.json")]
         command += ["--out", str(out), "--cap", str(cap)] + (["--dry-run"] if self.dry else [])
         # Its disposable profile (and key file) is made under `out`, where
         # `model_table_process.sweep_keys` finds it should the job be killed.
         done = self._start(command, _environment({"TMPDIR": str(out)}), role, model)
+        if role == "CHAT":
+            rm.write_atomically(out / "chat-exit.json", json.dumps(done.returncode), durable=True)
         try:  # receipts, plus the bound of every missing receipt and open intent
             ledger = Ledger(out / "ledger.jsonl", 0)
             spent = Decimal(ledger.committed()) / MICRO
@@ -374,17 +381,16 @@ class Measurement:
             raise Incomplete(f"{role}: unreadable dispatch ledger", cap, (role,)) from err
         if done.returncode != 0:
             stopped = getattr(done, "timed_out", False)
-            if not ledger.path.exists() and done.returncode != 3:
+            missing_journal = not ledger.path.exists() or (role == "CHAT" and not ledger.rows())
+            if missing_journal and done.returncode != 3:
                 spent = cap
             raise Incomplete(f"{role} on {model}: {_why(done)}", spent, (role,), stopped)
         if role == "CHAT":
-            from measurement_chat_evidence import attempt
-
             try:
                 binding = json.loads((out / "chat-attempt.json").read_bytes())
             except (OSError, ValueError) as err:
                 raise Incomplete("CHAT: missing or unreadable attempt binding", spent, (role,)) from err
-            if binding != attempt([model], self.hashes(role), self.dry, cap):
+            if binding != expected:
                 raise Incomplete("CHAT: mismatched measurement mode or inputs", spent, (role,))
         rows = [r for r in _lines(out / "results.jsonl") if (r["role"], r["arm"]) == (role, model)]
         cases = dt.current_case_ids(role)

@@ -180,4 +180,8 @@ requires an eleven-pass reference.
 The model-table workflow collects completed case outcomes even after a child
 stops. Its CHAT artifact contains attempt identity, verdicts, hashes and
 accounting, including open intent bounds. Scripted and live attempts have
-distinct bindings. The original model responses stay in the runner directory.
+distinct bindings. The publisher records the admission before starting the
+measurement child. A timeout without a journal retains the entire admitted
+cap. A missing admission leaves the amount unknown. The artifact identifies
+damaged evidence separately for each attempt and retains the other outcomes.
+The original model responses stay in the runner directory.

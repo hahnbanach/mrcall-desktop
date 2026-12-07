@@ -112,3 +112,37 @@ def test_interrupted_case_evidence_excludes_answers_and_retains_liability(tmp_pa
     assert "private response" not in json.dumps(report)
     with pytest.raises(ValueError, match="another measurement contract"):
         results.bind_chat(run, "live")
+
+
+def test_publisher_timeout_before_first_intent_holds_admitted_cap(tmp_path):
+    import subprocess
+    from decimal import Decimal
+    from pathlib import Path
+
+    import measurement_chat_evidence as evidence
+
+    def timeout(command, **kwargs):
+        path = Path(command[command.index("--out") + 1])
+        assert json.loads((path / "chat-attempt.json").read_bytes())["mode"] == "live"
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    measurement = job.edges_of.Measurement(tmp_path, Decimal("2"), "test/reference", run=timeout)
+    cap = Decimal("1.234567")
+    with pytest.raises(job.edges_of.Incomplete) as stopped:
+        measurement("CHAT", "test/model", {}, cap)
+    report = evidence.collect(next(tmp_path.glob("measure-*/chat-attempt.json")))
+    assert stopped.value.timed_out
+    assert stopped.value.spent_usd == cap
+    assert report["accounting_micro_usd"] == {"unresolved_admission_bound": 1234567}
+    assert report["open_intents"] is None
+
+
+def test_unreadable_attempt_distinguishes_unknown_bound_from_zero(tmp_path):
+    import measurement_chat_evidence as evidence
+
+    path = tmp_path / "chat-attempt.json"
+    path.touch()
+    report = evidence.collect(path)
+    assert report["outcomes"] == []
+    assert report["accounting_micro_usd"] == {"unresolved_admission_bound": None}
+    assert "unreadable_attempt" in report["issues"]

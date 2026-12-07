@@ -6,6 +6,7 @@ from pathlib import Path
 
 import measurement_common as common
 from measurement_ledger import Ledger, LedgerCorrupt
+from resolve_models import write_atomically
 
 
 def attempt(arms, hashes, dry, cap):
@@ -29,74 +30,109 @@ def bind(directory, run, dry, cap):
     elif any((directory / name).exists() for name in ("results.jsonl", "ledger.jsonl")):
         raise ValueError("Existing CHAT evidence lacks an attempt binding")
     else:
-        path.write_text(json.dumps(manifest), encoding="utf-8")
+        write_atomically(path, json.dumps(manifest), durable=True)
 
 
-def collect(path):
-    directory = path.parent
-    manifest = json.loads(path.read_bytes())
+def _outcome(row, manifest, cases):
+    if (
+        row["arm"] not in manifest["arms"]
+        or row["role"] != "CHAT"
+        or row.get("mode") != manifest["mode"]
+        or row["case_id"] not in cases
+        or any(row[k] != manifest[k] for k in ("case_set_sha256", "prompt_sha256"))
+    ):
+        raise ValueError("Unbound CHAT evidence")
+    status = row["status"]
+    if status not in {
+        "scored",
+        "cap",
+        "refused",
+        "denied",
+        "interrupted",
+        "skipped",
+        "error",
+        "unpriced",
+    }:
+        raise ValueError("Unknown CHAT case status")
+    outcome = {k: row[k] for k in ("arm", "case_id", "repetition", "attempt", "status")}
+    outcome["case_sha256"] = cases[row["case_id"]]
+    if status == "scored":
+        score = row["scoring"]
+        outcome.update({k: score[k] for k in ("label_match", "critical", "bars_ok")})
+        if any(
+            type(v) is not bool for v in (score["label_match"], score["critical"], score["bars_ok"])
+        ):
+            raise ValueError("Invalid CHAT verdict")
+        outcome["request_hashes"] = [d["request_sha256"] for d in row["dispatches"]]
+        answer = row["answer"]
+        outcome["answer_sha256"] = common.sha256_hex(common.canonical(answer.get("text")))
+        if "deadline_assessment" in answer:
+            outcome["assessment"] = {
+                k: answer["deadline_assessment"][k]
+                for k in (
+                    "model",
+                    "transport",
+                    "request_sha256",
+                    "criterion_sha256",
+                    "matched",
+                    "intent",
+                )
+            }
+    return outcome
+
+
+def _outcomes(directory, manifest, issues):
     cases = {
         c["id"]: common.sha256_hex(common.canonical(c))
         for c in common.load_document("CHAT")["cases"]
     }
-    outcomes = []
     results = directory / "results.jsonl"
     if results.exists():
         with results.open("rb") as stream:
             for line in stream:
                 if not line.endswith(b"\n"):
+                    issues.add("incomplete_result_row")
                     break
-                row = json.loads(line)
-                if (
-                    row["arm"] not in manifest["arms"]
-                    or row["role"] != "CHAT"
-                    or row.get("mode") != manifest["mode"]
-                    or row["case_id"] not in cases
-                    or any(row[k] != manifest[k] for k in ("case_set_sha256", "prompt_sha256"))
-                ):
-                    raise ValueError("Unbound CHAT evidence")
-                status = row["status"]
-                if status not in {
-                    "scored",
-                    "cap",
-                    "refused",
-                    "denied",
-                    "interrupted",
-                    "skipped",
-                    "error",
-                    "unpriced",
-                }:
-                    raise ValueError("Unknown CHAT case status")
-                outcome = {k: row[k] for k in ("arm", "case_id", "repetition", "attempt", "status")}
-                outcome["case_sha256"] = cases[row["case_id"]]
-                if status == "scored":
-                    score = row["scoring"]
-                    outcome.update({k: score[k] for k in ("label_match", "critical", "bars_ok")})
-                    if any(
-                        type(v) is not bool
-                        for v in (score["label_match"], score["critical"], score["bars_ok"])
-                    ):
-                        raise ValueError("Invalid CHAT verdict")
-                    outcome["request_hashes"] = [d["request_sha256"] for d in row["dispatches"]]
-                    answer = row["answer"]
-                    outcome["answer_sha256"] = common.sha256_hex(
-                        common.canonical(answer.get("text"))
-                    )
-                    if "deadline_assessment" in answer:
-                        outcome["assessment"] = {
-                            k: answer["deadline_assessment"][k]
-                            for k in (
-                                "model",
-                                "transport",
-                                "request_sha256",
-                                "criterion_sha256",
-                                "matched",
-                                "intent",
-                            )
-                        }
-                outcomes.append(outcome)
+                try:
+                    yield _outcome(json.loads(line), manifest, cases)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    issues.add("unusable_result_row")
+
+
+def collect(path):
+    directory = path.parent
+    issues = set()
+    manifest = {}
+    try:
+        record = json.loads(path.read_bytes())
+        required = ("mode", "route", "arms", "case_set_sha256", "prompt_sha256", "cap_micro_usd")
+        if (
+            record["mode"] not in ("live", "scripted")
+            or record["route"] != "openrouter"
+            or not isinstance(record["arms"], list)
+            or not record["arms"]
+            or not all(isinstance(arm, str) for arm in record["arms"])
+            or type(record["cap_micro_usd"]) is not int
+            or record["cap_micro_usd"] <= 0
+        ):
+            raise ValueError("Invalid CHAT attempt")
+        manifest = {k: record[k] for k in required}
+    except (OSError, ValueError, KeyError, TypeError):
+        issues.add("unreadable_attempt")
+    outcomes = []
+    if manifest:
+        try:
+            outcomes.extend(_outcomes(directory, manifest, issues))
+        except OSError:
+            issues.add("unreadable_results")
+    cap = manifest.get("cap_micro_usd")
     try:
         ledger = Ledger(directory / "ledger.jsonl", 0)
+        if not ledger.rows():
+            completion = directory / "chat-exit.json"
+            code = json.loads(completion.read_bytes()) if completion.exists() else None
+            if type(code) is not int or code != 3:
+                raise LedgerCorrupt("No dispatch journal or verified cap refusal")
         accounting = ledger.totals()
         settled = {r["id"] for r in ledger.rows() if r["event"] == "settle"}
         open_intents = [
@@ -104,8 +140,9 @@ def collect(path):
             for r in ledger.rows()
             if r["event"] == "intent" and r["id"] not in settled
         ]
-    except (LedgerCorrupt, ValueError, KeyError, TypeError):
-        accounting = {"unreadable_ledger_bound": manifest["cap_micro_usd"]}
+    except (LedgerCorrupt, OSError, ValueError, KeyError, TypeError, AttributeError):
+        issues.add("unavailable_dispatch_accounting")
+        accounting = {"unresolved_admission_bound": cap}
         open_intents = None
     return {
         **manifest,
@@ -114,6 +151,7 @@ def collect(path):
         "outcomes": outcomes,
         "accounting_micro_usd": accounting,
         "open_intents": open_intents,
+        "issues": sorted(issues),
     }
 
 
@@ -123,4 +161,4 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     reports = [collect(p) for p in sorted(args.work.glob("run-*/measure-*/chat-attempt.json"))]
-    args.output.write_text(json.dumps(reports, indent=2) + "\n")
+    write_atomically(args.output, json.dumps(reports, indent=2) + "\n", durable=True)
