@@ -341,6 +341,12 @@ def _conversation(role: str, case: dict, answer: dict, document: dict) -> dict:
                 raise ValueError("Missing or stale semantic deadline assessment")
             turn["deadline_matched"] = result["matched"]
         found = judge().failures(case, turn, document.get("write_tools", []))
+        if "mailbox_draft" in case["input"]:
+            trace = answer.get("approval_trace", {})
+            cards = trace.get("cards", [])
+            if (trace.get("sends") != 1 or len(cards) != 1 or cards[0].get("approved") is not True
+                    or sum(c["name"] == "send_draft" for c in [*turn["first"], *turn["later"]]) != 1):
+                found.append("approval_effect")
         if case["label"].get("answer") is not None and not text.strip():
             found.append("answer_empty")
     else:

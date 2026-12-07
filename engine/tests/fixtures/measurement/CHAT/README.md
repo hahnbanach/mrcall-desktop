@@ -165,6 +165,17 @@ four with a replayed round (chat-04, chat-09, chat-11, chat-14), one
 continuing an earlier turn from `history` (chat-12), one with a channel not
 ready (chat-13).
 
+## Native draft approval
+
+The synthetic mailbox in chat-12 exposes its MIME draft under the canonical
+owner-bound IMAP handle used in the conversation. The normal send tool reads
+the draft and hydrates the approval card. The callback approves only the exact
+handle, recipient, subject and full body. One simulated send and the existing
+first-call and forbidden-tool checks determine the result. No mail leaves the
+disposable fixture. The raw synthetic diagnostic includes candidate tool calls,
+actual approval cards and the deadline judge text when present. The reviewed
+manual workflow exports failing diagnostics only as recipient-encrypted data.
+
 ## Quote deadline assessment
 
 The label of chat-04 pins the semantic judge, OpenRouter route, extraction

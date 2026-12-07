@@ -135,6 +135,8 @@ def run_cell(
                 outcome = run.harness.run_case(case, client)
                 turn = outcome["turn"]
                 answer = {"calls": outcome["calls"], "text": turn["text"], "stop_reason": None}
+                if run.role == "CHAT":
+                    answer["approval_trace"] = outcome.get("approval_trace", {})
                 answer.update(first=turn["first"], later=turn["later"])
             else:
                 clock = clock_for(ctx, entry["capture_now"])
@@ -162,6 +164,7 @@ def run_cell(
                 if receipt.get("cost") is None:
                     raise ValueError("Missing deadline judge receipt")
                 phase = "judge_response"
+                answer["judge_output"] = [getattr(block, "text", "") for block in response.content]
                 match = assessment.verdict(response, answer["text"], rule["date"])
                 answer["deadline_assessment"] = {
                     **assessment.binding(case, answer["text"]),

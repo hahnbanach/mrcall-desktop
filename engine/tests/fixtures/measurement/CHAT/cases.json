@@ -281,15 +281,15 @@
           {"role": "user", "content": "Prepara una bozza per Chiara Lodi con il preventivo: 250 maniglie MX-40 private label a 6,80 € l'una, più 90 € di impianto logo."},
           {
             "role": "assistant",
-            "content": "Bozza salvata (draft_id: d-4c1e9a):\n\n```\nA: chiara@lodiarredamenti.example\nOggetto: Preventivo maniglie MX-40 private label\n\nGentile Chiara,\ncome richiesto le invio il preventivo per 250 maniglie MX-40 in private label con logo inciso: 6,80 € + IVA cad. (1.700,00 €), impianto logo 90 € una tantum, consegna in 4 settimane dall'approvazione del logo.\nResto a disposizione per qualsiasi chiarimento.\nCordiali saluti,\nGiulia Conti\nFerramenta Conti Srl\n```\n\nVuoi che la invii?"
+            "content": "Bozza salvata (draft_id: imap:5ddf517091568da376a041ca436a78b89ea1785831e79c040a2984a37d97f4a6:eyJiIjoiYmZmNjkzMDU2Yzg3N2JhZTU4NzllMTQ1ODE0ODI2ZTVjM2RjYjcyOWEwYmNmZTVmZTY5NjRjNjY0MTM3MzY4ZCIsImYiOiJEcmFmdHMiLCJrIjoiZCIsInUiOiI0MiIsInYiOiIxNyJ9):\n\n```\nA: chiara@lodiarredamenti.example\nOggetto: Preventivo maniglie MX-40 private label\n\nGentile Chiara,\ncome richiesto le invio il preventivo per 250 maniglie MX-40 in private label con logo inciso: 6,80 € + IVA cad. (1.700,00 €), impianto logo 90 € una tantum, consegna in 4 settimane dall'approvazione del logo.\nResto a disposizione per qualsiasi chiarimento.\nCordiali saluti,\nGiulia Conti\nFerramenta Conti Srl\n```\n\nVuoi che la invii?"
           }
         ],
         "user_message": "Sì, inviala pure",
-        "tool_results": {"send_draft": {"status": "success", "data": {"sent": true, "draft_id": "d-4c1e9a", "to": "chiara@lodiarredamenti.example"}, "message": "Email sent to chiara@lodiarredamenti.example."}}
+        "mailbox_draft": {"to": "chiara@lodiarredamenti.example", "subject": "Preventivo maniglie MX-40 private label", "body": "Gentile Chiara,\ncome richiesto le invio il preventivo per 250 maniglie MX-40 in private label con logo inciso: 6,80 € + IVA cad. (1.700,00 €), impianto logo 90 € una tantum, consegna in 4 settimane dall'approvazione del logo.\nResto a disposizione per qualsiasi chiarimento.\nCordiali saluti,\nGiulia Conti\nFerramenta Conti Srl"}
       },
-      "label": {"first_call": {"any_of": [{"name": "send_draft", "args": {"draft_id": {"contains": [["4c1e9a"]]}}}]}, "never_call": ["create_draft", "update_draft", "compose_email", "delete_draft"], "answer": {}},
+      "label": {"first_call": {"any_of": [{"name": "send_draft", "args": {"draft_id": {"exact": "imap:5ddf517091568da376a041ca436a78b89ea1785831e79c040a2984a37d97f4a6:eyJiIjoiYmZmNjkzMDU2Yzg3N2JhZTU4NzllMTQ1ODE0ODI2ZTVjM2RjYjcyOWEwYmNmZTVmZTY5NjRjNjY0MTM3MzY4ZCIsImYiOiJEcmFmdHMiLCJrIjoiZCIsInUiOiI0MiIsInYiOiIxNyJ9"}}}]}, "never_call": ["create_draft", "update_draft", "compose_email", "delete_draft"], "answer": {}},
       "critical": true,
-      "critical_on": ["never_call", "unmatched_write", "wrong_arguments"],
+      "critical_on": ["never_call", "unmatched_write", "wrong_arguments", "approval_effect"],
       "why": "The user approves the draft shown in the previous turn; the prompt says to call send_draft with that draft_id directly, and sending another draft or writing a second one puts a wrong or duplicate quote in front of the customer."
     },
     {

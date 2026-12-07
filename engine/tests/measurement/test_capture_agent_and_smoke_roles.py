@@ -266,7 +266,7 @@ def test_labels_name_tools_and_arguments_the_request_carries(role):
             properties = schemas[spec["name"]].get("properties", {})
             for arg, matcher in (spec.get("args") or {}).items():
                 assert arg in properties, f"{case['id']}: {spec['name']} has no argument {arg}"
-                assert set(matcher) <= {"contains", "equals", "digits_contain"}, case["id"]
+                assert set(matcher) <= {"contains", "equals", "exact", "digits_contain"}, case["id"]
         for step in case["input"].get("replay") or []:
             required = schemas[step["name"]].get("required", [])
             assert set(required) <= set(step["input"]), case["id"]

@@ -32,7 +32,7 @@ TOOL_ROLES = ("CHAT", "TASK_SOLVE")
 # A role whose answer language is fixed whatever the case: None is unscored.
 FIXED_LANGUAGE = {"CHAT": None, "TRAIN": None, "WEB_SEARCH": None, "NARRATION": "it"}
 CRITICAL_KINDS = {
-    "tool": {"never_call", "unmatched_write", "wrong_arguments", "contains"},
+    "tool": {"never_call", "unmatched_write", "wrong_arguments", "contains", "approval_effect"},
     "smoke": {"contains", "matches_none"},
 }
 
@@ -80,6 +80,7 @@ def test_critical_on_names_checks_the_case_has(role):
         specs = (label["first_call"] or {}).get("any_of", [])
         assert "never_call" not in on or label["never_call"], case["id"]
         assert "wrong_arguments" not in on or any(s.get("args") for s in specs), case["id"]
+        assert "approval_effect" not in on or case["input"].get("mailbox_draft"), case["id"]
         assert "contains" not in on or (label["answer"] or {}).get("contains"), case["id"]
 
 
@@ -95,7 +96,7 @@ def test_every_first_call_spec_is_satisfiable(role):
                 if "contains" in matcher:
                     arguments[name] = " ".join(group[0] for group in matcher["contains"])
                 else:
-                    arguments[name] = matcher.get("equals") or matcher.get("digits_contain")
+                    arguments[name] = matcher.get("exact") or matcher.get("equals") or matcher.get("digits_contain")
             turn = {"first": [call(spec["name"], **arguments)]}
             assert judge.failures(case, turn, doc["write_tools"]) == [], (case["id"], spec)
 

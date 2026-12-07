@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--cap", type=Decimal, required=True, help="hard cap in USD")
     parser.add_argument("--dry-run", action="store_true", help="scripted transport, no network")
-    parser.add_argument("--chat-case", choices=["chat-04"])
+    parser.add_argument("--chat-case", choices=["chat-04", "chat-12"])
     args = parser.parse_args(argv)
     if args.chat_case and args.role != "CHAT":
         parser.error("--chat-case requires CHAT")

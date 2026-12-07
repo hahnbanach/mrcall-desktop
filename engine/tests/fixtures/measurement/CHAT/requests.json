@@ -2,7 +2,7 @@
  "schema": 1,
  "role": "CHAT",
  "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
- "case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
+ "case_set_sha256": "4cf35a32cb68e8abe850d45630e5b9f3b53a2ff25a390a3e4e07f4e927604685",
  "requests": [
   {
    "case_id": "chat-01",
@@ -6307,7 +6307,7 @@
      },
      {
       "role": "assistant",
-      "content": "Bozza salvata (draft_id: d-4c1e9a):\n\n```\nA: chiara@lodiarredamenti.example\nOggetto: Preventivo maniglie MX-40 private label\n\nGentile Chiara,\ncome richiesto le invio il preventivo per 250 maniglie MX-40 in private label con logo inciso: 6,80 € + IVA cad. (1.700,00 €), impianto logo 90 € una tantum, consegna in 4 settimane dall'approvazione del logo.\nResto a disposizione per qualsiasi chiarimento.\nCordiali saluti,\nGiulia Conti\nFerramenta Conti Srl\n```\n\nVuoi che la invii?"
+      "content": "Bozza salvata (draft_id: imap:5ddf517091568da376a041ca436a78b89ea1785831e79c040a2984a37d97f4a6:eyJiIjoiYmZmNjkzMDU2Yzg3N2JhZTU4NzllMTQ1ODE0ODI2ZTVjM2RjYjcyOWEwYmNmZTVmZTY5NjRjNjY0MTM3MzY4ZCIsImYiOiJEcmFmdHMiLCJrIjoiZCIsInUiOiI0MiIsInYiOiIxNyJ9):\n\n```\nA: chiara@lodiarredamenti.example\nOggetto: Preventivo maniglie MX-40 private label\n\nGentile Chiara,\ncome richiesto le invio il preventivo per 250 maniglie MX-40 in private label con logo inciso: 6,80 € + IVA cad. (1.700,00 €), impianto logo 90 € una tantum, consegna in 4 settimane dall'approvazione del logo.\nResto a disposizione per qualsiasi chiarimento.\nCordiali saluti,\nGiulia Conti\nFerramenta Conti Srl\n```\n\nVuoi che la invii?"
      },
      {
       "role": "user",

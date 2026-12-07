@@ -53,7 +53,7 @@ def scripted_tools(mp, tools: List[Any], results: Dict[str, Dict[str, Any]]) -> 
         mp.setattr(tool, "execute", scripted(tool.name))
 
 
-async def _turn(profile, case: Dict[str, Any], client: Any, approve: bool) -> str:
+async def _turn(profile, case: Dict[str, Any], client: Any, approve: bool, trace: dict) -> str:
     from zylch.assistant import core
     from zylch.assistant.core import ZylchAIAgent
     from zylch.storage import Storage
@@ -66,6 +66,11 @@ async def _turn(profile, case: Dict[str, Any], client: Any, approve: bool) -> st
     config = ToolConfig.from_settings_with_owner(profile.owner, storage=Storage.get_instance())
     tools, _session_state = await ToolFactory.create_all_tools(config, current_business_id=None)
     scripted_tools(profile.mp, tools, given.get("tool_results") or {})
+    fixture = None
+    if "mailbox_draft" in given:
+        from tests.measurement.approval_draft_fixture import ApprovalDraft
+        fixture = ApprovalDraft(profile.owner, given["mailbox_draft"])
+        fixture.install(profile.mp, tools)
     agent = ZylchAIAgent(
         tools=tools,
         model_selector=ToolFactory.create_model_selector(config),
@@ -74,13 +79,19 @@ async def _turn(profile, case: Dict[str, Any], client: Any, approve: bool) -> st
     agent.set_history(given.get("history") or [])
 
     async def approval(_tool_use_id: str, _name: str, _tool_input: Dict[str, Any]):
+        if fixture is not None:
+            return fixture.approve(_name, _tool_input, approve)
+        trace["cards"].append({"tool": _name, "card": dict(_tool_input), "approved": approve})
         return approve, None
 
-    return await agent.process_message(
+    answer = await agent.process_message(
         user_message=given["user_message"],
         context={"user_id": profile.owner},
         approval_callback=approval,
     )
+    if fixture is not None:
+        trace.update(cards=fixture.cards, sends=fixture.sends)
+    return answer
 
 
 def run_case(case: Dict[str, Any], client: Any, *, approve: bool = True) -> Dict[str, Any]:
@@ -94,10 +105,12 @@ def run_case(case: Dict[str, Any], client: Any, *, approve: bool = True) -> Dict
     """
     given = case["input"]
     replay = cc.ReplayClient(given.get("replay") or [], client)
+    trace = {"cards": []}
     with cc.disposable_profile(given.get("profile"), given.get("channels")) as profile:
-        answer = asyncio.run(_turn(profile, case, replay, approve))
+        answer = asyncio.run(_turn(profile, case, replay, approve, trace))
     return {
         "answer": answer,
+        "approval_trace": trace,
         "calls": replay.calls,
         "replayed": replay.replayed,
         "turn": replay.turn(),

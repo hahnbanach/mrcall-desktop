@@ -92,6 +92,8 @@ def holds(matcher: Dict[str, Any], value: Any) -> bool:
     """A ``first_call`` argument matcher against the argument's value."""
     if "contains" in matcher:
         return contains(matcher["contains"], value)
+    if "exact" in matcher:
+        return value == matcher["exact"]
     if "equals" in matcher:
         return _text(value).strip().lower() == matcher["equals"].strip().lower()
     if "digits_contain" in matcher:
