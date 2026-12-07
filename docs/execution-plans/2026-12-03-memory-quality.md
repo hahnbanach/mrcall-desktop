@@ -21,6 +21,34 @@ package evidence directory and a fresh independent composition review.
 
 ## Resume R5 from the direct CHAT gate
 
+**Installed release decision (December 7).** The protected publication
+`3231d7be` supplies both 16-role presets. Its direct CHAT selection,
+Sonnet 5.5, and the K3 reference score 11/11 under the grounded approval
+fixture. The live qualification runs are 47862660976, 47867453332,
+47871275498, 47873513941 and 47877304713. All earlier charges, partial
+observations and adverse results remain in their originating receipts.
+
+The root-sealed R5 candidate from main `2b967823` has manifest SHA-256
+`4ea51becf5607521a86bb126ff95421126003763933c622e3b30f59b1a26fcea`.
+The historical verifier reproduces the six publications offline. Production,
+Mario and Support run the installed R5 canary. Four engines remain on dev16.
+The switch backed up ten databases, drained six units and restored scheduling.
+Originals: `package-r5/report/inactive-release-manifest.json` and
+`rollout-r5/mal-window-1796665217070936919`.
+
+Continue installed acceptance on that exact binding. Inspect original intents,
+receipts and running processes before any dispatch. Client create, same-ID
+correction, unchanged replay, fresh read and same-company read succeeded.
+The outsider search returned five cards from the outsider's own store.
+The original empty-text assertion failed. Its separately verified isolation
+receipt lives in `canary-inputs-r5-isolation-v2/`. Company answers,
+source-ingestion fidelity, ordinary clones, rollback and fleet reopening
+require their individual installed receipts. The private funded credit leg
+and Apple notarization retain their external prerequisites.
+
+### Qualification evidence and previous entry conditions
+
+
 **Grounded quote history.** The private synthetic trace from run
 `47871275498` records Sonnet 5.5 declining to send because the assistant
 introduced terms the user had not authorized. The protected ledger at

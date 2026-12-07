@@ -22,6 +22,18 @@ The old failed support generation stays fenced.
   composed qualification. Public artifact verification passes. The primary
   delivery plan and external closure receipts retain completion/review state.
 
+## 2026-12-07 — Preinstallation state
+
+Production, Mario and Support run the dev17 canary from `314681c5`.
+
+The protected branch holds current 11/11 CHAT checkpoints for K3 and Sonnet 5.5.
+Both passed the grounded native draft approval case without a critical issue.
+The release still requires full protected publication and installed acceptance.
+Each paid window binds its exposure to the current ledger and preserves earlier
+charges.
+
+The host retains the R4 canary and an allocated 2 GiB rollback reserve.
+
 ## 2026-12-07 — Partial CHAT qualification
 
 The protected

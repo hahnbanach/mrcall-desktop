@@ -19,7 +19,7 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Production, Mario and Support run the dev17 canary from `314681c5`. The
+Production, Mario and Support run the R5 canary from `2b967823`. The
 other four hosted engines run dev16 from `626d303d`. Both normal operator
 clones use the public HTTPS `v0.76.1` installation. Café Production is the
 routed operator MCP profile.
@@ -100,13 +100,12 @@ installed gateway and ordinary clone receipts.
 ## Next
 
 The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md#resume-r5-from-the-direct-chat-gate)
-owns R5 qualification, installed acceptance and rollout. The protected branch holds current 11/11 CHAT checkpoints for K3 and Sonnet 5.5.
-Both passed the grounded native draft approval case without a critical issue.
-The release still requires full protected publication and installed acceptance.
-Each paid window binds its exposure to the current ledger and preserves earlier
-charges. The private credits test needs a
+owns R5 qualification, installed acceptance and rollout. The model table is published and three hosted engines run R5. The canary
+manifest, partial acceptance and continuation procedures are in the delivery
+plan. The remaining four engines await installed acceptance, rollback and
+final review. The private credits test needs a
 funded business and the public Mac installer needs an accepted Apple agreement.
-The host retains the R4 canary and an allocated 2 GiB rollback reserve.
+The host retains the prior packages and an allocated 2 GiB rollback reserve.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,
