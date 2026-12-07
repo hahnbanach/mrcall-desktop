@@ -322,7 +322,7 @@ class LLMClient:
         from zylch.llm.budget import reserve, settle
         from zylch.llm.sdk_request import sdk_request
         from zylch.memory.mnemonic.authorization import MnemonicAuthorizationError, assert_no_tools
-        from zylch.services.preparation import check_dispatch, company_fenced, record_dispatch
+        from zylch.services.preparation import RetrievalDeferred, check_dispatch, company_fenced, record_dispatch
 
         # The mnemonic role returns a proposal, never a write. Refusing tools
         # here — at the one boundary every dispatch passes — means no future
@@ -347,6 +347,7 @@ class LLMClient:
             publication_guard.check_before_disclosure()
         except (
             MnemonicAuthorizationError,
+            RetrievalDeferred,
             company_fenced(),
             finance_history.HistoryAuthorizationError,
             publication_guard.QontoError,

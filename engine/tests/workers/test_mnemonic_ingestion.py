@@ -493,3 +493,52 @@ def test_email_correction_rechecks_source_access(profile, monkeypatch, when, exc
     assert parent_of(mail["id"])["state"] == "review"
     assert provider.call_count == {"resume": 0, "retry": 1, "commit": 2}[when]
     assert blobs()[card["id"]] == LUCA and not links(EmailBlob, "email_id", mail["id"])
+
+
+def test_email_guard_uses_ingestion_events_and_retries_store_failure_before_dispatch(profile, monkeypatch):
+    from zylch.llm import budget
+    from zylch.memory.mnemonic import source_fidelity
+    from zylch.memory.mnemonic.proposals import WriteTarget
+    from tests.workers.ingestion_env import resume
+
+    card = _known_person(profile)
+    mail = seed_email(body=f"{_IDENTITY} {_CORRECTION}")
+    updated = LUCA + "\n- " + _CORRECTION
+    worker = make_worker(
+        ["SKIP", "SKIP", _REVIEW],
+        [update_decision(card["id"], card["updated_at"], updated, "PERSON")],
+    )
+    reserve = budget.reserve
+    check = source_fidelity.require_eligible
+    seen = set()
+    reserved_calls = 0
+
+    def reserving(*args, **kwargs):
+        nonlocal reserved_calls
+        hold = reserve(*args, **kwargs)
+        reserved_calls += 1
+        return hold
+
+    def checking(session, event, target):
+        assert isinstance(event, ingestion.MemoryEvent)
+        assert event.source_id == mail["id"] and event.company_key == COMPANY_A
+        assert target == WriteTarget(card["id"], card["updated_at"])
+        seen.add(event.event_id)
+        if reserved_calls == 2:
+            raise OSError("company store read failed")
+        return check(session, event, target)
+
+    monkeypatch.setattr(source_fidelity, "require_eligible", checking)
+    with monkeypatch.context() as patch:
+        patch.setattr(budget, "reserve", reserving)
+        assert run(worker, "process_email", mail) is None
+    parent = parent_of(mail["id"])
+    assert parent["state"] == "pending" and seen == {parent["event_id"]}
+    assert worker.client._client.messages.create.call_count == 1
+    assert budget.budget_snapshot(OWNER_A)["reserved_usd"] == 0
+    assert not email_processed(mail["id"]) and not links(EmailBlob, "email_id", mail["id"])
+    reserved_calls = 0
+    resume(profile)
+    assert run(worker, "process_email", mail)
+    assert seen == {parent["event_id"], *children_of(parent["event_id"])}
+    assert blobs() == {card["id"]: updated}

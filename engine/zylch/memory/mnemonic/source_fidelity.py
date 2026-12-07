@@ -102,20 +102,14 @@ def verdict(response, data):
     return Validation(ACCEPT, needs_review=False)
 
 
-def eligible_target(session, company_key, blob_id):
+def require_eligible(session, event, target):
     from zylch.memory.eligibility import ineligible_fact_ids
     from zylch.qonto.provenance import excluded_blob_ids
-
-    return (
-        blob_id not in ineligible_fact_ids(session, company_key)
-        and blob_id not in excluded_blob_ids(session, company_key)
-    )
-
-
-def require_eligible(session, event, target):
     from zylch.services.preparation import RetrievalDeferred
 
-    if not eligible_target(session, event.company_key, target.blob_id):
+    if target.blob_id in ineligible_fact_ids(
+        session, event.company_key
+    ) or target.blob_id in excluded_blob_ids(session, event.company_key):
         raise RetrievalDeferred(
             "The source audit target is no longer eligible for automatic memory"
         )

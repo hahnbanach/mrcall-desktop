@@ -78,6 +78,17 @@ review without editing or linking the card. An older reader cannot turn a
 pending correction into an unrestricted child on rollback. The repair changes the engine wheel and
 requires a new sealed installation.
 
+### Preserve the qualified source-audit implementation
+
+The correction guard calls the published source audit's existing eligibility
+check in the transaction that also verifies the card and its identity.
+The parent ingestion event authorizes
+the first review. The persisted child event authorizes subsequent disclosures
+and the update. Each check identifies the card by its observed version.
+An eligibility refusal excludes the candidate. A store failure leaves the
+source retryable. The package check compares all sixteen native prompt and
+case-set identities against the protected publication.
+
 ### Qualification evidence and previous entry conditions
 
 

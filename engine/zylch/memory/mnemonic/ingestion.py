@@ -250,7 +250,7 @@ def _from_replay(parent: MemoryEvent, replay: MnemonicResult) -> Ingestion:
     return Ingestion(replay.outcome, parent.event_id, replay.reason, committed_ids=replay.committed_ids)
 
 
-def _extract(parent: MemoryEvent, extract: Callable[[], Sequence[str] | EmailCorrection]):
+def _extract(parent: MemoryEvent, extract: Callable[[], Sequence[str]], review_skip=None):
     """Run the worker's extraction under the parent's own grant.
 
     A refusal before a grant exists (a read-only origin, another account) and
@@ -262,7 +262,10 @@ def _extract(parent: MemoryEvent, extract: Callable[[], Sequence[str] | EmailCor
     grant = issue_grant(parent)
     try:
         with dispatch_scope(grant):
-            return extract()
+            entities = extract()
+            if parent.source_kind == "email" and entities == [] and review_skip is not None:
+                return review_skip(parent)
+            return entities
     finally:
         revoke_grant(grant)
 
@@ -272,7 +275,8 @@ def ingest(
     *,
     owner_id: str,
     company_key: str,
-    extract: Callable[[], Sequence[str] | EmailCorrection],
+    extract: Callable[[], Sequence[str]],
+    review_skip: Optional[Callable[[MemoryEvent], Sequence[str] | EmailCorrection]] = None,
     client: Any = None,
     context: Optional[CommitContext] = None,
     stop_requested: Optional[Callable[[], bool]] = None,
@@ -324,7 +328,7 @@ def ingest(
     correction = None
     if stored is None:
         try:
-            extracted = _extract(parent, extract)
+            extracted = _extract(parent, extract, review_skip)
             if isinstance(extracted, EmailCorrection):
                 if source.kind != "email":
                     raise ValueError("email correction outside email ingestion")
@@ -383,7 +387,7 @@ def ingest(
             pinned=((correction.blob_id, correction.version),),
             correction_address=address,
         )
-        with disclosure_scope(owner_id, company_key, correction.blob_id, correction.version, address):
+        with disclosure_scope(children[0], correction.blob_id, correction.version, address):
             return _decide_children(parent, children, client, context, stop_requested, allow_actions=(UPDATE,))
     return _decide_children(parent, children, client, context, stop_requested)
 

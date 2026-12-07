@@ -478,18 +478,17 @@ class MemoryWorker:
                 "email", email_id, self._format_email_data(email, contact_email), "memory:email"
             )
 
-            def extract():
-                entities = self._extract_entities(email, contact_email)
-                if entities:
-                    return entities
-                from zylch.memory.mnemonic.email_correction import review_skip
+            def review_skip(event):
+                from zylch.memory.mnemonic.email_correction import review_skip as review_correction
 
-                return review_skip(
-                    self, email.get("body_plain") or email.get("snippet") or "",
+                return review_correction(
+                    self, event, email.get("body_plain") or email.get("snippet") or "",
                     source.text, self._get_extraction_prompt(),
                 )
 
-            outcome = self._ingest(source, extract)
+            outcome = self._ingest(
+                source, lambda: self._extract_entities(email, contact_email), review_skip=review_skip
+            )
             if outcome.advances_checkpoint:
                 self.storage.mark_email_processed(self.owner_id, email_id)
                 return True
@@ -507,7 +506,7 @@ class MemoryWorker:
         Source, _ingest, _context = _harness()
         return Source(kind=kind, source_id=source_id, text=text, stage=stage)
 
-    def _ingest(self, source, extract: Callable[[], Sequence[str]]):
+    def _ingest(self, source, extract: Callable[[], Sequence[str]], *, review_skip=None):
         """One source through the harness, with this worker's wiring."""
         from zylch.memory.company_key import require_company_key
 
@@ -522,6 +521,7 @@ class MemoryWorker:
             owner_id=self.owner_id,
             company_key=require_company_key(),
             extract=extract,
+            review_skip=review_skip,
             client=self.decision_client,
             context=self._commit_context(retrieval=self.merge_enabled),
             # A background job sets this so a user's stop lands between a
