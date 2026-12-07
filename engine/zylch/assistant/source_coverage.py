@@ -104,22 +104,46 @@ class SourceCoverage:
                 self.continuations.pop(key, None)
 
     def _add(self, family, name, params, doc, handle):
-        if any(c["params"] == params for c in self.candidates):
-            return
-        self.candidates.append(
-            {
-                "id": f"C{len(self.candidates) + 1}",
+        existing = next(
+            (c for c in self.candidates if c["tool"] == name and c["params"] == params), None
+        )
+        if existing is None:
+            first_id = f"C{len(self.candidates) + 1}"
+            if name == "read_email":
+                first_id = next(
+                    (
+                        c["id"]
+                        for c in self.candidates
+                        if c["tool"] == name and c["params"]["email_id"] == params["email_id"]
+                    ),
+                    first_id,
+                )
+            existing = {
+                "id": first_id,
                 "family": family,
                 "from_read": handle,
                 "tool": name,
                 "params": params,
-                "title": (doc.get("subject") or doc.get("path") or "")[:256],
-                "date": doc.get("date") or doc.get("created_at"),
-                "excerpt": (doc.get("excerpt") or doc.get("text") or "")[:384],
-                "card_excerpt": (doc.get("card_excerpt") or "")[:256],
-                "card_rank": doc.get("card_rank"),
+                "title": "",
+                "date": None,
+                "excerpt": "",
+                "card_excerpt": "",
+                "card_rank": None,
             }
-        )
+            self.candidates.append(existing)
+        title = doc.get("subject") or doc.get("path")
+        if title:
+            existing["title"] = title[:256]
+        date = doc.get("date") or doc.get("created_at")
+        if date:
+            existing["date"] = date
+        excerpt = doc.get("excerpt") or doc.get("text")
+        if excerpt:
+            existing.update(excerpt=excerpt[:384], excerpt_from=handle)
+        if doc.get("card_excerpt"):
+            existing.update(card_excerpt=doc["card_excerpt"][:256], card_from=handle)
+        if doc.get("card_rank") is not None:
+            existing["card_rank"] = doc["card_rank"]
 
     def add_round(self, entries):
         self.rounds.append(
@@ -238,11 +262,25 @@ class SourceCoverage:
             positions = {}
             for index in order:
                 candidate = candidates[index]
-                locator = candidate["params"].get("email_id") or candidate["id"]
+                locator = (
+                    candidate["tool"],
+                    candidate["params"].get("email_id") or candidate["id"],
+                )
                 if locator in positions:
                     place = positions[locator]
-                    if candidate["family"] == "memory" and ranked[place]["family"] == "mail":
-                        ranked[place] = candidate
+                    best = ranked[place]
+                    if candidate["family"] == "memory" and best["family"] == "mail":
+                        ranked[place] = {**candidate}
+                        if best["excerpt"]:
+                            ranked[place].update(
+                                excerpt=best["excerpt"], excerpt_from=best["excerpt_from"]
+                            )
+                    elif not best["excerpt"] and candidate["excerpt"]:
+                        ranked[place] = {
+                            **best,
+                            "excerpt": candidate["excerpt"],
+                            "excerpt_from": candidate["excerpt_from"],
+                        }
                     continue
                 positions[locator] = len(ranked)
                 ranked.append(candidate)

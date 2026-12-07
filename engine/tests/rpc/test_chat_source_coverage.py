@@ -50,6 +50,7 @@ def coverage_case(journey, monkeypatch):
         project = scenario in {"sufficient", "already_supported"}
         revision = scenario == "revision"
         pending = scenario in {"pending", "direct_pending"}
+        rediscovery = scenario == "enriched_rediscovery"
         project_text = "Safety vests are stored in the forepeak."
         if project:
             project_text = statement
@@ -80,14 +81,14 @@ def coverage_case(journey, monkeypatch):
                     thread_id="log",
                     owner_id="peer@example.test" if scenario == "restricted" else owner,
                     date=datetime(2026, 5, 1),
-                    subject="Buoy inspection",
+                    subject="Buoy log" if rediscovery else "Buoy inspection",
                     body_plain="Inspection paint was ordered." if pending else statement,
                 )
             )
             session.add(EmailBlob(blob_id=hit.blob_id, email_id="original", owner_id=owner))
 
         hits = [hit]
-        if scenario == "ranked_original":
+        if scenario == "ranked_original" or rediscovery:
             hits = [
                 SimpleNamespace(
                     blob_id=f"unlinked-{n}",
@@ -100,7 +101,7 @@ def coverage_case(journey, monkeypatch):
                 for n in range(16)
             ] + hits
             with database.get_session() as session:
-                for n in range(18):
+                for n in range(32 if rediscovery else 18):
                     session.add(
                         Email(
                             id=f"newer-{n}",
@@ -109,11 +110,13 @@ def coverage_case(journey, monkeypatch):
                             owner_id=owner,
                             date=datetime(2026, 6, 1) + timedelta(days=n),
                             date_timestamp=2000 + n,
-                            subject="Buoy invoice",
+                            subject="Buoy log" if rediscovery else "Buoy invoice",
                             body_plain="Buoy equipment invoice.",
                         )
                     )
 
+            if rediscovery:
+                hits = []
             search = SearchLocalEmailsTool(Storage(), owner_id=owner)
             chronological = await search.execute(query="subject:buoy", limit=6)
             ranked = await search.execute(query="subject:buoy", limit=6, rank_for=question)
@@ -136,6 +139,16 @@ def coverage_case(journey, monkeypatch):
 
         def dispatch(body):
             if "tools" in body:
+                if rediscovery and len(model.requests) == 1:
+                    return [
+                        {
+                            "type": "tool_use",
+                            "name": "search_local_emails",
+                            "id": f"page-{offset}",
+                            "input": {"query": "subject:buoy", "offset": offset, "limit": 11},
+                        }
+                        for offset in (0, 11, 22)
+                    ]
                 if scenario == "pending" and len(model.requests) == 1:
                     return calls(["search_company_projects"], "notice.txt")
                 if project or pending:
@@ -165,7 +178,7 @@ def coverage_case(journey, monkeypatch):
                 )
                 return json.dumps({"kind": "retrieve", "queries": queries})
             if "candidates" in payload:
-                if scenario == "ranked_original":
+                if scenario == "ranked_original" or rediscovery:
                     assert "Independently audit the proposed answer" not in str(body["system"])
                     options.extend(payload["candidates"])
                 if pending:
@@ -210,6 +223,15 @@ def coverage_case(journey, monkeypatch):
                 assert receipt["coverage"]["opened"] == ["C1"]
                 assert receipt["coverage"]["selected"] == ["memory", "mail"]
                 assert receipt["support"][0]["citations"][0]["id"] == pages[1]["id"]
+                assert result["response"] == statement
+            elif rediscovery:
+                original = next(c for c in options if c["params"].get("email_id") == "original")
+                assert original["id"] == "C33" and original["from_read"] == "R3"
+                assert original["excerpt_from"] != original["from_read"]
+                assert statement in original["excerpt"]
+                assert options[0] == original
+                assert len([c for c in options if c["family"] == "mail"]) == 32
+                assert original["id"] in receipt["coverage"]["opened"]
                 assert result["response"] == statement
             elif revision:
                 coverage = receipt["coverage"]
@@ -276,6 +298,7 @@ def coverage_case(journey, monkeypatch):
         "pending",
         "direct_pending",
         "ranked_original",
+        "enriched_rediscovery",
     ],
 )
 def test_scoped_retrieval_after_repeated_discovery(coverage_case, journey, scenario):
@@ -296,3 +319,32 @@ def test_followup_memory_page_keeps_its_original_link_scope():
         "source_blob_id": "mooring",
         "email_id": "harbour-note",
     }
+
+
+def test_one_original_handle_preserves_separate_link_provenance_and_project_versions():
+    from zylch.assistant.source_coverage import SourceCoverage
+
+    coverage = SourceCoverage()
+    coverage.track("search_local_emails", {"matches": [{"id": "C3"}]}, "R1", {})
+    for handle, blob in (("R2", "west"), ("R3", "east")):
+        card = {
+            "blob_id": blob,
+            "card_excerpt": blob,
+            "email_sources": {"messages": [{"email_id": "C3"}]},
+        }
+        coverage.track("search_local_memory", {"results": [card]}, handle, {})
+    assert [c["id"] for c in coverage.candidates] == ["C1", "C1", "C1"]
+    for c in coverage.candidates[1:]:
+        assert c["card_excerpt"] == c["params"]["source_blob_id"]
+        assert c["card_from"] == c["from_read"]
+    for rev in (1, 2):
+        doc = {
+            "project": "buoys",
+            "path": "log",
+            "revision": rev,
+            "sha256": str(rev),
+            "excerpt": f"version {rev}",
+        }
+        coverage.track("search_company_projects", {"items": [doc]}, f"R{3 + rev}", {})
+    a, b = coverage.candidates[-2:]
+    assert a["id"] != b["id"] and a["excerpt"] == "version 1" and b["excerpt"] == "version 2"
