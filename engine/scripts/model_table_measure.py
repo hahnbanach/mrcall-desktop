@@ -82,6 +82,14 @@ def main(argv: list[str] | None = None) -> int:
     from zylch.llm.roles import catalogue
 
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.role == "CHAT":
+        from measurement_chat_evidence import bind
+
+        try:
+            bind(args.out, runs[0], args.dry_run, args.cap)
+        except ValueError as refused:
+            print(f"refused: {refused}", file=sys.stderr)
+            return 1
     forbidden = () if args.dry_run else (key,)
     ledger = Ledger(args.out / "ledger.jsonl", int(args.cap * 1_000_000), forbidden)
     results = Results(args.out / "results.jsonl", forbidden)

@@ -179,7 +179,20 @@ def harness_cell(run, arm: str, case: dict, client) -> tuple[Decimal, Decimal, b
     expected = sum(
         expected_usd(arm, sent, tokens + n * FOLLOW_UP_TOKENS, output) for n in range(dispatches)
     )
-    return bound * dispatches, expected, fallback
+    bound *= dispatches
+    if run.role == "CHAT":
+        import measurement_deadline_assessment as assessment
+
+        rule = assessment.criterion(case)
+        if rule:
+            judge = client_for(rule["model"])
+            query = assessment.request(case, "\x00" * rule["max_answer_bytes"])
+            sent = common.reserved_request(judge, **query, run_clock=clock)
+            audit_bound, audit_fallback = maximum_usd(rule["model"], sent)
+            bound += audit_bound
+            expected += audit_bound
+            fallback |= audit_fallback
+    return bound, expected, fallback
 
 
 def corpus_arm(arm: str) -> tuple[int, Decimal, Decimal, bool]:

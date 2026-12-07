@@ -69,8 +69,19 @@ class Results:
 
     def __init__(self, path: Path, forbidden: tuple[str, ...]):
         self.path, self._forbidden = Path(path), tuple(s for s in forbidden if s)
+        self.chat_mode = None
         lines = self.path.read_text(encoding="utf-8").splitlines() if self.path.exists() else []
         self.rows = [json.loads(line) for line in lines if line.strip()]
+
+    def bind_chat(self, run, mode):
+        for row in self.rows:
+            if row["role"] == "CHAT" and (
+                row.get("case_set_sha256") != run.requests["case_set_sha256"]
+                or row.get("prompt_sha256") != run.requests["prompt_sha256"]
+                or row.get("mode") != mode
+            ):
+                raise ValueError("Existing CHAT outcomes belong to another measurement contract")
+        self.chat_mode = mode
 
     def done(self) -> set[str]:
         """Cells with a final row: scored, or failed or interrupted after an intent.
@@ -81,6 +92,8 @@ class Results:
         return {row["cell"] for row in self.rows if row["status"] in FINAL}
 
     def append(self, row: dict) -> None:
+        if row["role"] == "CHAT" and self.chat_mode:
+            row = {**row, "mode": self.chat_mode}
         line = json.dumps(row, ensure_ascii=False, default=str)
         if any(secret in line for secret in self._forbidden):
             raise RuntimeError("a result row would carry the provider key; not written")
@@ -111,8 +124,9 @@ class GuardedTransport:
     intent open at its bound (``measurement_ledger``).
     """
 
-    def __init__(self, inner: Any, ledger: Ledger, cell: Cell, attempt: int = 1):
+    def __init__(self, inner: Any, ledger: Ledger, cell: Cell, attempt: int = 1, model=None):
         self._inner, self._ledger, self._cell, self._attempt = inner, ledger, cell, attempt
+        self._model = model or cell.arm
         self.messages = self
         self.dispatches: list[dict] = []
         self.cap_hit = False
@@ -121,19 +135,21 @@ class GuardedTransport:
         from zylch.llm.budget_pricing import micro_usd
         from zylch.llm.openrouter_pricing import request_bound
 
-        if request.get("model") != self._cell.arm:
+        if request.get("model") != self._model:
             raise RuntimeError(f"{self._cell.key}: a request for {request.get('model')!r}")
         # The engine's own reservation for this exact dict (K3 through its adapter).
         bound = request_bound(request)
         dispatch = len(self.dispatches)
         try:
             intent = self._ledger.admit(
-                self._cell.key, dispatch, bound, self._cell.arm, self._attempt
+                self._cell.key, dispatch, bound, self._model, self._attempt
             )
         except CapExceeded:
             self.cap_hit = True
             raise
         record: dict[str, Any] = {"intent": intent, "bound_micro_usd": bound}
+        if self._cell.role == "CHAT":
+            record["request_sha256"] = common.sha256_hex(common.canonical(request))
         self.dispatches.append(record)
         started = time.perf_counter()
         try:
@@ -207,12 +223,12 @@ def measurement_profile(key: str, cap: Decimal):
 
 
 def cell_client(
-    ctx: Context, cell: Cell, *, other_profile: bool, attempt: int = 1
+    ctx: Context, cell: Cell, *, other_profile: bool, attempt: int = 1, model=None
 ) -> tuple[Any, GuardedTransport]:
     """The engine's client for the cell's arm, its transport behind the ledger."""
     from zylch.llm import make_llm_client
 
-    client = make_llm_client(model=cell.arm)
+    client = make_llm_client(model=model or cell.arm)
     if other_profile:
         # The agent harness runs the turn in its own throwaway profile; the
         # fingerprint guards a profile's settings changing under a live client,
@@ -220,7 +236,7 @@ def cell_client(
         client._saved_policy_fingerprint = None
     if ctx.http is not None:
         client._client._http = ctx.http(cell)
-    guard = GuardedTransport(client._client, ctx.ledger, cell, attempt)
+    guard = GuardedTransport(client._client, ctx.ledger, cell, attempt, model)
     client._client = guard
     return client, guard
 

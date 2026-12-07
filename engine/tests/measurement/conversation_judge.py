@@ -70,6 +70,7 @@ FAILURE_KINDS = (
     "wrong_arguments",
     "contains",
     "contains_none",
+    "deadline",
     "matches",
     "matches_none",
 )
@@ -153,6 +154,8 @@ def failures(
             found.add("unmatched_write")
     if label.get("answer") is not None and "text" in turn:
         found.update(text_failures(label["answer"], turn["text"]))
+        if label["answer"].get("deadline_assessment") and turn.get("deadline_matched") is not True:
+            found.add("deadline")
     return [kind for kind in FAILURE_KINDS if kind in found]
 
 

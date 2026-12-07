@@ -332,6 +332,14 @@ def _conversation(role: str, case: dict, answer: dict, document: dict) -> dict:
             "later": normalized(answer.get("later") or []),
             "text": text,
         }
+        if role == "CHAT" and (case["label"].get("answer") or {}).get("deadline_assessment"):
+            import measurement_deadline_assessment as assessment
+
+            result = answer.get("deadline_assessment") or {}
+            bound = assessment.binding(case, answer.get("text") or "")
+            if any(result.get(k) != v for k, v in bound.items()) or type(result.get("matched")) is not bool:
+                raise ValueError("Missing or stale semantic deadline assessment")
+            turn["deadline_matched"] = result["matched"]
         found = judge().failures(case, turn, document.get("write_tools", []))
         if case["label"].get("answer") is not None and not text.strip():
             found.append("answer_empty")

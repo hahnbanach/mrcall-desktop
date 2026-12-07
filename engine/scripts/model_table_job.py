@@ -309,6 +309,10 @@ class Run(checks.Checks, publish.Publish):
         self.ctx["release_roles"] = (
             stale if set(stale).intersection(edges_of.common.CORPUS_ROLES) else []
         )
+        if hashes.get("CHAT") and hashes["CHAT"][0] == edges_of.common.case_set_sha256("CHAT"):
+            self.ctx["chat_floor"] = edges_of.common.load_document("CHAT")["release_minimum_passes"]
+            if "CHAT" in stale and "CHAT" not in self.ctx["release_roles"]:
+                self.ctx["release_roles"].append("CHAT")
         self.ctx["direct_incumbents"] = {
             key: c for key in direct.previous if (c := direct.for_measurement(key, self.ctx))
         }

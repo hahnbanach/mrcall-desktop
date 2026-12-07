@@ -316,6 +316,14 @@ def decide(ctx: dict, run: dict) -> dict:
     if uncovered:
         problem = f"measured.json does not cover {', '.join(uncovered)}"
         return {"presets": {}, "needs": [], "problems": [problem], "fatal": True, "notes": []}
+    if floor := ctx.get("chat_floor"):
+        reference = current(measured, "CHAT", ctx["reference"], ctx["hashes"])
+        stage = measured_of.staged(measured, "CHAT", ctx["hashes"]["CHAT"])
+        if stage:
+            reference = stage["results"].get(ctx["reference"], reference)
+        if reference and reference.get("passes", 0) < floor:
+            problem = f"CHAT reference falls below the frozen {floor}-pass release floor"
+            return {"presets": {}, "needs": [], "problems": [problem], "fatal": True, "notes": []}
     failed = {model for model, passed in run["smokes"].items() if not passed}
     options = [c for c in ctx["pool"] if c["id"] not in failed]
     names = [c["id"] for c in options]

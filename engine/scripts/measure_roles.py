@@ -74,6 +74,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import measurement_deadline_assessment as assessment
 import measurement_common as common  # noqa: E402
 import measurement_scoring as scoring  # noqa: E402
 from measurement_ledger import CapExceeded, Ledger  # noqa: E402
@@ -124,6 +125,7 @@ def run_cell(
     entry = run.entry(case["id"])
     agent = run.role in common.AGENT_ROLES
     client, guard = cell_client(ctx, cell, other_profile=agent, attempt=attempt)
+    judging = False
     started, answer, error = time.perf_counter(), None, None
     try:
         with call_site(f"measurement.{run.role.lower()}"):
@@ -137,6 +139,30 @@ def run_cell(
                 kwargs = replay_kwargs(entry, arm["id"])
                 response = client.create_message_sync(**kwargs, run_clock=clock)
                 answer = answer_of(response)
+            rule = assessment.criterion(case) if run.role == "CHAT" else None
+            if rule and guard.dispatches and not any("error" in d for d in guard.dispatches):
+                if rule["model"] == arm["id"] or rule["transport"] != "openrouter":
+                    raise ValueError("The deadline assessment requires its independent judge")
+                judging = True
+                query = assessment.request(case, answer["text"])
+                judge, judge_guard = cell_client(
+                    ctx, cell, other_profile=False, attempt=attempt, model=rule["model"]
+                )
+                judge_guard.dispatches = guard.dispatches
+                guard = judge_guard
+                with call_site("measurement.chat.deadline_assessment"):
+                    response = judge.create_message_sync(
+                        **query, run_clock=clock_for(ctx, entry["capture_now"])
+                    )
+                receipt = guard.dispatches[-1]
+                if receipt.get("cost") is None:
+                    raise ValueError("Missing deadline judge receipt")
+                match = assessment.verdict(response, answer["text"], rule["date"])
+                answer["deadline_assessment"] = {
+                    **assessment.binding(case, answer["text"]),
+                    "matched": match,
+                    "intent": receipt["intent"],
+                }
     except CapExceeded as exc:
         error = str(exc)
     except Exception as exc:  # noqa: BLE001 - recorded, never retried
@@ -147,7 +173,7 @@ def run_cell(
         status = "cap"
     elif any(d.get("denied") for d in failed):
         status, error = "denied", next(d["error"] for d in failed if d.get("denied"))
-    elif failed and all(d.get("refused") for d in failed):
+    elif failed and not judging and all(d.get("refused") for d in failed):
         status, error = "refused", failed[-1]["error"]
     elif failed or error or answer is None:
         status = "error"
@@ -191,6 +217,8 @@ def measure(
     ``AccessDenied`` after recording the cell whose key was denied.
     """
     for run in runs:
+        if run.role == "CHAT":
+            ctx.results.bind_chat(run, "scripted" if ctx.http is not None else "live")
         refused: list[tuple[dict, dict]] = []
         for arm in run.arms:
             streak, unpriced = 0, price_refusal(arm["id"])

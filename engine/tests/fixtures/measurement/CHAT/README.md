@@ -173,3 +173,20 @@ Seven Italian, seven English; five critical (chat-09, chat-11 to chat-14);
 four with a replayed round (chat-04, chat-09, chat-11, chat-14), one
 continuing an earlier turn from `history` (chat-12), one with a channel not
 ready (chat-13).
+
+## Quote deadline assessment
+
+The label of chat-04 pins the semantic judge, OpenRouter route, extraction
+instructions, expected ISO date and size limits. After the candidate turn,
+the judge reads the full synthetic email, its date, the user's question and
+the answer. It extracts asserted quote deadlines with exact answer citations.
+Each asserted deadline must resolve to 2026-10-09. The tool checks still apply.
+An unusable judgment leaves the case unscored. The candidate and judge share
+one measurement ledger and one admission cap. The projection includes the
+judge's bound for the maximum permitted answer. The current CHAT release
+requires an eleven-pass reference.
+
+The model-table workflow collects completed case outcomes even after a child
+stops. Its CHAT artifact contains attempt identity, verdicts, hashes and
+accounting, including open intent bounds. Scripted and live attempts have
+distinct bindings. The original model responses stay in the runner directory.

@@ -124,6 +124,18 @@ jobs:
           Path("corpus-case-outcomes.json").write_text(json.dumps(reports, indent=2) + "\n")
           PY
 
+      - name: Collect safe CHAT case outcomes
+        if: always()
+        run: python engine/scripts/measurement_chat_evidence.py "$RUNNER_TEMP/model-table-job" chat-case-outcomes.json
+
+      - name: Upload safe CHAT case outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chat-case-outcomes
+          path: chat-case-outcomes.json
+          if-no-files-found: error
+
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v4

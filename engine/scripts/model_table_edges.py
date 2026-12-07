@@ -377,6 +377,15 @@ class Measurement:
             if not ledger.path.exists() and done.returncode != 3:
                 spent = cap
             raise Incomplete(f"{role} on {model}: {_why(done)}", spent, (role,), stopped)
+        if role == "CHAT":
+            from measurement_chat_evidence import attempt
+
+            try:
+                binding = json.loads((out / "chat-attempt.json").read_bytes())
+            except (OSError, ValueError) as err:
+                raise Incomplete("CHAT: missing or unreadable attempt binding", spent, (role,)) from err
+            if binding != attempt([model], self.hashes(role), self.dry, cap):
+                raise Incomplete("CHAT: mismatched measurement mode or inputs", spent, (role,))
         rows = [r for r in _lines(out / "results.jsonl") if (r["role"], r["arm"]) == (role, model)]
         cases = dt.current_case_ids(role)
         result = self._result(role, rows, cases, spent)

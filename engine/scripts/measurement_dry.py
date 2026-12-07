@@ -60,6 +60,8 @@ def continuing(body: dict) -> bool:
 
 def default_answer(cell: Any, body: dict) -> dict:
     """The dry run's answer: the first tool with a minimal valid input, text after a result."""
+    if cell.case_id == "chat-04" and body.get("model") != cell.arm and not _tools(body):
+        return {"text": '{"deadlines":[]}', "stop": "end_turn"}
     tools = _tools(body)
     if tools and not continuing(body):
         name, schema = tools[0]
