@@ -4236,10 +4236,21 @@
             "role": "CHAT",
             "spent_usd": "0.01933",
             "why": "re-measure CHAT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-07T16:17:57Z",
+            "bound_usd": "2",
+            "check": "CHAT on google/gemini-3.5-flash-lite",
+            "kind": "measure",
+            "model": "google/gemini-3.5-flash-lite",
+            "outcome": "not completed: CHAT: not every case was scored",
+            "role": "CHAT",
+            "spent_usd": "0.071658",
+            "why": "re-measure CHAT under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-07T16:09:53Z",
-        "reserved_usd": "3.077046",
+        "reserved_usd": "1.148704",
         "run": "2026-12-07T16:09:40Z",
         "settled_at": null,
         "spent_usd": null
