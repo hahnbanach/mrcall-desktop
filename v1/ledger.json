@@ -4371,9 +4371,21 @@
         "spent_usd": "0.128143"
       },
       {
-        "calls": [],
+        "calls": [
+          {
+            "at": "2026-12-07T17:20:37Z",
+            "bound_usd": "1.764865",
+            "check": "CHAT on deepseek/deepseek-v4-pro",
+            "kind": "measure",
+            "model": "deepseek/deepseek-v4-pro",
+            "outcome": "CHAT: failed",
+            "role": "CHAT",
+            "spent_usd": "0.003847",
+            "why": "re-measure CHAT under today's prompt and cases"
+          }
+        ],
         "opened_at": "2026-12-07T17:20:35Z",
-        "reserved_usd": "1.764865",
+        "reserved_usd": "0.003847",
         "run": "2026-12-07T17:20:35Z",
         "settled_at": null,
         "spent_usd": null
