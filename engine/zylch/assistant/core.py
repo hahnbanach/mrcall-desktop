@@ -310,7 +310,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             system_blocks=system_blocks,
             run_clock=clock,
             turn_id=turn_id,
-            step=0,
+            step=0, review=review,
         )
         try:
             u = response.usage
@@ -332,11 +332,16 @@ class ZylchAIAgent(BaseConversationalAgent):
         except (DailyBudgetExceeded, LLMPromptTooLargeError) as error:
             if not review:
                 raise
+            review.recheck_partial = True
             assistant_message = (review.partial or review.unresolved()) + "\n\n" + str(error)
         if review:
+            review.check_session()
+            if review.recheck_partial and review.support:
+                await self._recheck_partial_sources(review)
             source_tool = self.tool_map.get("read_company_project")
             if source_tool:
                 source_tool.check_disclosure()
+            review.check_session()
             self.last_source_review = review.receipt()
 
         finance_history.check_before_disclosure()
@@ -368,7 +373,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                     {"role": "user", "content": "Evidence review requests further verification: " + guidance},
                 ])
                 response = await self._create_message_within_budget(
-                    system_blocks=system_blocks, run_clock=clock, turn_id=turn_id, step=step,
+                    system_blocks=system_blocks, run_clock=clock, turn_id=turn_id, step=step, review=review,
                 )
                 continue
             if step >= 10 and not self.unlimited_voice:
@@ -422,7 +427,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                 system_blocks=system_blocks,  # Same cached system prompt
                 run_clock=clock,  # Same datetime line: one prefix per turn
                 turn_id=turn_id,
-                step=step,
+                step=step, review=review,
             )
             try:
                 u = response.usage
@@ -437,11 +442,19 @@ class ZylchAIAgent(BaseConversationalAgent):
             except Exception:
                 pass
 
+    async def _recheck_partial_sources(self, review):
+        from zylch.services.preparation import RetrievalDeferred
+
+        for name, params, digest in review.supporting_calls():
+            result = await self._call_tool(name, params)
+            wire = self._format_tool_result(result)
+            if result.status != ToolStatus.SUCCESS or hashlib.sha256(wire.encode()).hexdigest() != digest:
+                raise RetrievalDeferred("A previously reviewed source changed or became inaccessible.")
+
     async def _source_verdict(self, review, draft, final, clock):
         messages = review.request(draft, final)
         check_prompt_budget(system=REVIEW_POLICY, messages=messages, tools=[])
-        source_tool = self.tool_map.get("read_company_project")
-        guard = {"before_source_disclosure": source_tool.check_disclosure} if source_tool else {}
+        guard = self._source_policy(review)
         response = await self.client.create_message(
             messages=messages, system=REVIEW_POLICY, max_tokens=self.max_tokens, run_clock=clock,
             **guard,
@@ -451,6 +464,19 @@ class ZylchAIAgent(BaseConversationalAgent):
         review.record_check(messages[0]["content"], text, self.last_usage)
         return text if response.stop_reason == "end_turn" else ""
 
+    def _source_policy(self, review):
+        source_tool = self.tool_map.get("read_company_project")
+        if review is None and source_tool is None:
+            return {}
+
+        def check():
+            if review:
+                review.check_session()
+            if source_tool:
+                source_tool.check_disclosure()
+
+        return {"before_source_disclosure": check}
+
     async def _create_message_within_budget(
         self,
         *,
@@ -458,6 +484,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         run_clock: RunClock,
         turn_id: str,
         step: int,
+        review=None,
     ) -> Any:
         """Assemble the wire prompt, refuse it if over budget, else send it.
 
@@ -485,8 +512,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             f"[chat turn={turn_id} step={step}] prompt estimate={estimated} tokens"
             f" budget={PROMPT_TOKEN_BUDGET}"
         )
-        source_tool = self.tool_map.get("read_company_project")
-        source_policy = {"before_source_disclosure": source_tool.check_disclosure} if source_tool else {}
+        source_policy = self._source_policy(review)
         return await self.client.create_message(
             messages=messages,
             system=system_blocks,

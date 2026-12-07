@@ -658,3 +658,55 @@ def test_linked_card_requires_an_attempt_to_open_its_original():
     report = review_json([(qualified, "R1.1", "13 crates")], [question])
     answer, follow = review.evaluate(report, qualified, True)
     assert follow is None and qualified in answer and "could not verify" in answer
+
+
+@pytest.mark.parametrize("lookup", ["failure", "empty", "replacement", "withdrawn"])
+def test_budget_after_followup_returns_only_still_verified_information(journey, lookup):
+    import os
+    from pathlib import Path
+
+    provider = journey.configure(MODELS[-1])
+    question = "Which berth was allocated, and when did towing begin?"
+    statement = "The May order assigns berth C12."
+    gap = "when did towing begin"
+    journey.documents = {
+        "read_document": {"path": "order.txt", "text": statement},
+        "read_email": {"id": "change", "body_plain": "The June order replaces C12 with Q11."},
+    }
+    before = snapshot()
+
+    def last_admitted_request(body):
+        settings = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
+        policy = settings.read_text()
+        assert "LLM_DAILY_BUDGET_USD=20" in policy
+        settings.write_text(policy.replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0"))
+        if lookup == "withdrawn":
+            journey.documents["read_document"]["text"] = "Source withdrawn."
+        if lookup == "empty":
+            return calls(["search_local_emails"], "empty", "follow")
+        return calls(["read_email"], "evidence" if lookup == "replacement" else "failure", "follow")
+
+    provider.replies = [
+        calls(["read_document"]), statement,
+        review_json([(statement, "R1", statement)], [gap], follow="Find the towing notice."),
+        last_admitted_request,
+    ]
+
+    async def ask():
+        from zylch.rpc.dispatch import dispatch_raw
+
+        frame = {"jsonrpc": "2.0", "id": 7, "method": "chat.send",
+                 "params": {"message": question, "mutation_policy": "read_only", "policy_version": 1}}
+        raw = await dispatch_raw(json.dumps(frame), lambda *args: None)
+        return raw["result"]
+
+    result = asyncio.run(ask())
+    text = result["response"]
+    receipt = result["metadata"].get("source_review", {})
+    if lookup in {"failure", "empty"}:
+        assert statement in text and gap in text and "daily budget" in text
+        assert receipt["support"][0]["citations"][0]["id"] == "R1"
+    else:
+        assert statement not in text and not receipt.get("support")
+    assert snapshot() == before and len(provider.requests) == 4
+    assert_settled(provider)

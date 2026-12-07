@@ -2,6 +2,8 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
+from zylch.auth import get_session
+
 
 READ_POLICY = """
 For questions about this company's facts, actively discover and open material originals this turn.
@@ -57,7 +59,10 @@ UNVERIFIED = {
 @dataclass
 class SourceReview:
     question: str
+    session: object = field(default_factory=get_session, repr=False)
     reads: dict = field(default_factory=dict)
+    source_calls: dict = field(default_factory=dict)
+    recheck_partial: bool = False
     pages: dict = field(default_factory=dict)
     email_attempts: set = field(default_factory=set)
     checks: int = 0
@@ -67,13 +72,19 @@ class SourceReview:
     partial: str = ""
     language: str = "en"
 
+    def check_session(self):
+        from zylch.services.preparation import RetrievalDeferred
+
+        current = get_session()
+        if current != self.session or (current is not None and current.is_expired()):
+            raise RetrievalDeferred("The authenticated source session changed or expired.")
+
     def unresolved(self):
         return UNVERIFIED.get(self.language, UNVERIFIED["en"])
 
     def observe(self, blocks, results):
-        if results:
-            self.partial = ""
-            self.support.clear()
+        if self.support and results:
+            self.recheck_partial = True
         calls = {block.id: block for block in blocks if block.type == "tool_use"}
         for row in results:
             block = calls[row["tool_use_id"]]
@@ -84,16 +95,28 @@ class SourceReview:
                 "complete": False,
                 "sha256": hashlib.sha256(wire.encode()).hexdigest(),
             }
+            seen = any(r["sha256"] == item["sha256"] for r in self.reads.values())
             self.reads[handle] = item
+            if block.name in {
+                "read_company_project",
+                "read_document",
+                "read_email",
+                "search_local_memory",
+            }:
+                self.source_calls[handle] = (block.name, dict(block.input))
             if block.name == "read_email" and isinstance(block.input.get("email_id"), str):
                 self.email_attempts.add(block.input["email_id"])
             try:
                 reply = json.loads(wire)
             except (ValueError, TypeError):
+                if not seen and "[TOOL RESULT TRUNCATED:" in wire:
+                    self._discard_partial()
                 continue
             if not isinstance(reply, dict) or reply.get("status") != "success":
                 continue
             data = reply.get("data")
+            if not seen and self._new_evidence(block.name, data):
+                self._discard_partial()
             if block.name == "search_local_memory" and isinstance(data, dict) and data.get("found"):
                 for index, card in enumerate(data.get("results", [])):
                     if (
@@ -131,6 +154,45 @@ class SourceReview:
                     )
             elif block.name == "read_document" and data.get("text"):
                 item.update(complete=True, path=data.get("path"), text=data["text"])
+
+    def _discard_partial(self):
+        self.partial = ""
+        self.support.clear()
+        self.recheck_partial = False
+
+    @staticmethod
+    def _new_evidence(tool, data):
+        if data is None or data == {} or data == []:
+            return False
+        if not isinstance(data, dict):
+            return True
+        if tool == "read_email":
+            return bool(data.get("body_plain") or data.get("body_html") or data.get("headers"))
+        if tool == "read_document":
+            return bool(data.get("text"))
+        if data.get("not_found") is True:
+            return False
+        for key in ("results", "records", "matches", "messages", "items", "attachments"):
+            if key in data:
+                return data[key] != []
+        return True
+
+    def supporting_calls(self):
+        handles = {ref["id"].split(".")[0] for claim in self.support for ref in claim["citations"]}
+        for handle in tuple(handles):
+            read = self.reads[handle]
+            if read["tool"] == "read_company_project":
+                handles.update(
+                    key
+                    for key, page in self.reads.items()
+                    if page.get("project") == read["project"]
+                    and page.get("path") == read["path"]
+                    and page.get("revision") == read["revision"]
+                    and page.get("offset") == 0
+                )
+        for handle in sorted(handles):
+            name, params = self.source_calls[handle]
+            yield name, params, self.reads[handle]["sha256"]
 
     def _project_page(self, handle, item, data):
         if data.get("encoding") != "utf8" or not isinstance(data.get("text"), str):
