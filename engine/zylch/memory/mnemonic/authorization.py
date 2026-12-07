@@ -31,7 +31,7 @@ import secrets
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Any, Dict, FrozenSet, Iterator, Optional
+from typing import Any, Callable, Dict, FrozenSet, Iterator, Optional
 
 from .contracts import (
     AUTOMATIC,
@@ -128,6 +128,26 @@ _ALLOWANCE_TRACKED = 1024
 _scope: contextvars.ContextVar[Optional[DispatchGrant]] = contextvars.ContextVar(
     "mnemonic_dispatch_scope", default=None
 )
+
+
+_disclosure_check: contextvars.ContextVar[Optional[Callable[[], None]]] = contextvars.ContextVar(
+    "mnemonic_disclosure_check", default=None
+)
+
+
+@contextlib.contextmanager
+def check_before_disclosure(check):
+    token = _disclosure_check.set(check)
+    try:
+        yield
+    finally:
+        _disclosure_check.reset(token)
+
+
+def _check_disclosure():
+    check = _disclosure_check.get()
+    if check is not None:
+        check()
 
 
 def _current_owners() -> FrozenSet[str]:
@@ -352,6 +372,7 @@ def authorize_active_dispatch() -> Optional[str]:
             grant.cancellation.reason or "mnemonic event was cancelled; no further dispatch"
         )
     _require_company_match(grant)
+    _check_disclosure()
     if grant.origin == AUTOMATIC:
         _require_admitted_item(grant)
     else:
@@ -444,6 +465,7 @@ def note_dispatch() -> Optional[str]:
         raise MnemonicAuthorizationError(
             grant.cancellation.reason or "mnemonic event was cancelled before dispatch"
         )
+    _check_disclosure()
     remaining = grant.remaining
     if remaining <= 0:
         raise MnemonicAuthorizationError("mnemonic event exhausted its bounded dispatch allowance")

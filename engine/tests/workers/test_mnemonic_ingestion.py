@@ -392,3 +392,72 @@ def test_email_correction_requires_unique_person_until_commit(profile, monkeypat
         assert worker.decision_client._client.messages.create.call_count == 0
     else:
         assert worker.decision_client._client.messages.create.call_count >= 1
+
+
+def _exclude_person(card, exclusion):
+    from zylch.storage.models import Blob, MemoryOperation
+
+    with get_session() as session:
+        if exclusion in ("prefs", "template", "facts"):
+            row = session.get(Blob, card["id"])
+            row.namespace = f"{exclusion}:{OWNER_A if exclusion != 'facts' else COMPANY_A}"
+        else:
+            session.add(MemoryOperation(
+                event_id="eligibility-control", owner_id=OWNER_A, company_key=COMPANY_A,
+                source_ref=f"{exclusion}:control@1", input_digest="test",
+                origin="automatic", caller_class="automatic_observation", state="committed",
+                restrictions=[{"blob_id": card["id"]}] if exclusion == "restricted" else [],
+                result={"committed_ids": [[card["id"], card["updated_at"]]]} if exclusion == "qonto" else {},
+            ))
+
+
+@pytest.mark.parametrize("exclusion", ["prefs", "template", "facts", "qonto", "restricted"])
+def test_skipped_email_cannot_disclose_ineligible_card(profile, exclusion):
+    card = _known_person(profile)
+    _exclude_person(card, exclusion)
+    mail = seed_email(body=f"{_IDENTITY} {_CORRECTION}")
+    worker = make_worker(["SKIP"], [])
+    assert run(worker, "process_email", mail)
+    calls = worker.client._client.messages.create.call_args_list
+    assert len(calls) == 1 and "Purchasing at Alpha" not in repr(calls)
+    assert worker.decision_client._client.messages.create.call_count == 0
+    assert not links(EmailBlob, "email_id", mail["id"])
+
+
+@pytest.mark.parametrize("when,exclusion", [
+    ("resume", "prefs"), ("retry", "restricted"), ("commit", "qonto")
+])
+def test_email_correction_rechecks_source_access(profile, monkeypatch, when, exclusion):
+    from tests.workers.ingestion_env import Crash, resume
+
+    card = _known_person(profile)
+    mail = seed_email(body=f"{_IDENTITY} {_CORRECTION}")
+    updated = LUCA + "\n- " + _CORRECTION
+    decision = update_decision(card["id"], card["updated_at"], updated, "PERSON")
+    worker = make_worker(["SKIP", _REVIEW], ["malformed", decision] if when == "retry" else [decision])
+    provider = worker.decision_client._client.messages.create
+    if when == "resume":
+        def crash(*args, **kwargs):
+            raise Crash()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ingestion, "submit", crash)
+            with pytest.raises(Crash):
+                run(worker, "process_email", mail)
+        resume(profile)
+        _exclude_person(card, exclusion)
+    else:
+        respond = provider.side_effect
+
+        def revoke(**kwargs):
+            result = respond(**kwargs)
+            if provider.call_count == (1 if when == "retry" else 2):
+                _exclude_person(card, exclusion)
+            return result
+
+        provider.side_effect = revoke
+
+    assert not run(worker, "process_email", mail)
+    assert parent_of(mail["id"])["state"] == "review"
+    assert provider.call_count == {"resume": 0, "retry": 1, "commit": 2}[when]
+    assert blobs()[card["id"]] == LUCA and not links(EmailBlob, "email_id", mail["id"])

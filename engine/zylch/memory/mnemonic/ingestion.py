@@ -58,7 +58,7 @@ from .authorization import (
     issue_grant,
     revoke_grant,
 )
-from .email_correction import EmailCorrection
+from .email_correction import EmailCorrection, disclosure_scope
 from .commit import submit
 from .contracts import (
     AUTOMATIC,
@@ -379,10 +379,9 @@ def ingest(
         context = replace(context or default_context(owner_id), complete_source=source.text)
     if pin:
         context = replace(context or default_context(owner_id), pinned=(tuple(pin),))
-    return _decide_children(
-        parent, children, client, context, stop_requested,
-        allow_actions=(UPDATE,) if pin else (CREATE, UPDATE),
-    )
+        with disclosure_scope(company_key, *pin):
+            return _decide_children(parent, children, client, context, stop_requested, allow_actions=(UPDATE,))
+    return _decide_children(parent, children, client, context, stop_requested)
 
 
 def _oversized(entities: Sequence[str]) -> str:
