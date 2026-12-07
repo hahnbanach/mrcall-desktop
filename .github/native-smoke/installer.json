@@ -1,7 +1,7 @@
 {
-  "run": 47895394752,
-  "commit": "d897e9ee7569caab7c76e84390dd039952e9d3ad",
-  "zip_sha256": "6b8fcbc5557646646fd9a93b0477f918ae56a1dbbecb534b8f0e7d52fbd3b29b",
+  "run": 47901024778,
+  "commit": "5e838bfe71037e96e56a2fb96723c1a25b408666",
+  "zip_sha256": "b626c97f1576f588041a4743dbed03f7afa8f1aa521aef7be2ff8921a5948023",
   "desktop_version": "0.1.58",
   "engine_version": "0.1.57.dev17+memory20261203.mrcall"
 }
