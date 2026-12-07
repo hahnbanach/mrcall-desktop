@@ -4278,10 +4278,21 @@
             "role": "CHAT",
             "spent_usd": "0.08743",
             "why": "re-measure CHAT under today's prompt and cases"
+          },
+          {
+            "at": "2026-12-07T16:32:53Z",
+            "bound_usd": "1.928342",
+            "check": "CHAT on google/gemini-3.5-flash-lite",
+            "kind": "measure",
+            "model": "google/gemini-3.5-flash-lite",
+            "outcome": "CHAT: failed",
+            "role": "CHAT",
+            "spent_usd": "0.007549",
+            "why": "re-measure CHAT under today's prompt and cases"
           }
         ],
         "opened_at": "2026-12-07T16:32:37Z",
-        "reserved_usd": "2.015772",
+        "reserved_usd": "0.094979",
         "run": "2026-12-07T16:32:24Z",
         "settled_at": null,
         "spent_usd": null
