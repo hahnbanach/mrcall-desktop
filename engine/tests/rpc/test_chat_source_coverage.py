@@ -2,7 +2,7 @@ import asyncio
 import base64
 import json
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -86,9 +86,45 @@ def coverage_case(journey, monkeypatch):
             )
             session.add(EmailBlob(blob_id=hit.blob_id, email_id="original", owner_id=owner))
 
+        hits = [hit]
+        if scenario == "ranked_original":
+            hits = [
+                SimpleNamespace(
+                    blob_id=f"unlinked-{n}",
+                    namespace="user:company",
+                    content="Barrels.",
+                    hybrid_score=1,
+                    fts_score=1,
+                    semantic_score=1,
+                )
+                for n in range(16)
+            ] + hits
+            with database.get_session() as session:
+                for n in range(18):
+                    session.add(
+                        Email(
+                            id=f"newer-{n}",
+                            gmail_id=f"newer-{n}",
+                            thread_id=f"bill-{n}",
+                            owner_id=owner,
+                            date=datetime(2026, 6, 1) + timedelta(days=n),
+                            date_timestamp=2000 + n,
+                            subject="Buoy invoice",
+                            body_plain="Buoy equipment invoice.",
+                        )
+                    )
+
+            search = SearchLocalEmailsTool(Storage(), owner_id=owner)
+            chronological = await search.execute(query="subject:buoy", limit=6)
+            ranked = await search.execute(query="subject:buoy", limit=6, rank_for=question)
+            assert "original" not in [row["id"] for row in chronological.data["matches"]]
+            assert "original" in [row["id"] for row in ranked.data["matches"]]
+
         async def tools(*args, **kwargs):
             return [
-                SearchLocalMemoryTool(SimpleNamespace(search=lambda **kw: [hit]), owner_id=owner),
+                SearchLocalMemoryTool(
+                    SimpleNamespace(search=lambda **kw: hits[: kw["limit"]]), owner_id=owner
+                ),
                 SearchLocalEmailsTool(Storage(), owner_id=owner),
                 ReadEmailTool(Storage(), owner_id=owner),
             ], None
@@ -115,14 +151,23 @@ def coverage_case(journey, monkeypatch):
                     if scenario == "sufficient":
                         return statement
                 tool = "search_local_emails" if revision else "search_company_projects"
-                return calls([tool], "mooring", str(len(model.requests)))
+                return calls(
+                    [tool],
+                    "notice" if scenario == "ranked_original" else "mooring",
+                    str(len(model.requests)),
+                )
             payload = json.loads(body["messages"][0]["content"])
-            if "alternative_families" in payload and not project:
+            if "alternative_families" in payload and project:
+                return '{"kind":"sufficient"}'
+            if "alternative_families" in payload:
                 queries = (
                     {"projects": "buoy"} if revision else {"memory": "buoy", "mail": "subject:buoy"}
                 )
                 return json.dumps({"kind": "retrieve", "queries": queries})
             if "candidates" in payload:
+                if scenario == "ranked_original":
+                    assert "Independently audit the proposed answer" not in str(body["system"])
+                    options.extend(payload["candidates"])
                 if pending:
                     options.extend(payload["candidates"])
                     return '{"open":["C1"]}'
@@ -154,12 +199,12 @@ def coverage_case(journey, monkeypatch):
                 pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]
                 assert [p["offset"] for p in pages] == [0, 8192]
                 assert pages[1]["requested_revision"] == pages[0]["revision"] == 1
-                assert options[0]["id"] == "C1"
+                selected = next(c for c in options if c["id"] == "C1")
                 assert (
-                    options[0]["params"]["sha256"]
+                    selected["params"]["sha256"]
                     == project_store.read("quay", "notice.txt", 1)["sha256"]
                 )
-                assert options[0]["params"]["offset"] == 8192
+                assert selected["params"]["offset"] == 8192
                 assert any(c["tool"] == "read_email" and c["id"] != "C1" for c in options)
                 assert not any(r["tool"] == "read_email" for r in receipt["reads"])
                 assert receipt["coverage"]["opened"] == ["C1"]
@@ -178,16 +223,32 @@ def coverage_case(journey, monkeypatch):
                 coverage = receipt["coverage"]
                 assert set(coverage["selected"]) == {"memory", "mail"}
                 assert len(coverage["rounds"]) <= 10
-                assert tools_read.count("search_company_projects") == 2
-                assert [r[0]["outcome"] for r in coverage["rounds"][:2]] == ["empty", "empty"]
+                assert tools_read.count("search_company_projects") == (
+                    3 if scenario == "ranked_original" else 2
+                )
+                if scenario != "ranked_original":
+                    assert [r[0]["outcome"] for r in coverage["rounds"][:2]] == ["empty", "empty"]
                 assert "search_local_memory" in tools_read and "search_local_emails" in tools_read
                 if scenario == "restricted":
                     assert "read_email" not in tools_read and statement not in result["response"]
                     assert "Which berth" in result["response"]
                 else:
-                    assert tools_read[-1] == "read_email" and result["response"] == statement
-                    assert receipt["reads"][-1]["source_linked"]
-                    assert receipt["support"][0]["citations"][0]["id"] == receipt["reads"][-1]["id"]
+                    if scenario == "ranked_original":
+                        linked = next(
+                            c for c in options if c["params"].get("email_id") == "original"
+                        )
+                        assert linked["card_rank"] == 17 and linked["family"] == "memory"
+                        assert statement in linked["excerpt"] and linked["card_excerpt"]
+                        assert sum(c["params"].get("email_id") == "original" for c in options) == 1
+                        assert any(c["family"] == "projects" for c in options)
+                        assert linked["id"] in coverage["opened"]
+                        assert coverage["selection"] == "ranked_fallback"
+                        assert result["response"] == statement
+                        assert any(r.get("source_linked") for r in receipt["reads"])
+                    else:
+                        assert tools_read[-1] == "read_email" and result["response"] == statement
+                    linked_read = next(r for r in receipt["reads"] if r.get("source_linked"))
+                    assert receipt["support"][0]["citations"][0]["id"] == linked_read["id"]
             assert snapshot() == before
             assert_settled(model)
             return {
@@ -214,6 +275,7 @@ def coverage_case(journey, monkeypatch):
         "already_supported",
         "pending",
         "direct_pending",
+        "ranked_original",
     ],
 )
 def test_scoped_retrieval_after_repeated_discovery(coverage_case, journey, scenario):

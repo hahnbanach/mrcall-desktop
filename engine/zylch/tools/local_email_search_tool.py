@@ -99,6 +99,7 @@ class SearchLocalEmailsTool(Tool):
         folder: str = "all",
         limit: int = 50,
         offset: int = 0,
+        rank_for: str = "",
         **kwargs: Any,
     ) -> ToolResult:
         if not query or not query.strip():
@@ -144,6 +145,7 @@ class SearchLocalEmailsTool(Tool):
             folder=folder_norm,
             limit=limit_i + 1,
             offset=offset_i,
+            **({"rank_for": rank_for[:512]} if rank_for else {}),
         )
         has_more = len(rows) > limit_i
         emails = rows[:limit_i]
@@ -215,6 +217,7 @@ class SearchLocalEmailsTool(Tool):
                     "has_attachments": bool(e.get("has_attachments")),
                     "is_user_sent": bool(e.get("is_user_sent")),
                     "body_chars": len(body),
+                    **({"excerpt": body[:384]} if rank_for else {}),
                 }
             )
         if has_more:

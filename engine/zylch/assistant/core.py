@@ -464,7 +464,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         import json
 
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
-        return await self._review_message(review, messages, REVIEW_POLICY + "\n" + instruction, clock, purpose)
+        return await self._review_message(review, messages, instruction, clock, purpose)
 
     async def _review_message(self, review, messages, policy, clock, purpose="answer"):
         check_prompt_budget(system=policy, messages=messages, tools=[])
@@ -574,7 +574,13 @@ class ZylchAIAgent(BaseConversationalAgent):
                 except Exception:
                     input_keys = []
 
+                from ..services.request_policy import is_read_only
+
+                source_private = is_read_only() and tool_name in {
+                    "search_local_memory", "search_local_emails", "read_email", "read_document",
+                }
                 log_payload = (
+                    not source_private and
                     self.customer_service_instructions is None
                     and not finance_history.is_managed()
                     and tool_name not in _PROJECT_READ_TOOLS
@@ -727,7 +733,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                     f"[chat turn={tid} step={step}] tool={tool_name}"
                     f" input_keys={input_keys} status={tool_result.status.value}"
                 )
-                if tool_result.message and not finance_history.is_managed():
+                if tool_result.message and not source_private and not finance_history.is_managed():
                     logger.info(
                         f"[chat turn={tid} step={step}] tool={tool_name}"
                         f" message={tool_result.message}"

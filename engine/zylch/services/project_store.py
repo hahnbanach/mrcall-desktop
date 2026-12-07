@@ -290,7 +290,13 @@ def search_documents(query: str, limit: int, offset: int) -> dict[str, Any]:
     if not isinstance(query, str) or len(query) > 256 or limit > 20:
         invalid("Use a search phrase up to 256 characters and a page size up to 20")
     with connection() as (conn, space):
-        matches = select(*META_COLUMNS).join(
+        columns = list(META_COLUMNS)
+        if query:
+            body = cast(R.c.content, String)
+            position = func.instr(func.lower(body), func.lower(query))
+            excerpt = func.substr(body, func.max(position - 96, 1), 384)
+            columns.append(cast(excerpt, R.c.content.type).label("excerpt"))
+        matches = select(*columns).join(
             D, and_(D.c.project == R.c.project, D.c.path == R.c.path, D.c.revision == R.c.revision)
         ).where(D.c.project != reserved_project)
         if query:
@@ -302,5 +308,16 @@ def search_documents(query: str, limit: int, offset: int) -> dict[str, Any]:
         rows = list(conn.execute(
             matches.order_by(R.c.project, R.c.path).limit(limit + 1).offset(offset)
         ).mappings())
-        return {"space_id": space, "items": [metadata(row) for row in rows[:limit]],
+        items = []
+        for row in rows[:limit]:
+            item = metadata(row)
+            if query:
+                try:
+                    text = row["excerpt"].decode("utf-8")
+                except UnicodeDecodeError:
+                    text = ""
+                if text and "\x00" not in text:
+                    item["excerpt"] = text
+            items.append(item)
+        return {"space_id": space, "items": items,
                 "next_offset": offset + limit if len(rows) > limit else None}
