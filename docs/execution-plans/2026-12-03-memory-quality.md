@@ -10,6 +10,23 @@ owner: Product memory implementation session
 
 ## Resume R5 from the direct CHAT gate
 
+**Current decision after the offline investigation.** Both transports reproduce
+the same deadline scoring defect in `chat-04`. The repaired qualification
+runner uses the unchanged eleven candidate requests and a separate, fixed
+semantic judge for that case. Its normal scripted run exercises the collection
+of completed outcomes and interrupted accounting. The nine old CHAT aggregates
+remain historical. Other role evidence retains its existing bindings.
+
+The December 7 active reader records USD 15.942115 committed or reserved
+and zero CI headroom. The offline projections for K3, Sonnet 5, Sonnet 5.5
+and GLM are USD 1.602097, 1.290079, 1.290105 and 0.9067352 respectively.
+Each paid arm still needs a maximum exposure reservation under the USD 2 cap.
+Resume with fresh route-specific admission and independent review before any
+paid measurement. The live quality of the judge and the direct CHAT rankings
+remain unverified. Keep the published table and hosted fleet in service.
+Private evidence: `job6/direct-chat-20261207/offline-repair/` and
+`balances/*-r5-chat-offline-gate.json`.
+
 **What is ready.** The corpus runner and its recovery are integrated in
 `f893f3cd` on `main`. Protected head `6282dea4` retains 51 complete role
 checkpoints from run `47678584887`. Reuse exact-current evidence, including the K3

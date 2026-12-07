@@ -104,7 +104,8 @@ owns R5 qualification, installed acceptance and rollout. The protected
 branch holds a complete K3 reference and current memory qualifications.
 Direct CHAT still has no qualifying result in Economy or Balanced, so the
 published table remains unchanged and R5 is not installed. The offline comparison reproduces a deadline scoring error on both routes.
-The approved repair uses an independent semantic assessment for that case.
+The repaired runner exercises an independent semantic assessment for that case
+with scripted transport. A live qualification requires fresh CI funding.
 The historical Sonnet answers are unavailable and the CI allocation has zero headroom. Keep all valid checkpoints and the original
 accounting. The private credits test needs a
 funded business and the public Mac installer needs an accepted Apple agreement.
