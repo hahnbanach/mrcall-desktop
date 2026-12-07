@@ -44,14 +44,20 @@ def coverage_case(journey, monkeypatch):
         monkeypatch.setattr(firebase_auth, "verify_firebase_id_token", verify)
         set_session(uid=OWNER, email=owner, id_token=token, expires_at_ms=expiry * 1000)
         monkeypatch.setenv("MEMORY_KEY", "")
-        model = journey.configure(MODELS[-1])
+        early = scenario in {"early_conflict", "early_malformed", "early_lookup"}
+        model = journey.configure(MODELS[1] if scenario == "early_conflict" else MODELS[-1])
         question = "Which berth did the buoy inspection team assign?"
         statement = "The inspection team assigned berth Q11."
+        counter = "The quay register assigns berth P2."
+        if early:
+            question += " Did the harbourmaster confirm it?"
         project = scenario in {"sufficient", "already_supported"}
         revision = scenario == "revision"
         pending = scenario in {"pending", "direct_pending"}
         rediscovery = scenario == "enriched_rediscovery"
         project_text = "Safety vests are stored in the forepeak."
+        if early:
+            project_text = counter
         if project:
             project_text = statement
         elif revision or pending:
@@ -139,6 +145,33 @@ def coverage_case(journey, monkeypatch):
 
         def dispatch(body):
             if "tools" in body:
+                if early:
+                    if len(model.requests) == 1:
+                        return calls(["search_local_emails"], "subject:buoy")
+                    assert len(model.requests) == 2
+                    original = {
+                        "type": "tool_use",
+                        "name": "read_email",
+                        "id": "assigned",
+                        "input": {"email_id": "original"},
+                    }
+                    if scenario == "early_lookup":
+                        return [original]
+                    return [
+                        original,
+                        {
+                            "type": "tool_use",
+                            "name": "read_company_project",
+                            "id": "register",
+                            "input": {"project": "quay", "path": "notice.txt"},
+                        },
+                        {
+                            "type": "tool_use",
+                            "name": "read_email",
+                            "id": "missing",
+                            "input": {"email_id": "unavailable"},
+                        },
+                    ]
                 if rediscovery and len(model.requests) == 1:
                     return [
                         {
@@ -169,7 +202,33 @@ def coverage_case(journey, monkeypatch):
                     "notice" if scenario == "ranked_original" else "mooring",
                     str(len(model.requests)),
                 )
-            payload = json.loads(body["messages"][0]["content"])
+            payload = json.loads(body["messages"][-1]["content"])
+            if early:
+                if "alternative_families" in payload:
+                    assert payload["missing_source"] == "Find the quay register."
+                    return '{"kind":"retrieve","queries":{"projects":"notice.txt"}}'
+                if "candidates" in payload:
+                    selected = next(c for c in payload["candidates"] if c["family"] == "projects")
+                    return json.dumps({"open": [selected["id"]]})
+                assert payload["draft"] == ""
+                assert all("discovery_only" not in r for r in payload["reads"].values())
+                if scenario == "early_malformed":
+                    return "unverified model prose"
+                mail_id = next(k for k, r in payload["reads"].items() if r.get("text") == statement)
+                project_id = next(
+                    (k for k, r in payload["reads"].items() if r.get("text") == counter), None
+                )
+                if not project_id:
+                    return review_json(
+                        [(statement, mail_id, statement)],
+                        ["Did the harbourmaster confirm it"],
+                        follow="Find the quay register.",
+                    )
+                return review_json(
+                    [(statement, mail_id, statement), (counter, project_id, counter)],
+                    ["Did the harbourmaster confirm it"],
+                )
+
             if "alternative_families" in payload and project:
                 return '{"kind":"sufficient"}'
             if "alternative_families" in payload:
@@ -198,15 +257,31 @@ def coverage_case(journey, monkeypatch):
             if baseline:
                 assert tools_read == ["search_company_projects"] * 10
                 assert statement not in result["response"]
-            elif project:
-                if scenario == "already_supported":
-                    assert tools_read == [
-                        "read_company_project",
-                        *(["search_company_projects"] * 2),
-                    ]
-                    assert receipt["coverage"]["stop"] == "supported_before_search"
+            elif early:
+                assert receipt["reviews"][0]["purpose"] == "answer"
+                assert all(
+                    r["input_bytes"] < 16000 and r["stop"] == "end_turn" for r in receipt["reviews"]
+                )
+                if scenario == "early_malformed":
+                    assert "could not verify" in result["response"]
+                    assert "unverified model prose" not in result["response"] and not receipt.get(
+                        "support"
+                    )
                 else:
-                    assert tools_read == ["read_company_project"]
+                    assert (
+                        statement in result["response"]
+                        and counter in result["response"]
+                        and "could not verify" in result["response"]
+                    )
+                    assert len(receipt["support"]) == 2
+                if scenario == "early_lookup":
+                    assert receipt["coverage"]["trigger"] == "missing_source"
+                    assert len(model.requests) == 6
+                else:
+                    assert len(model.requests) == 3
+            elif project:
+                assert tools_read == ["read_company_project"]
+                assert len(model.requests) == 2
                 assert result["response"] == statement, result
             elif pending:
                 pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]
@@ -299,6 +374,9 @@ def coverage_case(journey, monkeypatch):
         "direct_pending",
         "ranked_original",
         "enriched_rediscovery",
+        "early_conflict",
+        "early_malformed",
+        "early_lookup",
     ],
 )
 def test_scoped_retrieval_after_repeated_discovery(coverage_case, journey, scenario):
@@ -348,3 +426,41 @@ def test_one_original_handle_preserves_separate_link_provenance_and_project_vers
         coverage.track("search_company_projects", {"items": [doc]}, f"R{3 + rev}", {})
     a, b = coverage.candidates[-2:]
     assert a["id"] != b["id"] and a["excerpt"] == "version 1" and b["excerpt"] == "version 2"
+
+
+def test_expired_discovery_cannot_dispatch_or_consume_the_finalization_window():
+    from zylch.assistant.source_review import SourceDeadline, SourceReview
+
+    async def run():
+        review = SourceReview("Which berth?")
+        review.started -= review.discovery_seconds + 1
+
+        async def final():
+            return "final stage"
+
+        with pytest.raises(SourceDeadline):
+            await review.dispatch(lambda: pytest.fail("unexpected admission"), "discovery")
+        assert await review.dispatch(final, "answer", final=True) == "final stage"
+        review.started -= review.final_seconds
+        with pytest.raises(SourceDeadline):
+            await review.dispatch(
+                lambda: pytest.fail("unexpected late admission"), "answer", final=True
+            )
+
+    asyncio.run(run())
+
+
+def test_slow_provider_stops_at_internal_deadline_without_another_dispatch():
+    from zylch.assistant.source_review import SourceDeadline, SourceReview
+
+    async def run():
+        review = SourceReview("Which berth?")
+        review.discovery_seconds = 0.02
+        with pytest.raises(SourceDeadline):
+            await review.dispatch(lambda: asyncio.sleep(10), "discovery", input_bytes=500)
+        (stage,) = review.stages
+        assert stage["stop"] == "internal_deadline"
+        assert stage["settlement"] == "unknown_until_native_ledger_receipt"
+        assert stage["input_bytes"] == 500 and stage["end_seconds"] < 1
+
+    asyncio.run(run())

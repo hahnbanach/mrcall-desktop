@@ -179,7 +179,11 @@ class ScriptedProvider:
             assert body["reasoning"] == {"effort": "max"}
             assert body["provider"]["allow_fallbacks"] is False
             assert body["provider"]["only"] == ["digitalocean"]
-            assert body["max_tokens"] == 8192
+            if body.get("tools"):
+                assert body["max_tokens"] == 8192
+            else:
+                fields = json.loads(body["messages"][-1]["content"])
+                assert body["max_tokens"] == (4096 if "draft" in fields else 2048)
         with db.get_engine().connect() as connection:
             active = (
                 connection.execute(

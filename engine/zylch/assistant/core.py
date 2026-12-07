@@ -4,9 +4,11 @@ import asyncio
 import atexit
 import contextvars
 import hashlib
+import json
 import logging
 import os
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
@@ -21,8 +23,8 @@ from zylch.qonto.logging import install as install_finance_logging, tool_event
 
 from .budget import PROMPT_TOKEN_BUDGET, TOOL_RESULT_MAX_CHARS
 from .budget import bound_tool_result, check_prompt_budget
-from .source_coverage import ROUND_LIMIT
-from .source_review import READ_POLICY, REVIEW_POLICY, SourceReview
+from .source_coverage import ROUND_LIMIT, object_reply
+from .source_review import READ_POLICY, REVIEW_POLICY, SourceDeadline, SourceReview
 from .models import ModelSelector
 from .prompts import get_system_prompt_base
 from .transcript import turn_context, user_turn, with_history_cache
@@ -307,31 +309,42 @@ class ZylchAIAgent(BaseConversationalAgent):
 
         # Create message with tool support (with current date/time)
         # Note: model selection is now handled by LLMClient based on provider
-        response = await self._create_message_within_budget(
-            system_blocks=system_blocks,
-            run_clock=clock,
-            turn_id=turn_id,
-            step=0, review=review,
-        )
+        initial_completed = False
         try:
-            u = response.usage
-            self.last_usage = dict(u)
-            logger.debug(
-                f"[chat turn={turn_id}] usage "
-                f"input={u.get('input_tokens', 0)} "
-                f"output={u.get('output_tokens', 0)} "
-                f"cache_read={u.get('cache_read_input_tokens', 0)} "
-                f"cache_create={u.get('cache_creation_input_tokens', 0)}"
+            response = await self._create_message_within_budget(
+                system_blocks=system_blocks,
+                run_clock=clock,
+                turn_id=turn_id,
+                step=0, review=review,
             )
-        except Exception:
-            pass
+            initial_completed = True
+            try:
+                u = response.usage
+                self.last_usage = dict(u)
+                logger.debug(
+                    f"[chat turn={turn_id}] usage "
+                    f"input={u.get('input_tokens', 0)} "
+                    f"output={u.get('output_tokens', 0)} "
+                    f"cache_read={u.get('cache_read_input_tokens', 0)} "
+                    f"cache_create={u.get('cache_creation_input_tokens', 0)}"
+                )
+            except Exception:
+                pass
 
-        try:
             assistant_message = await self._finish_turn(
                 response, review, system_blocks, clock, turn_id, approval_callback, action_failures
             )
+        except SourceDeadline as error:
+            review.recheck_partial = True
+            assistant_message = review.partial or (review.unresolved() + " " + review.question)
+            if error.args != ("answer",) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
+                try:
+                    audit = await self._source_verdict(review, "", True, clock)
+                    assistant_message, _ = review.evaluate(audit, "", True)
+                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as final_error:
+                    review.review_calls.append({"purpose": "finalization", "stop": type(final_error).__name__})
         except (DailyBudgetExceeded, LLMPromptTooLargeError) as error:
-            if not review:
+            if not review or not initial_completed:
                 raise
             review.recheck_partial = True
             assistant_message = (review.partial or review.unresolved()) + "\n\n" + str(error)
@@ -369,6 +382,8 @@ class ZylchAIAgent(BaseConversationalAgent):
                 assistant_message, guidance = review.evaluate(audit, draft, final)
                 if guidance is None:
                     return assistant_message
+                if not object_reply(audit) or (review.has_original() and not review.follow_up):
+                    return review.partial or (review.unresolved() + " " + review.question)
                 self.conversation_history.extend([
                     {"role": "assistant", "content": draft or "I need more evidence."},
                     {"role": "user", "content": "Evidence review requests further verification: " + guidance},
@@ -397,10 +412,13 @@ class ZylchAIAgent(BaseConversationalAgent):
             assistant_content = assistant_blocks(response)
 
             # Extract tool calls from response
-            tool_results, direct_response = await self._execute_tools(
-                response.content, approval_callback, turn_id=turn_id, step=step,
-                action_failures=action_failures, retain_direct_result=review is not None,
-            )
+            def read_tools():
+                return self._execute_tools(
+                    response.content, approval_callback, turn_id=turn_id, step=step,
+                    action_failures=action_failures, retain_direct_result=review is not None,
+                )
+
+            tool_results, direct_response = await review.dispatch(read_tools, "source_tools") if review else await read_tools()
 
             if review:
                 review.observe(response.content, tool_results)
@@ -421,7 +439,20 @@ class ZylchAIAgent(BaseConversationalAgent):
             self.conversation_history.append({"role": "assistant", "content": assistant_content})
 
             # Add tool results to history
-            self.conversation_history.append({"role": "user", "content": tool_results})
+            visible_results = review.navigation_results(response.content, tool_results) if review else tool_results
+            self.conversation_history.append({"role": "user", "content": visible_results})
+            if review and review.has_original() and not review.coverage.continuations and any(
+                block.type == "tool_use" and block.name in {"read_email", "read_document", "read_company_project"}
+                and (step >= 2 or any(block.input.get(k) for k in ("email_id", "path", "filename")))
+                for block in response.content
+            ):
+                audit = await self._source_verdict(review, "", False, clock)
+                answer, guidance = review.evaluate(audit, "", False)
+                if answer is not None:
+                    return answer
+                if not audit or not review.follow_up or step >= ROUND_LIMIT:
+                    return review.partial or (review.unresolved() + " " + review.question)
+                return await review.coverage.recover(self, review, None, clock, turn_id, guidance)
 
             if direct_response and review:
                 direct_draft = direct_response
@@ -461,21 +492,25 @@ class ZylchAIAgent(BaseConversationalAgent):
         return await self._review_message(review, messages, REVIEW_POLICY, clock)
 
     async def _review_json(self, review, fields, instruction, clock, purpose):
-        import json
-
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
         return await self._review_message(review, messages, instruction, clock, purpose)
 
     async def _review_message(self, review, messages, policy, clock, purpose="answer"):
         check_prompt_budget(system=policy, messages=messages, tools=[])
         guard = self._source_policy(review)
-        response = await self.client.create_message(
-            messages=messages, system=policy, max_tokens=self.max_tokens, run_clock=clock,
-            **guard,
-        )
+        from ..llm.k3_reasoning import MODEL as K3
+        controls = {}
+        if getattr(self.client, "model", None) == K3:
+            controls = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "max"}}
+        cap = 4096 if purpose == "answer" else 2048
+        started = time.monotonic()
+        response = await review.dispatch(lambda: self.client.create_message(
+            messages=messages, system=policy, max_tokens=min(self.max_tokens, cap), run_clock=clock,
+            **guard, **controls,
+        ), purpose, final=purpose == "answer", input_bytes=len(messages[0]["content"].encode()))
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
-        review.record_check(messages[0]["content"], text, self.last_usage, purpose)
+        review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
         return text if response.stop_reason == "end_turn" else ""
 
     def _source_policy(self, review):
@@ -527,14 +562,21 @@ class ZylchAIAgent(BaseConversationalAgent):
             f" budget={PROMPT_TOKEN_BUDGET}"
         )
         source_policy = self._source_policy(review)
-        return await self.client.create_message(
-            messages=messages,
-            system=system_blocks,
-            tools=tools,
-            max_tokens=self.max_tokens,
-            run_clock=run_clock,
-            **source_policy,
-        )
+
+        def generate():
+            return self.client.create_message(
+                messages=messages,
+                system=system_blocks,
+                tools=tools,
+                max_tokens=self.max_tokens,
+                run_clock=run_clock,
+                **source_policy,
+            )
+
+        if review:
+            size = len(json.dumps([system_blocks, tools, messages], ensure_ascii=False).encode())
+            return await review.dispatch(generate, "discovery", input_bytes=size)
+        return await generate()
 
     # Tools that return pre-formatted output and should bypass the second LLM call
     DIRECT_RESPONSE_TOOLS = {"get_tasks"}

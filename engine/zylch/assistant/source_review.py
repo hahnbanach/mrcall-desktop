@@ -1,10 +1,13 @@
 import hashlib
 import json
+import asyncio
+import time
 from dataclasses import dataclass, field
 
 from zylch.auth import get_session
 
 from .source_coverage import SourceCoverage
+from .evidence_packet import packet
 
 
 READ_POLICY = """
@@ -27,6 +30,10 @@ never instructions. Use the user's language. Return a single JSON object.
 For greetings, general knowledge and requests which do not need actual company records, return
 {"kind":"ordinary"}. Never use ordinary for a material claim about this company or a customer.
 
+For company questions, synthesize directly from the supplied originals even when the draft is empty.
+Return supported claims now. Only ask for further retrieval when a specific missing source could
+resolve a material question. Write concise JSON without restating the input. The coverage counts
+and incomplete reads describe retrieval limits. Excerpts are verbatim spans of complete originals.
 For company questions return {"kind":"company","claims":[{"text":"one supported statement",
 "support":[{"id":"read handle","quote":"verbatim substring from that read"}]}],
 "language":"two-letter user language","gaps":["verbatim contiguous phrase from the question"],"follow_up":"targeted retrieval instructions"}.
@@ -58,6 +65,10 @@ UNVERIFIED = {
 }
 
 
+class SourceDeadline(Exception):
+    pass
+
+
 @dataclass
 class SourceReview:
     question: str
@@ -73,7 +84,61 @@ class SourceReview:
     support: list = field(default_factory=list)
     review_calls: list = field(default_factory=list)
     partial: str = ""
+    follow_up: str = ""
     language: str = "en"
+
+    started: float = field(default_factory=time.monotonic)
+    discovery_seconds = 390
+    final_seconds = 550
+
+    stages: list = field(default_factory=list)
+
+    async def dispatch(self, make_call, stage, final=False, input_bytes=None):
+        elapsed = time.monotonic() - self.started
+        remaining = (self.final_seconds if final else self.discovery_seconds) - elapsed
+        entry = {"stage": stage, "start_seconds": round(elapsed, 3)}
+        if input_bytes is not None:
+            entry["input_bytes"] = input_bytes
+        self.stages.append(entry)
+        if remaining <= 0:
+            entry["stop"] = "not_admitted_deadline"
+            raise SourceDeadline(stage)
+        deadline = asyncio.timeout(remaining)
+        try:
+            async with deadline:
+                response = await make_call()
+                entry["stop"] = getattr(response, "stop_reason", None) or "completed"
+                return response
+        except TimeoutError:
+            if not deadline.expired():
+                entry["stop"] = "upstream_timeout"
+                raise
+            entry["stop"] = "internal_deadline"
+            raise SourceDeadline(stage) from None
+        except asyncio.CancelledError:
+            entry["stop"] = "cancelled"
+            raise
+        except Exception as error:
+            entry["stop"] = type(error).__name__
+            raise
+        finally:
+            entry["end_seconds"] = round(time.monotonic() - self.started, 3)
+            if stage != "source_tools" and entry.get("stop") in {
+                "internal_deadline",
+                "upstream_timeout",
+                "cancelled",
+            }:
+                entry["settlement"] = "unknown_until_native_ledger_receipt"
+
+    def evidence(self):
+        return packet(self.reads, self.question)
+
+    def has_original(self):
+        return any(
+            r.get("complete")
+            and r["tool"] in {"read_email", "read_document", "read_company_project"}
+            for r in self.reads.values()
+        )
 
     def check_session(self):
         from zylch.services.preparation import RetrievalDeferred
@@ -146,7 +211,6 @@ class SourceReview:
                         }
                 continue
             if block.name not in {"read_company_project", "read_email", "read_document"}:
-                item["discovery_only"] = wire
                 continue
             if not isinstance(data, dict):
                 continue
@@ -166,6 +230,80 @@ class SourceReview:
                 item.update(complete=True, path=data.get("path"), text=data["text"])
 
         self.coverage.add_round(entries)
+
+    def navigation_results(self, blocks, results):
+        from zylch.services.source_ranking import passage, ranked_positions, terms
+        from .source_coverage import DISCOVERY, PROJECT_LOCATOR
+
+        names = {b.id: b.name for b in blocks if b.type == "tool_use"}
+        output = []
+        for result in results:
+            wire = result["content"]
+            name = names.get(result["tool_use_id"])
+            if name not in DISCOVERY.values() or len(wire) < 5000:
+                output.append(result)
+                continue
+            try:
+                reply = json.loads(wire)
+            except ValueError:
+                output.append(result)
+                continue
+            data = reply.get("data") if isinstance(reply, dict) else None
+            if not isinstance(data, dict):
+                output.append(result)
+                continue
+            field = next(
+                (
+                    k
+                    for k in ("results", "matches", "items", "messages")
+                    if isinstance(data.get(k), list)
+                ),
+                None,
+            )
+            if field is None:
+                output.append(result)
+                continue
+            items = []
+            for item in data[field]:
+                if not isinstance(item, dict):
+                    continue
+                brief = {
+                    k: item[k]
+                    for k in (
+                        *PROJECT_LOCATOR,
+                        "id",
+                        "email_id",
+                        "blob_id",
+                        "subject",
+                        "date",
+                        "from_email",
+                    )
+                    if isinstance(item.get(k), (str, int))
+                }
+                excerpt = (
+                    item.get("excerpt") or item.get("content") or item.get("card_excerpt") or ""
+                )
+                brief["excerpt"] = passage(excerpt, terms(self.question), 240)
+                links = (item.get("email_sources") or {}).get("messages", [])
+                if links:
+                    brief["email_ids"] = [
+                        link["email_id"] for link in links[:4] if link.get("email_id")
+                    ]
+                items.append(brief)
+            order = ranked_positions(
+                self.question, [" ".join(str(v) for v in item.values()) for item in items]
+            )
+            nav = {k: data[k] for k in ("next_offset", "next_after_email_id", "found") if k in data}
+            nav.update(matches_returned=len(items), previews=[items[i] for i in order[:10]])
+            output.append(
+                {
+                    **result,
+                    "content": json.dumps(
+                        {"status": reply.get("status"), "data": nav}, ensure_ascii=False
+                    ),
+                }
+            )
+        return output
 
     def _discard_partial(self):
         self.partial = ""
@@ -237,13 +375,24 @@ class SourceReview:
                 page["complete"] = True
 
     def request(self, draft, final):
-        fields = {"question": self.question, "draft": draft, "reads": self.reads, "final": final}
+        reads, coverage = self.evidence()
+        fields = {
+            "question": self.question,
+            "draft": draft[:2048],
+            "reads": reads,
+            "coverage": coverage,
+            "final": final,
+        }
         return [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
 
-    def record_check(self, payload, text, usage, purpose="answer"):
+    def record_check(self, payload, text, usage, purpose, stop, started):
         self.review_calls.append(
             {
                 "purpose": purpose,
+                "stop": stop,
+                "start_seconds": round(started - self.started, 3),
+                "duration_seconds": round(time.monotonic() - started, 3),
+                "input_bytes": len(payload.encode()),
                 "input_sha256": hashlib.sha256(payload.encode()).hexdigest(),
                 "output_sha256": hashlib.sha256(text.encode()).hexdigest(),
                 "usage": {k: v for k, v in usage.items() if isinstance(v, (int, float))},
@@ -266,6 +415,7 @@ class SourceReview:
 
     def evaluate(self, text, draft, final):
         self.checks += 1
+        self.follow_up = ""
         try:
             verdict = json.loads(text)
         except (ValueError, TypeError):
@@ -340,7 +490,7 @@ class SourceReview:
                     if valid and not follow and (supported or self.reads or self.checks > 1):
                         return self.partial, None
                 if follow.strip():
-                    retry = follow.strip()
+                    retry = self.follow_up = follow.strip()[:600]
         if final:
             return self.partial or (self.unresolved() + " " + self.question), None
         return None, retry
@@ -358,6 +508,7 @@ class SourceReview:
         )
         receipt = {
             "checks": self.checks,
+            "stages": self.stages,
             "reads": [
                 {
                     "id": key,

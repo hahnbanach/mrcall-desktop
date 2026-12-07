@@ -183,24 +183,27 @@ class SourceCoverage:
                 return family
         return None
 
-    async def recover(self, agent, review, family, clock, turn_id):
+    async def recover(self, agent, review, family, clock, turn_id, guidance=""):
         available = [f for f, name in DISCOVERY.items() if f != family and name in agent.tool_map]
         self.decision = {
-            "trigger": "repeated_discovery",
+            "trigger": "missing_source" if guidance else "repeated_discovery",
             "family": family,
             "remaining": ROUND_LIMIT - len(self.rounds),
             "available": available,
         }
+        reads, coverage = review.evidence()
         fields = {
             "question": review.question,
-            "reads": review.reads,
+            "reads": reads,
+            "coverage": coverage,
+            "missing_source": guidance[:600],
             "remaining_rounds": self.decision["remaining"],
             "rounds": self.rounds,
             "alternative_families": available,
         }
         plan = await agent._review_json(review, fields, PLAN, clock, "coverage_plan")
         verdict = object_reply(plan)
-        if verdict.get("kind") == "sufficient":
+        if not guidance and verdict.get("kind") == "sufficient":
             audit = await agent._source_verdict(review, "", False, clock)
             answer, _ = review.evaluate(audit, "", False)
             if answer is not None and review.support:
@@ -240,8 +243,15 @@ class SourceCoverage:
         ]
         if calls and len(self.rounds) < ROUND_LIMIT:
             await self._run(agent, review, calls, turn_id)
+        opened = {
+            r.get("email_id")
+            for r in review.reads.values()
+            if r.get("complete") and r["tool"] == "read_email"
+        }
         candidates = []
         for candidate in self.candidates:
+            if candidate["tool"] == "read_email" and candidate["params"]["email_id"] in opened:
+                continue
             if candidate["tool"] not in agent.tool_map:
                 continue
             if candidate["tool"] == "read_company_project":
@@ -345,6 +355,8 @@ class SourceCoverage:
             ToolUseBlock(id=f"coverage-{step}-{i}", name=name, input=params)
             for i, (name, params) in enumerate(calls)
         ]
-        results, _ = await agent._execute_tools(blocks, turn_id=turn_id, step=step)
+        results, _ = await review.dispatch(
+            lambda: agent._execute_tools(blocks, turn_id=turn_id, step=step), "source_tools"
+        )
         guard()
         review.observe(blocks, results)
