@@ -15,6 +15,7 @@ FAMILY = {
     "read_email": "mail",
     "read_document": "documents",
 }
+PROJECT_LOCATOR = ("project", "path", "revision", "sha256")
 ROUND_LIMIT = 10
 
 PLAN = """
@@ -51,11 +52,14 @@ class SourceCoverage:
     continuations: dict = field(default_factory=dict)
     decision: dict = field(default_factory=dict)
 
-    def track(self, tool, data, handle):
+    def track(self, tool, data, handle, params):
         if not isinstance(data, dict):
             return
         if tool == "search_local_memory":
-            for card in data.get("results", []):
+            cards = data.get("results", [])
+            if "messages" in data and params.get("source_blob_id"):
+                cards = [{"blob_id": params["source_blob_id"], "email_sources": data}]
+            for card in cards:
                 if not isinstance(card, dict) or not card.get("blob_id"):
                     continue
                 page = card.get("email_sources") or {}
@@ -72,17 +76,22 @@ class SourceCoverage:
             for doc in data.get("matches", []):
                 if doc.get("id"):
                     self._add("mail", "read_email", {"email_id": doc["id"]}, doc, handle)
-        elif tool == "search_company_projects":
+        elif tool in {"search_company_projects", "company_project_history"}:
             for doc in data.get("items", []):
-                keys = ("project", "path", "revision", "sha256")
-                if all(doc.get(k) for k in keys):
+                if all(doc.get(k) for k in PROJECT_LOCATOR):
                     self._add(
-                        "projects", "read_company_project", {k: doc[k] for k in keys}, doc, handle
+                        "projects",
+                        "read_company_project",
+                        {k: doc[k] for k in PROJECT_LOCATOR},
+                        doc,
+                        handle,
                     )
         elif tool == "read_company_project" and data.get("status") == "available":
-            key = (data.get("project"), data.get("path"), data.get("revision"))
+            key = tuple(data.get(k) for k in PROJECT_LOCATOR)
             if data.get("next_read") and data.get("encoding") == "utf8":
-                self.continuations[key] = data["next_read"]
+                if all(key):
+                    self._add("projects", tool, dict(zip(PROJECT_LOCATOR, key)), data, handle)
+                    self.continuations[key] = data["next_read"]
             else:
                 self.continuations.pop(key, None)
 
@@ -192,13 +201,17 @@ class SourceCoverage:
             )
             for f in selected
         ]
-        start = len(self.candidates)
         if calls and len(self.rounds) < ROUND_LIMIT:
             await self._run(agent, review, calls, turn_id)
-        candidates = [c for c in self.candidates[start:] if c["tool"] in agent.tool_map]
-        if not candidates:
-            candidates = [c for c in self.candidates if c["tool"] in agent.tool_map]
-        chosen = []
+        candidates = []
+        for candidate in self.candidates:
+            if candidate["tool"] not in agent.tool_map:
+                continue
+            if candidate["tool"] == "read_company_project":
+                key = tuple(candidate["params"][k] for k in PROJECT_LOCATOR)
+                if key in self.continuations:
+                    candidate = {**candidate, "params": self.continuations[key]}
+            candidates.append(candidate)
         if candidates and len(self.rounds) < ROUND_LIMIT:
             fields = {"question": review.question, "reads": review.reads, "candidates": candidates}
             response = (
@@ -208,42 +221,33 @@ class SourceCoverage:
             )
             ids = object_reply(response).get("open")
             allowed = {c["id"]: c for c in candidates}
-            if isinstance(ids, list):
-                chosen = [allowed[i] for i in ids if isinstance(i, str) and i in allowed][:3]
-            if not chosen:
-                chosen = candidates[:3]
-            unique = {}
-            for c in chosen:
-                if c["tool"] == "read_email":
-                    c = next(
-                        (
-                            other
-                            for other in self.candidates
-                            if other["params"].get("email_id") == c["params"]["email_id"]
-                            and other["params"].get("source_blob_id")
-                        ),
-                        c,
-                    )
-                locator = c["params"].get("email_id") or c["id"]
-                if locator not in unique or c["params"].get("source_blob_id"):
-                    unique[locator] = c
-            await self._run(
-                agent, review, [(c["tool"], c["params"]) for c in unique.values()], turn_id
+            selected_ids = (
+                dict.fromkeys(i for i in ids if isinstance(i, str) and i in allowed)
+                if isinstance(ids, list)
+                else {}
             )
-        keys = {
-            (c["params"]["project"], c["params"]["path"], c["params"]["revision"])
-            for c in chosen
-            if c["tool"] == "read_company_project"
-        }
-        while len(self.rounds) < ROUND_LIMIT:
-            pages = [
-                ("read_company_project", args)
-                for key, args in self.continuations.items()
-                if key in keys
-            ]
-            if not pages:
-                break
-            await self._run(agent, review, pages, turn_id)
+            chosen = [allowed[i] for i in selected_ids][:3]
+            if not chosen:
+                seen = set()
+                for candidate in candidates:
+                    locator = candidate["params"].get("email_id") or candidate["id"]
+                    if locator not in seen:
+                        chosen.append(candidate)
+                        seen.add(locator)
+                    if len(chosen) == 3:
+                        break
+            self.decision["opened"] = [c["id"] for c in chosen]
+            pending = [(c["tool"], c["params"]) for c in chosen]
+            while pending and len(self.rounds) < ROUND_LIMIT:
+                await self._run(agent, review, pending, turn_id)
+                next_pages = []
+                for tool, params in pending:
+                    if tool == "read_company_project":
+                        key = tuple(params[k] for k in PROJECT_LOCATOR)
+                        page = self.continuations.get(key)
+                        if page and page["offset"] > params.get("offset", 0):
+                            next_pages.append((tool, page))
+                pending = next_pages
         self.decision["stop"] = "final_review"
         audit = await agent._source_verdict(review, "", True, clock)
         answer, _ = review.evaluate(audit, "", True)

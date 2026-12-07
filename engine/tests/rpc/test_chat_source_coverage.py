@@ -49,10 +49,11 @@ def coverage_case(journey, monkeypatch):
         statement = "The inspection team assigned berth Q11."
         project = scenario in {"sufficient", "already_supported"}
         revision = scenario == "revision"
+        pending = scenario in {"pending", "direct_pending"}
         project_text = "Safety vests are stored in the forepeak."
         if project:
             project_text = statement
-        elif revision:
+        elif revision or pending:
             project_text = "Buoy inspection. " + "x" * 8300 + statement
         with project_store.connection() as (_, space):
             pass
@@ -80,7 +81,7 @@ def coverage_case(journey, monkeypatch):
                     owner_id="peer@example.test" if scenario == "restricted" else owner,
                     date=datetime(2026, 5, 1),
                     subject="Buoy inspection",
-                    body_plain=statement,
+                    body_plain="Inspection paint was ordered." if pending else statement,
                 )
             )
             session.add(EmailBlob(blob_id=hit.blob_id, email_id="original", owner_id=owner))
@@ -95,10 +96,14 @@ def coverage_case(journey, monkeypatch):
         monkeypatch.setattr(ToolFactory, "create_all_tools", tools)
         before = snapshot()
 
+        options = []
+
         def dispatch(body):
             if "tools" in body:
-                if project:
-                    if len(model.requests) == 1:
+                if scenario == "pending" and len(model.requests) == 1:
+                    return calls(["search_company_projects"], "notice.txt")
+                if project or pending:
+                    if len(model.requests) == (2 if scenario == "pending" else 1):
                         return [
                             {
                                 "type": "tool_use",
@@ -118,6 +123,9 @@ def coverage_case(journey, monkeypatch):
                 )
                 return json.dumps({"kind": "retrieve", "queries": queries})
             if "candidates" in payload:
+                if pending:
+                    options.extend(payload["candidates"])
+                    return '{"open":["C1"]}'
                 return '{"open":["invented-handle"]}'
             for key, row in payload["reads"].items():
                 if row.get("complete") and statement in row.get("text", ""):
@@ -142,6 +150,22 @@ def coverage_case(journey, monkeypatch):
                 else:
                     assert tools_read == ["read_company_project"]
                 assert result["response"] == statement, result
+            elif pending:
+                pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]
+                assert [p["offset"] for p in pages] == [0, 8192]
+                assert pages[1]["requested_revision"] == pages[0]["revision"] == 1
+                assert options[0]["id"] == "C1"
+                assert (
+                    options[0]["params"]["sha256"]
+                    == project_store.read("quay", "notice.txt", 1)["sha256"]
+                )
+                assert options[0]["params"]["offset"] == 8192
+                assert any(c["tool"] == "read_email" and c["id"] != "C1" for c in options)
+                assert not any(r["tool"] == "read_email" for r in receipt["reads"])
+                assert receipt["coverage"]["opened"] == ["C1"]
+                assert receipt["coverage"]["selected"] == ["memory", "mail"]
+                assert receipt["support"][0]["citations"][0]["id"] == pages[1]["id"]
+                assert result["response"] == statement
             elif revision:
                 coverage = receipt["coverage"]
                 assert coverage["family"] == "mail" and coverage["selected"] == ["projects"]
@@ -181,7 +205,32 @@ def coverage_case(journey, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "scenario", ["linked", "restricted", "sufficient", "revision", "already_supported"]
+    "scenario",
+    [
+        "linked",
+        "restricted",
+        "sufficient",
+        "revision",
+        "already_supported",
+        "pending",
+        "direct_pending",
+    ],
 )
 def test_scoped_retrieval_after_repeated_discovery(coverage_case, journey, scenario):
     asyncio.run(coverage_case(scenario, journey.ask))
+
+
+def test_followup_memory_page_keeps_its_original_link_scope():
+    from zylch.assistant.source_coverage import SourceCoverage
+
+    coverage = SourceCoverage()
+    coverage.track(
+        "search_local_memory",
+        {"messages": [{"email_id": "harbour-note"}], "next_after_email_id": None},
+        "R2",
+        {"source_blob_id": "mooring", "after_email_id": "first-note"},
+    )
+    assert coverage.candidates[0]["params"] == {
+        "source_blob_id": "mooring",
+        "email_id": "harbour-note",
+    }
