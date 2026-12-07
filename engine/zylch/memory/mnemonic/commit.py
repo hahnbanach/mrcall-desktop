@@ -185,7 +185,7 @@ def _decide_and_commit(
     )
     for attempt in range(MAX_DECISION_ATTEMPTS):
         try:
-            require_current_binding(event, context.pinned)
+            require_current_binding(event, context)
         except MnemonicRefusal as exc:
             return settle(MnemonicResult.review_needed(event.event_id, str(exc)), None)
         candidates = (
@@ -451,7 +451,7 @@ def _commit(
             # door: a turn cancelled or a policy flipped while the model was
             # thinking must stop the write, not merely the next dispatch.
             authorize_request(event)
-            require_current_binding(event, context.pinned, session=session)
+            require_current_binding(event, context, session=session)
             if proposal.action == UPDATE and source_fidelity.requires_check(event, proposal):
                 source_fidelity.require_eligible(session, event, proposal.target)
             if context.exact_facts_only:

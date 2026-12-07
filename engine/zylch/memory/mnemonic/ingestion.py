@@ -58,7 +58,7 @@ from .authorization import (
     issue_grant,
     revoke_grant,
 )
-from .email_correction import EmailCorrection, disclosure_scope
+from .email_correction import EmailCorrection, disclosure_scope, header_address
 from .commit import submit
 from .contracts import (
     AUTOMATIC,
@@ -321,14 +321,14 @@ def ingest(
     except journal.JournalError as exc:
         return Ingestion(RETRYABLE_FAILURE, parent.event_id, str(exc))
 
-    pin = None
+    correction = None
     if stored is None:
         try:
             extracted = _extract(parent, extract)
             if isinstance(extracted, EmailCorrection):
                 if source.kind != "email":
                     raise ValueError("email correction outside email ingestion")
-                pin = (extracted.blob_id, extracted.version)
+                correction = extracted
                 entities = [extracted.suggestion]
             else:
                 entities = [str(entity) for entity in (extracted or ())]
@@ -363,23 +363,27 @@ def ingest(
             )
         children = [_child(parent, index, entity) for index, entity in enumerate(entities)]
         try:
-            manifest.record_manifest(parent, lease, entities, children, correction_pin=pin)
+            manifest.record_manifest(parent, lease, entities, children, correction=correction)
         except journal.JournalError as exc:
             return _journal_failure(parent, exc)
     else:
         if len(stored) == 1 and "email_correction" in stored[0]:
             entry = stored[0]
             correction = EmailCorrection(**entry["email_correction"])
-            pin = (correction.blob_id, correction.version)
             children = [_child(parent, entry["index"], correction.suggestion)]
         else:
             children = [_child(parent, entry["index"], entry["content"]) for entry in stored]
 
     if len(source.text) > MAX_OBSERVATION_CHARS:
         context = replace(context or default_context(owner_id), complete_source=source.text)
-    if pin:
-        context = replace(context or default_context(owner_id), pinned=(tuple(pin),))
-        with disclosure_scope(company_key, *pin):
+    if correction:
+        address = correction.address if correction.address is not None else header_address(children[0])
+        context = replace(
+            context or default_context(owner_id),
+            pinned=((correction.blob_id, correction.version),),
+            correction_address=address,
+        )
+        with disclosure_scope(owner_id, company_key, correction.blob_id, correction.version, address):
             return _decide_children(parent, children, client, context, stop_requested, allow_actions=(UPDATE,))
     return _decide_children(parent, children, client, context, stop_requested)
 

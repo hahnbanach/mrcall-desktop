@@ -44,6 +44,7 @@ class CommitContext:
     proposal_validator: Callable = lambda _event, _proposal: ""
     exact_facts_only: bool = False
     complete_source: Optional[str] = None
+    correction_address: Optional[str] = None
 
 
 def default_context(owner_id: str, *, retrieval: bool = True) -> CommitContext:

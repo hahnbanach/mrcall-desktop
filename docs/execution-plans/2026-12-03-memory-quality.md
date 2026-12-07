@@ -70,8 +70,10 @@ from ordinary extracted entities. The child rechecks the body's personal
 address against the company identity index before each decision and under
 the company write lock. Only the authoritative company entity namespace can
 supply a prior card. The reviewer and subsequent model calls recheck the
-exact revision, journal restrictions and bank provenance before disclosure.
-The writer rechecks those boundaries in the mutation transaction. Loss of exclusive ownership sends the correction to
+original personal address, its unique attribution, the exact card revision,
+journal restrictions and bank provenance before each disclosure. The
+manifest retains that address across restarts. The writer rechecks the same
+binding in the mutation transaction. Loss of exclusive ownership sends the correction to
 review without editing or linking the card. An older reader cannot turn a
 pending correction into an unrestricted child on rollback. The repair changes the engine wheel and
 requires a new sealed installation.

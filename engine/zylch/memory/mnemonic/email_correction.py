@@ -27,6 +27,7 @@ class EmailCorrection:
     suggestion: str
     blob_id: str
     version: str
+    address: str | None = None
 
 
 INSTRUCTIONS = """Review an email that the enrolled extractor marked SKIP.
@@ -49,9 +50,11 @@ def _addresses(text):
     }
 
 
-def _eligible_person(session, company_key, blob_id, version=None):
+def _eligible_person(session, company_key, blob_id, address, version=None):
+    from zylch.workers.memory import _parse_identifiers_block
+
     entity = (
-        session.query(Blob.updated_at)
+        session.query(Blob.updated_at, Blob.content)
         .filter(
             Blob.id == blob_id,
             Blob.company_key == company_key,
@@ -61,14 +64,30 @@ def _eligible_person(session, company_key, blob_id, version=None):
     )
     if entity is None or (version is not None and entity.updated_at.isoformat() != version):
         return False
-    return eligible_target(session, company_key, blob_id)
+    return (
+        parse_header(entity.content).get("entity type", "").upper() == "PERSON"
+        and ("email", address) in _parse_identifiers_block(entity.content)
+        and eligible_target(session, company_key, blob_id)
+    )
 
 
-def _check_disclosure(company_key, blob_id, version):
+def _binding_is_current(owner_id, company_key, blob_id, version, address, *, session=None):
+    from zylch.storage.storage import Storage
+
+    if not address:
+        return False
+    with company_transaction() if session is None else nullcontext(session) as bound:
+        if not _eligible_person(bound, company_key, blob_id, address, version):
+            return False
+        return Storage.find_blobs_by_identifiers(
+            owner_id, [("email", address)], personal_only=True, raise_errors=True, session=bound
+        ) == [blob_id]
+
+
+def _check_disclosure(owner_id, company_key, blob_id, version, address):
     try:
-        with company_transaction() as session:
-            if _eligible_person(session, company_key, blob_id, version):
-                return
+        if _binding_is_current(owner_id, company_key, blob_id, version, address):
+            return
     except Exception as exc:
         raise MnemonicAuthorizationError(
             "cannot verify email correction source eligibility"
@@ -76,32 +95,32 @@ def _check_disclosure(company_key, blob_id, version):
     raise MnemonicAuthorizationError("the email correction target is ineligible for disclosure")
 
 
-def disclosure_scope(company_key, blob_id, version):
-    return check_before_disclosure(partial(_check_disclosure, company_key, blob_id, version))
+def disclosure_scope(owner_id, company_key, blob_id, version, address):
+    return check_before_disclosure(
+        partial(_check_disclosure, owner_id, company_key, blob_id, version, address)
+    )
 
 
-def require_current_binding(event, pinned, *, session=None):
-    if event.source_kind != "email" or not pinned:
-        return
-    from zylch.storage.storage import Storage
-
+def header_address(event):
     identifiers = event.subject_hint.identifiers if event.subject_hint else ()
-    if len(identifiers) == 1 and identifiers[0][0] == "email" and len(pinned) == 1:
-        with company_transaction() if session is None else nullcontext(session) as bound:
-            if not _eligible_person(bound, event.company_key, *pinned[0]):
-                raise MnemonicRefusal(
-                    "the email correction target is ineligible for automatic memory"
-                )
-            ids = Storage.find_blobs_by_identifiers(
-                event.owner_id,
-                list(identifiers),
-                personal_only=True,
-                raise_errors=True,
-                session=bound,
-            )
-            if ids == [pinned[0][0]]:
-                return
-    raise MnemonicRefusal("the email correction target no longer has a unique personal address")
+    if len(identifiers) == 1 and identifiers[0][0] == "email":
+        return identifiers[0][1]
+    return None
+
+
+def require_current_binding(event, context, *, session=None):
+    if event.source_kind != "email" or not context.pinned:
+        return
+    address = context.correction_address
+    if (
+        len(context.pinned) == 1
+        and address == header_address(event)
+        and _binding_is_current(
+            event.owner_id, event.company_key, *context.pinned[0], address, session=session
+        )
+    ):
+        return
+    raise MnemonicRefusal("the email correction target no longer has an eligible personal binding")
 
 
 def review_skip(worker, body, source, policy):
@@ -118,7 +137,7 @@ def review_skip(worker, body, source, policy):
         return []
     company_key = require_company_key()
     with company_transaction() as session:
-        if not _eligible_person(session, company_key, ids[0]):
+        if not _eligible_person(session, company_key, ids[0], identifier[1]):
             return []
     if not worker.merge_enabled:
         raise RetrievalDeferred("email correction requires healthy identity retrieval")
@@ -143,7 +162,10 @@ def review_skip(worker, body, source, policy):
         existing_card=card,
         card_revision=version,
     )
-    with disclosure_scope(company_key, ids[0], version), call_site("memory.extract"):
+    with (
+        disclosure_scope(worker.owner_id, company_key, ids[0], version, address),
+        call_site("memory.extract"),
+    ):
         response = worker.client.create_message_sync(
             system=INSTRUCTIONS,
             messages=[{"role": "user", "content": json.dumps(packet, ensure_ascii=False)}],
@@ -165,4 +187,4 @@ def review_skip(worker, body, source, policy):
         f"#IDENTIFIERS\nEntity type: PERSON\nEmail: {address}\n#ABOUT\n"
         f"Prior record: {result['prior_quote']}\nCorrection: {result['correction_quote']}"
     )
-    return EmailCorrection(suggestion, str(ids[0]), version)
+    return EmailCorrection(suggestion, str(ids[0]), version, address)

@@ -16,10 +16,12 @@ terminal. That invariant is what keeps the manifest from being overwritten by
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Optional, Sequence
 
 from zylch.storage.models import MemoryOperation
 
+from .email_correction import EmailCorrection
 from .contracts import EVENT_DISPATCH_ALLOWANCE, MemoryEvent
 from .digests import input_digest
 from .journal import (
@@ -42,7 +44,7 @@ def record_manifest(
     entities: Sequence[str],
     children: Sequence[MemoryEvent],
     *,
-    correction_pin: Optional[tuple[str, str]] = None,
+    correction: Optional[EmailCorrection] = None,
 ) -> None:
     """Persist a source's extraction and open its children, in one transaction.
 
@@ -63,7 +65,7 @@ def record_manifest(
     """
     if len(entities) != len(children):
         raise JournalError("every extracted entity needs exactly one child event")
-    if correction_pin and (parent.source_kind != "email" or len(entities) != 1):
+    if correction and (parent.source_kind != "email" or len(entities) != 1):
         raise JournalError("a pinned correction requires exactly one email child")
     try:
         with company_transaction(write=True) as session:
@@ -73,13 +75,10 @@ def record_manifest(
                 {"event_id": child.event_id, "index": index, "content": entity}
                 for index, (child, entity) in enumerate(zip(children, entities))
             ]
-            if correction_pin:
+            if correction:
                 entry = manifest[0]
-                entry["email_correction"] = {
-                    "suggestion": entry.pop("content"),
-                    "blob_id": correction_pin[0],
-                    "version": correction_pin[1],
-                }
+                del entry["content"]
+                entry["email_correction"] = asdict(correction)
             row.payload = {**dict(row.payload or {}), "manifest": manifest}
             row.updated_at = _now()
             for child in children:

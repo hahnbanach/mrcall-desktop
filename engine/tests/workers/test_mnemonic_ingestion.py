@@ -279,8 +279,8 @@ _REVIEW = json.dumps(dict(decision="UPDATE", identity_quote=_IDENTITY,
                           prior_quote="wrote about the order", correction_quote=_CORRECTION))
 
 
-@pytest.mark.parametrize("concurrent_update", [False, True])
-def test_skipped_email_correction_resumes_only_pinned_update(profile, monkeypatch, concurrent_update):
+@pytest.mark.parametrize("resume_state", ["original", "legacy", "changed_card", "changed_address"])
+def test_skipped_email_correction_resumes_only_pinned_update(profile, monkeypatch, resume_state):
     from tests.workers.ingestion_env import Crash, resume
 
     card = _known_person(profile)
@@ -298,10 +298,31 @@ def test_skipped_email_correction_resumes_only_pinned_update(profile, monkeypatc
     assert packet["owner_instructions"] == worker._custom_prompt and mail["body_plain"] in packet["email"]
     entry = parent_of(mail["id"])["payload"]["manifest"][0]
     assert "content" not in entry
+    assert entry["email_correction"]["address"] == "luca@alpha.example"
     assert entry["email_correction"]["blob_id"] == card["id"]
     assert entry["email_correction"]["version"] == card["updated_at"]
+    if resume_state in ("legacy", "changed_address"):
+        from copy import deepcopy
+        from zylch.storage.models import MemoryOperation
+
+        parent_id = parent_of(mail["id"])["event_id"]
+        with get_session() as session:
+            row = session.get(MemoryOperation, parent_id)
+            payload = deepcopy(row.payload)
+            bound = payload["manifest"][0]["email_correction"]
+            if resume_state == "legacy":
+                del bound["address"]
+            else:
+                bound["address"] = "different@alpha.example"
+            row.payload = payload
     resume(profile)
-    if concurrent_update:
+    if resume_state == "changed_address":
+        assert not run(worker, "process_email", mail)
+        assert parent_of(mail["id"])["state"] == "review"
+        assert not links(EmailBlob, "email_id", mail["id"])
+        assert worker.decision_client._client.messages.create.call_count == 0
+        return
+    if resume_state == "changed_card":
         changed = LUCA + "\n- an independent correction"
         seeding.update_blob(BlobStorage(get_session, profile.embedder), card["id"], OWNER_A, changed)
         assert not run(worker, "process_email", mail)
@@ -349,21 +370,32 @@ def test_email_correction_cannot_create_or_checkpoint_bad_evidence(profile, revi
     assert parent_of(mail["id"])["state"] == expected
 
 
-@pytest.mark.parametrize("when,kind", [("restart", "shared_email"), ("dispatch", "email")])
+@pytest.mark.parametrize("when,kind", [
+    ("reviewer", "email"), ("restart", "shared_email"), ("audit", "shared_email"),
+    ("retry", "email"), ("commit", "email"),
+])
 def test_email_correction_requires_unique_person_until_commit(profile, monkeypatch, when, kind):
     from tests.workers.ingestion_env import Crash, resume
 
     card = _known_person(profile)
     mail = seed_email(body=f"{_IDENTITY} {_CORRECTION}")
     updated = LUCA + "\n- " + _CORRECTION
-    worker = make_worker(
-        ["SKIP", _REVIEW], [update_decision(card["id"], card["updated_at"], updated, "PERSON")]
-    )
+    decision = update_decision(card["id"], card["updated_at"], updated, "PERSON")
+    worker = make_worker(["SKIP", _REVIEW], ["malformed", decision] if when == "retry" else [decision])
     competing = LUCA.replace("Luca Bianchi", "A different person")
     if kind == "shared_email":
         competing = competing.replace("Email:", "Shared email:")
 
-    if when == "restart":
+    if when == "reviewer":
+        dispatch = worker.client.create_message_sync
+
+        def collide_before_review(**kwargs):
+            if worker.client._client.messages.create.call_count == 1:
+                _known_person(profile, competing, kind=kind)
+            return dispatch(**kwargs)
+
+        monkeypatch.setattr(worker.client, "create_message_sync", collide_before_review)
+    elif when == "restart":
         def crash(*args, **kwargs):
             raise Crash()
 
@@ -378,20 +410,20 @@ def test_email_correction_requires_unique_person_until_commit(profile, monkeypat
         respond = provider.side_effect
 
         def collide(**kwargs):
-            if provider.call_count == 1:
+            if provider.call_count == (2 if when == "commit" else 1):
                 _known_person(profile, competing, kind=kind)
             return respond(**kwargs)
 
         provider.side_effect = collide
 
     assert not run(worker, "process_email", mail)
-    assert parent_of(mail["id"])["state"] == "review"
+    assert parent_of(mail["id"])["state"] == ("pending" if when == "reviewer" else "review")
     assert blobs()[card["id"]] == LUCA and len(blobs()) == 2
     assert not email_processed(mail["id"]) and not links(EmailBlob, "email_id", mail["id"])
-    if when == "restart":
-        assert worker.decision_client._client.messages.create.call_count == 0
-    else:
-        assert worker.decision_client._client.messages.create.call_count >= 1
+    assert worker.client._client.messages.create.call_count == (1 if when == "reviewer" else 2)
+    assert worker.decision_client._client.messages.create.call_count == {
+        "reviewer": 0, "restart": 0, "audit": 1, "retry": 1, "commit": 2
+    }[when]
 
 
 def _exclude_person(card, exclusion):
