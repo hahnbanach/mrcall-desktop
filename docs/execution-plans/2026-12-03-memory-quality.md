@@ -193,6 +193,36 @@ ceiling. Preserve original spending and uncertain holds. A measured temporary
 test allocation may increase through the verified ledger procedure. Customer
 daily settings retain their existing policy.
 
+### Preserve timely answers and ordinary clone evidence
+
+Detached source `47b0c71c` retrieves the complete original on the authenticated
+Production question after 69.6 seconds. A claim review then consumes 8,192
+output tokens over about 201 seconds. Later normal generation sees 132,957
+input tokens. The native client deadline ends the trial after 600 seconds
+with no final answer. Twelve settled calls cost USD 0.736989. The final
+USD 1.225162 reservation remains unresolved. The snapshot is unchanged.
+The live mailbox table differs after an independent production sync; its
+aggregate hash cannot identify all concurrent changes. Retain the first
+failure separately when secondary accounting or integrity checks also fail.
+The sealed blind trial remains unused. A new candidate must complete both
+actual trials within the ordinary deadline. Preserve attribution and
+conflicts in a bounded working set of source excerpts, with quote validation
+against the complete authorized original. Reserve time for returning the
+answer and record provider, accounting and client outcomes independently.
+
+The ordinary clone exercise on `dea41953` delivered four distinct controlled
+originals and verified both held drafts. After the Café clone loaded its
+triage skill, the local headless admission returned HTTP 402. No primary draft
+or outgoing reply resulted. Provider and scoped native before/after snapshots
+are identical. Support did not run. Cron, units and pause states were
+restored and the original registrations expired. The six successful headless
+calls and one engine admission cost USD 0.443360 in total. The retained
+`ordinary-dea41953-local-denial-diagnosis.json` reproduces the context
+rejection with the same CLI and recorded history offline. Keep the two
+held drafts and every original invocation fenced. A fresh ordinary window
+requires distinct sources, preserved liabilities and an explicit accounting
+of its headless context and output configuration.
+
 ### Qualification evidence and previous entry conditions
 
 
