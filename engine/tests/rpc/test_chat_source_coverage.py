@@ -80,17 +80,26 @@ def coverage_case(journey, monkeypatch):
             project_text = statement
         elif revision or pending:
             project_text = "Buoy inspection. " + "x" * 8300 + statement
-        material = scenario in {"material_project","material_recovery","material_absent","material_partial"}
+        material = scenario in {"material_project","material_recovery","material_absent","material_partial","material_final_window","material_final_gap"}
         if material:
             question = "Which berth does the harbour use, and who assigns it?"
             actual = "The pilot assigns berth Q11 to incoming vessels."
             adjacent = "The committee discussed modelling the harbour entrance."
-            project_text = actual if scenario == "material_project" else adjacent
+            project_text = actual if scenario in ("material_project","material_final_window") else adjacent
             partial = "Arrivals use berth Q11."
             second = "The duty pilot assigns the berth."
             if scenario == "material_partial":
                 project_text = partial
             mail_text = second if scenario == "material_partial" else actual
+            if scenario in ("material_final_window", "material_final_gap"):
+                from zylch.assistant.source_review import SourceReview
+
+                observe = SourceReview.observe
+                def end_discovery(review, blocks, results):
+                    observe(review, blocks, results)
+                    if review.has_original():
+                        review.started = time.monotonic() - 400
+                monkeypatch.setattr(SourceReview,"observe",end_discovery)
             model.requirements = lambda q: {"requirements":[
                 {"phrase":"Which berth does the harbour use","target":"The berth actually used for arrivals.","families":["projects","memory","mail"]},
                 {"phrase":"who assigns it","target":"The person who makes the allocation.","families":["projects","memory","mail"]},
@@ -536,7 +545,14 @@ def coverage_case(journey, monkeypatch):
                 assert statement not in result["response"]
             elif material:
                 decisions=receipt["coverage_checks"]
-                if scenario=="material_project":
+                if scenario in ("material_final_window", "material_final_gap"):
+                    review_stages = [s for s in receipt["stages"] if s["stage"] in ("answer", "question_requirements", "claim_scope")]
+                    assert [s["stage"] for s in review_stages] == ["answer", "question_requirements", "claim_scope"]
+                    assert all(400 <= s["start_seconds"] < s["end_seconds"] < 550 and s["stop"]=="end_turn" for s in review_stages)
+                    assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
+                if scenario=="material_final_gap":
+                    assert decisions[-1]["decision"]=="discovery_deadline"
+                elif scenario in ("material_project","material_final_window"):
                     assert decisions[0]["decision"]=="material_requirements_covered"
                     assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
                 else:
@@ -546,8 +562,9 @@ def coverage_case(journey, monkeypatch):
                     else:
                         assert all(not row["claims"] for row in decisions[0]["obligations"])
                     assert tools_read.count("search_local_memory")==tools_read.count("search_local_emails")==1
-                if scenario=="material_absent":
-                    assert decisions[-1]["decision"]=="no_untried_relevant_authorized_family"
+                if scenario in ("material_absent", "material_final_gap"):
+                    if scenario=="material_absent":
+                        assert decisions[-1]["decision"]=="no_untried_relevant_authorized_family"
                     assert not receipt.get("support") and "could not verify" in result["response"]
                 else:
                     if scenario=="material_partial":
@@ -765,6 +782,8 @@ def coverage_case(journey, monkeypatch):
         "material_project",
         "material_recovery",
         "material_partial",
+        "material_final_window",
+        "material_final_gap",
         "material_absent",
         "enriched_rediscovery",
         "early_conflict",

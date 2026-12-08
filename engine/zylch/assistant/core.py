@@ -338,7 +338,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             review.coverage_checks.append({"decision":"deadline","stage":str(error)})
             review.recheck_partial = True
             assistant_message = review.partial or (review.unresolved() + " " + review.question)
-            if error.args not in (("answer",), ("claim_scope",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
+            if error.args not in (("answer",), ("answer_retry",), ("question_requirements",), ("claim_scope",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
                 try:
                     audit = await self._source_verdict(review, "", True, clock)
                     assistant_message, _ = review.evaluate(audit, "", True)
@@ -609,7 +609,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         response = await review.dispatch(lambda: self.client.create_message(
             messages=messages, system=policy, max_tokens=cap, run_clock=clock,
             **guard, **controls,
-        ), purpose, final=answer or purpose == "claim_scope", input_bytes=len(messages[0]["content"].encode()))
+        ), purpose, final=answer or purpose in ("question_requirements", "claim_scope"), input_bytes=len(messages[0]["content"].encode()))
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
