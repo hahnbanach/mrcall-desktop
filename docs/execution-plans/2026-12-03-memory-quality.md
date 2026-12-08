@@ -493,6 +493,40 @@ grade the revised customer text independently. Proceed with integration of
 this simpler route only on measured evidence. Keep actual user-path admission,
 privacy, retrieval and the original release gates intact.
 
+The revisions cost USD 0.091746 and USD 0.117337. The first delivers all
+four core requirements in its cited units, including corrected attribution,
+but a free-form gap paragraph adds an unsupported factual claim. The second
+returns no visible text at its 8,192-token limit. Its preceding generation
+contained sufficient correctly attributed units alongside an unnecessary
+caveat. Neither result passes as delivered. Retain all four measured outputs.
+
+Qualify the simplified localized route in the integrated candidate under
+the existing authorized retrieval and real CHAT role. Replace the brittle
+final fact-publication sequence for this path, instead of stacking another
+judge. Generate a small set of responsive, source-specific localized units
+from the original question and bounded complete-sentence original passages.
+Resolve plain passage IDs, native metadata, authorization and speaker context
+locally. A separate bounded compact assessment may approve, drop or replace
+a unit with a concise supported unit when necessary. Do not copy entire
+originals or regenerate a full answer in this assessment. Qualify narrowly
+scoped low effort on the enrolled K3 route through native pricing and request
+validation for the exact new contracts, retaining direct CHAT fingerprints.
+For other enrolled providers use their native controls. Apply the same
+criteria to replacement units and to delivered partials. Free-form gap text
+must never add factual prose; render unresolved material parts locally.
+Retain already *approved* source-specific units after terminal incomplete
+output, revalidating their source and using at most one bounded recovery
+when no usable checked answer exists. Never silently approve an unchecked
+draft. Reserve time for presentation and recovery inside the existing deadline.
+
+Verify the two frozen first attempts and both revisions through the actual
+candidate publication path, including the empty completion, exact citations
+and known wrong attributions. Also verify the six historical ordinary-turn
+trajectories and cross-language, permissions, conflicting sources and true
+absence controls. Link the final published localized text and every material
+assertion to its independent semantic decision and native span. Use the
+real native three-trial sequence and installed-user acceptance for promotion.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
