@@ -527,6 +527,32 @@ absence controls. Link the final published localized text and every material
 assertion to its independent semantic decision and native span. Use the
 real native three-trial sequence and installed-user acceptance for promotion.
 
+The `aceb28c4` original opens the right complete primary and produces localized
+units for both requirements. Native publication substitutes English excerpts
+and declares both requirements unresolved. Fourteen calls settle for USD
+0.269015 in 153 seconds. Exact replay shows that planning discards two unique
+primary quotes solely due to CRLF folding. Even restored, those planning
+anchors cover only part of the five spans evaluated at publication. Granting
+all five in offline replay restores the localized units but a supplemental
+unit overstates present use from a dated prospective observation. The first
+two localized units alone meet the original rubric. Keep the actual FAIL
+and the independent counterfactual QUALIFIED distinct.
+
+Reuse the authoritative native span resolver for planning proofs, scoped to
+the exact excerpts shown. Treat these proofs as retrieval anchors, not as the
+exclusive set of facts supportable later. Use the existing final independent
+assessment to bind authority to each localized unit's specific obligation,
+source revision and actual supporting span(s), including complementary
+passages. Require temporal and modal entailment of each unit and explicit
+selection of the minimum jointly sufficient responsive units. Reject a
+current assertion grounded solely in a dated exploration. Rejecting an
+optional claim must not create a gap if the selected supported facts cover
+the requirement. Never grant authority to all passages in a document.
+Preserve local source/speaker/quote and entitlement checks. Replay the
+observed model turn through authenticated publication and grade its complete
+localized output. Exercise same-source mixed practice/experiment, later
+superseding evidence, and a truly incomplete answer before new paid trials.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
