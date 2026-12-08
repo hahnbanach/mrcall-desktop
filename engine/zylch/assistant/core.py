@@ -538,13 +538,16 @@ class ZylchAIAgent(BaseConversationalAgent):
         from . import answer_coverage, claim_scope
 
         async def initialize_requirements():
-            requirements = await self._review_json(review, {"question": review.question},
+            fields = answer_coverage.inputs(review)
+            requirements = await self._review_json(review, fields,
                 answer_coverage.PLAN, clock, "question_requirements")
-            answer_coverage.initialize(review, object_reply(requirements))
+            answer_coverage.initialize(review, object_reply(requirements), fields["originals"])
 
         review.approved_claims.clear()
         if review.has_source_text() and not review.obligations:
             await initialize_requirements()
+            if discovery := answer_coverage.preflight(review, self.tool_map):
+                return json.dumps(discovery, ensure_ascii=False)
         text = await self._synthesize_sources(review, draft, final, clock)
         verdict = object_reply(text)
         if verdict.get("kind") != "company":

@@ -13,9 +13,64 @@ types that could resolve that requirement. Use an empty list for matters that co
 cannot establish. Separate actual operations from testing, proposals, observations and documentary
 status. Preserve the requested actor, scope, time and attribution. Include implicit requirements
 necessary to answer the question; never add tangential requirements. At most eight requirements.
+For each target also give need ("practice" for actual organizational actions/procedures, "scoped"
+for what a specific source says or an identified record decides, "other" otherwise). Then examine
+the supplied originals as evidence only. For practice supply direct={"id":"handle","quote":"short
+exact passage"} ONLY if it establishes who actually carried out the requested operation within
+the relevant period and scope, or is an authoritative operative record for it. A technical
+discussion, proposed procedure, test, or third-party report is insufficient. Otherwise use empty
+strings in direct. Never narrow a question about actual practice to a single available account.
 """.strip()
 
-def initialize(review, result):
+def inputs(review):
+    from .evidence_packet import excerpt
+
+    reads, _ = review.evidence()
+    originals = {
+        h: {
+            **{
+                k: row[k]
+                for k in ("tool", "date", "headers", "project", "path", "revision")
+                if k in row
+            },
+            "text": excerpt(row["text"], review.question, 1200),
+        }
+        for h, row in reads.items()
+        if row.get("complete") and row.get("text") and row["tool"] != "search_local_memory"
+    }
+    return {"question": review.question, "originals": originals}
+
+
+def preflight(review, tools):
+    if review.recovery_limit():
+        return None
+    tried = {FAMILY.get(r["tool"]) for group in review.coverage.rounds for r in group}
+    enabled = {f for f, name in DISCOVERY.items() if name in tools}
+    missing = [
+        r
+        for r in review.obligations.values()
+        if r["need"] in ("practice", "unspecified") and not r["direct"]
+    ]
+    remaining = sorted({f for r in missing for f in r["families"]} & (enabled - tried))
+    if remaining:
+        review.wanted_families = remaining
+        review.coverage_checks.append(
+            {
+                "obligations": [],
+                "decision": "seek_direct_operating_evidence",
+                "families_tried": sorted(tried & set(DISCOVERY)),
+                "untried": remaining,
+            }
+        )
+        return {
+            "kind": "company",
+            "claims": [],
+            "gaps": [r["phrase"] for r in missing],
+            "follow_up": "Find the responsible actor’s original account or applicable operative record.",
+        }
+
+
+def initialize(review, result, originals=None):
     requirements = result.get("requirements")
     if not isinstance(requirements, list) or not 1 <= len(requirements) <= 8:
         requirements = []
@@ -33,9 +88,25 @@ def initialize(review, result):
             and all(isinstance(f, str) and f in DISCOVERY for f in families)
         ):
             continue
+        need = row.get("need")
+        proof = row.get("direct")
+        direct = []
+        if isinstance(proof, dict):
+            h, q = proof.get("id"), proof.get("quote")
+            if isinstance(h, str) and isinstance(q, str) and q.strip() and len(q) <= 640:
+                body = review.reads.get(h, {}).get("text", "")
+                if (
+                    q in (originals or {}).get(h, {}).get("text", "")
+                    and body.count(q) == 1
+                    and review._citation(proof)
+                ):
+                    start = body.index(q)
+                    direct = [{"id": h, "start": start, "end": start + len(q)}]
         review.obligations[f"O{len(review.obligations) + 1}"] = {
             "phrase": phrase,
             "target": target[:500],
+            "need": need if need in ("practice", "scoped", "other") else "unspecified",
+            "direct": direct,
             "families": list(dict.fromkeys(families)),
         }
     if len(review.obligations) != len(requirements) or not review.obligations:
@@ -44,6 +115,8 @@ def initialize(review, result):
                 "phrase": review.question,
                 "target": review.question,
                 "families": list(DISCOVERY),
+                "need": "unspecified",
+                "direct": [],
             }
         }
 

@@ -36,9 +36,10 @@ When obligations are supplied, work in their order. First choose the strongest s
 passage for each target: who actually did, observed, proposed, tested or decided what and when.
 An operating account about a step is stronger evidence of actual practice than a later discussion
 of a similar step. A project can be the primary account. Keep incompatible primary accounts.
-Use each selected passage in a separate candidate with a single verbatim citation. For a different
-source language, text may be a faithful translation of just that passage into the user's language;
-supply its two-letter source_language for that purpose and an empty string otherwise. Otherwise use the passage itself. Omit optional
+Compose each candidate as a short, natural, directly useful answer in the user’s language. Cite
+one or more short exact original passages that together establish every clause. Capture material
+attribution, qualifications and sequence. For a faithful translation give the source language;
+otherwise supply an empty source_language. Omit optional
 elaboration, especially causal explanations and general negatives that the cited text does not state.
 Return supported claims now. Only ask for further retrieval when a specific missing source could
 resolve a material question. Write concise JSON without restating the input. The coverage counts

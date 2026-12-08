@@ -60,6 +60,8 @@ def requirements_format():
         {
             "phrase": string,
             "target": string,
+            "need": {"type":"string", "enum":["practice","scoped","other"]},
+            "direct": record({"id":string, "quote":string}),
             "families": array({"type": "string", "enum": ["projects", "memory", "mail"]}),
         }
     )
@@ -105,7 +107,9 @@ def matches(request):
             schema == requirements_format()
             and request["max_tokens"] <= 768
             and isinstance(packet, dict)
-            and set(packet) == {"question"}
+            and set(packet) == {"question","originals"}
+            and isinstance(packet["originals"], dict)
+            and len(packet["originals"]) <= 12
             and isinstance(packet["question"], str)
             and bool(packet["question"].strip())
         )
@@ -115,7 +119,7 @@ def matches(request):
             and request["max_tokens"] <= 2048
             and isinstance(packet, dict)
             and set(packet)
-            == {"question", "obligations", "sources", "translations", "proposals", "prior"}
+            == {"question", "obligations", "sources", "translations", "proposals", "statements", "prior"}
             and isinstance(packet["question"], str)
             and isinstance(packet["obligations"], dict)
             and 0 < len(packet["obligations"]) <= 8

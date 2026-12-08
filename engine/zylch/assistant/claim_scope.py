@@ -15,13 +15,21 @@ and conflicts. Prefer primary evidence for the particular fact. Include both sid
 Do not infer causation from co-occurrence, general absence from a limited observation, or practice
 from a proposal. Omit optional details. A partial can select supported facts AND leave a gap.
 Return {"decisions":[{"o":"O1","state":"answered|partial|missing|withdrawn","use":["P1/account/sender"]}]}.
-For each selection give exactly option/role/voice. Roles: account, decision, observation, proposal,
-record, conflict. Only record for a memory card. Voice: doc for a document; sender for an email
+For each selection give exactly option/role/voice. Roles: account (the applicable actor’s direct account), decision, observation, proposal,
+record, operative. Use operative only for a binding operational record that directly establishes
+the specific practice, actor and period. For genuinely incompatible propositions about the same
+subject and time use conflict:P2, where P2 is the opposing passage selected for this obligation.
+A caveat, missing validation, or changed date alone is not a conflict. Only record for a memory card. Voice: doc for a document; sender for an email
 sender's own words; a second passage ID for a named quoted speaker's enclosing attribution from
 the same email; unknown if unidentified. Use required instead of unknown if this leaves the
 question of who spoke unresolved. Never assume a forwarded speaker is the sender. Choose a T ID
 only to certify a faithful translation of its exact source, preserving every actor, qualifier and
-relation. Otherwise use the P ID and the original. Never copy or generate answer text. Mark
+relation. Prefer approving the concise proposed answer in the user's language: include S1/text/doc
+alongside its exact primary passage/role/voice choices when the entire proposed statement is
+responsive and accurately supported by those passages, including all actors, timing, conditions,
+attribution, causality and qualifications. Select passages containing every cited span, including both for combined
+claims. Reject unnecessary or unsupported clauses. Otherwise use the P or T options alone.
+Never copy or generate answer text. Mark
 missing when no new passage establishes the requested fact. Prior lists previously approved
 options for each obligation. A remaining gap alone does not retract those facts. Use withdrawn
 with an empty use list only when the listed prior support is no longer applicable after checking
@@ -283,6 +291,13 @@ def request(review, verdict):
     choices.candidates = {
         s: ids for s, ids in choices.candidates.items() if all(p in offered for p in ids)
     }
+    wire["statements"] = {}
+    remaining = 6000
+    for sid in choices.candidates:
+        statement = verdict["claims"][int(sid[1:]) - 1]["text"].strip()
+        if 0 < len(statement) <= min(720, remaining):
+            wire["statements"][sid] = statement
+            remaining -= len(statement)
     wire["proposals"] = choices.candidates
     wire["prior"] = {
         oid: list(dict.fromkeys(ids))
@@ -328,6 +343,7 @@ def apply(review, verdict, choices, response):
         if withdrawn and not choices.wire["prior"].get(oid):
             continue
         primary = []
+        statements = []
         valid = True
         for token in use:
             parts = token.split("/") if isinstance(token, str) else []
@@ -335,6 +351,12 @@ def apply(review, verdict, choices, response):
                 valid = False
                 continue
             pid, role, voice = parts
+            if pid in choices.wire["statements"] and (role, voice) == ("text", "doc"):
+                statements.append(pid)
+                continue
+            opposing = role.removeprefix("conflict:") if role.startswith("conflict:") else None
+            if opposing or role == "conflict":
+                role = "observation"
             opt = choices.options.get(pid)
             if not opt or role not in ROLES or opt["key"][0] not in choices.wire["sources"]:
                 valid = False
@@ -380,6 +402,7 @@ def apply(review, verdict, choices, response):
                     "id": h,
                     "quote": ref["quote"],
                     "role": role,
+                    "opposing": opposing,
                     "voice": voice,
                     "speaker": speaker,
                     "attribution_context": context,
@@ -387,13 +410,42 @@ def apply(review, verdict, choices, response):
                     "faithful_translation": bool(proposed),
                 }
             )
+        for item in primary:
+            other = next((p for p in primary if p["claim"] == item["opposing"]), None)
+            if (
+                other
+                and other["quote"] not in item["quote"]
+                and item["quote"] not in other["quote"]
+            ):
+                item["role"] = "conflict"
         ids = list(dict.fromkeys(p["claim"] for p in primary))
         if not ids and row["state"] not in ("missing", "withdrawn"):
             continue
         state = "missing" if withdrawn else row["state"] if valid else "partial"
+        approved_statements = []
+        for sid in dict.fromkeys(statements):
+            bindings = []
+            for pid in choices.candidates[sid]:
+                handle, start, end = choices.options[pid]["key"]
+                covering = [
+                    i
+                    for i in ids
+                    for h, a, b in [choices.options[i]["key"]]
+                    if h == handle and a <= start and end <= b
+                ]
+                if not covering:
+                    break
+                chosen = min(
+                    covering,
+                    key=lambda i: choices.options[i]["key"][2] - choices.options[i]["key"][1],
+                )
+                bindings.append((chosen, choices.options[pid]["ref"]))
+            if len(bindings) == len(choices.candidates[sid]):
+                approved_statements.append((choices.wire["statements"][sid], bindings))
         coverage[oid] = {
             "state": state,
             "claims": ids,
+            "statements": approved_statements,
             "reason": "Independent scope selection: " + state,
             "invalid_companion": not valid,
             "withdrawn": withdrawn,

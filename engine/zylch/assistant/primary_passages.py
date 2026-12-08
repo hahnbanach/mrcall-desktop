@@ -16,7 +16,7 @@ MAIL = {
     "fr": ("Message de", "Propos de l’expéditeur", "Citation dans le message", "Ce passage ne permet pas d’identifier la personne qui parle"),
     "es": ("Mensaje de", "Palabras del remitente", "Cita en el mensaje", "El pasaje no identifica con certeza a quien habla"),
 }
-ROLES = ("account", "decision", "proposal", "observation", "record", "conflict")
+ROLES = ("account", "decision", "proposal", "observation", "record", "conflict", "operative")
 
 
 def passage(review, packet, selection):
@@ -96,10 +96,15 @@ def mail_voice(review, packet, selection, ref, quote):
 
 
 def render(review, packet, selected, coverage, language):
-    language = language.lower() if isinstance(language, str) and language.isalpha() and len(language) in (2, 3) else review.language
+    language = (
+        language.lower()
+        if isinstance(language, str) and language.isalpha() and len(language) in (2, 3)
+        else review.language
+    )
     labels = LABELS.get(language)
     output = {}
     spans = {}
+    sentences = {}
     for oid in review.obligations:
         if oid not in coverage:
             continue
@@ -109,6 +114,8 @@ def render(review, packet, selected, coverage, language):
         if not isinstance(rows, list) or len(rows) > 8:
             rows = []
         complete = bool(rows)
+        direct = False
+        supported = {}
         for row in rows:
             if not isinstance(row, dict):
                 complete = False
@@ -134,17 +141,41 @@ def render(review, packet, selected, coverage, language):
                 attribution += " · " + mail_labels[voice]
                 if voice == 3 and row.get("speaker_required") is True:
                     complete = False
+            proofs = review.obligations[oid].get("direct", [])
+            offset = source["text"].find(quote)
+            stop = offset + len(quote)
+            if (
+                any(
+                    p["id"] == ref["id"]
+                    and (
+                        p["start"] <= offset
+                        and stop <= p["end"]
+                        or offset <= p["start"]
+                        and p["end"] <= stop
+                    )
+                    for p in proofs
+                )
+                or role == "operative"
+                and source["tool"] in ("read_document", "read_company_project")
+                or role == "account"
+                and voice in (1, 2)
+            ):
+                direct = True
             if labels:
-                attribution = f"{labels[ROLES.index(role)]} · {attribution}"
+                attribution = f"{labels[ROLES.index('record' if role == 'operative' else role)]} · {attribution}"
             text = f"{attribution}\n«{shown}»"
             candidate = packet["claims"][sid]
             translation = candidate["text"].strip()
             source_language = candidate["source_language"]
             if (
-                voice not in (2, 3) and row.get("faithful_translation") is True
-                and isinstance(source_language, str) and source_language.isalpha()
-                and len(source_language) in (2, 3) and source_language.lower() != language
-                and candidate["support"] == [ref] and 0 < len(translation) <= 900
+                voice not in (2, 3)
+                and row.get("faithful_translation") is True
+                and isinstance(source_language, str)
+                and source_language.isalpha()
+                and len(source_language) in (2, 3)
+                and source_language.lower() != language
+                and candidate["support"] == [ref]
+                and 0 < len(translation) <= 900
                 and translation != quote
             ):
                 marker = labels[-1] if labels else f"{source_language} → {language}"
@@ -152,22 +183,106 @@ def render(review, packet, selected, coverage, language):
             claim = {"text": text, "support": support}
             key = identity(claim)
             speaker_key = (voice, row.get("speaker")) if voice in (1, 2) else (voice, None)
+            supported[sid] = (key, support) if voice not in (2, 3) else None
+            locator = (
+                source["tool"],
+                source.get("email_id"),
+                source.get("project"),
+                source.get("path"),
+                source.get("revision"),
+                source.get("offset"),
+                source["sha256"],
+            )
             if translation == quote or row.get("faithful_translation") is not True:
-                previous = next((k for k, (h, r, v, value) in spans.items()
-                                 if h == ref["id"] and r == role and v == speaker_key and shown in value), None)
+                previous = next(
+                    (
+                        k
+                        for k, (h, r, v, value) in spans.items()
+                        if h == locator and v == speaker_key and shown in value
+                    ),
+                    None,
+                )
                 if previous is not None:
+                    supported[sid] = (previous, support) if supported[sid] else None
                     review.obligation_links[previous].append(oid)
                     resolved.add(sid)
                     continue
             if key not in output and len(output) >= 24:
                 complete = False
                 continue
-            spans[key] = ref["id"], role, speaker_key, shown
+            spans[key] = locator, role, speaker_key, shown
             output[key] = claim
             review.obligation_links.setdefault(key, []).append(oid)
             review.approved_claims.add(key)
             resolved.add(sid)
-        if obligation["state"] in ("answered", "partial") and (not complete or resolved != set(obligation["claims"])):
+        statements = obligation.pop("statements", [])
+        if (
+            review.obligations[oid].get("need") in ("practice", "unspecified")
+            and obligation["state"] == "answered"
+            and not direct
+        ):
+            statements = []
+            obligation["state"] = "partial" if resolved else "missing"
+        for sentence, bindings in statements:
+            ids = [pid for pid, _ in bindings]
+            if all(i in resolved and supported.get(i) for i in ids):
+                keys = [supported[i][0] for i in ids]
+                refs = [ref for _, ref in bindings]
+                sentences.setdefault(sentence, ([], [], []))
+                destinations, citations, links = sentences[sentence]
+                destinations.extend(keys)
+                citations.extend(ref for ref in refs if ref not in citations)
+                links.append(oid)
+        if obligation["state"] in ("answered", "partial") and (
+            not complete or resolved != set(obligation["claims"])
+        ):
             obligation["state"] = "partial" if resolved else "missing"
         obligation["claims"] = sorted(resolved)
+    return compose(review, output, spans, sentences)
+
+
+def compose(review, output, spans, sentences):
+    for key, (handle, _, voice, text) in list(spans.items()):
+        if key not in output or "»" != output[key]["text"][-1]:
+            continue
+        larger = next(
+            (
+                k
+                for k, (h, _, v, value) in spans.items()
+                if k in output
+                and h == handle
+                and v == voice
+                and len(value) > len(text)
+                and text in value
+            ),
+            None,
+        )
+        if larger:
+            review.obligation_links[larger].extend(review.obligation_links.pop(key))
+            review.approved_claims.discard(key)
+            del output[key]
+            for destinations, _, _ in sentences.values():
+                destinations[:] = [larger if k == key else k for k in destinations]
+    by_key = {}
+    for sentence, (destinations, refs, links) in sentences.items():
+        key = destinations[0]
+        if key in output:
+            by_key.setdefault(key, []).append((sentence, refs, links))
+    for key, lines in by_key.items():
+        original = output[key]
+        attribution, _, quotation = original["text"].partition("\n«")
+        short = quotation[:-1] if quotation.endswith("»") else quotation
+        if len(short) > 160:
+            short = short[:157].rsplit(" ", 1)[0] + "…"
+        text = "\n".join(sentence for sentence, _, _ in lines) + f"\n{attribution}\n«{short}»"
+        support = list(original["support"])
+        links = review.obligation_links.pop(key)
+        for _, refs, obligations in lines:
+            support.extend(ref for ref in refs if ref not in support)
+            links.extend(obligations)
+        claim = {"text": text, "support": support}
+        output[key] = claim
+        review.approved_claims.discard(key)
+        review.approved_claims.add(identity(claim))
+        review.obligation_links[identity(claim)] = list(dict.fromkeys(links))
     return list(output.values())

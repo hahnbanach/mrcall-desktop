@@ -213,7 +213,7 @@ class ScriptedProvider:
         if not body.get("tools") and isinstance(content, str) and content.startswith("{"):
             fields = json.loads(content)
         scope = isinstance(fields, dict) and "sources" in fields and "proposals" in fields
-        requirements = set(fields) == {"question"}
+        requirements = set(fields) == {"question", "originals"}
         assert scope or requirements or index < len(self.replies), "Unexpected inference/retry"
         assert body["model"] == self.model
         assert request.url.host in {"openrouter.ai", "api.anthropic.com"}
@@ -258,7 +258,13 @@ class ScriptedProvider:
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
         if requirements:
-            response = json.dumps(self.requirements(fields["question"]))
+            if hasattr(self, "assess_originals"):
+                assessment = self.assess_originals(fields)
+            else:
+                assessment = self.requirements(fields["question"])
+                for row in assessment["requirements"]:
+                    row.update(need="other", direct={"id":"","quote":""})
+            response = json.dumps(assessment)
         elif scope:
             result = self.adjudicate(fields)
             response = json.dumps(result) if isinstance(result,dict) else result
@@ -906,7 +912,7 @@ def exercise_primary_passages(journey, ask):
     assert text == (
         f"Décision · registre.md\n«{process}»\nTraduction: {translation}\n\n"
         f"Témoignage · Message de Taller Norte · 2024-06-11 · Propos de l’expéditeur\n«{cause}»\n\n"
-        f"Version divergente · Message de Taller Norte · 2024-06-11 · Ce passage ne permet pas d’identifier la personne qui parle\n«{local}»"
+        f"Observation · Message de Taller Norte · 2024-06-11 · Ce passage ne permet pas d’identifier la personne qui parle\n«{local}»"
     )
     assert invention not in text
     review = result["metadata"]["source_review"]
@@ -914,6 +920,93 @@ def exercise_primary_passages(journey, ask):
     assert [r["purpose"] for r in review["reviews"]] == ["question_requirements","answer","claim_scope"]
     assert_settled(provider)
     return {"scenario":"primary_multilingual","obligations":2,"all_requests_settled":True}
+
+
+def exercise_localized_statement(journey, ask):
+    provider = journey.configure(MODELS[1])
+    question = "Comment les mécaniciens règlent-ils le four ?"
+    line = "We set the dial to four."
+    second = "We wait twenty minutes before inspection."
+    body = line + "\n" + second
+    summary = "Les mécaniciens règlent le cadran sur quatre, puis attendent vingt minutes avant le contrôle."
+    journey.documents = {"read_document":{"path":"operating-log.txt", "text":body}}
+    provider.assess_originals = lambda f: {"requirements":[{"phrase":question,"target":question,
+        "need":"practice","families":["projects","mail"],"direct":{"id":"R1","quote":line}}]}
+    def synth(request):
+        return json.dumps({"kind":"company","language":"fr","claims":[
+            {"text":summary,"source_language":"","support":[{"id":"R1","quote":line},{"id":"R1","quote":second}]},
+            {"text":"The stove never cooled.","source_language":"","support":[{"id":"R1","quote":body}]}
+        ],"gaps":[],"follow_up":""})
+    def choose(fields):
+        rows = selection(fields, {"O1":[(second,"observation","doc"),(line,"operative","doc"),(body,"account","doc")]})
+        rows["decisions"][0]["use"].append("S1/text/doc")
+        return rows
+    provider.adjudicate = choose
+    provider.replies = [calls(["read_document"]), "Inspect the record.", synth]
+    result = asyncio.run(ask(question))
+    assert result["response"] == summary + "\nTémoignage · operating-log.txt\n«" + body + "»"
+    receipt = result["metadata"]["source_review"]
+    assert len(receipt["support"]) == 1 and len(receipt["support"][0]["citations"]) == 3
+    assert receipt["coverage_checks"][-1]["obligations"][0]["state"] == "answered"
+    assert_settled(provider)
+    return {"scenario":"localized_statement","verified_support":3,"all_requests_settled":True}
+
+
+def exercise_secondary_practice(journey, ask):
+    provider = journey.configure(MODELS[1])
+    question = "Which setting does the night crew use?"
+    note = "The test bench reached level six."
+    extrapolation = "The night crew uses level six."
+    journey.documents = {"read_document":{"path":"test.md","text":note}}
+    provider.assess_originals = lambda f: {"requirements":[{"phrase":question,"target":question,
+        "need":"practice","families":[],"direct":{"id":"","quote":""}}]}
+    def choose(fields):
+        rows = selection(fields, {"O1":[(note,"observation","doc")]})
+        rows["decisions"][0]["use"].append("S1/text/doc")
+        return rows
+    provider.adjudicate = choose
+    provider.replies = [calls(["read_document"]), extrapolation, review_json([(extrapolation,"R1",note)])]
+    result = asyncio.run(ask(question))
+    assert result["response"] == (
+        f"Observation · test.md\n«{note}»\n\n"
+        "I could not verify the following from the records examined. " + question)
+    assert_settled(provider)
+    return {"scenario":"secondary_practice","all_requests_settled":True}
+
+
+def test_secondary_source_supports_narrow_observation(journey):
+    exercise_secondary_practice(journey, journey.ask)
+
+
+def exercise_source_conflict(journey, ask):
+    provider = journey.configure(MODELS[1])
+    question = "Which setting did the 2024 crew record?"
+    first = "The crew used setting twelve on 18 March 2024."
+    second = "The crew used setting seven on 18 March 2024."
+    journey.documents = {"read_document":{"path":"ledger.md","text":first},
+                         "read_email":{"id":"correction","headers":{"from_name":"Rigger"},"body_plain":second}}
+    def choose(fields):
+        rows = selection(fields, {"O1":[(first,"record","doc"),(second,"account","sender")]})
+        tokens = rows["decisions"][0]["use"]
+        tokens[1] = tokens[1].replace("/account/", "/conflict:" + tokens[0].split("/")[0] + "/")
+        return rows
+    provider.adjudicate = choose
+    provider.replies = [calls(["read_document","read_email"]), "Check the records.",
+                        review_json([(first,"R1",first),(second,"R2",second)])]
+    result = asyncio.run(ask(question))
+    assert result["response"] == (
+        f"Record · ledger.md\n«{first}»\n\n"
+        f"Conflicting account · Message from Rigger · Sender’s own words\n«{second}»")
+    assert_settled(provider)
+    return {"scenario":"explicit_conflict","all_requests_settled":True}
+
+
+def test_conflict_requires_an_opposing_selected_original(journey):
+    exercise_source_conflict(journey, journey.ask)
+
+
+def test_localized_multi_reference_statement_and_nested_support(journey):
+    exercise_localized_statement(journey, journey.ask)
 
 
 def test_attributed_primary_passages_are_the_factual_answer(journey):
@@ -962,7 +1055,7 @@ def exercise_email_voices(journey, ask):
     paragraphs = result["response"].split("\n\n")
     assert paragraphs == [
         "Account · Message from Alice · Poll · Sender’s own words\n«I vote yes.»",
-        "Conflicting account · Message from Alice · Poll · Quoted in the message\n«> Bob wrote:\n>> I vote no.»",
+        "Observation · Message from Alice · Poll · Quoted in the message\n«> Bob wrote:\n>> I vote no.»",
         "Account · Message from Alice · Poll · Speaker not established by this passage\n«I abstain.»",
         "I could not verify the following from the records examined. who abstains",
     ]

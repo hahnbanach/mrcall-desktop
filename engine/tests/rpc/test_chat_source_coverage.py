@@ -104,6 +104,19 @@ def coverage_case(journey, monkeypatch):
                 {"phrase":"Which berth does the harbour use","target":"The berth actually used for arrivals.","families":["projects","memory","mail"]},
                 {"phrase":"who assigns it","target":"The person who makes the allocation.","families":["projects","memory","mail"]},
             ]}
+            if scenario in ("material_project","material_recovery","material_absent"):
+                def assess_originals(fields):
+                    rows = model.requirements(fields["question"])["requirements"]
+                    direct = next(({"id":h,"quote":actual} for h,r in fields["originals"].items()
+                                   if actual in r["text"]), {"id":"","quote":""})
+                    return {"requirements":[{**r,"need":"practice","direct":direct} for r in rows]}
+                model.assess_originals = assess_originals
+                def adjudicate(fields):
+                    result = model.choose(fields)
+                    for row in result["decisions"]:
+                        row["use"] = [s.replace("/record/unknown","/account/sender") for s in row["use"]]
+                    return result
+                model.adjudicate = adjudicate
             def coverage(fields, checks):
                 responsive = [k for k,c in fields["claims"].items() if c["text"]==actual]
                 if scenario in ("material_partial","material_scope_partial"):
@@ -212,6 +225,7 @@ def coverage_case(journey, monkeypatch):
                     date=datetime(2026, 5, 1),
                     subject="Buoy log" if rediscovery else "Buoy inspection",
                     body_plain=mail_text,
+                    from_name="Duty pilot" if material else None,
                 )
             )
             session.add(EmailBlob(blob_id=hit.blob_id, email_id="original", owner_id=owner))
@@ -591,7 +605,7 @@ def coverage_case(journey, monkeypatch):
                         assert decisions[0]["decision"]=="material_requirements_covered"
                         assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
                     else:
-                        assert decisions[0]["decision"]=="untried_relevant_sources"
+                        assert decisions[0]["decision"]==("seek_direct_operating_evidence" if scenario in ("material_recovery","material_absent") else "untried_relevant_sources")
                         if scenario in ("material_partial","material_scope_partial"):
                             assert decisions[0]["obligations"][0]["claims"] and not decisions[0]["obligations"][1]["claims"]
                         else:
