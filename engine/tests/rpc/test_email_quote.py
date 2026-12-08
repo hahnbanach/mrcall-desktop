@@ -60,6 +60,24 @@ def test_changes_and_source_boundaries_are_rejected(body, quote):
     assert reviewed(body)._citation({"id": "R1", "quote": quote}) is None
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "— Original Message —",
+        "***",
+        "X.Reviewer: B",
+        "α.Reviewer: B",
+        "X!#$%&'*+-.^_`|~: Owner",
+        "──────",
+        "… archived reply …",
+        "※ notice ※",
+    ],
+)
+def test_decorated_separator_or_header_never_links_passages(line):
+    body = f"Alpha\r\n{line}\r\nBravo"
+    assert reviewed(body)._citation({"id": "R1", "quote": body.replace("\r\n", " ")}) is None
+
+
 def test_only_complete_plain_body_supports_wrapped_quotes():
     cite = {"id": "R1", "quote": "Alpha Bravo"}
     assert reviewed("Alpha\r\nBravo", field="body_html")._citation(cite) is None

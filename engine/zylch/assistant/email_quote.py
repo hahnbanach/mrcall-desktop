@@ -4,14 +4,18 @@ from bisect import bisect_left
 import re
 
 
-def _prose(line):
-    stripped = line.strip()
-    return bool(stripped) and not (
-        stripped.startswith((">", "|", "--", "__", "====", "<", "#", "- ", "+ ", "* ", "• "))
-        or stripped.endswith(":")
-        or re.match(r"^\d+[.)]\s", stripped)
-        or re.match(r"^[^\W\d_][\w-]*(?:[ \t]+[^\W\d_][\w-]*){0,3}[ \t]*:", stripped)
-    )
+def _body_line(line):
+    if not line or not line[0].isalnum() or not any(c.isalpha() for c in line):
+        return False
+    if line.endswith(":") or re.match(r"^\d+[.)]\s", line):
+        return False
+    field, colon, _ = line.partition(":")
+    if colon:
+        if not any(c.isspace() for c in field):
+            return False
+        if re.fullmatch(r"[^\W\d_][\w-]*(?:[ \t]+[^\W\d_][\w-]*){0,3}[ \t]*", field):
+            return False
+    return True
 
 
 def wrapped_span(body, quote):
@@ -26,10 +30,9 @@ def wrapped_span(body, quote):
             content = line.removesuffix("\n").removesuffix("\r")
             following = lines[index + 1]
             if (
-                _prose(content)
-                and _prose(following)
-                and not content[-1].isspace()
-                and not following[0].isspace()
+                _body_line(content)
+                and _body_line(following.rstrip("\r\n"))
+                and content[-1].isalnum()
             ):
                 if line.endswith("\r\n"):
                     removed.append(position + len(content))
