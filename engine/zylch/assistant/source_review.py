@@ -238,6 +238,7 @@ class SourceReview:
                     item.update(
                         complete=True,
                         email_id=data.get("id"),
+                        body_field="body_plain" if data.get("body_plain") else "body_html",
                         headers=data.get("headers"),
                         text=body,
                     )
@@ -414,19 +415,59 @@ class SourceReview:
             }
         )
 
-    def _supported(self, cite):
+    def _citation(self, cite):
+        from .email_quote import wrapped_span
+
         if not isinstance(cite, dict) or not isinstance(cite.get("id"), str):
-            return False
+            return None
         read = self.reads.get(cite["id"], {})
         quote = cite.get("quote")
         if not read.get("complete") or not isinstance(quote, str) or not quote.strip():
-            return False
+            return None
         links = (read.get("linked_originals") or {}).get("messages") or []
         if links and not any(link.get("email_id") in self.email_attempts for link in links):
-            return False
-        values = [read["text"], read.get("date"), read.get("path"), read.get("project")]
-        values.extend((read.get("headers") or {}).values())
-        return any(isinstance(v, str) and quote in v for v in values)
+            return None
+        body = read["text"]
+        start = body.find(quote)
+        supplied = hashlib.sha256(quote.encode()).hexdigest()
+        receipt = {"id": cite["id"], "quote_sha256": supplied}
+        mail = (
+            read["tool"] == "read_email"
+            and read.get("body_field") == "body_plain"
+            and read.get("email_id")
+        )
+        if start >= 0:
+            if not mail:
+                return receipt
+            span = (start, start + len(quote))
+            match = "exact"
+        else:
+            fields = [
+                read.get("date"),
+                read.get("path"),
+                read.get("project"),
+                *(read.get("headers") or {}).values(),
+            ]
+            if any(isinstance(v, str) and quote in v for v in fields):
+                return receipt
+            if not mail or (span := wrapped_span(body, quote)) is None:
+                return None
+            match = "line_wrap"
+        start, end = span
+        digest = hashlib.sha256(body[start:end].encode()).hexdigest()
+        return {
+            **receipt,
+            "email_id": read["email_id"],
+            "field": "body_plain",
+            "match": match,
+            "start": start,
+            "end": end,
+            "units": "unicode_codepoints",
+            "source_sha256": hashlib.sha256(body.encode()).hexdigest(),
+            "span_sha256": digest,
+            "quote_sha256": digest,
+            "supplied_quote_sha256": supplied,
+        }
 
     def evaluate(self, text, draft, final):
         self.checks += 1
@@ -466,21 +507,24 @@ class SourceReview:
             gaps = verdict.get("gaps")
             follow = verdict.get("follow_up")
             if isinstance(claims, list) and isinstance(gaps, list) and isinstance(follow, str):
-                supported = [
-                    c
-                    for c in claims
-                    if isinstance(c, dict)
-                    and isinstance(c.get("text"), str)
-                    and c["text"].strip()
-                    and isinstance(c.get("support"), list)
-                    and c["support"]
-                    and all(self._supported(ref) for ref in c["support"])
-                ]
+                supported = []
+                for claim in claims:
+                    if not (
+                        isinstance(claim, dict)
+                        and isinstance(claim.get("text"), str)
+                        and claim["text"].strip()
+                        and isinstance(claim.get("support"), list)
+                        and claim["support"]
+                    ):
+                        continue
+                    citations = [self._citation(ref) for ref in claim["support"]]
+                    if all(citations):
+                        supported.append((claim["text"].strip(), citations))
                 valid_gaps = [
                     s for s in gaps if isinstance(s, str) and s.strip() and s in self.question
                 ]
                 valid = len(supported) == len(claims) and len(valid_gaps) == len(gaps)
-                lines = [claim["text"].strip() for claim in supported]
+                lines = [claim for claim, _ in supported]
                 if valid_gaps or (not valid and lines):
                     lines.append(
                         self.unresolved() + " " + (" / ".join(valid_gaps) or self.question)
@@ -489,18 +533,10 @@ class SourceReview:
                     self.partial = "\n\n".join(lines)
                     self.support = [
                         {
-                            "claim_sha256": hashlib.sha256(c["text"].strip().encode()).hexdigest(),
-                            "citations": [
-                                {
-                                    "id": ref["id"],
-                                    "quote_sha256": hashlib.sha256(
-                                        ref["quote"].encode()
-                                    ).hexdigest(),
-                                }
-                                for ref in c["support"]
-                            ],
+                            "claim_sha256": hashlib.sha256(claim.encode()).hexdigest(),
+                            "citations": citations,
                         }
-                        for c in supported
+                        for claim, citations in supported
                     ]
                     if valid and not follow and (supported or self.reads or self.checks > 1):
                         return self.partial, None

@@ -70,6 +70,9 @@ def coverage_case(journey, monkeypatch):
         revision = scenario == "revision"
         pending = scenario in {"pending", "direct_pending"}
         rediscovery = scenario == "enriched_rediscovery"
+        mail_text = "Inspection paint was ordered." if pending else statement
+        if scenario == "wrapped_original":
+            mail_text = "Équipe. " + statement.replace(" assigned", "\r\nassigned")
         project_text = "Safety vests are stored in the forepeak."
         if early:
             project_text = counter
@@ -103,7 +106,7 @@ def coverage_case(journey, monkeypatch):
                     owner_id="peer@example.test" if scenario == "restricted" else owner,
                     date=datetime(2026, 5, 1),
                     subject="Buoy log" if rediscovery else "Buoy inspection",
-                    body_plain="Inspection paint was ordered." if pending else statement,
+                    body_plain=mail_text,
                 )
             )
             session.add(EmailBlob(blob_id=hit.blob_id, email_id="original", owner_id=owner))
@@ -300,6 +303,12 @@ def coverage_case(journey, monkeypatch):
                     return '{"open":["C1"]}'
                 return '{"open":["invented-handle"]}'
             for key, row in payload["reads"].items():
+                if (
+                    scenario == "wrapped_original"
+                    and row.get("complete")
+                    and row.get("text") == mail_text
+                ):
+                    return review_json([(statement, key, statement)])
                 if row.get("complete") and statement in row.get("text", ""):
                     return review_json([(statement, key, statement)])
             return review_json(gaps=["Which berth"])
@@ -431,6 +440,24 @@ def coverage_case(journey, monkeypatch):
                         assert any(r.get("source_linked") for r in receipt["reads"])
                     else:
                         assert tools_read[-1] == "read_email" and result["response"] == statement
+                    if scenario == "wrapped_original":
+                        import hashlib
+
+                        citation = receipt["support"][0]["citations"][0]
+                        raw = mail_text[citation["start"] : citation["end"]]
+                        assert (
+                            citation["match"] == "line_wrap" and citation["email_id"] == "original"
+                        )
+                        assert (
+                            citation["source_sha256"]
+                            == hashlib.sha256(mail_text.encode()).hexdigest()
+                        )
+                        assert (
+                            citation["quote_sha256"]
+                            == citation["span_sha256"]
+                            == hashlib.sha256(raw.encode()).hexdigest()
+                        )
+                        assert raw.replace("\r\n", " ") == statement
                     linked_read = next(r for r in receipt["reads"] if r.get("source_linked"))
                     assert receipt["support"][0]["citations"][0]["id"] == linked_read["id"]
             assert snapshot() == before
@@ -460,6 +487,7 @@ def coverage_case(journey, monkeypatch):
         "pending",
         "direct_pending",
         "ranked_original",
+        "wrapped_original",
         "enriched_rediscovery",
         "early_conflict",
         "early_malformed",
