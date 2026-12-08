@@ -112,6 +112,36 @@ def coverage_case(journey, monkeypatch):
                     rev,
                     owner,
                 )
+        entry_case = scenario in {"entry_history", "entry_competitor"}
+        entry_project = "faro-azul"
+        entry_current = "La ficha de orientación propone el muelle V7."
+        entry_prior = "La primera ficha proponía el muelle W17."
+        operative = "La orden firmada sustituye la ficha y asigna el muelle X22."
+        if entry_case:
+            question = "Welcher Liegeplatz gilt für Faro Azul und was sah die frühere Fassung vor?"
+            for version, raw in enumerate(
+                (entry_prior, ("Notas del puerto. " * 985) + entry_current)
+            ):
+                project_store.write(
+                    space,
+                    entry_project,
+                    "status.md",
+                    base64.b64encode(raw.encode()).decode(),
+                    version,
+                    owner,
+                )
+            for path, raw in [
+                ("order.txt", operative + " Faro-azul: Liegeplatz."),
+                *((f"notes/{i}.txt", "Unverbindliche frühere Fassung.") for i in range(40)),
+            ]:
+                source_project = (
+                    "capitania"
+                    if path == "order.txt" and scenario == "entry_competitor"
+                    else entry_project
+                )
+                project_store.write(
+                    space, source_project, path, base64.b64encode(raw.encode()).decode(), 0, owner
+                )
         hit = SimpleNamespace(
             blob_id="log",
             namespace="user:company",
@@ -190,6 +220,23 @@ def coverage_case(journey, monkeypatch):
 
         def dispatch(body):
             if "tools" in body:
+                if scenario == "entry_history":
+                    stage = len(model.requests)
+                    if stage == 1:
+                        return calls(["search_company_projects"], entry_project)
+                    if stage == 2:
+                        result = next(iter(model.results(body).values()))
+                        nav = json.loads(result)["data"]
+                        first = nav.get("items", nav.get("previews"))[0]
+                        assert first["project_role"] == "entry_point" and first["path"] == "status.md"
+                        return [{"type": "tool_use", "name": "company_project_history", "id": "history",
+                                 "input": {"project": entry_project, "path": "status.md"}}]
+                    versions = json.loads(model.results(body)["history"])["data"]["items"]
+                    assert [r["revision"] for r in versions] == [2, 1]
+                    return [{"type": "tool_use", "name": "read_company_project", "id": "prior",
+                             "input": {k: versions[1][k] for k in ("project","path","revision","sha256")}}]
+                if scenario == "entry_competitor":
+                    return calls(["search_local_emails"], "unrelated")
                 if scenario == "late_compare":
                     stage = len(model.requests)
                     if stage == 1:
@@ -290,6 +337,21 @@ def coverage_case(journey, monkeypatch):
                     str(len(model.requests)),
                 )
             payload = json.loads(body["messages"][-1]["content"])
+            if entry_case:
+                if "alternative_families" in payload:
+                    return json.dumps({"kind":"retrieve","queries":{"projects":entry_project}})
+                if "candidates" in payload:
+                    chosen = next(c for c in payload["candidates"] if c["params"].get("path") == "order.txt")
+                    old = next(c for c in payload["candidates"] if c["params"].get("path") == "status.md"
+                               and c["params"]["revision"] == 1)
+                    current = next(c for c in payload["candidates"] if c.get("project_role") == "entry_point")
+                    assert current["params"]["revision"] == 2 and "project_role" not in old
+                    return json.dumps({"open":[chosen["id"], old["id"]]})
+                refs = []
+                for quote in [entry_current, operative, entry_prior]:
+                    handle = next(k for k, r in payload["reads"].items() if r.get("complete") and quote in r["text"])
+                    refs.append((quote, handle, quote))
+                return review_json(refs)
             if early:
                 if "alternative_families" in payload:
                     assert payload["missing_source"] == "Find the quay register."
@@ -425,6 +487,18 @@ def coverage_case(journey, monkeypatch):
             if baseline:
                 assert tools_read == ["search_company_projects"] * 10
                 assert statement not in result["response"]
+            elif entry_case:
+                docs = [r for r in receipt["reads"] if r.get("project") in {entry_project, "capitania"}]
+                current_pages = [r for r in docs if r["path"] == "status.md" and r["revision"] == 2]
+                assert [r["offset"] for r in current_pages] == [0, 8192, 16384]
+                assert all(r["requested_revision"] == 2 and r["complete"] for r in current_pages)
+                rivals = [r for r in docs if r["path"] == "order.txt" and r["complete"]]
+                assert len(rivals) == 1
+                assert rivals[0]["project"] == ("capitania" if scenario == "entry_competitor" else entry_project)
+                assert entry_current in result["response"] and operative in result["response"]
+                assert entry_prior in result["response"]
+                assert any(r["path"] == "status.md" and r["revision"] == 1 and r["complete"] for r in docs)
+                assert len(receipt["support"]) == 3
             elif early:
                 assert receipt["reviews"][0]["purpose"] == "answer"
                 assert all(
@@ -617,6 +691,8 @@ def coverage_case(journey, monkeypatch):
         "late_unknown",
         "late_example",
         "late_compare",
+        "entry_history",
+        "entry_competitor",
         "enriched_rediscovery",
         "early_conflict",
         "early_malformed",

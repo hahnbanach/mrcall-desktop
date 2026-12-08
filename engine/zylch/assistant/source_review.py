@@ -13,7 +13,8 @@ from .evidence_packet import packet
 READ_POLICY = """
 For questions about this company's facts, actively discover and open material originals this turn.
 Search project content with several short distinctive terms in the document language. Follow
-document revisions and all next_read pages. Open linked original emails, including attachments
+document revisions and all next_read pages. An exact project search identifies its current native
+entry point. Compare it with other records and inspect its revision history for changes over time. Open linked original emails, including attachments
 when relevant, even when search excerpts seem sufficient. Distinguish current from historical
 terms and corroborate material claims against independent sources, including contradictory
 records. Describe the speaker, date, revision and limits of each source. Do not extend a decision
@@ -298,6 +299,7 @@ class SourceReview:
                     k: item[k]
                     for k in (
                         *PROJECT_LOCATOR,
+                        "project_role",
                         "id",
                         "email_id",
                         "blob_id",
@@ -320,6 +322,7 @@ class SourceReview:
             order = ranked_positions(
                 self.question, [" ".join(str(v) for v in item.values()) for item in items]
             )
+            order.sort(key=lambda i: items[i].get("project_role") != "entry_point")
             nav = {k: data[k] for k in ("next_offset", "next_after_email_id", "found") if k in data}
             nav.update(matches_returned=len(items), previews=[items[i] for i in order[:10]])
             output.append(

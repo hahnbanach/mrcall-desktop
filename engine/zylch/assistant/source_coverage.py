@@ -91,6 +91,8 @@ class SourceCoverage:
     candidates: list = field(default_factory=list)
     continuations: dict = field(default_factory=dict)
     decision: dict = field(default_factory=dict)
+    opened_entries: set = field(default_factory=set)
+    histories: set = field(default_factory=set)
 
     def track(self, tool, data, handle, params):
         if not isinstance(data, dict):
@@ -121,6 +123,8 @@ class SourceCoverage:
                 if doc.get("id"):
                     self._add("mail", "read_email", {"email_id": doc["id"]}, doc, handle)
         elif tool in {"search_company_projects", "company_project_history"}:
+            if tool == "company_project_history" and params.get("offset", 0) == 0:
+                self.histories.add((params.get("project"), params.get("path")))
             for doc in data.get("items", []):
                 if all(doc.get(k) for k in PROJECT_LOCATOR):
                     self._add(
@@ -167,6 +171,8 @@ class SourceCoverage:
                 "card_rank": None,
             }
             self.candidates.append(existing)
+        if doc.get("project_role") == "entry_point" and name == "read_company_project":
+            existing["project_role"] = "entry_point"
         title = doc.get("subject") or doc.get("path")
         if title:
             existing["title"] = title[:256]
@@ -218,6 +224,74 @@ class SourceCoverage:
             if all(block.name in (discovery, "company_project_history") for block in proposed):
                 return family
         return None
+
+    async def open_project_entries(self, agent, review, turn_id, include_history=False):
+        if "read_company_project" not in agent.tool_map:
+            return
+        opened = set(review.pages)
+        for entry in self.candidates.copy():
+            if entry.get("project_role") != "entry_point":
+                continue
+            if len(self.rounds) >= ROUND_LIMIT:
+                break
+            project, path = entry["params"]["project"], entry["params"]["path"]
+            history = []
+            if (
+                include_history
+                and entry["params"]["revision"] > 1
+                and "company_project_history" in agent.tool_map
+                and (project, path) not in self.histories
+            ):
+                history.append(
+                    ("company_project_history", {"project": project, "path": path, "limit": 10})
+                )
+            if entry["id"] in self.opened_entries:
+                if history:
+                    await self._run(agent, review, history, turn_id)
+                continue
+            self.opened_entries.add(entry["id"])
+            related = [
+                candidate
+                for candidate in self.candidates
+                if candidate["tool"] in agent.tool_map
+                and (candidate["params"].get("project"), candidate["params"].get("path"))
+                != (project, entry["params"]["path"])
+            ]
+            if related:
+                related.sort(key=lambda c: c["params"].get("project") != project)
+                order = ranked_positions(
+                    review.question,
+                    [" ".join((c["title"], c["excerpt"], c["card_excerpt"])) for c in related],
+                )
+                related = [related[order[0]]]
+            pending = []
+            for candidate in [entry, *related]:
+                params = candidate["params"]
+                if candidate["tool"] == "read_company_project":
+                    key = tuple(params[k] for k in PROJECT_LOCATOR)
+                    if key in opened and key not in self.continuations:
+                        continue
+                    params = self.continuations.get(key, params)
+                elif any(
+                    r.get("complete") and r.get("email_id") == params.get("email_id")
+                    for r in review.reads.values()
+                ):
+                    continue
+                pending.append((candidate["tool"], params))
+            await self.open_pages(agent, review, pending + history, turn_id)
+            opened.update(review.pages)
+
+    async def open_pages(self, agent, review, pending, turn_id):
+        while pending and len(self.rounds) < ROUND_LIMIT:
+            await self._run(agent, review, pending, turn_id)
+            next_pages = []
+            for tool, params in pending:
+                if tool == "read_company_project":
+                    key = tuple(params[k] for k in PROJECT_LOCATOR)
+                    page = self.continuations.get(key)
+                    if page and page["offset"] > params.get("offset", 0):
+                        next_pages.append((tool, page))
+            pending = next_pages
 
     async def recover(self, agent, review, family, clock, turn_id, guidance=""):
         available = [f for f, name in DISCOVERY.items() if f != family and name in agent.tool_map]
@@ -279,6 +353,7 @@ class SourceCoverage:
         ]
         if calls and len(self.rounds) < ROUND_LIMIT:
             await self._run(agent, review, calls, turn_id)
+            await self.open_project_entries(agent, review, turn_id, include_history=True)
         opened = {
             r.get("email_id")
             for r in review.reads.values()
@@ -377,17 +452,15 @@ class SourceCoverage:
                 selection="valid" if valid else "ranked_fallback",
                 opened=[c["id"] for c in chosen],
             )
-            pending = [(c["tool"], c["params"]) for c in chosen]
-            while pending and len(self.rounds) < ROUND_LIMIT:
-                await self._run(agent, review, pending, turn_id)
-                next_pages = []
-                for tool, params in pending:
-                    if tool == "read_company_project":
-                        key = tuple(params[k] for k in PROJECT_LOCATOR)
-                        page = self.continuations.get(key)
-                        if page and page["offset"] > params.get("offset", 0):
-                            next_pages.append((tool, page))
-                pending = next_pages
+            pending = []
+            for candidate in chosen:
+                params = candidate["params"]
+                if self.opened_entries and candidate["tool"] == "read_company_project":
+                    pages = review.pages.get(tuple(params[k] for k in PROJECT_LOCATOR))
+                    if pages and all(review.reads[handle]["complete"] for handle in pages.values()):
+                        continue
+                pending.append((candidate["tool"], params))
+            await self.open_pages(agent, review, pending, turn_id)
         self.decision["stop"] = "final_review"
         audit = await agent._source_verdict(review, "", True, clock)
         answer, _ = review.evaluate(audit, "", True)

@@ -422,6 +422,8 @@ class ZylchAIAgent(BaseConversationalAgent):
 
             if review:
                 review.observe(response.content, tool_results)
+                await review.coverage.open_project_entries(self, review, turn_id)
+                step = len(review.coverage.rounds)
 
             # Check for direct response tools (e.g., get_tasks)
             # These tools return pre-formatted output that should be returned as-is

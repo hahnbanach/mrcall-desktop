@@ -19,6 +19,7 @@ D = ProjectDocument.__table__
 R = ProjectRevision.__table__
 S = ProjectSpace.__table__
 META_COLUMNS = tuple(c for c in R.c if c.name != "content")
+DEFAULT_DOCUMENT = "status.md"
 MAX_BYTES = 4 * 1024 * 1024
 
 
@@ -337,7 +338,9 @@ def _project_matches(conn, query, words, reserved_project):
     scored = matches.add_columns(signals).cte("scored").prefix_with("MATERIALIZED")
     eligible = select(scored).where(scored.c.signals >= 0).cte("eligible")
     ranked = select(*(eligible.c[c.name] for c in META_COLUMNS))
-    order = []
+    order = [
+        and_(eligible.c.project == query.lower(), eligible.c.path == DEFAULT_DOCUMENT).desc()
+    ]
     packed = eligible.c.signals
     if words:
         values = [packed.op(">>")(3 + 2 * i).op("&")(3) for i in range(len(words))]
@@ -372,6 +375,8 @@ def search_documents(query: str, limit: int, offset: int) -> dict[str, Any]:
                 if len(items) == limit:
                     return {"space_id": space, "items": items, "next_offset": offset + limit}
                 item = metadata(row)
+                if item["project"] == query.lower() and item["path"] == DEFAULT_DOCUMENT:
+                    item["project_role"] = "entry_point"
                 if excerpt_terms:
                     content = conn.execute(
                         select(R.c.content).where(

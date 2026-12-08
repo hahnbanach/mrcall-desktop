@@ -238,3 +238,35 @@ def test_ranked_project_pages_keep_identity_exclusion_and_revision(env, monkeypa
             assert (await find()).status is ToolStatus.ERROR
 
     asyncio.run(run())
+
+
+def test_only_exact_authorized_project_exposes_its_current_entry(env):
+    for project, path in (
+        ("mesa", "dispatch.txt"),
+        ("mesa", "status.md"),
+        ("mesa-large", "status.md"),
+        (PROJECT, "status.md"),
+    ):
+        store.write(env.space, project, path, base64.b64encode(b"mesa").decode(), 0, "alice")
+
+    def hits(query, offset=0):
+        return store.search_documents(query, 1, offset)["items"]
+
+    (first,) = hits("MESA")
+    assert (first["project"], first["path"], first["project_role"]) == (
+        "mesa",
+        "status.md",
+        "entry_point",
+    )
+    (second,) = hits("mesa", 1)
+    assert "project_role" not in second
+    assert "project_role" not in hits("mes")[0]
+    assert not any(row["project"] == PROJECT or "project_role" in row for row in hits(PROJECT))
+    store.write(
+        env.space, "mesa", "status.md", base64.b64encode(b"new status").decode(), 1, "alice"
+    )
+    (current,) = hits("mesa")
+    assert current["revision"] == 2 and current["sha256"] != first["sha256"]
+    assert store.read("mesa", "status.md", first["revision"])["sha256"] == first["sha256"]
+    store.write(env.space, "other", "dispatch.txt", base64.b64encode(b"mesa").decode(), 0, "alice")
+    assert "project_role" not in hits("other")[0]
