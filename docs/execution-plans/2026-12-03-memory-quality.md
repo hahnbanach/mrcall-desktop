@@ -349,6 +349,30 @@ wrong result with the frozen visible verdict before repeating the installed
 native authenticated trials. Do not waive a qualified answer to unlock the
 other two cases.
 
+The `7a285fda` original fails 0/4 in 58.9 seconds. Four calls settle
+for USD 0.069014. Seven project-only reads supply one adjacent discussion.
+The scope check admits four peripheral claims and records the whole question
+as unresolved. The early publication path accepts that combination because
+the proposed follow-up is empty. Nearby historical turns recovered from
+similar early evidence or found the right original directly.
+
+Track the material obligations of the user question independently of the first
+source. Extend the existing shared assessment to map responsive supported
+claims to these obligations and to distinguish actionable gaps from justified
+unavailability. While time, authorization and relevant untried sources permit
+recovery, consume an unresolved obligation through the existing bounded
+cross-source planner, even with an empty model follow-up. Preserve directly
+responsive partials, prevent repetition and close with an explicit reason when
+further reads cannot help. A discussion of evidence does not establish an
+operating practice. Accept a sufficient project without forcing mailbox access.
+Exercise the three distinct observed discovery trajectories (dev20, dev23 and
+dev24), preserving core coverage, source conditions and admission boundaries.
+Verify unaffected ordinary use, inaccessible evidence and true budget/deadline
+termination. Keep a private trace sufficient to verify the actual scope
+verdict, obligated claims and reason for each recovery or final publication.
+The two subsequent detached cases remain unused. Require the previously agreed
+two independent repetitions per actor during installed acceptance.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
