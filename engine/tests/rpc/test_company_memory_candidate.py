@@ -218,7 +218,7 @@ class ScriptedProvider:
                 return []
             start = actual.get("start",review.reads[h]["text"].find(q))
             end = actual.get("end", start+len(q))
-            return [pid for pid in packet["passages"] for name,left,right in [positions[pid]]
+            return [pid for pid in packet["passages"] for name,left,right in positions[pid]
                     if name==h and left<end and right>start]
         if "units" not in packet:
             idx=len(self.scripted_requests)
@@ -1198,7 +1198,7 @@ def exercise_email_voices(journey, ask):
     result = asyncio.run(ask(question))
     paragraphs = result["response"].split("\n\n")
     assert any(votes[0] in p and "Sender’s own words" in p for p in paragraphs)
-    assert any("Bob wrote" in p and votes[1] in p and "Speaker not established" in p for p in paragraphs)
+    assert any(votes[1] in p and "Quoted in the message · Bob" in p for p in paragraphs)
     assert any(votes[2] in p and "Speaker not established" in p for p in paragraphs)
     assert "could not verify" in paragraphs[-1]
     assert_settled(provider)

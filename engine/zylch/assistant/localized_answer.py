@@ -56,12 +56,81 @@ def sentence_ranges(text):
             start = i + 1
 
 
+def quoted_attributions(body):
+    previous = None
+    start = 0
+    for line in body.splitlines(keepends=True):
+        content = line.rstrip("\r\n").lstrip()
+        depth = len(content) - len(content.lstrip(">"))
+        words = content[depth:].strip()
+        if previous and depth == previous[0] + 1 and words:
+            level, header, header_start = previous
+            for suffix in (" wrote:", " ha scritto:", " a écrit :", " schrieb:", " escribió:"):
+                name = header.removesuffix(suffix)
+                if name == header or not (1 <= len(name.split()) <= 4 and len(name) <= 120):
+                    continue
+                if all(
+                    word[0].isupper() and all(c.isalpha() or c in "’-'" for c in word)
+                    for word in name.split()
+                ):
+                    yield header_start, start + len(line.rstrip()), name
+        previous = depth, words, start + len(line) - len(line.lstrip())
+        start += len(line)
+
+
+def pinned_pages(review, key):
+    cursor = 0
+    digest = hashlib.sha256()
+    pages = review.pages.get(key, {})
+    for offset, h in sorted(pages.items()):
+        row = review.reads.get(h, {})
+        if (
+            offset != cursor
+            or row.get("offset") != offset
+            or row.get("project_sha256") != key[3]
+            or not row.get("complete")
+            or row.get("tool") != "read_company_project"
+            or tuple(row.get(k) for k in ("project", "path", "revision")) != key[:3]
+            or not row.get("text")
+        ):
+            return {}
+        digest.update(row["text"].encode())
+        cursor += len(row["text"])
+    return pages if digest.hexdigest() == key[3] else {}
+
+
+def joined_sentences(review, pages, visible):
+    ordered = sorted(pages.items())
+    for i, (offset, h) in enumerate(ordered[:-1]):
+        _, other = ordered[i + 1]
+        if h not in visible or other not in visible:
+            continue
+        left = review.reads[h]["text"]
+        right = review.reads[other]["text"]
+        tail, head = left[-802:], right[:802]
+        boundary = len(tail)
+        for a, b in sentence_ranges(tail + head):
+            if not (a < boundary < b and b - a <= 800):
+                continue
+            if (
+                not tail[:a].strip()
+                and "\n\n" not in tail[:a]
+                and (offset or len(left) > len(tail))
+                or not (tail + head)[b:].strip()
+                and (tail + head)[b - 1] not in ".!?。！？"
+                and (len(right) > len(head) or i + 2 < len(ordered))
+            ):
+                continue
+            yield h, ((h, len(left) - boundary + a, len(left)), (other, 0, b - boundary))
+
+
 @dataclass
 class Catalog:
     sources: dict
     spans: dict
     refs: dict
     positions: dict
+    pins: dict
 
     def resolve(self, review, ids):
         if (
@@ -70,7 +139,21 @@ class Catalog:
             or not all(isinstance(p, str) and p in self.refs for p in ids)
         ):
             return None
-        refs = [self.refs[p] for p in dict.fromkeys(ids)]
+        pins = {self.pins[p] for p in ids if p in self.pins}
+        if any(not pinned_pages(review, key) for key in pins):
+            return None
+        refs = []
+        for p in dict.fromkeys(ids):
+            for ref, (handle, a, b) in zip(self.refs[p], self.positions[p], strict=True):
+                if (
+                    handle != ref["id"]
+                    or review.reads.get(handle, {}).get("text", "")[a:b] != ref["quote"]
+                    or p in self.pins
+                    and review.pages[self.pins[p]].get(review.reads[handle]["offset"]) != handle
+                ):
+                    return None
+                if ref not in refs:
+                    refs.append(ref)
         if len({self.spans[p]["source"] for p in ids}) != 1 or not all(
             review._citation(r) for r in refs
         ):
@@ -81,13 +164,20 @@ class Catalog:
 def catalog(review):
     sources, spans, refs, positions = {}, {}, {}, {}
     reads, _ = review.evidence()
-    aliases = {h: pages[0] for pages in review.pages.values() if 0 in pages for h in pages.values()}
+    pins, aliases, joined = {}, {}, {}
+    for key in review.pages:
+        pages = pinned_pages(review, key)
+        aliases.update((h, (pages[0], key)) for h in pages.values())
+        for h, segments in joined_sentences(review, pages, reads):
+            joined.setdefault(h, []).append(segments)
     budget = 20000
     for h, summary in reads.items():
         if not summary.get("complete") or "text" not in summary:
             continue
         row = review.reads[h]
-        source_id = aliases.get(h, h)
+        if row["tool"] == "read_company_project" and h not in aliases:
+            continue
+        source_id, pin = aliases.get(h, (h, None))
         body = row["text"]
         windows = [s for s in summary["text"].split("\n[…]\n") if s]
         windows = [(a, a + len(s)) for s in windows if (a := body.find(s)) >= 0]
@@ -116,22 +206,39 @@ def catalog(review):
             for pages in review.pages.values()
         ):
             ranges = [(a, b) for a, b in ranges if body[b:].strip() or body[b - 1] in ".!?。！？"]
-        ranked = ranked_positions(review.question, [body[a:b] for a, b in ranges])
+        speakers = {}
+        if row["tool"] == "read_email" and row.get("body_field") == "body_plain":
+            for a, b, name in quoted_attributions(body):
+                if b - a <= 800 and any(l <= a and b <= r for l, r in windows):
+                    ranges = [(l, r) for l, r in ranges if r <= a or b <= l]
+                    ranges.append((a, b))
+                    speakers[a, b] = name
+        options = [((h, a, b),) for a, b in sorted(ranges)] + joined.get(h, [])
+        quotes = ["".join(review.reads[k]["text"][a:b] for k, a, b in parts) for parts in options]
+        ranked = ranked_positions(review.question, quotes)
         order = list(
             dict.fromkeys(
                 [
-                    *range(min(5, len(ranges))),
+                    *range(min(5, len(options))),
                     *ranked[:8],
-                    *range(max(0, len(ranges) - 2), len(ranges)),
+                    *range(max(0, len(options) - 2), len(options)),
                     *ranked,
                 ]
             )
         )[:16]
         for i in sorted(order):
-            a, b = ranges[i]
-            quote = body[a:b]
-            ref = {"id": h, "quote": quote}
-            if len(quote) > budget or body.count(quote) != 1 or not review._citation(ref):
+            segments = options[i]
+            _, a, b = segments[0]
+            quote = quotes[i]
+            support = [{"id": k, "quote": review.reads[k]["text"][l:r]} for k, l, r in segments]
+            if len(segments) > 1:
+                for ref, (_, l, r) in zip(support, segments):
+                    ref.update(page_start=l, page_end=r, project_sha256=pin[3])
+            if len(quote) > budget or not all(
+                review._citation(ref)
+                and (len(segments) > 1 or review.reads[ref["id"]]["text"].count(ref["quote"]) == 1)
+                for ref in support
+            ):
                 continue
             voice = "document"
             if row["tool"] == "read_email":
@@ -141,13 +248,17 @@ def catalog(review):
                 packet = {"reads": {h: {"text": body[:4096]}}, "passages": {}}
                 voice = (
                     "sender"
-                    if mail_voice(review, packet, selection, ref, quote)[0] == 1
+                    if mail_voice(review, packet, selection, support[0], quote)[0] == 1
                     else "unestablished"
                 )
             pid = f"P{len(spans) + 1}"
             spans[pid] = {"source": source_id, "text": quote, "voice": voice}
-            refs[pid] = ref
-            positions[pid] = (h, a, b)
+            if (a, b) in speakers:
+                spans[pid].update(voice="quoted", speaker=speakers[a, b])
+            refs[pid] = support
+            positions[pid] = segments
+            if pin:
+                pins[pid] = pin
             budget -= len(quote)
         if source_id not in sources and any(s["source"] == source_id for s in spans.values()):
             sources[source_id] = {
@@ -160,7 +271,7 @@ def catalog(review):
             sources[source_id].update(
                 {k: headers[k] for k in ("from_name", "from", "subject", "date") if k in headers}
             )
-    return Catalog(sources, spans, refs, positions)
+    return Catalog(sources, spans, refs, positions, pins)
 
 
 def fields(review, catalog):
@@ -194,6 +305,7 @@ def assessment_catalog(catalog, candidates):
         spans,
         {p: catalog.refs[p] for p in spans},
         {p: catalog.positions[p] for p in spans},
+        {p: catalog.pins[p] for p in spans if p in catalog.pins},
     )
 
 
@@ -223,15 +335,20 @@ def valid_text(text):
 
 
 def include_prior(review, catalog, candidates):
-    by_ref = {(r["id"], r["quote"]): p for p, r in catalog.refs.items()}
+    by_ref = {p: {identity(r) for r in refs} for p, refs in catalog.refs.items()}
     prior = {}
     for previous, _ in review.prior_selections:
         key = identity(previous)
         text = review.localized_approved.get(key)
         if not text:
             continue
-        ids = [by_ref.get((r["id"], r["quote"])) for r in previous["support"]]
-        if not all(ids) or not catalog.resolve(review, ids):
+        wanted = {identity(r) for r in previous["support"]}
+        ids = [p for p, refs in by_ref.items() if refs <= wanted]
+        if (
+            not ids
+            or set.union(*(by_ref[p] for p in ids)) != wanted
+            or not catalog.resolve(review, ids)
+        ):
             continue
         unit = {"text": text, "spans": ids}
         uid = next((k for k, u in candidates.items() if u == unit), None)
@@ -299,8 +416,12 @@ def publish(review, catalog, candidates, raw, prior=None, superseded=None):
             source = card if source == h else f"{card} · {source}"
         text = unit["text"]
         if row["tool"] == "read_email":
-            unknown = any(catalog.spans[p]["voice"] == "unestablished" for p in ids)
-            source += " · " + labels[3 if unknown else 1]
+            voices = {(catalog.spans[p]["voice"], catalog.spans[p].get("speaker")) for p in ids}
+            voice, speaker = next(iter(voices))
+            unknown = len(voices) != 1 or voice == "unestablished"
+            source += " · " + labels[3 if unknown else 2 if speaker else 1]
+            if speaker and not unknown:
+                source += " · " + speaker
             if unknown:
                 text = "«" + " ".join(ref["quote"] for ref in refs) + "»"
                 rejected.update(links)
@@ -309,8 +430,7 @@ def publish(review, catalog, candidates, raw, prior=None, superseded=None):
             if requirement.get("need") != "practice":
                 continue
             proofs = requirement.get("direct", [])
-            for pid in ids:
-                handle, a, b = catalog.positions[pid]
+            for handle, a, b in [part for pid in ids for part in catalog.positions[pid]]:
                 seen = any(l <= a and b <= r for l, r in review.planned_ranges.get(handle, []))
                 applicable = any(
                     p["id"] == handle
@@ -344,7 +464,7 @@ def publish(review, catalog, candidates, raw, prior=None, superseded=None):
                 "claim_sha256": hashlib.sha256(claim["text"].encode()).hexdigest(),
                 "reviewed_unit_sha256": hashlib.sha256(unit["text"].encode()).hexdigest(),
                 "decision_sha256": identity(d),
-                "spans": [list(catalog.positions[p]) for p in ids],
+                "spans": [list(part) for p in ids for part in catalog.positions[p]],
             }
         )
         if text == unit["text"]:

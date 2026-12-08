@@ -451,6 +451,7 @@ class SourceReview:
             project=key[0],
             path=key[1],
             revision=key[2],
+            project_sha256=key[3],
             date=data.get("created_at"),
             offset=data["offset"],
             text=data["text"],
@@ -515,6 +516,18 @@ class SourceReview:
         start = body.find(quote)
         supplied = hashlib.sha256(quote.encode()).hexdigest()
         receipt = {"id": cite["id"], "quote_sha256": supplied}
+        if "page_start" in cite or "page_end" in cite:
+            a, b = cite.get("page_start"), cite.get("page_end")
+            if (
+                read["tool"] != "read_company_project"
+                or type(a) is not int or type(b) is not int or not 0 <= a < b <= len(body)
+                or body[a:b] != quote or cite.get("project_sha256") != read.get("project_sha256")
+                or not read.get("project_sha256")
+            ):
+                return None
+            return {**receipt, "start": a, "end": b, "offset": read["offset"],
+                    "revision": read["revision"], "source_sha256": read["project_sha256"],
+                    "units": "unicode_codepoints"}
         mail = (
             read["tool"] == "read_email"
             and read.get("body_field") == "body_plain"

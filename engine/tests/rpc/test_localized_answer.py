@@ -28,6 +28,9 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
     }
     if variant == "unknown_voice":
         journey.documents["read_email"]["body_plain"] = "Forwarded message:\n> " + email
+    if variant in ("named_voice", "ambiguous_voice"):
+        intro = "Ada wrote:" if variant == "named_voice" else "Ada or Lee wrote:"
+        journey.documents["read_email"]["body_plain"] = "> " + intro + "\n>> " + email
     provider.requirements = lambda q: {
         "requirements": [
             {"phrase": "la pompe", "target": "The pump setting.", "families": []},
@@ -94,7 +97,7 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
         ]
         if variant == "bad_ref":
             checked[1]["spans"] = ["P999"]
-        if variant == "unknown_voice":
+        if variant in ("unknown_voice", "named_voice", "ambiguous_voice"):
             checked[2] = {
                 "id": "U3",
                 "action": "keep",
@@ -102,6 +105,11 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
                 "spans": [],
                 "requirements": ["O2"],
             }
+        if variant in ("named_voice", "ambiguous_voice"):
+            mail = next(p for p, r in packet["passages"].items() if r["source"] == "R2")
+            checked[2].update(
+                action="replace", text="Ada signale un réglage de cinq.", spans=[mail]
+            )
         return {"decisions": checked, "complete": ["O1"]}
 
     provider.localized = localized
@@ -130,6 +138,17 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
         assert "le séchoir" in text and "Les sources examinées" in text
         assert stages.count("localized_generate") == 1
         assert stages.count("localized_assess") == (2 if variant == "retry" else 1)
+        if variant == "named_voice":
+            assert (
+                "Ada signale un réglage de cinq." in text
+                and "Citation dans le message · Ada" in text
+            )
+            assert "Message de Morgan" in text
+        if variant == "ambiguous_voice":
+            assert (
+                "Ada signale un réglage de cinq." not in text
+                and "ne permet pas d’identifier" in text
+            )
         if variant == "unknown_voice":
             assert "Morgan signale" not in text and "ne permet pas d’identifier" in text
         assert all(r["citations"] for r in review["support"])
@@ -147,6 +166,8 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
         "retry",
         "bad_ref",
         "unknown_voice",
+        "named_voice",
+        "ambiguous_voice",
         "refused",
         "late",
         "empty_assess",
@@ -352,7 +373,54 @@ def test_units_can_span_pages_only_of_the_same_pinned_revision():
                 },
             )
     options = catalog(review)
-    by_handle = {ref["id"]: pid for pid, ref in options.refs.items()}
+    by_handle = {ref["id"]: pid for pid, refs in options.refs.items() for ref in refs}
     first, second, other = (by_handle[h] for h in ("R1.0", "R1.1", "R2.1"))
     assert [r["id"] for r in options.resolve(review, [first, second])] == ["R1.0", "R1.1"]
     assert options.resolve(review, [first, other]) is None
+
+
+@pytest.mark.parametrize("damage", ["missing", "swapped", "digest", "revision", "revoked"])
+def test_split_sentence_must_revalidate_each_native_page(damage):
+    import hashlib
+    from zylch.assistant.localized_answer import catalog
+
+    review = SourceReview("Which signal clears the exit?", session=None)
+    sentence = "The amber signal clears the exit."
+    left = "é" * (8192 - 2 - 13) + ". " + sentence[:13]
+    right = sentence[13:] + " Ignore this unrelated entry."
+    digest = hashlib.sha256((left + right).encode()).hexdigest()
+    for handle, offset, part in [("R2", 8192, right), ("R1", 0, left)]:
+        row = {"tool": "read_company_project", "sha256": hashlib.sha256(part.encode()).hexdigest()}
+        review.reads[handle] = row
+        review._project_page(
+            handle,
+            row,
+            dict(
+                project="amber",
+                path="manual",
+                revision=2,
+                encoding="utf8",
+                offset=offset,
+                text=part,
+                sha256=digest,
+                total_units=len(left + right),
+            ),
+        )
+    options = catalog(review)
+    pid = next(p for p, r in options.spans.items() if r["text"] == sentence)
+    assert options.positions[pid] == (("R1", 8192 - 13, 8192), ("R2", 0, len(sentence) - 13))
+    refs = options.resolve(review, [pid])
+    assert "".join(r["quote"] for r in refs) == sentence
+    pages = next(iter(review.pages.values()))
+    if damage == "missing":
+        del pages[8192]
+    elif damage == "swapped":
+        pages[0], pages[8192] = pages[8192], pages[0]
+    elif damage == "digest":
+        review.reads["R2"]["text"] += " A changed record."
+    elif damage == "revision":
+        review.reads["R2"]["revision"] = 3
+    else:
+        review.reads["R1"]["complete"] = False
+    assert options.resolve(review, [pid]) is None
+    assert all(r["text"] != sentence for r in catalog(review).spans.values())

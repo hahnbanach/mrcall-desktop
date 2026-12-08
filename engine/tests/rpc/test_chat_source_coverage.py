@@ -68,7 +68,7 @@ def coverage_case(journey, monkeypatch):
             question += " Did the harbourmaster confirm it?"
         project = scenario in {"sufficient", "already_supported"}
         revision = scenario == "revision"
-        pending = scenario in {"pending", "direct_pending"}
+        pending = scenario in {"pending", "direct_pending", "joined_sentence"}
         rediscovery = scenario == "enriched_rediscovery"
         mail_text = "Inspection paint was ordered." if pending else statement
         if scenario == "wrapped_original":
@@ -80,6 +80,9 @@ def coverage_case(journey, monkeypatch):
             project_text = statement
         elif revision or pending:
             project_text = "Buoy inspection. " + "x" * 8300 + ". " + statement
+        if scenario == "joined_sentence":
+            split = statement.index("assigned") + 3
+            project_text = "é" * (8192-split-2) + ". " + statement
         material = scenario in {"material_project","material_recovery","material_absent","material_partial","material_final_window","material_final_gap","material_scope_retry","material_scope_exhausted","material_scope_partial","material_scope_invalid","material_scope_late"}
         if material:
             question = "Which berth does the harbour use, and who assigns it?"
@@ -568,6 +571,11 @@ def coverage_case(journey, monkeypatch):
                 {"phrase":"Did the harbourmaster confirm it","target":"The harbourmaster's confirmation.",
                  "families":["projects"] if scenario=="early_lookup" else []}]}
         def localized(packet,request):
+            if scenario == "joined_sentence":
+                if "units" not in packet:
+                    pid = next(p for p, r in packet["passages"].items() if r["text"] == statement)
+                    return {"language":"en","units":[{"text":statement,"spans":[pid]}]}
+                return {"decisions":[{"id":"U1","action":"keep","text":"","spans":[],"requirements":["O1"]}],"complete":["O1"]}
             if "units" not in packet:
                 return model.replay_units(packet,request)
             attempts=sum('"units":' in r["messages"][-1]["content"] for r in model.requests
@@ -761,7 +769,16 @@ def coverage_case(journey, monkeypatch):
                 assert not any(r["tool"] == "read_email" for r in receipt["reads"])
                 assert receipt["coverage"]["opened"] == ["C1"]
                 assert receipt["coverage"]["selected"] == ["memory", "mail"]
-                assert receipt["support"][0]["citations"][0]["id"] == pages[1]["id"]
+                if scenario == "joined_sentence":
+                    assert [r["id"] for r in receipt["support"][0]["citations"]] == [p["id"] for p in pages]
+                    assert [(c["start"]+c["offset"], c["end"]+c["offset"], c["source_sha256"])
+                            for c in receipt["support"][0]["citations"]] == [
+                                (8192-split, 8192, selected["params"]["sha256"]),
+                                (8192, 8192+len(statement)-split, selected["params"]["sha256"])]
+                    assert receipt["scope_decisions"][-1]["units"][0]["spans"] == [
+                        [pages[0]["id"], 8192-split, 8192], [pages[1]["id"], 0, len(statement)-split]]
+                else:
+                    assert receipt["support"][0]["citations"][0]["id"] == pages[1]["id"]
                 assert statement in result["response"].replace("\r\n", " ")
             elif rediscovery:
                 original = next(c for c in options if c["params"].get("email_id") == "original")
@@ -854,6 +871,7 @@ def coverage_case(journey, monkeypatch):
         "already_supported",
         "pending",
         "direct_pending",
+        "joined_sentence",
         "ranked_original",
         "wrapped_original",
         "late_project",

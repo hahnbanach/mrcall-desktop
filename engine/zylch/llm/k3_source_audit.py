@@ -148,12 +148,20 @@ def localized_packet(packet, assessment):
     if not bounded_map(passages, 272) or not all(
         numbered(k, "P")
         and isinstance(p, dict)
-        and set(p) == {"source", "text", "voice"}
+        and isinstance(p.get("text"), str)
+        and (
+            set(p) == {"source", "text", "voice"}
+            and p["voice"] != "quoted"
+            or set(p) == {"source", "text", "voice", "speaker"}
+            and p["voice"] == "quoted"
+            and isinstance(p["speaker"], str)
+            and 0 < len(p["speaker"]) <= 120
+            and p["speaker"] in p["text"]
+        )
         and isinstance(p["source"], str)
         and p["source"] in sources
-        and p["voice"] in ("document", "sender", "unestablished")
+        and p["voice"] in ("document", "sender", "quoted", "unestablished")
         and (p["voice"] == "document") == (sources[p["source"]]["tool"] != "read_email")
-        and isinstance(p["text"], str)
         and 0 < len(p["text"]) <= 800
         for k, p in passages.items()
     ):
