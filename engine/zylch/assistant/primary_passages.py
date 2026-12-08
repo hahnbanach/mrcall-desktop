@@ -1,5 +1,7 @@
 """Compose factual answers from the passages selected for each material requirement."""
 
+from dataclasses import dataclass
+
 from .claim_scope import identity
 
 LABELS = {
@@ -17,6 +19,26 @@ MAIL = {
     "es": ("Mensaje de", "Palabras del remitente", "Cita en el mensaje", "El pasaje no identifica con certeza a quien habla"),
 }
 ROLES = ("account", "decision", "proposal", "observation", "record", "conflict", "operative")
+
+
+
+@dataclass
+class DisplayPassage:
+    locator: tuple
+    voice: tuple
+    quote: str
+    attribution: str
+    translation: str = ""
+    translation_label: str = ""
+
+    def display(self, statements=()):
+        quote = self.quote
+        if statements and len(quote) > 160:
+            quote = quote[:157].rsplit(" ", 1)[0] + "…"
+        parts = [*statements, self.attribution, f"«{quote}»"]
+        if self.translation and self.translation not in statements:
+            parts.append(f"{self.translation_label}: {self.translation}")
+        return "\n".join(parts)
 
 
 def passage(review, packet, selection):
@@ -114,7 +136,8 @@ def render(review, packet, selected, coverage, language):
         if not isinstance(rows, list) or len(rows) > 8:
             rows = []
         complete = bool(rows)
-        direct = False
+        practice = review.obligations[oid].get("need") in ("practice", "unspecified")
+        direct = set()
         supported = {}
         for row in rows:
             if not isinstance(row, dict):
@@ -160,15 +183,16 @@ def render(review, packet, selected, coverage, language):
                 or role == "account"
                 and voice in (1, 2)
             ):
-                direct = True
+                direct.add(sid)
             if labels:
                 attribution = f"{labels[ROLES.index('record' if role == 'operative' else role)]} · {attribution}"
-            text = f"{attribution}\n«{shown}»"
+            translated = marker = ""
             candidate = packet["claims"][sid]
             translation = candidate["text"].strip()
             source_language = candidate["source_language"]
             if (
                 voice not in (2, 3)
+                and (not practice or sid in direct)
                 and row.get("faithful_translation") is True
                 and isinstance(source_language, str)
                 and source_language.isalpha()
@@ -179,11 +203,8 @@ def render(review, packet, selected, coverage, language):
                 and translation != quote
             ):
                 marker = labels[-1] if labels else f"{source_language} → {language}"
-                text += f"\n{marker}: {translation}"
-            claim = {"text": text, "support": support}
-            key = identity(claim)
+                translated = translation
             speaker_key = (voice, row.get("speaker")) if voice in (1, 2) else (voice, None)
-            supported[sid] = (key, support) if voice not in (2, 3) else None
             locator = (
                 source["tool"],
                 source.get("email_id"),
@@ -193,40 +214,45 @@ def render(review, packet, selected, coverage, language):
                 source.get("offset"),
                 source["sha256"],
             )
-            if translation == quote or row.get("faithful_translation") is not True:
+            span = DisplayPassage(locator, speaker_key, shown, attribution, translated, marker)
+            claim = {"text": span.display(), "support": support}
+            key = identity(claim)
+            supported[sid] = key if voice not in (2, 3) else None
+            if not translated:
                 previous = next(
                     (
                         k
-                        for k, (h, r, v, value) in spans.items()
-                        if h == locator and v == speaker_key and shown in value
+                        for k, existing in spans.items()
+                        if existing.locator == locator
+                        and existing.voice == speaker_key
+                        and shown in existing.quote
                     ),
                     None,
                 )
                 if previous is not None:
-                    supported[sid] = (previous, support) if supported[sid] else None
+                    supported[sid] = previous if supported[sid] else None
                     review.obligation_links[previous].append(oid)
                     resolved.add(sid)
                     continue
             if key not in output and len(output) >= 24:
                 complete = False
                 continue
-            spans[key] = locator, role, speaker_key, shown
+            spans[key] = span
             output[key] = claim
             review.obligation_links.setdefault(key, []).append(oid)
             review.approved_claims.add(key)
             resolved.add(sid)
         statements = obligation.pop("statements", [])
-        if (
-            review.obligations[oid].get("need") in ("practice", "unspecified")
-            and obligation["state"] == "answered"
-            and not direct
-        ):
-            statements = []
+        if practice and obligation["state"] == "answered" and not direct:
             obligation["state"] = "partial" if resolved else "missing"
         for sentence, bindings in statements:
             ids = [pid for pid, _ in bindings]
+            if practice:
+                direct_sources = {ref["id"] for sid, ref in bindings if sid in direct}
+                if any(ref["id"] not in direct_sources for _, ref in bindings):
+                    continue
             if all(i in resolved and supported.get(i) for i in ids):
-                keys = [supported[i][0] for i in ids]
+                keys = [supported[i] for i in ids]
                 refs = [ref for _, ref in bindings]
                 sentences.setdefault(sentence, ([], [], []))
                 destinations, citations, links = sentences[sentence]
@@ -242,18 +268,19 @@ def render(review, packet, selected, coverage, language):
 
 
 def compose(review, output, spans, sentences):
-    for key, (handle, _, voice, text) in list(spans.items()):
-        if key not in output or "»" != output[key]["text"][-1]:
+    for key, span in spans.items():
+        if key not in output or span.translation:
             continue
         larger = next(
             (
                 k
-                for k, (h, _, v, value) in spans.items()
-                if k in output
-                and h == handle
-                and v == voice
-                and len(value) > len(text)
-                and text in value
+                for k, other in spans.items()
+                if k != key
+                and k in output
+                and span.locator == other.locator
+                and span.voice == other.voice
+                and span.quote in other.quote
+                and (len(span.quote) < len(other.quote) or other.translation)
             ),
             None,
         )
@@ -270,11 +297,7 @@ def compose(review, output, spans, sentences):
             by_key.setdefault(key, []).append((sentence, refs, links))
     for key, lines in by_key.items():
         original = output[key]
-        attribution, _, quotation = original["text"].partition("\n«")
-        short = quotation[:-1] if quotation.endswith("»") else quotation
-        if len(short) > 160:
-            short = short[:157].rsplit(" ", 1)[0] + "…"
-        text = "\n".join(sentence for sentence, _, _ in lines) + f"\n{attribution}\n«{short}»"
+        text = spans[key].display([sentence for sentence, _, _ in lines])
         support = list(original["support"])
         links = review.obligation_links.pop(key)
         for _, refs, obligations in lines:

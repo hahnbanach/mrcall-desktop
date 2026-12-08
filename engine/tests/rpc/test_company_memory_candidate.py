@@ -952,7 +952,7 @@ def exercise_localized_statement(journey, ask):
     return {"scenario":"localized_statement","verified_support":3,"all_requests_settled":True}
 
 
-def exercise_secondary_practice(journey, ask):
+def exercise_secondary_practice(journey, ask, state="answered"):
     provider = journey.configure(MODELS[1])
     question = "Which setting does the night crew use?"
     note = "The test bench reached level six."
@@ -961,7 +961,7 @@ def exercise_secondary_practice(journey, ask):
     provider.assess_originals = lambda f: {"requirements":[{"phrase":question,"target":question,
         "need":"practice","families":[],"direct":{"id":"","quote":""}}]}
     def choose(fields):
-        rows = selection(fields, {"O1":[(note,"observation","doc")]})
+        rows = selection(fields, {"O1":[(note,"observation","doc")]}, {"O1":state})
         rows["decisions"][0]["use"].append("S1/text/doc")
         return rows
     provider.adjudicate = choose
@@ -974,8 +974,67 @@ def exercise_secondary_practice(journey, ask):
     return {"scenario":"secondary_practice","all_requests_settled":True}
 
 
-def test_secondary_source_supports_narrow_observation(journey):
-    exercise_secondary_practice(journey, journey.ask)
+@pytest.mark.parametrize("state", ["answered","partial"])
+def test_secondary_source_supports_narrow_observation(journey, state):
+    exercise_secondary_practice(journey, journey.ask, state)
+
+
+def exercise_distinct_partial_sources(journey, ask):
+    provider = journey.configure(MODELS[1])
+    question = "Which settings does the night crew use?"
+    direct = "The crew uses level four on the first shift."
+    secondary = "The test bench reached level six."
+    extrapolation = "The crew uses level six after midnight."
+    journey.documents = {"read_document":{"path":"night-log.md","text":direct+"\n\n"+secondary}}
+    provider.assess_originals = lambda f: {"requirements":[{"phrase":question,"target":question,
+        "need":"practice","families":[],"direct":{"id":"R1","quote":direct}}]}
+    def choose(fields):
+        rows = selection(fields, {"O1":[(direct,"operative","doc"),(secondary,"observation","doc")]},
+                         {"O1":"partial"})
+        rows["decisions"][0]["use"].extend(["S1/text/doc","S2/text/doc"])
+        return rows
+    checked = "On the first shift, the crew uses level four."
+    provider.adjudicate = choose
+    provider.replies = [calls(["read_document"]), extrapolation,
+                        review_json([(checked,"R1",direct),(extrapolation,"R1",secondary)])]
+    result = asyncio.run(ask(question))
+    assert result["response"] == (
+        f"{checked}\nRecord · night-log.md\n«{direct}»\n\nObservation · night-log.md\n«{secondary}»\n\n"
+        "I could not verify the following from the records examined. " + question)
+    assert_settled(provider)
+    return {"scenario":"distinct_partial_sources","all_requests_settled":True}
+
+
+def test_operating_evidence_applies_to_the_selected_statement(journey):
+    exercise_distinct_partial_sources(journey, journey.ask)
+
+
+def exercise_translation_once(journey, ask, order):
+    provider = journey.configure(MODELS[1])
+    question = "Quale impostazione indica il registro?"
+    original = "The log specifies level six."
+    answer = "Il registro indica il livello sei."
+    journey.documents = {"read_document":{"path":"ledger.md","text":original}}
+    provider.requirements = lambda q: {"requirements":[{"phrase":q,"target":q,"families":[]}]}
+    def judge(fields):
+        translation = next(iter(fields["translations"]))
+        passage = fields["translations"][translation][0]
+        ids = {"translation":[translation], "both":[passage,translation], "reverse":[translation,passage]}[order]
+        return {"decisions":[{"o":"O1","state":"answered","use":[*[f"{i}/record/doc" for i in ids],"S1/text/doc"]}]}
+    provider.adjudicate = judge
+    provider.replies = [calls(["read_document"]), answer, json.dumps({"kind":"company","language":"it",
+        "claims":[{"text":answer,"support":[{"id":"R1","quote":original}],"source_language":"en"}],
+        "gaps":[],"follow_up":""})]
+    result = asyncio.run(ask(question))
+    assert result["response"] == f"{answer}\nDocumento · ledger.md\n«{original}»"
+    assert len(result["metadata"]["source_review"]["support"]) == 1
+    assert_settled(provider)
+    return {"scenario":"translation_once","selection_order":order,"all_requests_settled":True}
+
+
+@pytest.mark.parametrize("order", ["translation","both","reverse"])
+def test_approved_answer_and_translation_render_once(journey, order):
+    exercise_translation_once(journey, journey.ask, order)
 
 
 def exercise_source_conflict(journey, ask):
