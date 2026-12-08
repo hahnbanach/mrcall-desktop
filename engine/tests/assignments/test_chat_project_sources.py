@@ -160,3 +160,71 @@ def test_identity_change_at_reservation_prevents_disclosure(env, monkeypatch):
             )
     llm._client.messages.create.assert_not_called()
     settle.assert_called_once_with("held", {"input_tokens": 0, "output_tokens": 0, "cost": 0})
+
+
+def test_ranked_project_pages_keep_identity_exclusion_and_revision(env):
+    async def run():
+        from zylch.assistant.source_review import SourceReview
+
+        owner = "alice@example.test"
+        for index in range(32):
+            store.write(
+                env.space,
+                "archive",
+                f"{index:02}.txt",
+                base64.b64encode(b"Buoy charter records a historic berth.").decode(),
+                0,
+                owner,
+            )
+        for project in ("zulu-yard", PROJECT):
+            for revision, text in enumerate(
+                ("Buoy office note.", "Buoy inspection authority assigned berth Q11.")
+            ):
+                store.write(
+                    env.space,
+                    project,
+                    "charter.txt",
+                    base64.b64encode(text.encode()).decode(),
+                    revision,
+                    owner,
+                )
+        with policy_scope("read_only"):
+            search, history, read = project_read_tools(owner)
+            review = SourceReview("Which berth was assigned by the buoy inspection authority?")
+
+            async def find(offset=0):
+                return await review.read_tools(
+                    lambda: search.execute(query="buoy", limit=3, offset=offset)
+                )
+
+            first = (await find()).data
+            top = first["items"][0]
+            assert (
+                top["project"] == "zulu-yard" and top["revision"] == 2 and "Q11" in top["excerpt"]
+            )
+            seen = list(first["items"])
+            offset = first["next_offset"]
+            while offset is not None:
+                page = (await find(offset)).data
+                seen.extend(page["items"])
+                offset = page["next_offset"]
+            assert [(r["project"], r["path"]) for r in seen] == [
+                ("zulu-yard", "charter.txt"),
+                *(("archive", f"{i:02}.txt") for i in range(32)),
+            ]
+            assert (await find()).data == first
+            assert (await search.execute(query="buoy", rank_for="extra")).status is ToolStatus.ERROR
+            loc = {"project": top["project"], "path": top["path"]}
+            revisions = (await history.execute(**loc)).data["items"]
+            documents = [
+                (await read.execute(**loc, revision=r["revision"], sha256=r["sha256"])).data
+                for r in revisions
+            ]
+            assert [r["text"] for r in documents] == [
+                "Buoy inspection authority assigned berth Q11.",
+                "Buoy office note.",
+            ]
+            env.select("bob")
+            assert (await find()).status is ToolStatus.ERROR
+
+    asyncio.run(run())

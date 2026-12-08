@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import dataclass, field
 
 from zylch.llm.response import ToolUseBlock
@@ -47,6 +48,39 @@ def object_reply(text):
     except (ValueError, TypeError):
         return {}
     return value if isinstance(value, dict) else {}
+
+
+def selected_handles(text):
+    if not isinstance(text, str):
+        return None
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        return None
+    prefix, suffix = text[:start].rstrip(), text[end + 1 :].lstrip()
+    if prefix.endswith("[") or suffix.startswith("]"):
+        return None
+    if prefix and suffix and prefix[-1] in ("'", '"') and prefix[-1] == suffix[0]:
+        return None
+    surrounding = prefix + " " + suffix
+
+    def unique_keys(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("Duplicate selection key")
+        return obj
+
+    try:
+        obj = json.loads(text[start : end + 1], object_pairs_hook=unique_keys)
+    except ValueError:
+        return None
+    if not isinstance(obj, dict) or set(obj) != {"open"} or not isinstance(obj["open"], list):
+        return None
+    ids = obj["open"]
+    if not all(isinstance(i, str) for i in ids) or any(
+        i not in ids for i in re.findall(r"\bC[0-9]+\b", surrounding)
+    ):
+        return None
+    return ids
 
 
 @dataclass
@@ -309,7 +343,7 @@ class SourceCoverage:
                 if self.decision["remaining"] >= 2
                 else "{}"
             )
-            ids = object_reply(response).get("open")
+            ids = selected_handles(response)
             valid = (
                 isinstance(ids, list)
                 and 0 < len(ids) <= 3
@@ -355,8 +389,8 @@ class SourceCoverage:
             ToolUseBlock(id=f"coverage-{step}-{i}", name=name, input=params)
             for i, (name, params) in enumerate(calls)
         ]
-        results, _ = await review.dispatch(
-            lambda: agent._execute_tools(blocks, turn_id=turn_id, step=step), "source_tools"
+        results, _ = await review.read_tools(
+            lambda: agent._execute_tools(blocks, turn_id=turn_id, step=step)
         )
         guard()
         review.observe(blocks, results)

@@ -85,6 +85,33 @@ def coverage_case(journey, monkeypatch):
         project_store.create(
             space, "quay", {"notice.txt": base64.b64encode(project_text.encode()).decode()}, owner
         )
+        select_project = scenario in {"late_project", "late_unknown"}
+        late = select_project or scenario == "late_compare"
+        former = "The former register lists berth L8."
+        target = {"project": "zulu-quay", "path": "minute.txt"}
+        if late:
+            for n in range(40):
+                project_store.write(
+                    space,
+                    "archive",
+                    f"note-{n:03}.txt",
+                    base64.b64encode(
+                        b"Buoy survey: provisional quay berth for a previous season."
+                    ).decode(),
+                    0,
+                    owner,
+                )
+            for rev, value in enumerate((former, statement)):
+                project_store.write(
+                    space,
+                    target["project"],
+                    target["path"],
+                    base64.b64encode(
+                        ("Buoy register. " + "x" * 2500 + " " + value).encode()
+                    ).decode(),
+                    rev,
+                    owner,
+                )
         hit = SimpleNamespace(
             blob_id="log",
             namespace="user:company",
@@ -163,6 +190,44 @@ def coverage_case(journey, monkeypatch):
 
         def dispatch(body):
             if "tools" in body:
+                if scenario == "late_compare":
+                    stage = len(model.requests)
+                    if stage == 1:
+                        return [
+                            {
+                                "type": "tool_use",
+                                "id": "search",
+                                "name": "search_company_projects",
+                                "input": {"query": "buoy", "limit": 1},
+                            }
+                        ]
+                    data = json.loads(model.results(body)["search" if stage == 2 else "history"])[
+                        "data"
+                    ]["items"]
+                    if stage == 2:
+                        assert (
+                            len(data) == 1
+                            and data[0]["project"] == target["project"]
+                            and data[0]["revision"] == 2
+                        )
+                        return [
+                            {
+                                "type": "tool_use",
+                                "id": "history",
+                                "name": "company_project_history",
+                                "input": target,
+                            }
+                        ]
+                    assert stage == 3 and [r["revision"] for r in data] == [2, 1]
+                    return [
+                        {
+                            "type": "tool_use",
+                            "id": f"revision-{r['revision']}",
+                            "name": "read_company_project",
+                            "input": {**target, "revision": r["revision"], "sha256": r["sha256"]},
+                        }
+                        for r in data
+                    ]
                 if early:
                     if len(model.requests) == 1:
                         return calls(["search_local_emails"], "subject:buoy")
@@ -214,7 +279,11 @@ def coverage_case(journey, monkeypatch):
                         ]
                     if scenario == "sufficient":
                         return statement
-                tool = "search_local_emails" if revision else "search_company_projects"
+                tool = (
+                    "search_local_emails"
+                    if revision or select_project
+                    else "search_company_projects"
+                )
                 return calls(
                     [tool],
                     "notice" if scenario == "ranked_original" else "mooring",
@@ -291,10 +360,41 @@ def coverage_case(journey, monkeypatch):
                 return '{"kind":"sufficient"}'
             if "alternative_families" in payload:
                 queries = (
-                    {"projects": "buoy"} if revision else {"memory": "buoy", "mail": "subject:buoy"}
+                    {"projects": "buoy"}
+                    if revision or select_project
+                    else {"memory": "buoy", "mail": "subject:buoy"}
                 )
                 return json.dumps({"kind": "retrieve", "queries": queries})
+            if scenario == "late_compare":
+                refs = [
+                    (
+                        v,
+                        next(
+                            k
+                            for k, r in payload["reads"].items()
+                            if r.get("complete") and v in r["text"]
+                        ),
+                        v,
+                    )
+                    for v in (statement, former)
+                ]
+                return review_json(refs)
             if "candidates" in payload:
+                if select_project:
+                    doc = next(
+                        c
+                        for c in payload["candidates"]
+                        if c["params"].get("project") == target["project"]
+                    )
+                    assert statement in doc["excerpt"]
+                    options.append(doc)
+                    if scenario == "late_unknown":
+                        return json.dumps({"open": [doc["id"], "unknown-candidate"]})
+                    return (
+                        "I will open the relevant minute.\n"
+                        + json.dumps({"open": [doc["id"]]})
+                        + "\nThis contains the decision."
+                    )
                 if scenario == "ranked_original" or rediscovery:
                     assert "Independently audit the proposed answer" not in str(body["system"])
                     options.extend(payload["candidates"])
@@ -375,6 +475,25 @@ def coverage_case(journey, monkeypatch):
                         assert receipt["reviews"][1]["reasoning_tokens"] == 3
                 else:
                     assert len(model.requests) == 3
+            elif late:
+                pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]
+                assert pages[0]["project"] == target["project"] and all(
+                    r["complete"] for r in pages
+                )
+                if scenario == "late_compare":
+                    assert [r["revision"] for r in pages] == [2, 1]
+                    assert receipt["support"][1]["citations"][0]["id"] == pages[1]["id"]
+                    assert former in result["response"]
+                else:
+                    assert receipt["coverage"]["selection"] == (
+                        "ranked_fallback" if scenario == "late_unknown" else "valid"
+                    )
+                    assert receipt["coverage"]["opened"][0] == options[0]["id"]
+                    assert len(receipt["coverage"]["opened"]) == (
+                        3 if scenario == "late_unknown" else 1
+                    )
+                    assert pages[0]["revision"] == 2
+                assert statement in result["response"]
             elif project:
                 assert tools_read == ["read_company_project"]
                 assert len(model.requests) == 2
@@ -488,6 +607,9 @@ def coverage_case(journey, monkeypatch):
         "direct_pending",
         "ranked_original",
         "wrapped_original",
+        "late_project",
+        "late_unknown",
+        "late_compare",
         "enriched_rediscovery",
         "early_conflict",
         "early_malformed",
@@ -585,3 +707,23 @@ def test_slow_provider_stops_at_internal_deadline_without_another_dispatch():
         assert stage["input_bytes"] == 500 and stage["end_seconds"] < 1
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("response", "selection"),
+    [
+        ('{"open":["C1"]}', ["C1"]),
+        ('I selected C2.\n```json\n{"open":["C2"]}\n```', ["C2"]),
+        ('Considering the source [C1], I selected {"open":["C1"]}.', ["C1"]),
+        ('{"open":["C1"]} but {"open":["C2"]}', None),
+        ('First C2. Final {"open":["C1"]}', None),
+        ('{"other":{"open":["C1"]}}', None),
+        ('{"open":["C1"],"open":["C2"]}', None),
+        ('[{"open":["C1"]}]', None),
+        ("C1 seems plausible", None),
+    ],
+)
+def test_bounded_structured_project_selection(response, selection):
+    from zylch.assistant.source_coverage import selected_handles
+
+    assert selected_handles(response) == selection

@@ -418,7 +418,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                     action_failures=action_failures, retain_direct_result=review is not None,
                 )
 
-            tool_results, direct_response = await review.dispatch(read_tools, "source_tools") if review else await read_tools()
+            tool_results, direct_response = await review.read_tools(read_tools) if review else await read_tools()
 
             if review:
                 review.observe(response.content, tool_results)

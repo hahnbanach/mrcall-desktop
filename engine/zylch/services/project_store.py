@@ -7,10 +7,11 @@ import re
 import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 
-from sqlalchemy import Connection, Engine, String, and_, cast, func, insert, or_, select, update
+from sqlalchemy import Connection, Engine, String, and_, case, cast, func, insert, or_, select, true, update
 
 from zylch.storage.models import ProjectDocument, ProjectRevision, ProjectSpace
 
@@ -283,41 +284,94 @@ def listing(
             ]
         return {"space_id": space, "items": items, "total": total, "limit": limit, "offset": offset}
 
+
+_search_question = ContextVar("project_search_question", default="")
+
+
+@contextmanager
+def search_question(question: str):
+    token = _search_question.set(question[:512])
+    try:
+        yield
+    finally:
+        _search_question.reset(token)
+
+
+def _project_matches(query, words, reserved_project):
+    keys = (R.c.project, R.c.path, R.c.revision)
+    current_rows = R.join(D, and_(*(D.c[k.name] == k for k in keys)))
+    matches = select(*META_COLUMNS).select_from(current_rows).where(D.c.project != reserved_project)
+    body = func.lower(cast(R.c.content, String))
+    path = func.lower(R.c.path)
+    project = func.lower(R.c.project)
+    signals = []
+    for index, word in enumerate(words):
+        signals.append(
+            case(
+                (func.instr(path, word) > 0, 2),
+                (or_(func.instr(project, word) > 0, func.instr(body, word) > 0), 1),
+                else_=0,
+            ).label(f"term_{index}")
+        )
+    matches = matches.add_columns(*signals)
+    if query:
+        phrase = func.lower(query)
+        matches = matches.where(
+            or_(*(func.instr(field, phrase) > 0 for field in (project, path, body)))
+        )
+        matches = matches.add_columns(
+            (func.instr(path, phrase) > 0).label("path_match"),
+            func.min(
+                3, (func.length(body) - func.length(func.replace(body, phrase, ""))) / len(query)
+            ).label("frequency"),
+        )
+    eligible = matches.cte("eligible")
+    ranked = select(*(eligible.c[c.name] for c in META_COLUMNS))
+    order = []
+    if signals:
+        columns = [eligible.c[s.name] for s in signals]
+        frequencies = select(*(func.count(func.nullif(c, 0)).label(c.name) for c in columns)).cte(
+            "frequencies"
+        )
+        ranked = ranked.select_from(eligible.join(frequencies, true()))
+        order.append(sum(c / (frequencies.c[c.name] + 1.0) for c in columns).desc())
+    if query:
+        order.extend([eligible.c.path_match.desc(), eligible.c.frequency.desc()])
+    return ranked.order_by(*order, eligible.c.project, eligible.c.path)
+
+
 def search_documents(query: str, limit: int, offset: int) -> dict[str, Any]:
     from zylch.services.operator_instructions import PROJECT as reserved_project
+    from zylch.services.source_ranking import passage, terms
 
     page(limit, offset)
     if not isinstance(query, str) or len(query) > 256 or limit > 20:
         invalid("Use a search phrase up to 256 characters and a page size up to 20")
+    words = sorted(
+        terms(query + " " + _search_question.get()), key=lambda word: (-len(word), word)
+    )[:10]
+    ranked = _project_matches(query, words, reserved_project).limit(limit + 1).offset(offset)
+    excerpt_terms = set(words)
+    if query:
+        excerpt_terms.add(query.lower())
+    items = []
     with connection() as (conn, space):
-        columns = list(META_COLUMNS)
-        if query:
-            body = cast(R.c.content, String)
-            position = func.instr(func.lower(body), func.lower(query))
-            excerpt = func.substr(body, func.max(position - 96, 1), 384)
-            columns.append(cast(excerpt, R.c.content.type).label("excerpt"))
-        matches = select(*columns).join(
-            D, and_(D.c.project == R.c.project, D.c.path == R.c.path, D.c.revision == R.c.revision)
-        ).where(D.c.project != reserved_project)
-        if query:
-            phrase = func.lower(query)
-            matches = matches.where(or_(*(
-                func.instr(func.lower(value), phrase) > 0
-                for value in (R.c.project, R.c.path, cast(R.c.content, String))
-            )))
-        rows = list(conn.execute(
-            matches.order_by(R.c.project, R.c.path).limit(limit + 1).offset(offset)
-        ).mappings())
-        items = []
-        for row in rows[:limit]:
-            item = metadata(row)
-            if query:
-                try:
-                    text = row["excerpt"].decode("utf-8")
-                except UnicodeDecodeError:
-                    text = ""
-                if text and "\x00" not in text:
-                    item["excerpt"] = text
-            items.append(item)
-        return {"space_id": space, "items": items,
-                "next_offset": offset + limit if len(rows) > limit else None}
+        with conn.execute(ranked) as rows:
+            for row in rows.mappings():
+                if len(items) == limit:
+                    return {"space_id": space, "items": items, "next_offset": offset + limit}
+                item = metadata(row)
+                if excerpt_terms:
+                    content = conn.execute(
+                        select(R.c.content).where(
+                            key(row["project"], row["path"], R), R.c.revision == row["revision"]
+                        )
+                    ).scalar_one()
+                    try:
+                        text = content.decode("utf-8")
+                    except UnicodeDecodeError:
+                        text = ""
+                    if text and "\x00" not in text:
+                        item["excerpt"] = passage(text, excerpt_terms)
+                items.append(item)
+    return {"space_id": space, "items": items, "next_offset": None}

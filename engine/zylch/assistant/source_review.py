@@ -95,6 +95,12 @@ class SourceReview:
 
     stages: list = field(default_factory=list)
 
+    async def read_tools(self, make_call):
+        from zylch.services.project_store import search_question
+
+        with search_question(self.question):
+            return await self.dispatch(make_call, "source_tools")
+
     async def dispatch(self, make_call, stage, final=False, input_bytes=None):
         elapsed = time.monotonic() - self.started
         remaining = (self.final_seconds if final else self.discovery_seconds) - elapsed
