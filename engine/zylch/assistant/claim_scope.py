@@ -14,7 +14,7 @@ Read the complete option and its surrounding qualifications, authors, dates, pro
 and conflicts. Prefer primary evidence for the particular fact. Include both sides of a conflict.
 Do not infer causation from co-occurrence, general absence from a limited observation, or practice
 from a proposal. Omit optional details. A partial can select supported facts AND leave a gap.
-Return {"decisions":[{"o":"O1","state":"answered|partial|missing","use":["P1/account/sender"]}]}.
+Return {"decisions":[{"o":"O1","state":"answered|partial|missing|withdrawn","use":["P1/account/sender"]}]}.
 For each selection give exactly option/role/voice. Roles: account, decision, observation, proposal,
 record, conflict. Only record for a memory card. Voice: doc for a document; sender for an email
 sender's own words; a second passage ID for a named quoted speaker's enclosing attribution from
@@ -22,7 +22,10 @@ the same email; unknown if unidentified. Use required instead of unknown if this
 question of who spoke unresolved. Never assume a forwarded speaker is the sender. Choose a T ID
 only to certify a faithful translation of its exact source, preserving every actor, qualifier and
 relation. Otherwise use the P ID and the original. Never copy or generate answer text. Mark
-missing when no offered passage establishes the requested fact. Each obligation appears once."""
+missing when no new passage establishes the requested fact. Prior lists previously approved
+options for each obligation. A remaining gap alone does not retract those facts. Use withdrawn
+with an empty use list only when the listed prior support is no longer applicable after checking
+the sources, or select the contrary applicable passage instead. Each obligation appears once."""
 RETRY = "Return only the shortest complete decisions, using the existing IDs. Preserve verified partial facts."
 
 
@@ -65,8 +68,9 @@ class Choices:
     candidates: dict = field(default_factory=dict)
     contexts: dict = field(default_factory=dict)
 
-    def rescue(self):
+    def rescue(self, obligations):
         keep = {p for ids in self.candidates.values() for p in ids}
+        keep.update(p for o in obligations for p in self.wire["prior"].get(o, []))
         for source in self.wire["sources"].values():
             options = list(dict.fromkeys(p for _, ids, _ in source["parts"] for p in ids))
             keep.update([p for p in options if p not in keep][:2])
@@ -81,7 +85,13 @@ class Choices:
                     parts.append([offset, active, text])
             sources[h] = {**source, "parts": parts}
         return Choices(
-            {**self.wire, "sources": sources, "translations": {}},
+            {
+                **self.wire,
+                "obligations": {o: self.wire["obligations"][o] for o in obligations},
+                "prior": {o: self.wire["prior"][o] for o in obligations if o in self.wire["prior"]},
+                "sources": sources,
+                "translations": {},
+            },
             {p: v for p, v in self.options.items() if p in keep},
             self.candidates,
             self.contexts,
@@ -143,6 +153,12 @@ def request(review, verdict):
             tid = choices.offer(review, refs[0]["id"], refs[0], (lang, claim["text"]))
             if tid:
                 wire["translations"][tid] = [ids[0], lang, claim["text"]]
+    prior = {}
+    for previous, links in review.prior_selections:
+        ids = [choices.offer(review, r["id"], r) for r in previous["support"]]
+        if all(ids):
+            for oid in links:
+                prior.setdefault(oid, []).extend(ids)
     for pages in review.pages.values():
         ordered = sorted(pages.items())
         for index, (offset, handle) in enumerate(ordered):
@@ -268,6 +284,11 @@ def request(review, verdict):
         s: ids for s, ids in choices.candidates.items() if all(p in offered for p in ids)
     }
     wire["proposals"] = choices.candidates
+    wire["prior"] = {
+        oid: list(dict.fromkeys(ids))
+        for oid, ids in prior.items()
+        if all(p in offered for p in ids)
+    }
     return choices if wire["sources"] else None
 
 
@@ -281,17 +302,30 @@ def apply(review, verdict, choices, response):
             if (
                 isinstance(row, dict)
                 and isinstance(row.get("o"), str)
-                and row["o"] in review.obligations
+                and row["o"] in choices.wire["obligations"]
             ):
                 oid = row["o"]
                 by_oid[oid] = None if oid in by_oid else row
     claims, coverage, selected = {}, {}, {}
-    for oid in review.obligations:
+    for oid in choices.wire["obligations"]:
         row = by_oid.get(oid)
-        if not isinstance(row, dict) or row.get("state") not in ("answered", "partial", "missing"):
+        if not isinstance(row, dict) or row.get("state") not in (
+            "answered",
+            "partial",
+            "missing",
+            "withdrawn",
+        ):
             continue
         use = row.get("use")
-        if not isinstance(use, list) or len(use) > 8 or row["state"] == "missing" and use:
+        if (
+            not isinstance(use, list)
+            or len(use) > 8
+            or row["state"] in ("missing", "withdrawn")
+            and use
+        ):
+            continue
+        withdrawn = row["state"] == "withdrawn"
+        if withdrawn and not choices.wire["prior"].get(oid):
             continue
         primary = []
         valid = True
@@ -354,28 +388,32 @@ def apply(review, verdict, choices, response):
                 }
             )
         ids = list(dict.fromkeys(p["claim"] for p in primary))
-        state = (
-            row["state"]
-            if valid and (ids or row["state"] == "missing")
-            else "partial"
-            if ids
-            else "missing"
-        )
+        if not ids and row["state"] not in ("missing", "withdrawn"):
+            continue
+        state = "missing" if withdrawn else row["state"] if valid else "partial"
         coverage[oid] = {
             "state": state,
             "claims": ids,
             "reason": "Independent scope selection: " + state,
+            "invalid_companion": not valid,
+            "withdrawn": withdrawn,
             "next_families": [],
         }
         selected[oid] = primary
     packet = {"reads": {}, "passages": choices.contexts, "claims": claims}
     kept = render(review, packet, selected, coverage, verdict.get("language"))
+    coverage = {
+        oid: value
+        for oid, value in coverage.items()
+        if value["claims"] or by_oid[oid]["state"] in ("missing", "withdrawn")
+    }
     review.assessments.update(coverage)
     review.scope_decisions.append(
         {
             "response_sha256": identity(response),
             "choices": len(choices.options),
             "mapping": coverage,
+            "unusable": [oid for oid in choices.wire["obligations"] if oid not in coverage],
             "published": len(kept),
         }
     )

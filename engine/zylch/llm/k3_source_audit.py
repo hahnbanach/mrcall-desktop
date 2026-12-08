@@ -47,7 +47,7 @@ def scope_format():
     decision = record(
         {
             "o": string,
-            "state": {"type": "string", "enum": ["answered", "partial", "missing"]},
+            "state": {"type": "string", "enum": ["answered", "partial", "missing", "withdrawn"]},
             "use": array(string),
         }
     )
@@ -114,7 +114,8 @@ def matches(request):
             schema == scope_format()
             and request["max_tokens"] <= 2048
             and isinstance(packet, dict)
-            and set(packet) == {"question", "obligations", "sources", "translations", "proposals"}
+            and set(packet)
+            == {"question", "obligations", "sources", "translations", "proposals", "prior"}
             and isinstance(packet["question"], str)
             and isinstance(packet["obligations"], dict)
             and 0 < len(packet["obligations"]) <= 8

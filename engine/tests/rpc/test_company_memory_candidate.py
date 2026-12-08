@@ -853,8 +853,8 @@ def exercise_claim_review(journey, variant, ask):
         assert "could not verify" in text
     else:
         assert len(review["support"][1]["citations"]) == 1 and "could not verify" not in text
-    assert review["reviews"][-1]["purpose"] == "claim_scope"
-    assert len(provider.requests) == 5
+    assert review["reviews"][-1]["purpose"] == ("claim_scope_retry" if variant=="malformed" else "claim_scope")
+    assert len(provider.requests) == (6 if variant == "malformed" else 5)
     assert_settled(provider)
     return {
         "scenario": variant,
@@ -991,3 +991,88 @@ def test_inline_reported_words_cannot_inherit_the_message_sender():
     assert mail_voice(review, packet, select, ref, ref["quote"])[0] == 3
     assert mail_voice(review, packet, {**select,"voice":"quoted","speaker":"Lee","attribution_context":body}, ref, ref["quote"])[0] == 2
     assert mail_voice(review, packet, {**select,"voice":"quoted","speaker":"Lee","attribution_context":"Lee says I object."}, ref, ref["quote"])[0] == 3
+
+
+def exercise_prior_scope(journey, ask, variant):
+    provider = journey.configure(MODELS[1])
+    question = "Which berth and which officer?"
+    berth = "The notice lists berth K."
+    officer = "The officer is Kim."
+    amended = "The amendment replaces K with berth J."
+    journey.documents = {"read_document":{"path":"notice.txt","text":"\n".join((berth, officer, amended))}}
+    mixed = variant=="mixed_revoked"
+    if mixed:
+        journey.documents["read_document"]["text"]=berth+"\n"+amended
+        journey.documents["read_email"]={"id":"officer","body_plain":officer,"headers":{"from_name":"Clerk"}}
+    provider.requirements = lambda q: {"requirements":[{"phrase":p,"target":p,"families":[]} for p in ("Which berth","which officer")]}
+    provider.replies = [
+        calls(["read_document","read_email"] if mixed else ["read_document"]), "I checked the register.",
+        review_json([(berth,"R1",berth)], ["which officer"], "Recheck the original notice."),
+        calls(["read_document"], prefix="repeat"),
+        review_json([(berth,"R1",berth),(officer,"R2" if mixed else "R1",officer),(amended,"R1",amended)]),
+    ]
+    seen = []
+    def judge(fields):
+        seen.append(tuple(fields["obligations"]))
+        if len(seen)==1:
+            return selection(fields,{"O1":[(berth,"record","doc")]})
+        assert fields["prior"].get("O1")
+        if variant in ("withdrawn","gap"):
+            return selection(fields,{},{"O1":"withdrawn" if variant=="withdrawn" else "missing"})
+        if variant=="contradiction":
+            return selection(fields,{"O1":[(amended,"decision","doc")]})
+        if len(seen)==3 and variant=="retry":
+            return selection(fields,{"O1":[(berth,"record","doc")]})
+        if variant=="changed":
+            journey.documents["read_document"]["text"]="The notice has been replaced."
+        elif variant in ("revoked","mixed_revoked"):
+            journey.documents["read_document"]={}
+        result=selection(fields,{"O2":[(officer,"record","unknown" if mixed else "doc")]} if mixed or variant=="retry" else {})
+        row=next(r for r in result["decisions"] if r["o"]=="O1")
+        row.update(state="answered",use=["P999/record/doc"])
+        return result
+
+    provider.adjudicate=judge
+    result=asyncio.run(ask(question))
+    text=result["response"]
+    assert seen[:2]==[("O1","O2"),("O1","O2")]
+    if variant=="gap":
+        assert len(seen)==2 and berth in text and officer not in text and "could not verify" in text
+        assert result["metadata"]["source_review"]["coverage_checks"][-1]["revalidated_source_calls"]>=1
+    elif variant in ("withdrawn","contradiction"):
+        assert len(seen)==2 and berth not in text and "could not verify" in text
+        assert (amended in text)==(variant=="contradiction")
+    else:
+        assert seen==[("O1","O2"),("O1","O2"),("O1",)]
+        assert journey.executed.count(("read_document","evidence"))>=3
+        if mixed:
+            assert berth not in text and officer in text and "could not verify" in text
+            review=result["metadata"]["source_review"]
+            assert len(review["support"])==1 and review["support"][0]["citations"][0]["id"]=="R2"
+            final=review["coverage_checks"][-1]
+            assert final["unavailable_source_calls"]==1 and final["revalidated_source_calls"]==1
+            assert [r["state"] for r in final["obligations"]]==["missing","answered"]
+        elif variant in ("changed","revoked"):
+            assert berth not in text and officer not in text and amended not in text
+            assert not result.get("metadata",{}).get("source_review",{}).get("support")
+        else:
+            review=result["metadata"]["source_review"]
+            outcome=review["coverage_checks"][-1]
+            assert outcome["revalidated_source_calls"]>=1
+            assert berth in text and (officer in text)==(variant=="retry")
+            assert [o["state"] for o in outcome["obligations"]]==(["answered","answered"] if variant=="retry" else ["partial","missing"])
+            assert ("could not verify" in text)==(variant=="unknown")
+    assert_settled(provider)
+    return {"scenario":"prior_"+variant,"scope_targets":seen,"source_reads":len(journey.executed),
+            "calls":len(provider.requests),"published_prior":berth in text,"all_requests_settled":True}
+
+
+@pytest.mark.parametrize("variant",["unknown","retry","withdrawn","gap","contradiction","changed","revoked","mixed_revoked"])
+def test_consecutive_scope_outcomes_preserve_only_still_authorized_partials(journey,variant):
+    async def ask(question):
+        from zylch.rpc.dispatch import dispatch_raw
+
+        frame={"jsonrpc":"2.0","id":9,"method":"chat.send",
+               "params":{"message":question,"mutation_policy":"read_only","policy_version":1}}
+        return (await dispatch_raw(json.dumps(frame),lambda *a:None))["result"]
+    exercise_prior_scope(journey,ask,variant)

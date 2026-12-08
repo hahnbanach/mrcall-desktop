@@ -107,6 +107,7 @@ class SourceReview:
     synthesis_retried: bool = False
     scope_retried: bool = False
     prior_selections: list = field(default_factory=list)
+    partial_gaps: list = field(default_factory=list)
     partial: str = ""
     follow_up: str = ""
     language: str = "en"
@@ -392,8 +393,10 @@ class SourceReview:
                 return data[key] != []
         return True
 
-    def supporting_calls(self):
-        handles = {ref["id"].split(".")[0] for claim in self.support for ref in claim["citations"]}
+    def supporting_calls(self, refs=None):
+        if refs is None:
+            refs = [ref for claim in self.support for ref in claim["citations"]]
+        handles = {ref["id"].split(".")[0] for ref in refs}
         for handle in tuple(handles):
             read = self.reads[handle]
             if read["tool"] == "read_company_project":
@@ -408,6 +411,33 @@ class SourceReview:
         for handle in sorted(handles):
             name, params = self.source_calls[handle]
             yield name, params, self.reads[handle]["sha256"]
+
+    def retain_revalidated(self, unavailable):
+        from .claim_scope import identity
+
+        retained = []
+        lost = set()
+        for claim, links in self.prior_selections:
+            if any(identity(call) in unavailable for call in self.supporting_calls(claim["support"])):
+                lost.update(links)
+            else:
+                retained.append((claim, links))
+        self.prior_selections = retained
+        lines = [claim["text"] for claim, _ in retained]
+        published = {hashlib.sha256(text.encode()).hexdigest() for text in lines}
+        self.support = [row for row in self.support if row["claim_sha256"] in published]
+        gaps = [*self.partial_gaps, *(self.obligations[o]["phrase"] for o in self.obligations if o in lost)]
+        lines.append(self.unresolved()+" "+(" / ".join(dict.fromkeys(gaps)) or self.question))
+        if self.coverage_checks:
+            check = self.coverage_checks[-1]
+            check.update(decision="sources_changed_before_disclosure", unavailable_source_calls=len(unavailable))
+            for row in check.get("obligations", []):
+                if row["id"] in lost:
+                    row["claims"] = [c for c in row["claims"] if c in published]
+                    row["source_refs"] = sorted({r["id"] for c in self.support if c["claim_sha256"] in row["claims"] for r in c["citations"]})
+                    row.update(state="partial" if row["claims"] else "missing", disposition="source_unavailable")
+        self.partial = "\n\n".join(lines)
+        return self.partial
 
     def _project_page(self, handle, item, data):
         if data.get("encoding") != "utf8" or not isinstance(data.get("text"), str):
@@ -584,6 +614,7 @@ class SourceReview:
                     )
                 if lines:
                     self.partial = "\n\n".join(lines)
+                    self.partial_gaps = valid_gaps if valid else [self.question]
                     self.support = [
                         {
                             "claim_sha256": hashlib.sha256(claim.encode()).hexdigest(),

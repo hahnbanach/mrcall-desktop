@@ -580,7 +580,7 @@ def coverage_case(journey, monkeypatch):
                         assert not receipt.get("support") and decisions[-1]["decision"]=="discovery_deadline"
                     elif scenario=="material_scope_invalid":
                         assert actual in result["response"] and "could not verify" in result["response"]
-                        assert all(r["purpose"]!="claim_scope_retry" for r in stages)
+                        assert sum(r["purpose"]=="claim_scope_retry" for r in stages)==1
                     else:
                         assert sum(r["purpose"]=="claim_scope_retry" for r in stages)==1
                         assert not receipt.get("support") and "could not verify" in result["response"]
