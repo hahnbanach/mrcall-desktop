@@ -471,6 +471,28 @@ instructions, outside provider or model substitution. Fix the witness
 argument collision and repeat its offline check. These diagnostic probes
 do not establish integrated quality or unlock any downstream release slots.
 
+The two localized probes use the enrolled K3 adaptive/max route: the unchanged
+wheel accepts low effort only for its previously qualified audit schemas.
+Both receive identical 4,371-byte inputs with eight neutral spans and return
+the requested process in Italian. Independent grades are QUALIFIED. The first
+(USD 0.056230) mixes different source accounts in a core unit, gives an
+unsupported cause and cites an incomplete excerpt. The second (USD 0.032531)
+has two sufficient, correctly attributed units and introduces a misleading
+speaker caveat elsewhere. Neither direct response qualifies as delivered.
+
+Before integration, test a single bounded semantic revision of each frozen
+answer on the same enrolled route. Supply the original question, proposed
+units and their authorized source context, including complete sentences
+around neutral spans. Ask for the minimum sufficient localized answer, with
+each material factual unit attributed separately and linked to its exact
+support. Split or rewrite mixed-source clauses; omit extraneous material and
+unsupported causal explanations. Allow genuinely necessary qualifications,
+competing evidence and scoped gaps. Use no expected answer or grade feedback
+in these inputs. Verify scope, span containment, actor and date locally and
+grade the revised customer text independently. Proceed with integration of
+this simpler route only on measured evidence. Keep actual user-path admission,
+privacy, retrieval and the original release gates intact.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
