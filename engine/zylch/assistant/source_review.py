@@ -86,6 +86,14 @@ class SourceReview:
     company_required: bool = False
     support: list = field(default_factory=list)
     approved_claims: set = field(default_factory=set)
+    obligations: dict = field(default_factory=dict)
+    obligation_links: dict = field(default_factory=dict)
+    assessments: dict = field(default_factory=dict)
+    scope_decisions: list = field(default_factory=list)
+    coverage_checks: list = field(default_factory=list)
+    wanted_families: list = field(default_factory=list)
+    audit_until: float | None = None
+    partial_candidates: list = field(default_factory=list)
     review_calls: list = field(default_factory=list)
     synthesis_failed: bool = False
     synthesis_retried: bool = False
@@ -107,7 +115,8 @@ class SourceReview:
 
     async def dispatch(self, make_call, stage, final=False, input_bytes=None):
         elapsed = time.monotonic() - self.started
-        remaining = (self.final_seconds if final else self.discovery_seconds) - elapsed
+        latest = self.final_seconds if final else self.discovery_seconds
+        remaining = min(latest, self.audit_until if self.audit_until is not None else latest) - elapsed
         entry = {"stage": stage, "start_seconds": round(elapsed, 3)}
         if input_bytes is not None:
             entry["input_bytes"] = input_bytes
@@ -152,6 +161,15 @@ class SourceReview:
             for r in self.reads.values()
         )
 
+    def recovery_limit(self):
+        from .source_coverage import ROUND_LIMIT
+
+        if len(self.coverage.rounds) > ROUND_LIMIT - 2:
+            return "tool_round_limit"
+        if time.monotonic() - self.started >= self.discovery_seconds:
+            return "discovery_deadline"
+        return ""
+
     def check_session(self):
         from zylch.services.preparation import RetrievalDeferred
 
@@ -187,6 +205,7 @@ class SourceReview:
         calls = {block.id: block for block in blocks if block.type == "tool_use"}
         for row in results:
             block = calls[row["tool_use_id"]]
+            self.coverage.record_search(block.name, block.input)
             wire = row["content"]
             handle = f"R{len(self.reads) + 1}"
             item = {
@@ -558,6 +577,10 @@ class SourceReview:
                         }
                         for claim, citations in supported
                     ]
+                    self.partial_candidates = [c for c in claims if isinstance(c,dict) and identity(c) in approved]
+                    if self.wanted_families and not final:
+                        self.follow_up = follow or "Resolve the missing requirements: " + " / ".join(valid_gaps)
+                        return None, self.follow_up[:600]
                     if valid and not follow and (supported or self.reads or self.checks > 1):
                         return self.partial, None
                 if follow.strip():
@@ -593,6 +616,9 @@ class SourceReview:
         }
         if self.coverage.decision:
             receipt["coverage"] = {**self.coverage.decision, "rounds": self.coverage.rounds}
+        if self.obligations:
+            receipt.update(obligations=self.obligations, coverage_checks=self.coverage_checks,
+                           scope_decisions=self.scope_decisions)
         if self.review_calls:
             receipt["reviews"] = self.review_calls
         if self.support:

@@ -155,6 +155,10 @@ class ScriptedProvider:
     def __init__(self, model):
         self.model = model
         self.requests, self.scripted_requests, self.holds, self.replies = [], [], [], []
+        self.requirements = lambda question: {"requirements":[{"phrase":question,"target":question,"families":[]}]}
+        self.coverage = lambda fields, checks: [{"id":oid,"state":"answered" if kept else "missing",
+            "claims":kept,"reason":"The cited fixture original answers this material requirement." if kept else "No responsive claim."}
+            for oid in fields["obligations"] for kept in [[row["id"] for row in checks if row.get("decision") in ("keep","repair") and row["id"] in fields["claims"]]]]
         self.adjudicate = lambda fields: {"checks": [
             {"id": k, "decision": "keep", "addresses":fields["question"], "replacement":"", "additional_support": [], "gap": ""}
             for k in fields["claims"]
@@ -168,7 +172,8 @@ class ScriptedProvider:
         if not body.get("tools") and isinstance(content, str) and content.startswith("{"):
             fields = json.loads(content)
         scope = isinstance(fields, dict) and "passages" in fields and "claims" in fields
-        assert scope or index < len(self.replies), "Unexpected inference/retry"
+        requirements = set(fields) == {"question"}
+        assert scope or requirements or index < len(self.replies), "Unexpected inference/retry"
         assert body["model"] == self.model
         assert request.url.host in {"openrouter.ai", "api.anthropic.com"}
         expected_path = (
@@ -186,9 +191,9 @@ class ScriptedProvider:
             assert body["plugins"] == [{"id": "context-compression", "enabled": False}]
         if self.model == MODELS[1]:
             if body.get("response_format"):
-                from zylch.llm.k3_source_audit import output_format, scope_format
+                from zylch.llm.k3_source_audit import output_format, requirements_format, scope_format
                 assert body["reasoning"] == {"effort": "low"}
-                assert body["response_format"]["json_schema"]["schema"] == (scope_format() if scope else output_format())["schema"]
+                assert body["response_format"]["json_schema"]["schema"] == (scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
                 assert not body.get("tools")
             else:
                 assert body["reasoning"] == {"effort": "max"}
@@ -198,7 +203,7 @@ class ScriptedProvider:
                 assert body["max_tokens"] == 8192
             else:
                 fields = json.loads(body["messages"][-1]["content"])
-                assert body["max_tokens"] == (4096 if "draft" in fields else 2048)
+                assert body["max_tokens"] == (4096 if "draft" in fields else 768 if requirements else 2048)
         with db.get_engine().connect() as connection:
             active = (
                 connection.execute(
@@ -211,8 +216,12 @@ class ScriptedProvider:
         assert active[0]["model"] == self.model and active[0]["reserved_micro_usd"] > 0
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
-        if scope:
-            response = json.dumps(self.adjudicate(fields))
+        if requirements:
+            response = json.dumps(self.requirements(fields["question"]))
+        elif scope:
+            result = self.adjudicate(fields)
+            result.setdefault("coverage", self.coverage(fields, result.get("checks",[])))
+            response = json.dumps(result)
         else:
             self.scripted_requests.append(body)
             response = self.replies[index]
@@ -847,7 +856,7 @@ def exercise_claim_review(journey, variant, ask):
     else:
         assert len(review["support"][1]["citations"]) == 2 and "could not verify" not in text
     assert review["reviews"][-1]["purpose"] == "claim_scope"
-    assert len(provider.requests) == (5 if repair else 4)
+    assert len(provider.requests) == (6 if repair else 5)
     assert_settled(provider)
     return {
         "scenario": variant,

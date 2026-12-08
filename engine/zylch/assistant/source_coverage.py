@@ -93,6 +93,23 @@ class SourceCoverage:
     decision: dict = field(default_factory=dict)
     opened_entries: set = field(default_factory=set)
     histories: set = field(default_factory=set)
+    searches: dict = field(default_factory=dict)
+
+    @staticmethod
+    def search_key(tool, params):
+        if tool not in DISCOVERY.values():
+            return None
+        values = {k:v for k,v in params.items() if k != "limit"}
+        query = values.get("query")
+        if isinstance(query,str):
+            values["query"] = query.strip().casefold()
+        return tool, json.dumps(values, sort_keys=True, ensure_ascii=False)
+
+    def record_search(self, tool, params):
+        key = self.search_key(tool, params)
+        limit = params.get("limit", 10)
+        if key and type(limit) is int:
+            self.searches[key] = max(limit, self.searches.get(key, 0))
 
     def track(self, tool, data, handle, params):
         if not isinstance(data, dict):
@@ -295,6 +312,8 @@ class SourceCoverage:
 
     async def recover(self, agent, review, family, clock, turn_id, guidance=""):
         available = [f for f, name in DISCOVERY.items() if f != family and name in agent.tool_map]
+        if guidance and review.wanted_families:
+            available = [f for f in available if f in review.wanted_families]
         self.decision = {
             "trigger": "missing_source" if guidance else "repeated_discovery",
             "family": family,
@@ -310,6 +329,7 @@ class SourceCoverage:
             "remaining_rounds": self.decision["remaining"],
             "rounds": self.rounds,
             "alternative_families": available,
+            "requirements": review.obligations,
         }
         plan = await agent._review_json(review, fields, PLAN, clock, "coverage_plan")
         verdict = object_reply(plan)
@@ -324,7 +344,7 @@ class SourceCoverage:
         if not isinstance(queries, dict):
             queries = {}
         selected = [f for f in available if isinstance(queries.get(f), str) and queries[f].strip()]
-        if not selected:
+        if not selected or (guidance and review.wanted_families):
             selected = available
         if family == "projects" and selected:
             selected = list(
@@ -351,6 +371,8 @@ class SourceCoverage:
             )
             for f in selected
         ]
+        calls = [(tool,params) for tool,params in calls if
+                 self.searches.get(self.search_key(tool,params), 0) < params["limit"]]
         if calls and len(self.rounds) < ROUND_LIMIT:
             await self._run(agent, review, calls, turn_id)
             await self.open_project_entries(agent, review, turn_id, include_history=True)
@@ -464,6 +486,11 @@ class SourceCoverage:
         self.decision["stop"] = "final_review"
         audit = await agent._source_verdict(review, "", True, clock)
         answer, _ = review.evaluate(audit, "", True)
+        if review.wanted_families and not review.recovery_limit():
+            return await self.recover(agent, review, None, clock, turn_id,
+                                      "Resolve the remaining material requirements.")
+        if review.wanted_families and review.coverage_checks:
+            review.coverage_checks[-1]["decision"] = review.recovery_limit()
         return answer
 
     async def _run(self, agent, review, calls, turn_id):

@@ -54,17 +54,45 @@ def scope_format():
             "gap": string,
         }
     )
-    return {"type": "json_schema", "schema": record({"checks": array(check)})}
+    coverage = record(
+        {
+            "id": string,
+            "state": {"type": "string", "enum": ["answered", "partial", "missing", "unavailable"]},
+            "claims": array(string),
+            "reason": string,
+            "next_families": array({"type": "string", "enum": ["projects", "memory", "mail"]}),
+        }
+    )
+    return {
+        "type": "json_schema",
+        "schema": record({"checks": array(check), "coverage": array(coverage)}),
+    }
+
+
+def requirements_format():
+    string = {"type": "string"}
+    requirement = record(
+        {
+            "phrase": string,
+            "target": string,
+            "families": array({"type": "string", "enum": ["projects", "memory", "mail"]}),
+        }
+    )
+    return {"type": "json_schema", "schema": record({"requirements": array(requirement)})}
 
 
 def matches(request):
+    from zylch.assistant.answer_coverage import PLAN
+
     from zylch.assistant.claim_scope import POLICY, identity
 
     system = request.get("system")
     messages = request.get("messages")
     if (
         not isinstance(system, str)
-        or not (system.startswith(TASK + "\n") or system.startswith(POLICY))
+        or not (
+            system.startswith(TASK + "\n") or system.startswith(POLICY) or system.startswith(PLAN)
+        )
         or request.get("tools")
         or request.get("tool_choice")
         or type(request.get("max_tokens")) is not int
@@ -87,6 +115,15 @@ def matches(request):
     except (ValueError, KeyError, TypeError):
         return False
     schema = request["output_config"].get("format")
+    if instruction == PLAN:
+        return (
+            schema == requirements_format()
+            and request["max_tokens"] <= 768
+            and isinstance(packet, dict)
+            and set(packet) == {"question"}
+            and isinstance(packet["question"], str)
+            and bool(packet["question"].strip())
+        )
     if instruction == POLICY:
         if not (
             schema == scope_format()

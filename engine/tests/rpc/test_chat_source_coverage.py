@@ -80,6 +80,32 @@ def coverage_case(journey, monkeypatch):
             project_text = statement
         elif revision or pending:
             project_text = "Buoy inspection. " + "x" * 8300 + statement
+        material = scenario in {"material_project","material_recovery","material_absent","material_partial"}
+        if material:
+            question = "Which berth does the harbour use, and who assigns it?"
+            actual = "The pilot assigns berth Q11 to incoming vessels."
+            adjacent = "The committee discussed modelling the harbour entrance."
+            project_text = actual if scenario == "material_project" else adjacent
+            partial = "Arrivals use berth Q11."
+            second = "The duty pilot assigns the berth."
+            if scenario == "material_partial":
+                project_text = partial
+            mail_text = second if scenario == "material_partial" else actual
+            model.requirements = lambda q: {"requirements":[
+                {"phrase":"Which berth does the harbour use","target":"The berth actually used for arrivals.","families":["projects","memory","mail"]},
+                {"phrase":"who assigns it","target":"The person who makes the allocation.","families":["projects","memory","mail"]},
+            ]}
+            def coverage(fields, checks):
+                responsive = [k for k,c in fields["claims"].items() if c["text"]==actual]
+                if scenario=="material_partial":
+                    return [{"id":oid,"state":"answered" if ids else "missing","claims":ids,
+                             "reason":"The cited record answers this part." if ids else "The assigning person is unknown."}
+                            for oid,answer in [("O1",partial),("O2",second)]
+                            for ids in [[k for k,c in fields["claims"].items() if c["text"]==answer]]]
+                return [{"id":k,"state":"answered" if responsive else "missing","claims":responsive,
+                         "reason":"The original identifies the berth and allocator." if responsive else "The discussion does not establish operational practice."}
+                        for k in fields["obligations"]]
+            model.coverage = coverage
         with project_store.connection() as (_, space):
             pass
         project_store.create(
@@ -160,7 +186,7 @@ def coverage_case(journey, monkeypatch):
                     id="original",
                     gmail_id="original",
                     thread_id="log",
-                    owner_id="peer@example.test" if scenario == "restricted" else owner,
+                    owner_id="peer@example.test" if scenario in ("restricted","material_absent") else owner,
                     date=datetime(2026, 5, 1),
                     subject="Buoy log" if rediscovery else "Buoy inspection",
                     body_plain=mail_text,
@@ -220,6 +246,11 @@ def coverage_case(journey, monkeypatch):
 
         def dispatch(body):
             if "tools" in body:
+                if material:
+                    if len(model.scripted_requests) == 1:
+                        return calls(["search_company_projects"],"notice.txt")
+                    assert len(model.scripted_requests)==2
+                    return [{"type":"tool_use","id":"note","name":"read_company_project","input":{"project":"quay","path":"notice.txt"}}]
                 if scenario == "entry_history":
                     stage = len(model.scripted_requests)
                     if stage == 1:
@@ -337,6 +368,22 @@ def coverage_case(journey, monkeypatch):
                     str(len(model.scripted_requests)),
                 )
             payload = json.loads(body["messages"][-1]["content"])
+            if material:
+                if "alternative_families" in payload:
+                    assert set(payload["alternative_families"])=={"memory","mail"}
+                    return json.dumps({"kind":"retrieve","queries":{"memory":"buoy","mail":"subject:buoy"}})
+                if "candidates" in payload:
+                    return json.dumps({"open":[c["id"] for c in payload["candidates"] if c["tool"]=="read_email"][:1]})
+                if scenario=="material_partial":
+                    for answer in (second,partial):
+                        k=next((k for k,r in payload["reads"].items() if r.get("complete") and r.get("text")==answer),None)
+                        if k:
+                            return review_json([(answer,k,answer)])
+                for k,r in payload["reads"].items():
+                    if r.get("complete") and r.get("text")==actual:
+                        return review_json([(actual,k,actual)])
+                k=next(k for k,r in payload["reads"].items() if r.get("text")==adjacent)
+                return review_json([(adjacent,k,adjacent)])
             if entry_case:
                 if "alternative_families" in payload:
                     return json.dumps({"kind":"retrieve","queries":{"projects":entry_project}})
@@ -487,6 +534,28 @@ def coverage_case(journey, monkeypatch):
             if baseline:
                 assert tools_read == ["search_company_projects"] * 10
                 assert statement not in result["response"]
+            elif material:
+                decisions=receipt["coverage_checks"]
+                if scenario=="material_project":
+                    assert decisions[0]["decision"]=="material_requirements_covered"
+                    assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
+                else:
+                    assert decisions[0]["decision"]=="untried_relevant_sources"
+                    if scenario=="material_partial":
+                        assert decisions[0]["obligations"][0]["claims"] and not decisions[0]["obligations"][1]["claims"]
+                    else:
+                        assert all(not row["claims"] for row in decisions[0]["obligations"])
+                    assert tools_read.count("search_local_memory")==tools_read.count("search_local_emails")==1
+                if scenario=="material_absent":
+                    assert decisions[-1]["decision"]=="no_untried_relevant_authorized_family"
+                    assert not receipt.get("support") and "could not verify" in result["response"]
+                else:
+                    if scenario=="material_partial":
+                        assert partial in result["response"] and second in result["response"] and len(receipt["support"])==2
+                    else:
+                        assert result["response"]==actual and len(receipt["support"])==1
+                    assert all(row["state"]=="answered" and row["claims"] for row in decisions[-1]["obligations"])
+                assert adjacent not in result["response"]
             elif entry_case:
                 docs = [r for r in receipt["reads"] if r.get("project") in {entry_project, "capitania"}]
                 current_pages = [r for r in docs if r["path"] == "status.md" and r["revision"] == 2]
@@ -547,7 +616,7 @@ def coverage_case(journey, monkeypatch):
                     "audit_denied",
                     "audit_refusal",
                 }:
-                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] != "claim_scope"]) == 2
+                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] not in ("claim_scope", "question_requirements")]) == 2
                     assert receipt["reviews"][1]["purpose"] == "answer_retry"
                     if scenario != "audit_twice":
                         assert receipt["reviews"][1]["reasoning_tokens"] == 3
@@ -693,6 +762,10 @@ def coverage_case(journey, monkeypatch):
         "late_compare",
         "entry_history",
         "entry_competitor",
+        "material_project",
+        "material_recovery",
+        "material_partial",
+        "material_absent",
         "enriched_rediscovery",
         "early_conflict",
         "early_malformed",
