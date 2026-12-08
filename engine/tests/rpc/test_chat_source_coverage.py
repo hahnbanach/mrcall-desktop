@@ -55,7 +55,7 @@ def coverage_case(journey, monkeypatch):
         }
         early = terminal or scenario in {"early_conflict", "early_malformed", "early_lookup"}
         model = journey.configure(
-            MODELS[1] if terminal or scenario == "early_conflict" else MODELS[-1]
+            MODELS[1] if terminal or scenario in ("early_conflict","material_scope_retry","material_scope_exhausted","material_scope_partial","material_scope_invalid","material_scope_late") else MODELS[-1]
         )
         if scenario == "audit_deadline":
             from zylch.assistant.source_review import SourceReview
@@ -80,25 +80,25 @@ def coverage_case(journey, monkeypatch):
             project_text = statement
         elif revision or pending:
             project_text = "Buoy inspection. " + "x" * 8300 + statement
-        material = scenario in {"material_project","material_recovery","material_absent","material_partial","material_final_window","material_final_gap"}
+        material = scenario in {"material_project","material_recovery","material_absent","material_partial","material_final_window","material_final_gap","material_scope_retry","material_scope_exhausted","material_scope_partial","material_scope_invalid","material_scope_late"}
         if material:
             question = "Which berth does the harbour use, and who assigns it?"
             actual = "The pilot assigns berth Q11 to incoming vessels."
             adjacent = "The committee discussed modelling the harbour entrance."
-            project_text = actual if scenario in ("material_project","material_final_window") else adjacent
+            project_text = actual if scenario in ("material_project","material_final_window","material_scope_retry","material_scope_exhausted","material_scope_invalid","material_scope_late") else adjacent
             partial = "Arrivals use berth Q11."
             second = "The duty pilot assigns the berth."
-            if scenario == "material_partial":
+            if scenario in ("material_partial","material_scope_partial"):
                 project_text = partial
-            mail_text = second if scenario == "material_partial" else actual
-            if scenario in ("material_final_window", "material_final_gap"):
+            mail_text = second if scenario in ("material_partial","material_scope_partial") else actual
+            if scenario in ("material_final_window", "material_final_gap", "material_scope_late"):
                 from zylch.assistant.source_review import SourceReview
 
                 observe = SourceReview.observe
                 def end_discovery(review, blocks, results):
                     observe(review, blocks, results)
                     if review.has_original():
-                        review.started = time.monotonic() - 400
+                        review.started = time.monotonic() - (540 if scenario=="material_scope_late" else 400)
                 monkeypatch.setattr(SourceReview,"observe",end_discovery)
             model.requirements = lambda q: {"requirements":[
                 {"phrase":"Which berth does the harbour use","target":"The berth actually used for arrivals.","families":["projects","memory","mail"]},
@@ -106,7 +106,7 @@ def coverage_case(journey, monkeypatch):
             ]}
             def coverage(fields, checks):
                 responsive = [k for k,c in fields["claims"].items() if c["text"]==actual]
-                if scenario=="material_partial":
+                if scenario in ("material_partial","material_scope_partial"):
                     return [{"id":oid,"state":"answered" if ids else "missing","claims":ids,
                              "reason":"The cited record answers this part." if ids else "The assigning person is unknown."}
                             for oid,answer in [("O1",partial),("O2",second)]
@@ -115,6 +115,19 @@ def coverage_case(journey, monkeypatch):
                          "reason":"The original identifies the berth and allocator." if responsive else "The discussion does not establish operational practice."}
                         for k in fields["obligations"]]
             model.coverage = coverage
+            if scenario.startswith("material_scope_"):
+                def choose(fields):
+                    calls = [r for r in model.requests if '"sources":' in r["messages"][-1]["content"]]
+                    if scenario=="material_scope_invalid":
+                        result=model.choose(fields)
+                        result["decisions"][-1]["use"]=["P999/record/doc"]
+                        return result
+                    if scenario in ("material_scope_exhausted","material_scope_late") or scenario=="material_scope_retry" and len(calls)==1 or scenario=="material_scope_partial" and len(calls)>1:
+                        return httpx.Response(200,json={"model":model.model,
+                            "usage":{"prompt_tokens":140,"completion_tokens":2048,"cost":"0.00002"},
+                            "choices":[{"finish_reason":"length","message":{"role":"assistant","content":None}}]})
+                    return model.choose(fields)
+                model.adjudicate=choose
         with project_store.connection() as (_, space):
             pass
         project_store.create(
@@ -383,7 +396,7 @@ def coverage_case(journey, monkeypatch):
                     return json.dumps({"kind":"retrieve","queries":{"memory":"buoy","mail":"subject:buoy"}})
                 if "candidates" in payload:
                     return json.dumps({"open":[c["id"] for c in payload["candidates"] if c["tool"]=="read_email"][:1]})
-                if scenario=="material_partial":
+                if scenario in ("material_partial","material_scope_partial"):
                     for answer in (second,partial):
                         k=next((k for k,r in payload["reads"].items() if r.get("complete") and r.get("text")==answer),None)
                         if k:
@@ -550,28 +563,51 @@ def coverage_case(journey, monkeypatch):
                     assert [s["stage"] for s in review_stages] == ["question_requirements", "answer", "claim_scope"]
                     assert all(400 <= s["start_seconds"] < s["end_seconds"] < 550 and s["stop"]=="end_turn" for s in review_stages)
                     assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
-                if scenario=="material_final_gap":
-                    assert decisions[-1]["decision"]=="discovery_deadline"
-                elif scenario in ("material_project","material_final_window"):
-                    assert decisions[0]["decision"]=="material_requirements_covered"
-                    assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
-                else:
-                    assert decisions[0]["decision"]=="untried_relevant_sources"
-                    if scenario=="material_partial":
-                        assert decisions[0]["obligations"][0]["claims"] and not decisions[0]["obligations"][1]["claims"]
+                if scenario.startswith("material_scope_"):
+                    stages=[r for r in receipt["reviews"] if r["purpose"] in ("claim_scope","claim_scope_retry")]
+                    if scenario=="material_scope_retry":
+                        assert [r["stop"] for r in stages]==["max_tokens","end_turn"]
+                        assert stages[0]["visible_chars"]==0 and stages[1]["accepted_passages"]==1
+                        assert actual in result["response"]
+                    elif scenario=="material_scope_partial":
+                        assert len(stages)==3 and stages[0]["accepted_passages"]==1
+                        assert decisions[-1]["revalidated_source_calls"] >= 1
+                        assert [r["stop"] for r in stages[1:]]==["max_tokens","max_tokens"]
+                        assert partial in result["response"] and second not in result["response"] and "could not verify" in result["response"]
+                        assert len(receipt["support"])==1 and receipt["support"][0]["citations"][0]["id"]==next(r["id"] for r in receipt["reads"] if r["tool"]=="read_company_project")
+                    elif scenario=="material_scope_late":
+                        assert [r["stop"] for r in stages]==["max_tokens"] and stages[0]["remaining_seconds"]<15
+                        assert not receipt.get("support") and decisions[-1]["decision"]=="discovery_deadline"
+                    elif scenario=="material_scope_invalid":
+                        assert actual in result["response"] and "could not verify" in result["response"]
+                        assert all(r["purpose"]!="claim_scope_retry" for r in stages)
                     else:
-                        assert all(not row["claims"] for row in decisions[0]["obligations"])
-                    assert tools_read.count("search_local_memory")==tools_read.count("search_local_emails")==1
-                if scenario in ("material_absent", "material_final_gap"):
-                    if scenario=="material_absent":
-                        assert decisions[-1]["decision"]=="no_untried_relevant_authorized_family"
-                    assert not receipt.get("support") and "could not verify" in result["response"]
+                        assert sum(r["purpose"]=="claim_scope_retry" for r in stages)==1
+                        assert not receipt.get("support") and "could not verify" in result["response"]
                 else:
-                    if scenario=="material_partial":
-                        assert partial in result["response"] and second in result["response"] and len(receipt["support"])==2
+                    if scenario=="material_final_gap":
+                        assert decisions[-1]["decision"]=="discovery_deadline"
+                    elif scenario in ("material_project","material_final_window","material_scope_retry","material_scope_exhausted","material_scope_invalid","material_scope_late"):
+                        assert decisions[0]["decision"]=="material_requirements_covered"
+                        assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
                     else:
-                        assert actual in result["response"] and len(receipt["support"])==1
-                    assert all(row["state"]=="answered" and row["claims"] for row in decisions[-1]["obligations"])
+                        assert decisions[0]["decision"]=="untried_relevant_sources"
+                        if scenario in ("material_partial","material_scope_partial"):
+                            assert decisions[0]["obligations"][0]["claims"] and not decisions[0]["obligations"][1]["claims"]
+                        else:
+                            assert all(not row["claims"] for row in decisions[0]["obligations"])
+                        assert tools_read.count("search_local_memory")==tools_read.count("search_local_emails")==1
+                    if scenario in ("material_absent", "material_final_gap"):
+                        if scenario=="material_absent":
+                            assert decisions[-1]["decision"]=="no_untried_relevant_authorized_family"
+                        assert not receipt.get("support") and "could not verify" in result["response"]
+                    else:
+                        if scenario in ("material_partial","material_scope_partial"):
+                            assert partial in result["response"] and second in result["response"] and len(receipt["support"])==2
+                            assert decisions[-1]["revalidated_source_calls"] >= 2
+                        else:
+                            assert actual in result["response"] and len(receipt["support"])==1
+                        assert all(row["state"]=="answered" and row["claims"] for row in decisions[-1]["obligations"])
                 assert adjacent not in result["response"]
             elif entry_case:
                 docs = [r for r in receipt["reads"] if r.get("project") in {entry_project, "capitania"}]
@@ -785,6 +821,11 @@ def coverage_case(journey, monkeypatch):
         "material_partial",
         "material_final_window",
         "material_final_gap",
+        "material_scope_retry",
+        "material_scope_exhausted",
+        "material_scope_partial",
+        "material_scope_invalid",
+        "material_scope_late",
         "material_absent",
         "enriched_rediscovery",
         "early_conflict",

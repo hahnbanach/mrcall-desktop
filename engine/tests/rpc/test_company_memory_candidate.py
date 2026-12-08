@@ -151,6 +151,34 @@ def review_json(claims=(), gaps=(), follow=""):
     })
 
 
+def offered(fields):
+    result = {}
+    for handle, source in fields["sources"].items():
+        for _, ids, text in source["parts"]:
+            for pid in ids:
+                previous = result.get(pid, (handle, ""))[1]
+                result[pid] = (handle, previous + text)
+    return result
+
+
+def selection(fields, bindings, states=None):
+    rows = []
+    opts = offered(fields)
+    for oid in fields["obligations"]:
+        selections = []
+        for quote, role, voice in bindings.get(oid, []):
+            pid = next(p for p, (_, text) in opts.items() if text == quote)
+            if role=="translation":
+                pid=next(t for t,value in fields["translations"].items() if value[0]==pid)
+                role="decision"
+            if isinstance(voice, tuple):
+                voice = next(p for p, (_, text) in opts.items() if text == voice[0])
+            selections.append(f"{pid}/{role}/{voice}")
+        state = (states or {}).get(oid, "answered" if selections else "missing")
+        rows.append({"o":oid,"state":state,"use":selections})
+    return {"decisions":rows}
+
+
 class ScriptedProvider:
     def __init__(self, model):
         self.model = model
@@ -159,10 +187,23 @@ class ScriptedProvider:
         self.coverage = lambda fields, checks: [{"id":oid,"state":"answered" if kept else "missing",
             "claims":kept,"reason":"The cited fixture original answers this material requirement." if kept else "No responsive claim."}
             for oid in fields["obligations"] for kept in [[row["id"] for row in checks if row.get("decision") in ("keep","repair") and row["id"] in fields["claims"]]]]
-        self.adjudicate = lambda fields: {"checks": [
-            {"id": k, "decision": "keep", "addresses":fields["question"], "replacement":"", "additional_support": [], "gap": ""}
-            for k in fields["claims"]
-        ]}
+        self.adjudicate = self.choose
+
+    def choose(self, fields):
+        options = offered(fields)
+        claims = {sid:{"text":options[ids[0]][1]} for sid, ids in fields["proposals"].items()}
+        checks = [{"id":k,"decision":"keep"} for k in claims]
+        rows = self.coverage({**fields,"claims":claims},checks)
+        result = []
+        for row in rows:
+            use=[]
+            for sid in row["claims"]:
+                for pid in fields["proposals"][sid]:
+                    handle = options[pid][0]
+                    voice = "unknown" if fields["sources"][handle]["provenance"]["tool"]=="read_email" else "doc"
+                    use.append(f"{pid}/record/{voice}")
+            result.append({"o":row["id"],"state":row["state"],"use":use})
+        return {"decisions":result}
 
     def handle(self, request):
         body = json.loads(request.content)
@@ -171,7 +212,7 @@ class ScriptedProvider:
         fields = {}
         if not body.get("tools") and isinstance(content, str) and content.startswith("{"):
             fields = json.loads(content)
-        scope = isinstance(fields, dict) and "passages" in fields and "claims" in fields
+        scope = isinstance(fields, dict) and "sources" in fields and "proposals" in fields
         requirements = set(fields) == {"question"}
         assert scope or requirements or index < len(self.replies), "Unexpected inference/retry"
         assert body["model"] == self.model
@@ -220,25 +261,7 @@ class ScriptedProvider:
             response = json.dumps(self.requirements(fields["question"]))
         elif scope:
             result = self.adjudicate(fields)
-            result.setdefault("coverage", self.coverage(fields, result.get("checks",[])))
-            for obligation in result["coverage"]:
-                if "primary" in obligation:
-                    continue
-                primary = []
-                for sid in obligation["claims"]:
-                    candidate = fields["claims"][sid]
-                    check = next(c for c in result["checks"] if c.get("id") == sid)
-                    for ref in candidate["support"]:
-                        quote = ref["quote"]
-                        for extra in check.get("additional_support", []):
-                            context = next((p["text"] for p in fields["passages"].values() if p["id"] == extra["id"] == ref["id"] and extra["quote"] in p["text"] and quote in p["text"]), "")
-                            if context:
-                                start = min(context.index(extra["quote"]), context.index(quote))
-                                end = max(context.index(extra["quote"])+len(extra["quote"]), context.index(quote)+len(quote))
-                                quote = context[start:end]
-                        primary.append({"claim":sid,"id":ref["id"],"quote":quote,"role":"record","faithful_translation":False})
-                obligation["primary"] = primary
-            response = json.dumps(result)
+            response = json.dumps(result) if isinstance(result,dict) else result
         else:
             self.scripted_requests.append(body)
             response = self.replies[index]
@@ -805,57 +828,14 @@ def exercise_claim_review(journey, variant, ask):
 
     def adjudicate(fields):
         assert fields["question"] == question
-        assert any(
-            condition + "\n" + waiver in span["text"] for span in fields["passages"].values()
-        )
+        assert condition + "\n" + waiver in [text for _,text in offered(fields).values()]
         if variant == "malformed":
-            return {
-                "checks": [
-                    {"id": "unknown", "decision": "keep", "additional_support": [], "gap": ""}
-                ]
-            }
-        checks = []
-        for i, claim in fields["claims"].items():
-            text = claim["text"]
-            if repair and text == waiver:
-                checks.append(
-                    {
-                        "id": i,
-                        "addresses": "under which conditions is storage waived",
-                        "decision": "repair",
-                        "replacement": qualified,
-                        "additional_support": [{"id": "R1", "quote": condition}],
-                        "gap": "",
-                    }
-                )
-                continue
-            if variant == "repair_rejected" and text == qualified:
-                checks.append(
-                    {
-                        "id": i,
-                        "addresses": question,
-                        "decision": "unsupported",
-                        "replacement": "",
-                        "additional_support": [],
-                        "gap": "under which conditions is storage waived",
-                    }
-                )
-                continue
-            keep = text == core or variant in ("terms", "repair") and text == qualified
-            out_of_scope = text == extra or variant == "scope" and text != core
-            checks.append(
-                {
-                    "id": i,
-                    "addresses": question,
-                    "replacement": "",
-                    "decision": "keep" if keep else "irrelevant" if out_of_scope else "unsupported",
-                    "additional_support": [{"id": "R1", "quote": condition}]
-                    if text == qualified and keep
-                    else [],
-                    "gap": "",
-                }
-            )
-        return {"checks": checks[:1] if variant == "scope_partial" else checks}
+            return {"decisions":[{"o":"O1","state":"answered","use":["Punknown/record/doc"]}]}
+        bindings = [(core,"record","doc")]
+        if variant in ("terms","repair"):
+            bindings.append((condition+"\n"+waiver,"record","doc"))
+        state="partial" if variant in ("repair_rejected","scope_partial") else "answered"
+        return selection(fields,{"O1":bindings},{"O1":state})
 
     provider.adjudicate = adjudicate
     result = asyncio.run(ask(question))
@@ -874,7 +854,7 @@ def exercise_claim_review(journey, variant, ask):
     else:
         assert len(review["support"][1]["citations"]) == 1 and "could not verify" not in text
     assert review["reviews"][-1]["purpose"] == "claim_scope"
-    assert len(provider.requests) == (6 if repair else 5)
+    assert len(provider.requests) == 5
     assert_settled(provider)
     return {
         "scenario": variant,
@@ -917,15 +897,8 @@ def exercise_primary_passages(journey, ask):
         ],"gaps":[],"follow_up":""})
     provider.requirements = lambda q: {"requirements":[{"phrase":s,"target":s,"families":[]} for s in (phrase,detail)]}
     def judge(fields):
-        def row(oid, selections):
-            return {"id":oid,"state":"answered","reason":"The original establishes the scoped fact.",
-                    "claims":[s[0] for s in selections],"next_families":[],
-                    "primary":[{"claim":key,"id":ref,"quote":quote,"role":role,"faithful_translation":translated,
-                                "voice":"sender" if key=="S2" else "uncertain","speaker":"Taller Norte" if key=="S2" else ""}
-                               for key,ref,quote,role,translated in selections]}
-        return {"checks":[{"id":key,"decision":"unsupported" if key=="S2" else "keep","addresses":question,"gap":"","replacement":"","additional_support":[]} for key in fields["claims"]],
-                "coverage":[row("O1",[("S1","R1","","decision",True)]),
-                            row("O2",[("S2","R2",cause,"account",False),("S3","R2",local,"conflict",False)])]}
+        return selection(fields,{"O1":[(process,"translation","doc")],
+                                 "O2":[(cause,"account","sender"),(local,"conflict","unknown")]})
     provider.adjudicate = judge
     provider.replies = [calls(["read_document","read_email"]), invention, select]
     result = asyncio.run(ask(question))
@@ -978,19 +951,10 @@ def exercise_email_voices(journey, ask):
     provider.requirements = lambda q: {"requirements":[{"phrase":p,"target":p,"families":[]} for p in phrases]}
 
     def judge(fields):
-        rows = []
-        checks = []
-        for i, (oid, sid) in enumerate(zip(fields["obligations"], fields["claims"])):
-            evidence = {
-                "claim":sid, "id":"R1", "quote":votes[i],
-                "role":"conflict" if i==1 else "account", "faithful_translation":False,
-                "speaker":"Bob" if i==1 else "Alice", "voice":"quoted" if i==1 else "sender",
-                "attribution_context":nested if i==1 else "", "speaker_required":True,
-            }
-            rows.append({"id":oid,"state":"answered","claims":[sid],"reason":"The respondent supplied a vote.",
-                         "primary":[evidence],"next_families":[]})
-            checks.append({"id":sid,"decision":"keep","addresses":phrases[i],"gap":"","replacement":"","additional_support":[]})
-        return {"coverage":rows,"checks":checks}
+        context = "> "+nested
+        return selection(fields, {"O1":[(votes[0],"account","sender")],
+                                  "O2":[(votes[1],"conflict",(context,))],
+                                  "O3":[(votes[2],"account","sender")]})
 
     provider.adjudicate = judge
     provider.replies = [calls(["read_email"]), "All votes came from Alice.", review_json([(v,"R1",v) for v in votes])]
@@ -998,7 +962,7 @@ def exercise_email_voices(journey, ask):
     paragraphs = result["response"].split("\n\n")
     assert paragraphs == [
         "Account · Message from Alice · Poll · Sender’s own words\n«I vote yes.»",
-        "Conflicting account · Message from Alice · Poll · Quoted in the message\n«Bob wrote:\n>> I vote no.»",
+        "Conflicting account · Message from Alice · Poll · Quoted in the message\n«> Bob wrote:\n>> I vote no.»",
         "Account · Message from Alice · Poll · Speaker not established by this passage\n«I abstain.»",
         "I could not verify the following from the records examined. who abstains",
     ]

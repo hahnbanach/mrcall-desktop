@@ -95,13 +95,11 @@ def mail_voice(review, packet, selection, ref, quote):
     return 3, quote, [ref]
 
 
-def render(review, packet, response, coverage, kept_handles, checks, language):
+def render(review, packet, selected, coverage, language):
     language = language.lower() if isinstance(language, str) and language.isalpha() and len(language) in (2, 3) else review.language
     labels = LABELS.get(language)
-    selected = {r["id"]: r.get("primary") for r in response["coverage"]} if coverage else {}
     output = {}
     spans = {}
-    accepted = set()
     for oid in review.obligations:
         if oid not in coverage:
             continue
@@ -120,21 +118,10 @@ def render(review, packet, response, coverage, kept_handles, checks, language):
                 complete = False
                 continue
             evidence = passage(review, packet, row)
-            check = checks.get(sid, {})
-            direct_only = (
-                check.get("decision") == "unsupported" and check.get("additional_support") == []
-                and check.get("replacement", "") == "" and check.get("gap") == ""
-                and isinstance(check.get("addresses"), str) and check["addresses"].strip()
-                and check["addresses"] in review.question
-            )
-            if not evidence or (sid not in kept_handles and not direct_only):
+            if not evidence:
                 complete = False
                 continue
             ref, quote = evidence
-            qualifiers = checks[sid]["additional_support"]
-            if any(required["id"] != ref["id"] or required["quote"] not in quote for required in qualifiers):
-                complete = False
-                continue
             source = review.reads[ref["id"]]
             if source.get("source_kind") == "company memory card" and role != "record":
                 complete = False
@@ -154,7 +141,7 @@ def render(review, packet, response, coverage, kept_handles, checks, language):
             translation = candidate["text"].strip()
             source_language = candidate["source_language"]
             if (
-                sid in kept_handles and voice not in (2, 3) and row.get("faithful_translation") is True
+                voice not in (2, 3) and row.get("faithful_translation") is True
                 and isinstance(source_language, str) and source_language.isalpha()
                 and len(source_language) in (2, 3) and source_language.lower() != language
                 and candidate["support"] == [ref] and 0 < len(translation) <= 900
@@ -183,5 +170,4 @@ def render(review, packet, response, coverage, kept_handles, checks, language):
         if obligation["state"] in ("answered", "partial") and (not complete or resolved != set(obligation["claims"])):
             obligation["state"] = "partial" if resolved else "missing"
         obligation["claims"] = sorted(resolved)
-        accepted.update(resolved)
-    return list(output.values()), accepted
+    return list(output.values())

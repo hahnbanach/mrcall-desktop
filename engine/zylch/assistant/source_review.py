@@ -105,6 +105,8 @@ class SourceReview:
     review_calls: list = field(default_factory=list)
     synthesis_failed: bool = False
     synthesis_retried: bool = False
+    scope_retried: bool = False
+    prior_selections: list = field(default_factory=list)
     partial: str = ""
     follow_up: str = ""
     language: str = "en"
@@ -590,6 +592,7 @@ class SourceReview:
                         for claim, citations in supported
                     ]
                     self.partial_candidates = [c for c in claims if isinstance(c,dict) and identity(c) in approved]
+                    self.prior_selections = [(c, list(self.obligation_links.get(identity(c), []))) for c in self.partial_candidates]
                     if self.has_source_text():
                         self.partial_candidates = [
                             {"text":ref["quote"], "support":[ref]}

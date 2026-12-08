@@ -338,7 +338,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             review.coverage_checks.append({"decision":"deadline","stage":str(error)})
             review.recheck_partial = True
             assistant_message = review.partial or (review.unresolved() + " " + review.question)
-            if error.args not in (("answer",), ("answer_retry",), ("question_requirements",), ("claim_scope",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
+            if error.args not in (("answer",), ("answer_retry",), ("question_requirements",), ("claim_scope",), ("claim_scope_retry",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
                 try:
                     audit = await self._source_verdict(review, "", True, clock)
                     assistant_message, _ = review.evaluate(audit, "", True)
@@ -353,7 +353,9 @@ class ZylchAIAgent(BaseConversationalAgent):
         if review:
             review.check_session()
             if review.recheck_partial and review.support:
-                await self._recheck_partial_sources(review)
+                revalidated = await self._recheck_partial_sources(review)
+                if review.coverage_checks:
+                    review.coverage_checks[-1]["revalidated_source_calls"] = revalidated
             source_tool = self.tool_map.get("read_company_project")
             if source_tool:
                 source_tool.check_disclosure()
@@ -495,11 +497,14 @@ class ZylchAIAgent(BaseConversationalAgent):
     async def _recheck_partial_sources(self, review):
         from zylch.services.preparation import RetrievalDeferred
 
+        count = 0
         for name, params, digest in review.supporting_calls():
             result = await self._call_tool(name, params)
             wire = self._format_tool_result(result)
             if result.status != ToolStatus.SUCCESS or hashlib.sha256(wire.encode()).hexdigest() != digest:
                 raise RetrievalDeferred("A previously reviewed source changed or became inaccessible.")
+            count += 1
+        return count
 
     async def _source_verdict(self, review, draft, final, clock):
         from .source_coverage import DISCOVERY, FAMILY
@@ -543,24 +548,42 @@ class ZylchAIAgent(BaseConversationalAgent):
             verdict["claims"].extend(c for c in review.partial_candidates if c["text"] not in claimed)
         review.assessments.clear()
         review.obligation_links.clear()
-        fields = claim_scope.request(review, verdict)
-        if fields is None:
-            return json.dumps(answer_coverage.finish(review, verdict, self.tool_map, final), ensure_ascii=False)
-        response = await self._review_json(review, fields, claim_scope.POLICY, clock, "claim_scope")
-        repairs = []
-        audited = claim_scope.apply(review, verdict, fields, object_reply(response), repairs)
-        if repairs:
-            revision = {**verdict, "claims": [claim for claim, _ in repairs], "gaps": []}
-            passages = claim_scope.request(review, revision)
-            confirmed = {"claims": [], "gaps": [gap for _, gap in repairs]}
-            if passages:
-                try:
-                    response = await self._review_json(review, passages, claim_scope.POLICY, clock, "claim_scope")
-                    confirmed = claim_scope.apply(review, revision, passages, object_reply(response))
-                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
-                    review.review_calls.append({"purpose": "claim_repair", "stop": type(error).__name__})
-            audited["claims"].extend(confirmed["claims"])
-            audited["gaps"] = list(dict.fromkeys([*audited["gaps"], *confirmed["gaps"]]))
+        choices = claim_scope.request(review, verdict)
+        audited = {**verdict, "claims":[]}
+        response = {}
+        if choices:
+            try:
+                text = await self._review_json(review, choices.wire, claim_scope.POLICY, clock, "claim_scope")
+                response = object_reply(text)
+                first = review.review_calls[-1]
+                remaining = min(review.final_seconds, review.audit_until or review.final_seconds) - (time.monotonic() - review.started)
+                unusable = not isinstance(response.get("decisions"), list) or not response["decisions"]
+                if (unusable and first["stop"] in ("max_tokens","end_turn") and not review.scope_retried
+                    and remaining >= max(30, first["duration_seconds"] * 1.1 + 5)):
+                    review.scope_retried = True
+                    choices = choices.rescue()
+                    text = await self._review_json(review, choices.wire, claim_scope.POLICY + "\n" + claim_scope.RETRY, clock, "claim_scope_retry")
+                    response = object_reply(text)
+            except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
+                if not review.prior_selections:
+                    raise
+                review.review_calls.append({"purpose":"claim_scope_admission","stop":type(error).__name__})
+            audited = claim_scope.apply(review, verdict, choices, response)
+            review.review_calls[-1]["accepted_passages"] = len(audited["claims"])
+        for previous, links in review.prior_selections:
+            unresolved = [oid for oid in links if oid not in review.assessments]
+            if unresolved and all(review._citation(ref) for ref in previous["support"]):
+                key = claim_scope.identity(previous)
+                if key not in review.approved_claims:
+                    audited["claims"].append(previous)
+                review.approved_claims.add(key)
+                review.obligation_links.setdefault(key, []).extend(unresolved)
+                review.recheck_partial = True
+        earlier_sources = {r["id"] for claim, _ in review.prior_selections for r in claim["support"]}
+        if any(ref["id"] in earlier_sources for claim in audited["claims"] for ref in claim["support"]):
+            review.recheck_partial = True
+        for oid in {o for links in review.obligation_links.values() for o in links}:
+            review.assessments.setdefault(oid, {"state":"partial","reason":"Previously approved source; subsequent assessment incomplete."})
         return json.dumps(answer_coverage.finish(review, audited, self.tool_map, final), ensure_ascii=False)
 
     async def _synthesize_sources(self, review, draft, final, clock):
@@ -602,7 +625,7 @@ class ZylchAIAgent(BaseConversationalAgent):
 
             cap = min(cap, 768)
             controls["output_config"] = {"effort":"low","format":requirements_format()}
-        if purpose == "claim_scope" and getattr(self.client, "model", None) == K3:
+        if purpose in ("claim_scope", "claim_scope_retry") and getattr(self.client, "model", None) == K3:
             from ..llm.k3_source_audit import scope_format
 
             controls["output_config"] = {"effort": "low", "format": scope_format()}
@@ -614,14 +637,18 @@ class ZylchAIAgent(BaseConversationalAgent):
         response = await review.dispatch(lambda: self.client.create_message(
             messages=messages, system=policy, max_tokens=cap, run_clock=clock,
             **guard, **controls,
-        ), purpose, final=answer or purpose in ("question_requirements", "claim_scope"), input_bytes=len(messages[0]["content"].encode()))
+        ), purpose, final=answer or purpose in ("question_requirements", "claim_scope", "claim_scope_retry"), input_bytes=len(messages[0]["content"].encode()))
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
-        if source_audit:
+        if source_audit or purpose in ("claim_scope", "claim_scope_retry"):
             record = review.review_calls[-1]
-            record.update(effort="low", output_cap=cap, visible_chars=len(text),
+            record.update(effort="low" if getattr(self.client, "model", None) == K3 else "provider_default", output_cap=cap, visible_chars=len(text),
                           remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
+            if purpose in ("claim_scope", "claim_scope_retry"):
+                from ..llm.k3_source_audit import scope_format
+                from .claim_scope import identity
+                record["scope_format_sha256"] = identity(scope_format())
             reasoning = getattr(response, "reported_reasoning_tokens", None)
             if reasoning is not None:
                 record["reasoning_tokens"] = reasoning

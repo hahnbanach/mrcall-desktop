@@ -15,23 +15,6 @@ status. Preserve the requested actor, scope, time and attribution. Include impli
 necessary to answer the question; never add tangential requirements. At most eight requirements.
 """.strip()
 
-ASSESS = """
-Independently assess the complete answer against EVERY previously derived requirement. Return
-coverage with exactly one row per obligation: {"id":"O1","state":"answered|partial|missing|unavailable",
-"claims":["S1"],"reason":"the responsive fact and what its cited original actually establishes","next_families":[]}.
-A phrase copied from the question or an accurate statement about a related document is not a
-responsive answer. Map only affirmative answers or necessary, explicitly scoped context that
-actually resolves the specified target. Discussion, testing, intended or hypothetical use is not
-evidence of an actual operating practice. Do not retain orphan peripheral claims. A partial
-obligation identifies directly responsive facts and precisely what is still missing. Use
-unavailable only with an observed reason further relevant authorized discovery cannot help.
-In next_families name any additional relevant project, company memory or mail source families
-(projects, memory, mail) that can resolve a gap. Derive this independently from what the question
-asks and what the observed reads establish. For a question with multiple obligations a single
-claim may genuinely serve more than one.
-""".strip()
-
-
 def initialize(review, result):
     requirements = result.get("requirements")
     if not isinstance(requirements, list) or not 1 <= len(requirements) <= 8:
@@ -63,47 +46,6 @@ def initialize(review, result):
                 "families": list(DISCOVERY),
             }
         }
-
-
-def mappings(review, packet, response):
-    result = {}
-    raw = response.get("coverage")
-    if not isinstance(raw, list):
-        return result
-    for row in raw:
-        if not isinstance(row, dict):
-            return {}
-        oid, state, claims, reason = (row.get(k) for k in ("id", "state", "claims", "reason"))
-        if not (
-            isinstance(oid, str)
-            and oid in review.obligations
-            and oid not in result
-            and state in ("answered", "partial", "missing", "unavailable")
-            and isinstance(claims, list)
-            and all(isinstance(c, str) and c in packet["claims"] for c in claims)
-            and isinstance(reason, str)
-            and reason.strip()
-        ):
-            return {}
-        if (
-            state in ("missing", "unavailable")
-            and claims
-            or state in ("answered", "partial")
-            and not claims
-        ):
-            return {}
-        next_families = row.get("next_families", [])
-        if not isinstance(next_families, list) or not all(
-            isinstance(f, str) and f in DISCOVERY for f in next_families
-        ):
-            return {}
-        result[oid] = {
-            "state": state,
-            "claims": claims,
-            "reason": reason[:500],
-            "next_families": list(dict.fromkeys(next_families)),
-        }
-    return result if result.keys() == review.obligations.keys() else {}
 
 
 def finish(review, verdict, tools, final):

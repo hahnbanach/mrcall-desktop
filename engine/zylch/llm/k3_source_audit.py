@@ -44,36 +44,14 @@ def output_format():
 
 def scope_format():
     string = {"type": "string"}
-    check = record(
+    decision = record(
         {
-            "id": string,
-            "decision": {"type": "string", "enum": ["keep", "unsupported", "irrelevant", "repair"]},
-            "addresses": string,
-            "replacement": string,
-            "additional_support": array(record({"id": string, "quote": string})),
-            "gap": string,
+            "o": string,
+            "state": {"type": "string", "enum": ["answered", "partial", "missing"]},
+            "use": array(string),
         }
     )
-    coverage = record(
-        {
-            "id": string,
-            "state": {"type": "string", "enum": ["answered", "partial", "missing", "unavailable"]},
-            "claims": array(string),
-            "reason": string,
-            "primary": array(record({
-                "claim": string, "id": string, "quote": string,
-                "role": {"type":"string","enum":["account","decision","proposal","observation","record","conflict"]},
-                "voice": {"type":"string","enum":["sender","quoted","uncertain","document"]},
-                "speaker": string, "attribution_context": string, "speaker_required": {"type":"boolean"},
-                "faithful_translation": {"type":"boolean"},
-            })),
-            "next_families": array({"type": "string", "enum": ["projects", "memory", "mail"]}),
-        }
-    )
-    return {
-        "type": "json_schema",
-        "schema": record({"checks": array(check), "coverage": array(coverage)}),
-    }
+    return {"type": "json_schema", "schema": record({"decisions": array(decision)})}
 
 
 def requirements_format():
@@ -91,7 +69,7 @@ def requirements_format():
 def matches(request):
     from zylch.assistant.answer_coverage import PLAN
 
-    from zylch.assistant.claim_scope import POLICY, identity
+    from zylch.assistant.claim_scope import POLICY, RETRY as SCOPE_RETRY
 
     system = request.get("system")
     messages = request.get("messages")
@@ -131,52 +109,28 @@ def matches(request):
             and isinstance(packet["question"], str)
             and bool(packet["question"].strip())
         )
-    if instruction == POLICY:
-        if not (
+    if instruction in (POLICY, POLICY + "\n" + SCOPE_RETRY):
+        return (
             schema == scope_format()
             and request["max_tokens"] <= 2048
             and isinstance(packet, dict)
-            and isinstance(packet.get("question"), str)
-            and isinstance(packet.get("claims"), dict)
-            and 0 < len(packet["claims"]) <= 24
-            and isinstance(packet.get("reads"), dict)
-            and isinstance(packet.get("passages"), dict)
-            and bool(packet["passages"])
-        ):
-            return False
-        for claim in packet["claims"].values():
-            if not isinstance(claim, dict) or not isinstance(claim.get("text"), str):
-                return False
-            refs = claim.get("support")
-            if (
-                not isinstance(refs, list)
-                or not 1 <= len(refs) <= 12
-                or not all(isinstance(r, dict) for r in refs)
-            ):
-                return False
-            keys = [identity(ref) for ref in refs]
-            if claim.get("passages") != keys:
-                return False
-            for key, ref in zip(keys, refs):
-                span = packet["passages"].get(key)
-                if (
-                    not isinstance(span, dict)
-                    or not isinstance(ref.get("id"), str)
-                    or span.get("id") != ref["id"]
-                    or not isinstance(ref.get("quote"), str)
-                    or not isinstance(span.get("text"), str)
-                    or not span["text"]
-                    or not isinstance(span.get("source"), dict)
-                    or span["source"].get("tool")
-                    not in {
-                        "read_email",
-                        "read_document",
-                        "read_company_project",
-                        "search_local_memory",
-                    }
-                ):
-                    return False
-        return True
+            and set(packet) == {"question", "obligations", "sources", "translations", "proposals"}
+            and isinstance(packet["question"], str)
+            and isinstance(packet["obligations"], dict)
+            and 0 < len(packet["obligations"]) <= 8
+            and isinstance(packet["sources"], dict)
+            and 0 < len(packet["sources"]) <= 16
+            and isinstance(packet["translations"], dict)
+            and all(
+                isinstance(s, dict)
+                and isinstance(s.get("provenance"), dict)
+                and s["provenance"].get("tool")
+                in {"read_email", "read_document", "read_company_project", "search_local_memory"}
+                and isinstance(s.get("parts"), list)
+                and s["parts"]
+                for s in packet["sources"].values()
+            )
+        )
     if instruction not in (base, base + "\n" + RETRY) or schema != output_format():
         return False
     return (
