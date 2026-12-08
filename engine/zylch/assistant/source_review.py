@@ -109,6 +109,7 @@ class SourceReview:
     scope_retried: bool = False
     prior_selections: list = field(default_factory=list)
     localized_approved: dict = field(default_factory=dict)
+    localized_hypotheses: dict = field(default_factory=dict)
     localized_attempted: set = field(default_factory=set)
     planned_ranges: dict = field(default_factory=dict)
     partial_gaps: list = field(default_factory=list)
@@ -608,6 +609,8 @@ class SourceReview:
             follow = verdict.get("follow_up")
             if isinstance(claims, list) and isinstance(gaps, list) and isinstance(follow, str):
                 supported = []
+                lines = []
+                hypotheses = {}
                 for claim in claims:
                     if not (
                         isinstance(claim, dict)
@@ -618,13 +621,24 @@ class SourceReview:
                     ):
                         continue
                     citations = [self._citation(ref) for ref in claim["support"]]
-                    if all(citations) and identity(claim) in approved:
-                        supported.append((claim["text"].strip(), citations))
+                    key = identity(claim)
+                    if all(citations) and key in approved:
+                        text = claim["text"].strip()
+                        supported.append((text, citations))
+                        group = self.localized_hypotheses.get(key)
+                        if group and group in hypotheses:
+                            line = hypotheses[group]
+                            label = text.split("\n", 1)[1]
+                            if label not in lines[line].splitlines()[1:]:
+                                lines[line] += "\n" + label
+                        else:
+                            if group:
+                                hypotheses[group] = len(lines)
+                            lines.append(text)
                 valid_gaps = [
                     s for s in gaps if isinstance(s, str) and s.strip() and s in self.question
                 ]
                 valid = len(supported) == len(claims) and len(valid_gaps) == len(gaps)
-                lines = [claim for claim, _ in supported]
                 if valid_gaps or (not valid and lines):
                     lines.append(
                         self.unresolved() + " " + (" / ".join(valid_gaps) or self.question)

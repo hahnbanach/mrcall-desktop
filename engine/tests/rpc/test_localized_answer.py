@@ -579,3 +579,138 @@ def test_planning_proof_is_unique_in_body_and_inside_one_shown_window():
             {"R1": {"text": window}},
         )
         assert bool(review.obligations["O1"]["direct"]) is accept
+
+
+def exercise_mixed_drafts(journey, ask, variant):
+    import os
+    from pathlib import Path
+
+    provider = journey.configure(MODELS[1])
+    question = "Comment l’équipe contrôle-t-elle la tension et comment justifie-t-elle le seuil ?"
+    setting = "We measure the belt tension every morning."
+    possibility = "The sheet says that a weekly reading might identify wear."
+    contrary = "We check belt tension only on Fridays."
+    letter = contrary if variant == "conflict" else setting
+    itinerary = "L’équipe mesure la tension de la courroie chaque matin."
+    guarantee = "Un relevé hebdomadaire garantit la détection de toute usure."
+    limited = "Selon la fiche, un relevé hebdomadaire pourrait révéler une usure."
+    conflicting = "Jules indique que son équipe vérifie la tension uniquement le vendredi."
+    journey.documents = {
+        "read_document": {"path": "checks.md", "text": setting + " " + possibility},
+        "read_email": {"id": "checks", "headers": {"from_name": "Jules"}, "body_plain": letter},
+    }
+    provider.requirements = lambda q: {"requirements": [{"phrase": q, "target": q, "families": []}]}
+    provider.replies = [calls(["read_document", "read_email"]), itinerary]
+    assessments = []
+
+    def localized(packet, request):
+        mail = next(k for k, r in packet["passages"].items() if r["source"] == "R2")
+        primary = next(
+            k for k, r in packet["passages"].items() if r["source"] == "R1" and r["text"] == setting
+        )
+        qual = next(k for k, r in packet["passages"].items() if r["text"] == possibility)
+        if "units" not in packet:
+            if variant == "budget":
+                p = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
+                p.write_text(
+                    p.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
+                )
+            return {
+                "language": "fr",
+                "units": [
+                    {"text": itinerary, "spans": [primary, mail]},
+                    {"text": guarantee, "spans": [mail, qual]},
+                ],
+            }
+        rows = packet["units"]
+        assert len(rows) == 4
+        assert rows["U1"]["competing"] == [mail] and rows["U2"]["competing"] == [qual]
+        assert rows["U3"] == {"same_text_as": "U1", "spans": [mail]}
+        assert rows["U4"] == {"same_text_as": "U2", "spans": [qual]}
+        selected = ["U1"]
+        decisions = []
+        for uid, row in rows.items():
+            action, text, spans = "drop", "", []
+            if uid == "U1":
+                action = "keep"
+            elif uid == "U3" and variant in ("agree", "conflict"):
+                action, text, spans = (
+                    ("replace", conflicting, [mail]) if variant == "conflict" else ("keep", "", [])
+                )
+                selected.append(uid)
+            elif uid == "U4" and variant == "narrow":
+                action, text, spans = "replace", limited, [qual]
+                selected.append(uid)
+            elif uid == "U2" and variant == "borrow":
+                action, text, spans = "replace", limited, [qual]
+                selected.append(uid)
+            chosen = (spans or row["spans"]) if action != "drop" else []
+            decisions.append(
+                {
+                    "id": uid,
+                    "action": action,
+                    "text": text,
+                    "spans": spans,
+                    "basis": [f"O1/{p}/scoped" for p in chosen],
+                    "requirements": ["O1"] if chosen else [],
+                }
+            )
+        assessments.append(True)
+        return {
+            "decisions": decisions,
+            "complete": [] if variant == "missing" else [{"id": "O1", "units": selected}],
+        }
+
+    provider.localized = localized
+    result = asyncio.run(ask(question))
+    text = result["response"]
+    review = result["metadata"]["source_review"]
+    assert guarantee not in text
+    assert (limited in text) == (variant == "narrow")
+    assert (conflicting in text) == (variant == "conflict")
+    assert text.count(itinerary) == (0 if variant == "budget" else 1)
+    if variant == "budget":
+        assert not review.get("support") and not assessments
+    else:
+        assert len(assessments) == 1
+        assert all(len({r["id"] for r in claim["citations"]}) == 1 for claim in review["support"])
+        assert ("Les sources examinées" in text) == (variant in ("borrow", "missing"))
+    if variant == "agree":
+        assert len(review["support"]) == 2 and "Message de Jules" in text and "checks.md" in text
+    assert_settled(provider)
+    return {"scenario": variant, "response": text, "settled": True}
+
+
+@pytest.mark.parametrize("variant", ["narrow", "agree", "conflict", "borrow", "missing", "budget"])
+def test_source_specific_alternatives(journey, variant):
+    exercise_mixed_drafts(journey, journey.ask, variant)
+
+
+def test_alternatives_preserve_each_proposal_and_all_context_within_cap():
+    from zylch.assistant import localized_answer as local
+    import hashlib
+
+    r = SourceReview("Which samples passed?", session=None)
+    for i in range(6):
+        text = f"Batch {i} passed its checks."
+        r.reads[f"R{i}"] = {
+            "tool": "read_document",
+            "text": text,
+            "complete": True,
+            "path": f"batch-{i}.txt",
+            "sha256": hashlib.sha256(text.encode()).hexdigest(),
+        }
+    cat = local.catalog(r)
+    ids = list(cat.spans)
+    generated = [{"text": f"Checked sample {i}.", "spans": ids} for i in range(11)]
+    generated.append({"text": "Reject the unknown reference.", "spans": [ids[0], "P999"]})
+    units = local.units(r, cat, {"units": generated})
+    checked = local.assessment_catalog(cat, units)
+    wire = local.assessment_units(checked, units)
+    assert len(units) == 12 and len(checked.spans) == 6
+    assert all(wire[f"U{i + 1}"]["text"] == generated[i]["text"] for i in range(11))
+    assert all(
+        set(wire[f"U{i + 1}"]["spans"] + wire[f"U{i + 1}"]["competing"]) == set(ids)
+        for i in range(11)
+    )
+    assert wire["U12"]["same_text_as"] == "U1"

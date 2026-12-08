@@ -176,12 +176,25 @@ def localized_packet(packet, assessment):
         ):
             return False
         units = packet["units"]
-        return bounded_map(units, 12) and all(
+        if not bounded_map(units, 12):
+            return False
+        for u in units.values():
+            if not isinstance(u, dict):
+                return False
+            if set(u) == {"same_text_as", "spans"}:
+                parent = u["same_text_as"]
+                if not isinstance(parent,str) or not isinstance(units.get(parent),dict) or "competing" not in units[parent]:
+                    return False
+            else:
+                if set(u) not in ({"text","spans"}, {"text","spans","competing"}):
+                    return False
+                if not isinstance(u["text"],str) or not 0 < len(u["text"]) <= 720:
+                    return False
+                other = u.get("competing", [])
+                if not isinstance(other,list) or len(other)>96 or not all(isinstance(p,str) and p in passages for p in other):
+                    return False
+        return all(
             numbered(k, "U")
-            and isinstance(u, dict)
-            and set(u) == {"text", "spans"}
-            and isinstance(u["text"], str)
-            and 0 < len(u["text"]) <= 720
             and isinstance(u["spans"], list)
             and 1 <= len(u["spans"]) <= 8
             and all(isinstance(p, str) and p in passages for p in u["spans"])
