@@ -398,6 +398,31 @@ facts and scope, alongside unrelated multilingual controls for causal versus
 coincident facts, limited evidence, revisions, conflict and project-as-primary.
 Repeat the separate detached and installed user-path gates.
 
+On `49404349` the real original retrieves the primary, proposes six claims
+and binds four resolvable claim candidates, including the direct stabilization
+passage. The subsequent low-effort scope check sends 37,390 bytes and ends
+with empty visible output at its 2,048-token limit. The earlier assessment
+lost its single keep because its decision also contained a gap. No approved
+passage survives. The user receives a generic answer in 227 seconds, 0/4;
+ten settled calls cost USD 0.240001. Preserve the observed publication
+check failure independently from delivery and accounting.
+
+Replace the expanding final company-fact scope response with a compact
+selection of prevalidated source spans for each question obligation. Present
+the necessary bounded nearby context and competing sources once. Request only
+short identifiers and constrained decisions; resolve the original text,
+attribution and display locally. Preserve an approved supported part when
+another aspect is unresolved. Keep prior accepted spans through recovery
+and revalidate them before use. Do not equate exact text with semantic
+relevance. Permit a bounded targeted retry on an explicitly terminated,
+unusable decision within the original time and admission limits, and keep
+an honest partial if recovery ends. Keep the existing rendering/translation,
+access, attribution and provenance safeguards. Verify the *actual* failed
+37,390-byte case, ordinary successful flows and conflicts, plus explicit
+exhaustion and staggered partials. Record the effective output contract,
+per-phase time, useful visible output and final published support for the
+next real test. The regression and v2 remain conditional on full prior passes.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
