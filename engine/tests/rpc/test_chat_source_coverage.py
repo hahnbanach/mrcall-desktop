@@ -87,6 +87,7 @@ def coverage_case(journey, monkeypatch):
         if material:
             question = "Which berth does the harbour use, and who assigns it?"
             actual = "The pilot assigns berth Q11 to incoming vessels."
+            model.direct_passages = {"O1":[actual], "O2":[actual]}
             adjacent = "The committee discussed modelling the harbour entrance."
             project_text = actual if scenario in ("material_project","material_final_window","material_scope_retry","material_scope_exhausted","material_scope_invalid","material_scope_late") else adjacent
             partial = "Arrivals use berth Q11."

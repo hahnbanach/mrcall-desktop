@@ -85,17 +85,18 @@ def localized_format(purpose):
                         "text": string,
                         "spans": array(string),
                         "requirements": array(string),
+                        "basis": array(string),
                     }
                 )
             ),
-            "complete": array(string),
+            "complete": array(record({"id": string, "units": array(string)})),
         }
     return {"type": "json_schema", "schema": record(properties)}
 
 
 def localized_packet(packet, assessment):
     keys = {"question", "requirements", "sources", "passages"} | (
-        {"units"} if assessment else set()
+        {"units", "needs"} if assessment else set()
     )
     if (
         not isinstance(packet, dict)
@@ -169,6 +170,11 @@ def localized_packet(packet, assessment):
     if sum(len(p["text"]) for p in passages.values()) > 20000:
         return False
     if assessment:
+        needs = packet["needs"]
+        if not isinstance(needs, dict) or set(needs) != set(requirements) or not all(
+            need in ("practice", "scoped", "other", "unspecified") for need in needs.values()
+        ):
+            return False
         units = packet["units"]
         return bounded_map(units, 12) and all(
             numbered(k, "U")

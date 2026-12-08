@@ -361,6 +361,7 @@ def test_localized_low_effort_contract_is_narrowly_priced_and_routed(assess):
               "sources":{"R1":{"tool":"read_document","path":"log.md"}},
               "passages":{"P1":{"source":"R1","text":"The valve is shut.","voice":"document"}}}
     if assess:
+        packet["needs"]={"O1":"practice"}
         packet["units"]={"U1":{"text":"The valve is shut.","spans":["P1"]}}
     cap=local.CHECK_CAP if assess else local.GEN_CAP
     request={**req(),"system":local.ASSESS if assess else local.GENERATE,

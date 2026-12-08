@@ -293,6 +293,28 @@ class ScriptedProvider:
         complete=[o for o in complete if not any(g in review.obligations[o]["phrase"] or review.obligations[o]["phrase"] in g for g in gaps)]
         return {"decisions":checked,"complete":complete}
 
+    def structured_assessment(self, packet, result):
+        if not isinstance(result, dict) or not isinstance(result.get("decisions"), list):
+            return result
+        if any("basis" in d for d in result["decisions"]):
+            return result
+        complete = []
+        for oid in result.get("complete", []):
+            minimum = [d["id"] for d in result["decisions"] if oid in d["requirements"]]
+            if minimum:
+                complete.append({"id": oid, "units": minimum})
+        for d in result["decisions"]:
+            ids = d["spans"] if d["action"] != "keep" else packet["units"][d["id"]]["spans"]
+            d["basis"] = []
+            for oid in d["requirements"]:
+                for pid in ids:
+                    role = "scoped"
+                    if pid in packet["passages"] and packet["needs"][oid] == "practice":
+                        if packet["passages"][pid]["text"] in getattr(self,"direct_passages",{}).get(oid, ()):
+                            role = "direct"
+                    d["basis"].append(f"{oid}/{pid}/{role}")
+        return {**result, "complete": complete}
+
     def handle(self, request):
         body = json.loads(request.content)
         index = len(self.scripted_requests)
@@ -349,6 +371,8 @@ class ScriptedProvider:
         self.requests.append(body)
         if localized:
             result = getattr(self,"localized",self.replay_units)(fields,body)
+            if assessment:
+                result = self.structured_assessment(fields, result)
             response = json.dumps(result) if isinstance(result,dict) else result
         elif requirements:
             if hasattr(self, "assess_originals"):
@@ -976,6 +1000,7 @@ def exercise_localized_statement(journey, ask):
     line = "We set the dial to four."
     second = "We wait twenty minutes before inspection."
     body = line + "\n" + second
+    provider.direct_passages = {"O1": [line, second]}
     summary = "Les mécaniciens règlent le cadran sur quatre, puis attendent vingt minutes avant le contrôle."
     journey.documents = {"read_document":{"path":"operating-log.txt", "text":body}}
     provider.assess_originals = lambda f: {"requirements":[{"phrase":question,"target":question,
@@ -1031,6 +1056,7 @@ def exercise_distinct_partial_sources(journey, ask):
     provider = journey.configure(MODELS[1])
     question = "Which settings does the night crew use?"
     direct = "The crew uses level four on the first shift."
+    provider.direct_passages = {"O1": [direct]}
     secondary = "The test bench reached level six."
     extrapolation = "The crew uses level six after midnight."
     journey.documents = {"read_document":{"path":"night-log.md","text":direct+"\n\n"+secondary}}
@@ -1061,6 +1087,7 @@ def exercise_mixed_operating_passages(journey, ask, grouped):
     question = "Which setting does the night shift use for the pump and for the dryer?"
     pump = "The night shift uses pump level two."
     dryer = "The dryer experiment reached level six."
+    provider.direct_passages = {"O1": [pump]}
     log = pump + "\n" + dryer
     right = "The pump operates at level two on the night shift."
     wrong = "The shift runs the pump at two and the dryer at six."

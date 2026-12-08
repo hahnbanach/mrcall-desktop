@@ -438,3 +438,144 @@ def test_split_sentence_must_revalidate_each_native_page(damage):
         review.reads["R1"]["complete"] = False
     assert options.resolve(review, [pid]) is None
     assert all(r["text"] != sentence for r in catalog(review).spans.values())
+
+
+def exercise_unit_authority(journey, ask, variant):
+    model = journey.configure(MODELS[1])
+    question = "Comment l’équipe vérifie-t-elle le joint avant de remettre la presse en service ?"
+    anchor = "Our crew tests the seal\r\nunder pressure."
+    complement = "We hold the load for eight minutes before restarting."
+    future = "Next year we might replace this test with a camera."
+    newer = "The later signed order requires five minutes under load before restarting."
+    core = "Avant la remise en service, l’équipe teste le joint sous pression pendant huit minutes."
+    revised = "La consigne révisée fixe la durée à cinq minutes sous charge."
+    optional = "L’équipe contrôle désormais le joint par caméra."
+    journey.documents = {
+        "read_email": {
+            "id": "press",
+            "headers": {"from_name": "Ari"},
+            "body_plain": "\n".join((anchor, complement, future)),
+        }
+    }
+    tools = ["read_email"]
+    if variant == "superseded":
+        journey.documents["read_document"] = {"path": "order.md", "text": newer}
+        tools.append("read_document")
+    model.replies = [calls(tools), core]
+    model.assess_originals = lambda f: {
+        "requirements": [
+            {
+                "phrase": question,
+                "target": question,
+                "need": "practice",
+                "families": [],
+                "direct": {"id": "R1", "quote": anchor.replace("\r\n", " ")},
+            }
+        ]
+    }
+
+    def assessment(packet, body):
+        options = {r["text"]: p for p, r in packet["passages"].items()}
+        primary = [options[anchor], options[complement]]
+        if "units" not in packet:
+            units = [
+                {"text": core, "spans": primary},
+                {"text": optional, "spans": [options[future]]},
+            ]
+            if variant == "superseded":
+                units.append({"text": revised, "spans": [options[newer]]})
+            return {"language": "fr", "units": units}
+
+        def decision(uid, roles):
+            return {
+                "id": uid,
+                "action": "keep" if roles else "drop",
+                "text": "",
+                "spans": [],
+                "requirements": ["O1"] if roles else [],
+                "basis": [f"O1/{p}/{role}" for p, role in roles],
+            }
+
+        chosen = "U3" if variant == "superseded" else "U1"
+        checked = [
+            decision(
+                "U1",
+                []
+                if variant == "superseded"
+                else [(primary[0], "direct"), (primary[1], "complement")],
+            ),
+            decision("U2", [(options[future], "scoped")] if variant == "optional" else []),
+        ]
+        if variant == "superseded":
+            checked.append(decision("U3", [(options[newer], "direct")]))
+        if variant == "unproven":
+            checked[0]["basis"] = [f"O1/{primary[0]}/direct"]
+        return {
+            "decisions": checked,
+            "complete": [] if variant == "partial" else [{"id": "O1", "units": [chosen]}],
+        }
+
+    model.localized = assessment
+    result = asyncio.run(ask(question))
+    text = result["response"]
+    review = result["metadata"]["source_review"]
+    assert review["obligations"]["O1"]["direct"] == [{"id": "R1", "start": 0, "end": len(anchor)}]
+    assert optional not in text and future not in text
+    assert (core in text) == (variant not in ("unproven", "superseded"))
+    assert (revised in text) == (variant == "superseded")
+    assert (review["coverage_checks"][-1]["obligations"][0]["state"] == "answered") == (
+        variant not in ("partial", "unproven")
+    )
+    if variant not in ("partial", "unproven"):
+        assert "Les sources examinées" not in text
+    if variant in ("partial", "optional"):
+        receipt = review["scope_decisions"][-1]["units"][0]
+        assert len(receipt["spans"]) == 2 and all(
+            b.endswith(("/direct", "/complement")) for b in receipt["basis"]
+        )
+    assert_settled(model)
+    return {"scenario": variant, "response": text, "calls": len(model.requests), "settled": True}
+
+
+@pytest.mark.parametrize("variant", ["optional", "superseded", "partial", "unproven"])
+def test_operating_unit_authority(journey, variant):
+    exercise_unit_authority(journey, journey.ask, variant)
+
+
+def test_planning_proof_is_unique_in_body_and_inside_one_shown_window():
+    from zylch.assistant.answer_coverage import initialize
+
+    raw = "Our team verifies\r\nthe joint."
+    other = "The joint is inspected."
+    for body, window, text, accept in [
+        (raw, raw, raw.replace("\r\n", " "), True),
+        (raw + "\n" + raw, raw, raw.replace("\r\n", " "), False),
+        (raw + " " + other, other, raw.replace("\r\n", " "), False),
+        (raw, raw.replace("\r\n", "\n[…]\n"), raw.replace("\r\n", " "), False),
+        (other, other, "Header metadata", False),
+    ]:
+        review = SourceReview("Which test?", session=None)
+        review.reads["R1"] = {
+            "tool": "read_email",
+            "email_id": "mail",
+            "complete": True,
+            "body_field": "body_plain",
+            "text": body,
+            "headers": {"subject": "Header metadata"},
+        }
+        initialize(
+            review,
+            {
+                "requirements": [
+                    {
+                        "phrase": review.question,
+                        "target": review.question,
+                        "need": "practice",
+                        "direct": {"id": "R1", "quote": text},
+                        "families": [],
+                    }
+                ]
+            },
+            {"R1": {"text": window}},
+        )
+        assert bool(review.obligations["O1"]["direct"]) is accept

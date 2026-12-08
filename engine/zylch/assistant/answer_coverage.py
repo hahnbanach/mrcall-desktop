@@ -99,13 +99,13 @@ def initialize(review, result, originals=None):
             h, q = proof.get("id"), proof.get("quote")
             if isinstance(h, str) and isinstance(q, str) and q.strip() and len(q) <= 640:
                 body = review.reads.get(h, {}).get("text", "")
-                if (
-                    q in (originals or {}).get(h, {}).get("text", "")
-                    and body.count(q) == 1
-                    and review._citation(proof)
-                ):
-                    start = body.index(q)
-                    direct = [{"id": h, "start": start, "end": start + len(q)}]
+                receipt = review._citation(proof)
+                if receipt:
+                    start = receipt.get("start", body.find(q))
+                    end = receipt.get("end", start + len(q))
+                    if (start >= 0 and body.count(body[start:end]) == 1 and
+                        any(a <= start < end <= b for a, b in review.planned_ranges.get(h, []))):
+                        direct = [{"id": h, "start": start, "end": end}]
         review.obligations[f"O{len(review.obligations) + 1}"] = {
             "phrase": phrase,
             "target": target[:500],

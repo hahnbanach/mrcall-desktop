@@ -604,6 +604,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                             checked_catalog = local.assessment_catalog(catalog, candidates)
                             assessment = {
                                 **local.fields(review, checked_catalog),
+                                "needs": {o: r["need"] for o, r in review.obligations.items()},
                                 "units": candidates,
                             }
                             raw = await self._review_json(
