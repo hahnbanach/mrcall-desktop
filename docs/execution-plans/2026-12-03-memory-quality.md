@@ -554,7 +554,7 @@ localized output. Exercise same-source mixed practice/experiment, later
 superseding evidence, and a truly incomplete answer before new paid trials.
 
 On `4832d08c` the real original opens the required primary but delivers no
-facts in 108 seconds. Eight calls settle for USD 0.111497. All fourteen
+facts in 108 seconds. Eight calls settle for USD 0.111497. All thirteen
 generated span references are valid. Local single-source admission drops
 three responsive localized units with spans from two or three different
 originals before semantic assessment. The assessor reasonably rejects the
