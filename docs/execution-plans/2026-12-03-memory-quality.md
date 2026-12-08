@@ -447,6 +447,30 @@ opposed evidence on the same proposition. Replay the paid dev30 input and
 all previously qualified primary, cross-language, project-only, scoped-partial
 and deadline controls. Rerun the lead-owned paid gates before any promotion.
 
+The `14b00e78` original fails in 169 seconds, eight settled K3 calls for
+USD 0.184259. The 768-token requirements step emits no visible text. The
+fallback persists a single whole-question requirement. Discovery still opens
+the complete original. The final selector assigns an email-only sender role
+to two project spans, invalidating both proposed Italian statements. The
+customer gets English excerpts, no primary stabilization passage and a gap
+covering the whole question. The private observer's early discovery event
+also collides with its RPC argument named `action`; keep the two failures
+separate.
+
+Before further product edits, measure a simpler factual synthesis twice with
+fresh one-shot diagnostic intents on the same real enrolled provider. Supply
+the original question and the previously available authorized primary and
+competing passages with neutral, short span IDs. Do not select or label inputs
+using expected answers. Generate concise answer units in the user's language
+with plain span IDs and explicit scoped gaps. Derive document type, date and
+sender locally and preserve speaker uncertainty; resolve all references
+against exact authorized source spans. Bind actual input, rendered output,
+usage and independent semantic grades. Compare both independent outputs
+against the frozen rubric, including extras and causality. No case-specific
+instructions, outside provider or model substitution. Fix the witness
+argument collision and repeat its offline check. These diagnostic probes
+do not establish integrated quality or unlock any downstream release slots.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
