@@ -301,6 +301,30 @@ seal a new representative case before implementation and reserve it for a
 fresh detached test after those regressions pass. The installed twenty-case
 assessment remains the release criterion.
 
+The approved `ae5fa3b8` search scores every eligible match with one pass
+per document. On the consumed corpus the authority improves from position
+348 to 64 and from 88 to 23 in the two matching searches. Both have ten
+results. Three other queries exclude the document by their literal predicate.
+BM25 and passage or project diversity alone also leave it outside the page.
+One actual search identifies a project exactly; its native default document
+is the required authority. The short selector preview omits the material
+condition. Preserve the relevance and bounded selection improvements.
+
+Expose the current native default document of an exactly identified authorized
+project in project discovery. Use the existing project's own default-resolution
+semantics, document identity and revision. Make its role visible to the
+planner and open it through the ordinary scoped reader when evaluating that
+project, alongside competing sources. A default is an entry point, not proof
+that a claim is current or authoritative. Support pinned complete reads and
+comparison against the relevant earlier revision when the question requires
+it. Respect ordinary admission, page, time and input bounds. Exclude reserved
+projects and handle absent or changed defaults safely. Test unrelated
+cross-language projects with plausible lexical distractions, a large default,
+and a default superseded by another source. Run the five historical source
+queries with the real enrolled reader and verify the document reaches
+actual reading before any further full paid trial. Preserve the sealed
+second held-out case and the original twenty-answer gate.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
