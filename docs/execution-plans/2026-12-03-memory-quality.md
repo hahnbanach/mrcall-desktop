@@ -373,6 +373,31 @@ verdict, obligated claims and reason for each recovery or final publication.
 The two subsequent detached cases remain unused. Require the previously agreed
 two independent repetitions per actor during installed acceptance.
 
+The `b96196c3` original uses ten calls, settles USD 0.227743 and answers in
+181 seconds. Recovery opens the complete primary account and the final input
+includes all 3,024 characters. The independent grade is QUALIFIED: one material
+step relies only on secondary discussion despite direct primary evidence of
+that step; two additions assert an unsupported cause and extend a scoped
+negative to the whole company. The scope pass accepted all five claims.
+
+For source-backed company facts, use the existing question obligations to
+select attributed primary passages per material part, before composing the
+answer. Evaluate authority for the particular assertion (actual practice,
+proposal, experiment or subsequent decision). Use existing source and scope
+passes to map short, context-preserving exact spans to those parts. Render
+the attributed passage as the usable answer when it establishes the fact;
+add explanation only with separate support for every material relation,
+condition, actor, date or negative. Keep competing primary passages separately
+attributed when necessary. Use the user's language for presentation, scope any
+gap to the sources consulted, validate optional translations and keep raw
+originals available for verification. Bound evidence size and call count;
+avoid a semantic model call per claim. Reuse the existing model, entitlement,
+span resolution, budget, cancellation and deadline controls. Replay the four
+observed original trajectories and grade whole returned answers for material
+facts and scope, alongside unrelated multilingual controls for causal versus
+coincident facts, limited evidence, revisions, conflict and project-as-primary.
+Repeat the separate detached and installed user-path gates.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
