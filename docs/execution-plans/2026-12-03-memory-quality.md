@@ -325,6 +325,30 @@ queries with the real enrolled reader and verify the document reaches
 actual reading before any further full paid trial. Preserve the sealed
 second held-out case and the original twenty-answer gate.
 
+On `fb9415b8` the real five-query replay places the required project document
+first and opens all three pinned pages alongside a competing source. The
+detached original answers all four core requirements in 104.57 seconds but
+is QUALIFIED. A supplemental commercial assertion loses a material condition
+present in the complete source and the 16,799-byte audit input. Neither its
+generated claim nor the selected quotes include the condition. Nine calls
+settle for USD 0.205239. Removing the extraneous assertion preserves every
+core requirement. The regression and new blind intents remain unused.
+
+Extend the shared final company answer review to enforce the user's requested
+scope and material qualifications. Validate that each published assertion
+answers the question or provides necessary context and that its source supports
+the whole claim, including conditions, attribution and applicability. Compare
+the proposed claims against original passages in context, not just the selected
+quote substrings. Retain relevant qualifications and supported answers when a
+supplemental assertion fails. Use semantic assessment rather than matching
+customer vocabulary; preserve exact source bindings and ordinary route,
+admission, cancellation and deadline controls. Test required conditions,
+invented or omitted conditions, relevant context versus extraneous facts,
+and conflicting evidence across unrelated scenarios. Verify the observed
+wrong result with the frozen visible verdict before repeating the installed
+native authenticated trials. Do not waive a qualified answer to unlock the
+other two cases.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
