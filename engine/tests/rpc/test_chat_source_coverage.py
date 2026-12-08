@@ -85,7 +85,7 @@ def coverage_case(journey, monkeypatch):
         project_store.create(
             space, "quay", {"notice.txt": base64.b64encode(project_text.encode()).decode()}, owner
         )
-        select_project = scenario in {"late_project", "late_unknown"}
+        select_project = scenario in {"late_project", "late_unknown", "late_example"}
         late = select_project or scenario == "late_compare"
         former = "The former register lists berth L8."
         target = {"project": "zulu-quay", "path": "minute.txt"}
@@ -390,6 +390,10 @@ def coverage_case(journey, monkeypatch):
                     options.append(doc)
                     if scenario == "late_unknown":
                         return json.dumps({"open": [doc["id"], "unknown-candidate"]})
+                    if scenario == "late_example":
+                        return 'No candidates should be opened. For illustration only: {"open":["C1"]}'
+                    if len(options) == 2:
+                        return json.dumps({"open": [doc["id"]]})
                     return (
                         "I will open the relevant minute.\n"
                         + json.dumps({"open": [doc["id"]]})
@@ -486,12 +490,14 @@ def coverage_case(journey, monkeypatch):
                     assert former in result["response"]
                 else:
                     assert receipt["coverage"]["selection"] == (
-                        "ranked_fallback" if scenario == "late_unknown" else "valid"
+                        "valid" if scenario == "late_project" else "ranked_fallback"
                     )
                     assert receipt["coverage"]["opened"][0] == options[0]["id"]
                     assert len(receipt["coverage"]["opened"]) == (
-                        3 if scenario == "late_unknown" else 1
+                        1 if scenario == "late_project" else 3
                     )
+                    confirmations = [r for r in receipt["reviews"] if r["purpose"] == "original_selection_confirmation"]
+                    assert len(confirmations) == (0 if scenario == "late_unknown" else 1)
                     assert pages[0]["revision"] == 2
                 assert statement in result["response"]
             elif project:
@@ -609,6 +615,7 @@ def coverage_case(journey, monkeypatch):
         "wrapped_original",
         "late_project",
         "late_unknown",
+        "late_example",
         "late_compare",
         "enriched_rediscovery",
         "early_conflict",
@@ -713,13 +720,14 @@ def test_slow_provider_stops_at_internal_deadline_without_another_dispatch():
     ("response", "selection"),
     [
         ('{"open":["C1"]}', ["C1"]),
-        ('I selected C2.\n```json\n{"open":["C2"]}\n```', ["C2"]),
-        ('Considering the source [C1], I selected {"open":["C1"]}.', ["C1"]),
+        ('I selected C2.\n```json\n{"open":["C2"]}\n```', None),
+        ('Considering the source [C1], I selected {"open":["C1"]}.', None),
         ('{"open":["C1"]} but {"open":["C2"]}', None),
         ('First C2. Final {"open":["C1"]}', None),
         ('{"other":{"open":["C1"]}}', None),
         ('{"open":["C1"],"open":["C2"]}', None),
         ('[{"open":["C1"]}]', None),
+        ('No candidates should be opened. For illustration only: {"open":["C1"]}', None),
         ("C1 seems plausible", None),
     ],
 )

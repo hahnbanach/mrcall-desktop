@@ -162,7 +162,7 @@ def test_identity_change_at_reservation_prevents_disclosure(env, monkeypatch):
     settle.assert_called_once_with("held", {"input_tokens": 0, "output_tokens": 0, "cost": 0})
 
 
-def test_ranked_project_pages_keep_identity_exclusion_and_revision(env):
+def test_ranked_project_pages_keep_identity_exclusion_and_revision(env, monkeypatch):
     async def run():
         from zylch.assistant.source_review import SourceReview
 
@@ -188,6 +188,14 @@ def test_ranked_project_pages_keep_identity_exclusion_and_revision(env):
                     revision,
                     owner,
                 )
+        scored = []
+        original_score = store._project_signals
+
+        def observe(content, project, path, *args):
+            scored.append((project, path))
+            return original_score(content, project, path, *args)
+
+        monkeypatch.setattr(store, "_project_signals", observe)
         with policy_scope("read_only"):
             search, history, read = project_read_tools(owner)
             review = SourceReview("Which berth was assigned by the buoy inspection authority?")
@@ -198,6 +206,8 @@ def test_ranked_project_pages_keep_identity_exclusion_and_revision(env):
                 )
 
             first = (await find()).data
+            assert len(scored) == len(set(scored)) == 33
+            assert all(project != PROJECT for project, _ in scored)
             top = first["items"][0]
             assert (
                 top["project"] == "zulu-yard" and top["revision"] == 2 and "Q11" in top["excerpt"]

@@ -155,6 +155,11 @@ class SourceReview:
         if current != self.session or (current is not None and current.is_expired()):
             raise RetrievalDeferred("The authenticated source session changed or expired.")
 
+    def can_confirm_selection(self):
+        remaining = self.discovery_seconds - (time.monotonic() - self.started)
+        previous = self.review_calls[-1]["duration_seconds"]
+        return remaining >= max(30, 2 * previous + 10)
+
     def can_retry_synthesis(self, last_duration):
         remaining = self.final_seconds - (time.monotonic() - self.started)
         return not self.synthesis_retried and remaining >= max(60, last_duration * 1.1 + 5)

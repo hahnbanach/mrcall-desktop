@@ -53,15 +53,6 @@ def object_reply(text):
 def selected_handles(text):
     if not isinstance(text, str):
         return None
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        return None
-    prefix, suffix = text[:start].rstrip(), text[end + 1 :].lstrip()
-    if prefix.endswith("[") or suffix.startswith("]"):
-        return None
-    if prefix and suffix and prefix[-1] in ("'", '"') and prefix[-1] == suffix[0]:
-        return None
-    surrounding = prefix + " " + suffix
 
     def unique_keys(pairs):
         obj = dict(pairs)
@@ -70,17 +61,28 @@ def selected_handles(text):
         return obj
 
     try:
-        obj = json.loads(text[start : end + 1], object_pairs_hook=unique_keys)
+        obj = json.loads(text, object_pairs_hook=unique_keys)
     except ValueError:
         return None
     if not isinstance(obj, dict) or set(obj) != {"open"} or not isinstance(obj["open"], list):
         return None
-    ids = obj["open"]
-    if not all(isinstance(i, str) for i in ids) or any(
-        i not in ids for i in re.findall(r"\bC[0-9]+\b", surrounding)
-    ):
-        return None
-    return ids
+    return obj["open"] if all(isinstance(i, str) for i in obj["open"]) else None
+
+
+def selection_needs_confirmation(text, allowed):
+    if not isinstance(text, str):
+        return False
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        return False
+    prefix, suffix = text[:start].strip(), text[end + 1:].strip()
+    if not (prefix or suffix) or prefix.endswith("[") or suffix.startswith("]"):
+        return False
+    ids = selected_handles(text[start:end + 1])
+    return bool(
+        ids and len(ids) <= 3 and all(i in allowed for i in ids)
+        and all(i in ids for i in re.findall(r"\bC[0-9]+\b", prefix + " " + suffix))
+    )
 
 
 @dataclass
@@ -344,6 +346,16 @@ class SourceCoverage:
                 else "{}"
             )
             ids = selected_handles(response)
+            if (
+                ids is None and selection_needs_confirmation(response, allowed)
+                and review.can_confirm_selection()
+            ):
+                confirmation = await agent._review_json(
+                    review, fields,
+                    SELECT + "\nMake an independent selection. Return a single JSON object with no surrounding text.",
+                    clock, "original_selection_confirmation",
+                )
+                ids = selected_handles(confirmation)
             valid = (
                 isinstance(ids, list)
                 and 0 < len(ids) <= 3

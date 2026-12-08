@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 
-from sqlalchemy import Connection, Engine, String, and_, case, cast, func, insert, or_, select, true, update
+from sqlalchemy import Connection, Engine, and_, func, insert, select, true, update
 
 from zylch.storage.models import ProjectDocument, ProjectRevision, ProjectSpace
 
@@ -297,46 +297,57 @@ def search_question(question: str):
         _search_question.reset(token)
 
 
-def _project_matches(query, words, reserved_project):
+def _project_signals(content, project, path, phrase, *words):
+    body = content.lower()
+    project = project.encode().lower()
+    path = path.encode().lower()
+    frequency = 0
+    if phrase:
+        start = 0
+        while frequency < 3:
+            at = body.find(phrase, start)
+            if at < 0:
+                break
+            frequency += 1
+            start = at + len(phrase)
+        if not frequency and phrase not in project and phrase not in path:
+            return -1
+    packed = frequency | (4 if phrase and phrase in path else 0)
+    for position, word in enumerate(words):
+        value = 2 if word in path else int(word in project or word in body)
+        packed |= value << (3 + 2 * position)
+    return packed
+
+
+def _project_matches(conn, query, words, reserved_project):
     keys = (R.c.project, R.c.path, R.c.revision)
     current_rows = R.join(D, and_(*(D.c[k.name] == k for k in keys)))
     matches = select(*META_COLUMNS).select_from(current_rows).where(D.c.project != reserved_project)
-    body = func.lower(cast(R.c.content, String))
-    path = func.lower(R.c.path)
-    project = func.lower(R.c.project)
-    signals = []
-    for index, word in enumerate(words):
-        signals.append(
-            case(
-                (func.instr(path, word) > 0, 2),
-                (or_(func.instr(project, word) > 0, func.instr(body, word) > 0), 1),
-                else_=0,
-            ).label(f"term_{index}")
+    if not (query or words):
+        return matches.order_by(R.c.project, R.c.path)
+    if not conn.info.get("mrcall_project_signals"):
+        conn.connection.driver_connection.create_function(
+            "mrcall_project_signals", -1, _project_signals, deterministic=True
         )
-    matches = matches.add_columns(*signals)
-    if query:
-        phrase = func.lower(query)
-        matches = matches.where(
-            or_(*(func.instr(field, phrase) > 0 for field in (project, path, body)))
-        )
-        matches = matches.add_columns(
-            (func.instr(path, phrase) > 0).label("path_match"),
-            func.min(
-                3, (func.length(body) - func.length(func.replace(body, phrase, ""))) / len(query)
-            ).label("frequency"),
-        )
-    eligible = matches.cte("eligible")
+        conn.info["mrcall_project_signals"] = True
+    signals = func.mrcall_project_signals(
+        R.c.content, R.c.project, R.c.path, query.encode().lower(),
+        *(word.encode() for word in words),
+    ).label("signals")
+    scored = matches.add_columns(signals).cte("scored").prefix_with("MATERIALIZED")
+    eligible = select(scored).where(scored.c.signals >= 0).cte("eligible")
     ranked = select(*(eligible.c[c.name] for c in META_COLUMNS))
     order = []
-    if signals:
-        columns = [eligible.c[s.name] for s in signals]
-        frequencies = select(*(func.count(func.nullif(c, 0)).label(c.name) for c in columns)).cte(
-            "frequencies"
-        )
+    packed = eligible.c.signals
+    if words:
+        values = [packed.op(">>")(3 + 2 * i).op("&")(3) for i in range(len(words))]
+        frequencies = select(*(
+            func.count(func.nullif(value, 0)).label(f"term_{i}") for i, value in enumerate(values)
+        )).cte("frequencies")
         ranked = ranked.select_from(eligible.join(frequencies, true()))
-        order.append(sum(c / (frequencies.c[c.name] + 1.0) for c in columns).desc())
+        order.append(sum(v / (f + 1.0) for v, f in zip(values, frequencies.c)).desc())
     if query:
-        order.extend([eligible.c.path_match.desc(), eligible.c.frequency.desc()])
+        order.extend([packed.op("&")(4).desc(), packed.op("&")(3).desc()])
     return ranked.order_by(*order, eligible.c.project, eligible.c.path)
 
 
@@ -350,12 +361,12 @@ def search_documents(query: str, limit: int, offset: int) -> dict[str, Any]:
     words = sorted(
         terms(query + " " + _search_question.get()), key=lambda word: (-len(word), word)
     )[:10]
-    ranked = _project_matches(query, words, reserved_project).limit(limit + 1).offset(offset)
     excerpt_terms = set(words)
     if query:
         excerpt_terms.add(query.lower())
     items = []
     with connection() as (conn, space):
+        ranked = _project_matches(conn, query, words, reserved_project).limit(limit + 1).offset(offset)
         with conn.execute(ranked) as rows:
             for row in rows.mappings():
                 if len(items) == limit:
