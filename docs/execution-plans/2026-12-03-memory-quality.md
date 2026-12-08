@@ -258,6 +258,21 @@ can identify a present failure without reconstructing the lost prior output.
 The installed launchers still select `dea41953` for three tenants and
 `626d303d` for four. The blind trial remains unused.
 
+The diagnostic settles one USD 0.013368 call. Four claims cite the correct
+complete primary email. In each quote the model substitutes spaces for one
+or more internal CRLF line wraps. Each quote maps uniquely to the source
+with identical words, case, punctuation and order. The unmodified validator
+accepts all four in offline replay when supplied their exact original spans.
+Extend the existing exact comparison for complete email bodies to resolve
+this narrow line-wrap difference within one passage. Bind support to the
+original offsets and original text digest. Preserve strict rejection of
+changed content, ambiguous matches and joins across paragraphs, quoted
+authors, message headers or other source boundaries. Preserve exact matches
+and all existing source entitlement checks. Replay the paid visible verdict
+through the installed candidate, test the negative boundaries and rerun the
+authenticated paid original with a private visible-verdict witness. Grade
+both factual coverage and attribution before the independent blind trial.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
