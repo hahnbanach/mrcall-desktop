@@ -27,7 +27,7 @@ def array(items):
 def output_format():
     string = {"type": "string"}
     cite = record({"id": string, "quote": string})
-    claim = record({"text": string, "support": array(cite)})
+    claim = record({"text": string, "source_language": string, "support": array(cite)})
     return {
         "type": "json_schema",
         "schema": record(
@@ -60,6 +60,11 @@ def scope_format():
             "state": {"type": "string", "enum": ["answered", "partial", "missing", "unavailable"]},
             "claims": array(string),
             "reason": string,
+            "primary": array(record({
+                "claim": string, "id": string, "quote": string,
+                "role": {"type":"string","enum":["account","decision","proposal","observation","record","conflict"]},
+                "faithful_translation": {"type":"boolean"},
+            })),
             "next_families": array({"type": "string", "enum": ["projects", "memory", "mail"]}),
         }
     )

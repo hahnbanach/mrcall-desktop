@@ -524,15 +524,20 @@ class ZylchAIAgent(BaseConversationalAgent):
     async def _assess_sources(self, review, draft, final, clock):
         from . import answer_coverage, claim_scope
 
+        async def initialize_requirements():
+            requirements = await self._review_json(review, {"question": review.question},
+                answer_coverage.PLAN, clock, "question_requirements")
+            answer_coverage.initialize(review, object_reply(requirements))
+
         review.approved_claims.clear()
+        if review.has_source_text() and not review.obligations:
+            await initialize_requirements()
         text = await self._synthesize_sources(review, draft, final, clock)
         verdict = object_reply(text)
         if verdict.get("kind") != "company":
             return text
         if not review.obligations:
-            requirements = await self._review_json(review, {"question":review.question},
-                answer_coverage.PLAN, clock, "question_requirements")
-            answer_coverage.initialize(review, object_reply(requirements))
+            await initialize_requirements()
         if review.wanted_families and isinstance(verdict.get("claims"),list):
             claimed = [c.get("text") for c in verdict["claims"] if isinstance(c,dict)]
             verdict["claims"].extend(c for c in review.partial_candidates if c["text"] not in claimed)

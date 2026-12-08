@@ -32,6 +32,14 @@ For greetings, general knowledge and requests which do not need actual company r
 {"kind":"ordinary"}. Never use ordinary for a material claim about this company or a customer.
 
 For company questions, synthesize directly from the supplied originals even when the draft is empty.
+When obligations are supplied, work in their order. First choose the strongest short exact
+passage for each target: who actually did, observed, proposed, tested or decided what and when.
+An operating account about a step is stronger evidence of actual practice than a later discussion
+of a similar step. A project can be the primary account. Keep incompatible primary accounts.
+Use each selected passage in a separate candidate with a single verbatim citation. For a different
+source language, text may be a faithful translation of just that passage into the user's language;
+supply its two-letter source_language for that purpose and an empty string otherwise. Otherwise use the passage itself. Omit optional
+elaboration, especially causal explanations and general negatives that the cited text does not state.
 Return supported claims now. Only ask for further retrieval when a specific missing source could
 resolve a material question. Write concise JSON without restating the input. The coverage counts
 and incomplete reads describe retrieval limits. Excerpts are verbatim spans of complete originals.
@@ -153,6 +161,9 @@ class SourceReview:
 
     def evidence(self):
         return packet(self.reads, self.question)
+
+    def has_source_text(self):
+        return any(r.get("complete") and r.get("text") for r in self.reads.values())
 
     def has_original(self):
         return any(
@@ -430,6 +441,7 @@ class SourceReview:
         reads, coverage = self.evidence()
         fields = {
             "question": self.question,
+            **({"obligations": self.obligations} if self.obligations else {}),
             "draft": draft[:2048],
             "reads": reads,
             "coverage": coverage,
@@ -578,6 +590,11 @@ class SourceReview:
                         for claim, citations in supported
                     ]
                     self.partial_candidates = [c for c in claims if isinstance(c,dict) and identity(c) in approved]
+                    if self.has_source_text():
+                        self.partial_candidates = [
+                            {"text":ref["quote"], "support":[ref]}
+                            for claim in self.partial_candidates for ref in claim["support"]
+                        ]
                     if self.wanted_families and not final:
                         self.follow_up = follow or "Resolve the missing requirements: " + " / ".join(valid_gaps)
                         return None, self.follow_up[:600]

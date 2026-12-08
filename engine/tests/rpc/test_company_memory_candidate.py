@@ -221,6 +221,23 @@ class ScriptedProvider:
         elif scope:
             result = self.adjudicate(fields)
             result.setdefault("coverage", self.coverage(fields, result.get("checks",[])))
+            for obligation in result["coverage"]:
+                if "primary" in obligation:
+                    continue
+                primary = []
+                for sid in obligation["claims"]:
+                    candidate = fields["claims"][sid]
+                    check = next(c for c in result["checks"] if c.get("id") == sid)
+                    for ref in candidate["support"]:
+                        quote = ref["quote"]
+                        for extra in check.get("additional_support", []):
+                            context = next((p["text"] for p in fields["passages"].values() if p["id"] == extra["id"] == ref["id"] and extra["quote"] in p["text"] and quote in p["text"]), "")
+                            if context:
+                                start = min(context.index(extra["quote"]), context.index(quote))
+                                end = max(context.index(extra["quote"])+len(extra["quote"]), context.index(quote)+len(quote))
+                                quote = context[start:end]
+                        primary.append({"claim":sid,"id":ref["id"],"quote":quote,"role":"record","faithful_translation":False})
+                obligation["primary"] = primary
             response = json.dumps(result)
         else:
             self.scripted_requests.append(body)
@@ -479,7 +496,7 @@ def test_short_rpc_question_large_evidence_continues_without_widening_authority(
     audit = review_json([(verified, "R3", SOURCE_RECORDS[2]["claim"])])
     provider.replies = [calls(READ_NAMES), after_retrieval, after_refusal, audit]
     result = asyncio.run(journey.ask("What is the current company position?"))
-    assert result["response"] == verified
+    assert SOURCE_RECORDS[2]["claim"] in result["response"]
     assert result["metadata"]["source_review"]["checks"] == 1
     assert "truncated_tool_results" not in result["metadata"]
     assert journey.executed == [(name, "evidence") for name in READ_NAMES]
@@ -627,7 +644,7 @@ def test_rpc_two_originals_disagree_and_unavailable_primary_stays_unknown(journe
         "It was March 8 and approval followed.", checked,
     ]
     result = asyncio.run(journey.ask(question))
-    assert "dates conflict" in result["response"] and "could not verify" in result["response"]
+    assert logbook in result["response"] and statement in result["response"] and "could not verify" in result["response"]
     assert "approval followed" not in result["response"]
     assert_settled(provider)
     assert snapshot() == before
@@ -668,7 +685,7 @@ def test_rpc_current_memory_card_can_be_reported_as_recorded(journey):
         calls(["search_local_memory"]), result_text, review_json([(result_text, "R1.1", stored)])
     ]
     reply = asyncio.run(journey.ask(question))
-    assert reply["response"] == result_text
+    assert stored in reply["response"] and reply["response"].startswith("Record · ")
     receipt = reply["metadata"]["source_review"]
     assert receipt["reads"][1]["blob_id"] == "cage-card"
     assert receipt["support"][0]["citations"][0]["id"] == "R1.1"
@@ -844,17 +861,18 @@ def exercise_claim_review(journey, variant, ask):
     result = asyncio.run(ask(question))
     text = result["response"]
     review = result["metadata"]["source_review"]
-    assert waiver not in text and invented not in text and extra not in text
+    assert invented not in text and extra not in text
+    assert (waiver in text) == (variant in ("terms", "repair"))
     assert (core in text) == (variant != "malformed")
-    assert (qualified in text) == (variant in ("terms", "repair"))
+    assert (condition + "\n" + waiver in text) == (variant in ("terms", "repair"))
     if variant == "scope":
-        assert text == core
+        assert text.endswith("«" + core + "»")
     elif variant == "malformed":
         assert not review.get("support") and "could not verify" in text
     elif variant in ("repair_rejected", "scope_partial"):
         assert "could not verify" in text
     else:
-        assert len(review["support"][1]["citations"]) == 2 and "could not verify" not in text
+        assert len(review["support"][1]["citations"]) == 1 and "could not verify" not in text
     assert review["reviews"][-1]["purpose"] == "claim_scope"
     assert len(provider.requests) == (6 if repair else 5)
     assert_settled(provider)
@@ -872,3 +890,77 @@ def exercise_claim_review(journey, variant, ask):
 )
 def test_scoped_claims_require_the_question_and_original_context(journey, variant):
     exercise_claim_review(journey, variant, journey.ask)
+
+
+def exercise_primary_passages(journey, ask):
+    provider = journey.configure(MODELS[1])
+    question = "Que prévoit le registre, et que disent les ateliers sur le délai ?"
+    phrase = "Que prévoit le registre"
+    detail = "que disent les ateliers sur le délai"
+    process = "El registro fija dos días para el secado."
+    cause = "El taller Norte esperó tres días porque el sensor falló."
+    local = "En el taller Sur no medimos el plazo en mayo."
+    translation = "Le registre fixe deux jours pour le séchage."
+    invention = "Le délai est dû au séchage et aucun atelier ne l’a jamais mesuré."
+    journey.documents = {
+        "read_document": {"path":"registre.md", "text":process},
+        "read_email": {"id":"atelier","headers":{"from_name":"Taller Norte","date":"2024-06-11"},
+                       "body_plain":cause+"\n"+local},
+    }
+    def select(body):
+        fields = json.loads(body["messages"][-1]["content"])
+        assert [o["phrase"] for o in fields["obligations"].values()] == [phrase, detail]
+        return json.dumps({"kind":"company","language":"fr","claims":[
+            {"text":translation,"source_language":"es","support":[{"id":"R1","quote":process}]},
+            {"text":invention,"source_language":"es","support":[{"id":"R2","quote":cause}]},
+            {"text":invention,"support":[{"id":"R2","quote":local}]},
+        ],"gaps":[],"follow_up":""})
+    provider.requirements = lambda q: {"requirements":[{"phrase":s,"target":s,"families":[]} for s in (phrase,detail)]}
+    def judge(fields):
+        def row(oid, selections):
+            return {"id":oid,"state":"answered","reason":"The original establishes the scoped fact.",
+                    "claims":[s[0] for s in selections],"next_families":[],
+                    "primary":[{"claim":key,"id":ref,"quote":quote,"role":role,"faithful_translation":translated}
+                               for key,ref,quote,role,translated in selections]}
+        return {"checks":[{"id":key,"decision":"unsupported" if key=="S2" else "keep","addresses":question,"gap":"","replacement":"","additional_support":[]} for key in fields["claims"]],
+                "coverage":[row("O1",[("S1","R1","","decision",True)]),
+                            row("O2",[("S2","R2",cause,"account",False),("S3","R2",local,"conflict",False)])]}
+    provider.adjudicate = judge
+    provider.replies = [calls(["read_document","read_email"]), invention, select]
+    result = asyncio.run(ask(question))
+    text = result["response"]
+    assert text == (
+        f"Décision · registre.md\n«{process}»\nTraduction: {translation}\n\n"
+        f"Témoignage · Taller Norte · 2024-06-11\n«{cause}»\n\n"
+        f"Version divergente · Taller Norte · 2024-06-11\n«{local}»"
+    )
+    assert invention not in text
+    review = result["metadata"]["source_review"]
+    assert [r["source_refs"] for r in review["coverage_checks"][-1]["obligations"]] == [["R1"],["R2"]]
+    assert [r["purpose"] for r in review["reviews"]] == ["question_requirements","answer","claim_scope"]
+    assert_settled(provider)
+    return {"scenario":"primary_multilingual","obligations":2,"all_requests_settled":True}
+
+
+def test_attributed_primary_passages_are_the_factual_answer(journey):
+    exercise_primary_passages(journey, journey.ask)
+
+
+def test_primary_evidence_must_be_a_visible_body_span():
+    import hashlib
+    from zylch.assistant.primary_passages import passage
+    from zylch.assistant.source_review import SourceReview
+
+    review = SourceReview("Which instrument failed?")
+    text = "The anemometer stalled. The vane remained operational."
+    review.reads["R1"] = {"complete":True, "tool":"read_email", "email_id":"mail-1",
+                          "headers":{"subject":"The engine failed"}, "body_field":"body_plain",
+                          "text":text, "sha256":hashlib.sha256(text.encode()).hexdigest()}
+    packet = {"reads":{"R1":{"text":"The anemometer stalled."}}, "passages":{},
+              "claims":{"S1":{"support":[{"id":"R1","quote":"The anemometer stalled."}]}}}
+    ref = {"claim":"S1","id":"R1","quote":""}
+    assert passage(review, packet, ref)[1] == "The anemometer stalled."
+    for quote in ("The engine failed", "The vane remained operational.", "The anemometer broke."):
+        assert passage(review, packet, {**ref,"quote":quote}) is None
+    review.reads["R1"]["complete"] = False
+    assert passage(review, packet, ref) is None

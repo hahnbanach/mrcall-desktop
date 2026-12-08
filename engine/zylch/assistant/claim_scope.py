@@ -27,6 +27,25 @@ on-topic statement can be corrected from this evidence, use "repair", put its co
 wording in replacement and supply exact evidence for every material correction in additional_support.
 A separate review checks replacements before publication. Leave replacement empty otherwise. Use empty arrays and empty gap when no additions or gaps are required. If the
 available source context cannot establish the whole assertion, mark it unsupported.
+
+For each coverage row choose primary passages BEFORE composing a factual answer. Return primary
+as an array of {"claim":"S1","id":"read handle","quote":"short verbatim passage","role":"account|decision|proposal|observation|record|conflict","faithful_translation":false}.
+Choose the strongest evidence of the PARTICULAR target across all reads, even when the candidate
+cited a weaker source. For actual operations quote the actor's account of the step itself where
+available; a later lab discussion may describe its own work separately. A project, decision,
+or independent contemporaneous document may be primary. Keep necessary qualifications, contrary
+accounts, dates and prior/current versions in separate attributed passages. A card is authoritative
+for what is recorded in it. A quote must be a self-contained answer in context. Reject mere
+co-occurrence as support for cause and scoped negatives as global conclusions. Do not select
+peripheral optional details. When a proposed explanation is unsupported but a primary passage
+answers the target, mark the proposed wording unsupported, with addresses set to the question
+phrase, and select the direct passage anyway. Do not copy the failed explanation into a
+translation. Use quote="" to reuse a candidate's only citation from the selected handle; an
+explicit verbatim quote is required for another span. A missing obligation gets an empty primary array. Use compact spans,
+at most 640 characters per passage and eight per target. The text published is the selected
+passage. Set faithful_translation true only when the candidate is a faithful translation of just
+that one passage into the question language, supplied source_language differs, and every actor,
+date, clause, relation, polarity and qualifier is preserved. Omit the translation on any doubt.
 """.strip() + "\n" + answer_coverage.ASSESS
 
 
@@ -112,7 +131,7 @@ def request(review, verdict):
                 }
             keys.append(key)
         if len(keys) == len(refs):
-            candidates[f"S{index + 1}"] = {"text": claim["text"], "support": refs, "passages": keys}
+            candidates[f"S{index + 1}"] = {"text": claim["text"], "source_language":claim.get("source_language",""), "support": refs, "passages": keys}
     if not candidates:
         return None
     reads, coverage = review.evidence()
@@ -215,6 +234,10 @@ def apply(review, verdict, packet, response, repairs=None):
             if isinstance(gap, str) and gap.strip() and gap in review.question
             else review.question
         )
+    if review.has_source_text():
+        from .primary_passages import render
+
+        kept, accepted_handles = render(review, packet, response, coverage, accepted_handles, rows, verdict.get("language"))
     for oid, value in coverage.items():
         state = value["state"]
         if state == "answered" and not set(value["claims"]).issubset(accepted_handles):

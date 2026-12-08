@@ -171,4 +171,6 @@ def finish(review, verdict, tools, final):
             "at_final_check": final,
         }
     )
+    if review.has_source_text() and rows and not gaps and all(r["state"] == "answered" for r in rows):
+        verdict = {**verdict, "follow_up": ""}
     return {**verdict, "gaps": list(dict.fromkeys(g for g in gaps if isinstance(g, str)))}

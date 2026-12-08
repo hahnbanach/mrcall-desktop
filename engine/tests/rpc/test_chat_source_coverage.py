@@ -547,7 +547,7 @@ def coverage_case(journey, monkeypatch):
                 decisions=receipt["coverage_checks"]
                 if scenario in ("material_final_window", "material_final_gap"):
                     review_stages = [s for s in receipt["stages"] if s["stage"] in ("answer", "question_requirements", "claim_scope")]
-                    assert [s["stage"] for s in review_stages] == ["answer", "question_requirements", "claim_scope"]
+                    assert [s["stage"] for s in review_stages] == ["question_requirements", "answer", "claim_scope"]
                     assert all(400 <= s["start_seconds"] < s["end_seconds"] < 550 and s["stop"]=="end_turn" for s in review_stages)
                     assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
                 if scenario=="material_final_gap":
@@ -570,7 +570,7 @@ def coverage_case(journey, monkeypatch):
                     if scenario=="material_partial":
                         assert partial in result["response"] and second in result["response"] and len(receipt["support"])==2
                     else:
-                        assert result["response"]==actual and len(receipt["support"])==1
+                        assert actual in result["response"] and len(receipt["support"])==1
                     assert all(row["state"]=="answered" and row["claims"] for row in decisions[-1]["obligations"])
                 assert adjacent not in result["response"]
             elif entry_case:
@@ -586,13 +586,14 @@ def coverage_case(journey, monkeypatch):
                 assert any(r["path"] == "status.md" and r["revision"] == 1 and r["complete"] for r in docs)
                 assert len(receipt["support"]) == 3
             elif early:
-                assert receipt["reviews"][0]["purpose"] == "answer"
+                answer_reviews = [r for r in receipt["reviews"] if r["purpose"] in ("answer", "answer_retry")]
+                assert answer_reviews[0]["purpose"] == "answer"
                 assert all(
                     r["input_bytes"] < 16000 and (terminal or r["stop"] == "end_turn")
                     for r in receipt["reviews"]
                 )
                 if terminal:
-                    first = receipt["reviews"][0]
+                    first = answer_reviews[0]
                     assert (
                         first["effort"] == "low"
                         and first["output_cap"] == 4096
@@ -634,9 +635,9 @@ def coverage_case(journey, monkeypatch):
                     "audit_refusal",
                 }:
                     assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] not in ("claim_scope", "question_requirements")]) == 2
-                    assert receipt["reviews"][1]["purpose"] == "answer_retry"
+                    assert answer_reviews[1]["purpose"] == "answer_retry"
                     if scenario != "audit_twice":
-                        assert receipt["reviews"][1]["reasoning_tokens"] == 3
+                        assert answer_reviews[1]["reasoning_tokens"] == 3
                 else:
                     assert len(model.scripted_requests) == 3
             elif late:
@@ -663,7 +664,7 @@ def coverage_case(journey, monkeypatch):
             elif project:
                 assert tools_read == ["read_company_project"]
                 assert len(model.scripted_requests) == 2
-                assert result["response"] == statement, result
+                assert statement in result["response"].replace("\r\n", " "), result
             elif pending:
                 pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]
                 assert [p["offset"] for p in pages] == [0, 8192]
@@ -679,7 +680,7 @@ def coverage_case(journey, monkeypatch):
                 assert receipt["coverage"]["opened"] == ["C1"]
                 assert receipt["coverage"]["selected"] == ["memory", "mail"]
                 assert receipt["support"][0]["citations"][0]["id"] == pages[1]["id"]
-                assert result["response"] == statement
+                assert statement in result["response"].replace("\r\n", " ")
             elif rediscovery:
                 original = next(c for c in options if c["params"].get("email_id") == "original")
                 assert original["id"] == "C33" and original["from_read"] == "R3"
@@ -688,14 +689,14 @@ def coverage_case(journey, monkeypatch):
                 assert options[0] == original
                 assert len([c for c in options if c["family"] == "mail"]) == 32
                 assert original["id"] in receipt["coverage"]["opened"]
-                assert result["response"] == statement
+                assert statement in result["response"].replace("\r\n", " ")
             elif revision:
                 coverage = receipt["coverage"]
                 assert coverage["family"] == "mail" and coverage["selected"] == ["projects"]
                 pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]
                 assert [p["offset"] for p in pages] == [0, 8192]
                 assert all(p["complete"] and p["requested_revision"] == 1 for p in pages)
-                assert result["response"] == statement
+                assert statement in result["response"].replace("\r\n", " ")
                 assert len(coverage["rounds"]) <= 10
             else:
                 coverage = receipt["coverage"]
@@ -721,10 +722,10 @@ def coverage_case(journey, monkeypatch):
                         assert any(c["family"] == "projects" for c in options)
                         assert linked["id"] in coverage["opened"]
                         assert coverage["selection"] == "ranked_fallback"
-                        assert result["response"] == statement
+                        assert statement in result["response"].replace("\r\n", " ")
                         assert any(r.get("source_linked") for r in receipt["reads"])
                     else:
-                        assert tools_read[-1] == "read_email" and result["response"] == statement
+                        assert tools_read[-1] == "read_email" and statement in result["response"].replace("\r\n", " ")
                     if scenario == "wrapped_original":
                         import hashlib
 
