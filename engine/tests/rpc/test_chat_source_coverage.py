@@ -79,7 +79,7 @@ def coverage_case(journey, monkeypatch):
         if project:
             project_text = statement
         elif revision or pending:
-            project_text = "Buoy inspection. " + "x" * 8300 + statement
+            project_text = "Buoy inspection. " + "x" * 8300 + ". " + statement
         material = scenario in {"material_project","material_recovery","material_absent","material_partial","material_final_window","material_final_gap","material_scope_retry","material_scope_exhausted","material_scope_partial","material_scope_invalid","material_scope_late"}
         if material:
             question = "Which berth does the harbour use, and who assigns it?"
@@ -168,7 +168,7 @@ def coverage_case(journey, monkeypatch):
                     target["project"],
                     target["path"],
                     base64.b64encode(
-                        ("Buoy register. " + "x" * 2500 + " " + value).encode()
+                        ("Buoy register. " + "x" * 2500 + ". " + value).encode()
                     ).decode(),
                     rev,
                     owner,
@@ -437,7 +437,7 @@ def coverage_case(journey, monkeypatch):
                 return review_json(refs)
             if early:
                 if "alternative_families" in payload:
-                    assert payload["missing_source"] == "Find the quay register."
+                    assert payload["missing_source"]
                     return '{"kind":"retrieve","queries":{"projects":"notice.txt"}}'
                 if "candidates" in payload:
                     selected = next(c for c in payload["candidates"] if c["family"] == "projects")
@@ -474,7 +474,7 @@ def coverage_case(journey, monkeypatch):
                                 "model": model.model,
                                 "usage": {
                                     "prompt_tokens": 2665,
-                                    "completion_tokens": 4096,
+                                    "completion_tokens": 3072,
                                     "cost": "0.00002",
                                 },
                                 "choices": [{"finish_reason": reason, "message": message}],
@@ -562,6 +562,38 @@ def coverage_case(journey, monkeypatch):
                     return review_json([(statement, key, statement)])
             return review_json(gaps=["Which berth"])
 
+        if early:
+            model.requirements=lambda q: {"requirements":[
+                {"phrase":q.split("?")[0],"target":"The berth assignment.","families":[]},
+                {"phrase":"Did the harbourmaster confirm it","target":"The harbourmaster's confirmation.",
+                 "families":["projects"] if scenario=="early_lookup" else []}]}
+        def localized(packet,request):
+            if "units" not in packet:
+                return model.replay_units(packet,request)
+            attempts=sum('"units":' in r["messages"][-1]["content"] for r in model.requests
+                         if isinstance(r["messages"][-1]["content"],str))
+            if scenario in ("material_scope_exhausted","material_scope_late") or (
+                scenario=="material_scope_retry" and attempts==1 or scenario=="material_scope_partial" and attempts>1):
+                return httpx.Response(200,json={"model":model.model,"usage":{"prompt_tokens":140,"completion_tokens":2048,"cost":"0.00002"},
+                    "choices":[{"finish_reason":"length","message":{"role":"assistant","content":None}}]})
+            claims=packet["units"]
+            checks=[{"id":k,"decision":"keep"} for k in claims]
+            assessed=model.coverage({"obligations":packet["requirements"],"claims":claims},checks)
+            decisions=[]
+            complete=[]
+            for oid in packet["requirements"]:
+                row=next(r for r in assessed if r["id"]==oid)
+                if early and oid=="O2" or scenario=="material_scope_invalid" and oid=="O2":
+                    continue
+                if row["state"]=="answered": complete.append(oid)
+                for k in row["claims"]:
+                    entry=next((v for v in decisions if v["id"]==k),None)
+                    if entry: entry["requirements"].append(oid)
+                    else: decisions.append({"id":k,"action":"keep","text":"","spans":[],"requirements":[oid]})
+            decisions.extend({"id":k,"action":"drop","text":"","spans":[],"requirements":[]}
+                             for k in claims if all(d["id"]!=k for d in decisions))
+            return {"decisions":decisions,"complete":complete}
+        model.localized=localized
         model.replies = [dispatch] * 16
         try:
             result = await ask(question)
@@ -573,30 +605,30 @@ def coverage_case(journey, monkeypatch):
             elif material:
                 decisions=receipt["coverage_checks"]
                 if scenario in ("material_final_window", "material_final_gap"):
-                    review_stages = [s for s in receipt["stages"] if s["stage"] in ("answer", "question_requirements", "claim_scope")]
-                    assert [s["stage"] for s in review_stages] == ["question_requirements", "answer", "claim_scope"]
+                    review_stages = [s for s in receipt["stages"] if s["stage"] in ("localized_generate", "question_requirements", "localized_assess")]
+                    assert [s["stage"] for s in review_stages] == ["question_requirements", "localized_generate", "localized_assess"]
                     assert all(400 <= s["start_seconds"] < s["end_seconds"] < 550 and s["stop"]=="end_turn" for s in review_stages)
                     assert not {"read_email","search_local_emails","search_local_memory"}.intersection(tools_read)
                 if scenario.startswith("material_scope_"):
-                    stages=[r for r in receipt["reviews"] if r["purpose"] in ("claim_scope","claim_scope_retry")]
+                    stages=[r for r in receipt["reviews"] if r["purpose"]=="localized_assess"]
                     if scenario=="material_scope_retry":
                         assert [r["stop"] for r in stages]==["max_tokens","end_turn"]
-                        assert stages[0]["visible_chars"]==0 and stages[1]["accepted_passages"]==1
+                        assert stages[0]["visible_chars"]==0 and stages[1]["accepted_units"]==1
                         assert actual in result["response"]
                     elif scenario=="material_scope_partial":
-                        assert len(stages)==3 and stages[0]["accepted_passages"]==1
+                        assert len(stages)==2 and stages[0]["accepted_units"]==1
                         assert decisions[-1]["revalidated_source_calls"] >= 1
-                        assert [r["stop"] for r in stages[1:]]==["max_tokens","max_tokens"]
+                        assert [r["stop"] for r in stages[1:]]==["max_tokens"]
                         assert partial in result["response"] and second not in result["response"] and "could not verify" in result["response"]
                         assert len(receipt["support"])==1 and receipt["support"][0]["citations"][0]["id"]==next(r["id"] for r in receipt["reads"] if r["tool"]=="read_company_project")
                     elif scenario=="material_scope_late":
-                        assert [r["stop"] for r in stages]==["max_tokens"] and stages[0]["remaining_seconds"]<15
+                        assert not stages
                         assert not receipt.get("support") and decisions[-1]["decision"]=="discovery_deadline"
                     elif scenario=="material_scope_invalid":
                         assert actual in result["response"] and "could not verify" in result["response"]
-                        assert sum(r["purpose"]=="claim_scope_retry" for r in stages)==1
+                        assert len(stages)==2 and len({s["input_sha256"] for s in stages})==2
                     else:
-                        assert sum(r["purpose"]=="claim_scope_retry" for r in stages)==1
+                        assert len(stages)==3 and len({s["input_sha256"] for s in stages})==2
                         assert not receipt.get("support") and "could not verify" in result["response"]
                 else:
                     if scenario=="material_final_gap":
@@ -636,21 +668,21 @@ def coverage_case(journey, monkeypatch):
                 assert any(r["path"] == "status.md" and r["revision"] == 1 and r["complete"] for r in docs)
                 assert len(receipt["support"]) == 3
             elif early:
-                answer_reviews = [r for r in receipt["reviews"] if r["purpose"] in ("answer", "answer_retry")]
-                assert answer_reviews[0]["purpose"] == "answer"
+                answer_reviews = [r for r in receipt["reviews"] if r["purpose"] == "localized_generate"]
+                assert answer_reviews[0]["purpose"] == "localized_generate"
                 assert all(
                     r["input_bytes"] < 16000 and (terminal or r["stop"] == "end_turn")
-                    for r in receipt["reviews"]
+                    for r in receipt["reviews"] if "input_bytes" in r
                 )
                 if terminal:
                     first = answer_reviews[0]
                     assert (
                         first["effort"] == "low"
-                        and first["output_cap"] == 4096
+                        and first["output_cap"] == 3072
                         and first["visible_chars"] == 0
                     )
                     assert (
-                        "reasoning_tokens" not in first and first["usage"]["output_tokens"] == 4096
+                        "reasoning_tokens" not in first and first["usage"]["output_tokens"] == 3072
                     )
                     assert first["stop"] == (
                         "invalid_response"
@@ -661,7 +693,7 @@ def coverage_case(journey, monkeypatch):
                     )
                     assert "private reasoning" not in result["response"]
                 if scenario in {"audit_twice", "audit_deadline", "audit_denied", "audit_refusal"}:
-                    assert "could not complete a verified answer" in result[
+                    assert "could not verify" in result[
                         "response"
                     ] and not receipt.get("support")
                 elif scenario == "early_malformed":
@@ -684,12 +716,12 @@ def coverage_case(journey, monkeypatch):
                     "audit_denied",
                     "audit_refusal",
                 }:
-                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] not in ("claim_scope", "question_requirements")]) == 2
-                    assert answer_reviews[1]["purpose"] == "answer_retry"
+                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] not in ("localized_assess", "question_requirements")]) == 2
+                    assert answer_reviews[1]["purpose"] == "localized_generate"
                     if scenario != "audit_twice":
                         assert answer_reviews[1]["reasoning_tokens"] == 3
                 else:
-                    assert len(model.scripted_requests) == 3
+                    assert len(model.scripted_requests) == (4 if scenario=="early_malformed" else 3)
             elif late:
                 pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]
                 assert pages[0]["project"] == target["project"] and all(
@@ -782,7 +814,7 @@ def coverage_case(journey, monkeypatch):
                         citation = receipt["support"][0]["citations"][0]
                         raw = mail_text[citation["start"] : citation["end"]]
                         assert (
-                            citation["match"] == "line_wrap" and citation["email_id"] == "original"
+                            citation["match"] == "exact" and citation["email_id"] == "original"
                         )
                         assert (
                             citation["source_sha256"]

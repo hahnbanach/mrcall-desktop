@@ -71,6 +71,10 @@ def preflight(review, tools):
 
 
 def initialize(review, result, originals=None):
+    for h, row in (originals or {}).items():
+        body = review.reads[h]["text"]
+        visible = [s for s in row["text"].split("\n[…]\n") if s and body.count(s)==1]
+        review.planned_ranges[h] = [(body.index(s), body.index(s)+len(s)) for s in visible]
     requirements = result.get("requirements")
     if not isinstance(requirements, list) or not 1 <= len(requirements) <= 8:
         requirements = []

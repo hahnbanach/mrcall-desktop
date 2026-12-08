@@ -68,7 +68,117 @@ def requirements_format():
     return {"type": "json_schema", "schema": record({"requirements": array(requirement)})}
 
 
+def localized_format(purpose):
+    string = {"type": "string"}
+    if purpose == "localized_generate":
+        properties = {
+            "language": string,
+            "units": array(record({"text": string, "spans": array(string)})),
+        }
+    else:
+        properties = {
+            "decisions": array(
+                record(
+                    {
+                        "id": string,
+                        "action": {"type": "string", "enum": ["keep", "drop", "replace"]},
+                        "text": string,
+                        "spans": array(string),
+                        "requirements": array(string),
+                    }
+                )
+            ),
+            "complete": array(string),
+        }
+    return {"type": "json_schema", "schema": record(properties)}
+
+
+def localized_packet(packet, assessment):
+    keys = {"question", "requirements", "sources", "passages"} | (
+        {"units"} if assessment else set()
+    )
+    if (
+        not isinstance(packet, dict)
+        or set(packet) != keys
+        or not isinstance(packet["question"], str)
+        or not packet["question"].strip()
+    ):
+        return False
+
+    def bounded_map(value, limit):
+        return isinstance(value, dict) and 1 <= len(value) <= limit
+
+    requirements, sources, passages = packet["requirements"], packet["sources"], packet["passages"]
+
+    def numbered(key, prefix):
+        return (
+            isinstance(key, str)
+            and key.startswith(prefix)
+            and key[len(prefix) :].isascii()
+            and key[len(prefix) :].isdigit()
+        )
+
+    if not bounded_map(requirements, 8) or not all(
+        numbered(k, "O") and isinstance(v, str) for k, v in requirements.items()
+    ):
+        return False
+    allowed = {
+        "tool",
+        "project",
+        "revision",
+        "date",
+        "path",
+        "source_kind",
+        "from_name",
+        "from",
+        "subject",
+    }
+    if not bounded_map(sources, 17) or not all(
+        isinstance(s, dict)
+        and set(s) <= allowed
+        and s.get("tool")
+        in ("read_email", "read_document", "read_company_project", "search_local_memory")
+        and all(
+            isinstance(v, str) and len(v) <= 512 or k == "revision" and type(v) is int
+            for k, v in s.items()
+        )
+        for s in sources.values()
+    ):
+        return False
+    if not bounded_map(passages, 272) or not all(
+        numbered(k, "P")
+        and isinstance(p, dict)
+        and set(p) == {"source", "text", "voice"}
+        and isinstance(p["source"], str)
+        and p["source"] in sources
+        and p["voice"] in ("document", "sender", "unestablished")
+        and (p["voice"] == "document") == (sources[p["source"]]["tool"] != "read_email")
+        and isinstance(p["text"], str)
+        and 0 < len(p["text"]) <= 800
+        for k, p in passages.items()
+    ):
+        return False
+    if sum(len(p["text"]) for p in passages.values()) > 20000:
+        return False
+    if assessment:
+        units = packet["units"]
+        return bounded_map(units, 12) and all(
+            numbered(k, "U")
+            and isinstance(u, dict)
+            and set(u) == {"text", "spans"}
+            and isinstance(u["text"], str)
+            and 0 < len(u["text"]) <= 720
+            and isinstance(u["spans"], list)
+            and 1 <= len(u["spans"]) <= 8
+            and all(isinstance(p, str) and p in passages for p in u["spans"])
+            and len({passages[p]["source"] for p in u["spans"]}) == 1
+            for k, u in units.items()
+        )
+    return True
+
+
 def matches(request):
+    from zylch.assistant import localized_answer as local
     from zylch.assistant.answer_coverage import PLAN
 
     from zylch.assistant.claim_scope import POLICY, RETRY as SCOPE_RETRY
@@ -77,9 +187,7 @@ def matches(request):
     messages = request.get("messages")
     if (
         not isinstance(system, str)
-        or not (
-            system.startswith(TASK + "\n") or system.startswith(POLICY) or system.startswith(PLAN)
-        )
+        or not (system.startswith((TASK + "\n", POLICY, PLAN, local.GENERATE, local.ASSESS)))
         or request.get("tools")
         or request.get("tool_choice")
         or type(request.get("max_tokens")) is not int
@@ -102,6 +210,10 @@ def matches(request):
     except (ValueError, KeyError, TypeError):
         return False
     schema = request["output_config"].get("format")
+    for purpose, policy, cap in [("localized_generate",local.GENERATE,local.GEN_CAP),("localized_assess",local.ASSESS,local.CHECK_CAP)]:
+        if instruction in (policy,policy+"\n"+local.RETRY):
+            return (schema==localized_format(purpose) and request["max_tokens"] <= cap
+                    and localized_packet(packet,purpose=="localized_assess"))
     if instruction == PLAN:
         return (
             schema == requirements_format()

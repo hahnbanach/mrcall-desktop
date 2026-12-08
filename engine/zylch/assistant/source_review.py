@@ -108,6 +108,9 @@ class SourceReview:
     synthesis_retried: bool = False
     scope_retried: bool = False
     prior_selections: list = field(default_factory=list)
+    localized_approved: dict = field(default_factory=dict)
+    localized_attempted: set = field(default_factory=set)
+    planned_ranges: dict = field(default_factory=dict)
     partial_gaps: list = field(default_factory=list)
     partial: str = ""
     follow_up: str = ""

@@ -348,3 +348,31 @@ def test_low_effort_requires_the_complete_bounded_original_audit_shape():
     for change in ({"tools":[{"name":"unrelated"}]}, {"max_tokens":CAP+1}, {"system":"unrelated"}, {"messages":[{"role":"user","content":"{}"}]}, {"output_config":{"effort":"low"}}):
         with pytest.raises(BudgetError):
             request_bound({**audit, **change})
+
+
+@pytest.mark.parametrize("assess",[False,True])
+def test_localized_low_effort_contract_is_narrowly_priced_and_routed(assess):
+    from zylch.assistant import localized_answer as local
+    from zylch.llm.k3_source_audit import localized_format
+
+    purpose = "localized_assess" if assess else "localized_generate"
+    form = localized_format(purpose)
+    packet = {"question":"Which setting is specified?","requirements":{"O1":"Operating setting."},
+              "sources":{"R1":{"tool":"read_document","path":"log.md"}},
+              "passages":{"P1":{"source":"R1","text":"The valve is shut.","voice":"document"}}}
+    if assess:
+        packet["units"]={"U1":{"text":"The valve is shut.","spans":["P1"]}}
+    cap=local.CHECK_CAP if assess else local.GEN_CAP
+    request={**req(),"system":local.ASSESS if assess else local.GENERATE,
+             "messages":[{"role":"user","content":json.dumps(packet)}],
+             "output_config":{"effort":"low","format":form},"max_tokens":cap}
+    assert request_bound(request)>0
+    wire=k3.chat_request(request)
+    assert wire["reasoning"]=={"effort":"low"} and wire["provider"]["only"]==["digitalocean"]
+    assert wire["response_format"]["json_schema"]["schema"]==form["schema"]
+    malformed={**packet,"passages":{"P1":{"source":"absent","text":"The valve is shut.","voice":"sender"}}}
+    for change in ({"max_tokens":cap+1},{"messages":[{"role":"user","content":json.dumps(malformed)}]},
+                   {"tools":[{"name":"unrelated"}]},{"system":request["system"]+" altered"},
+                   {"output_config":{"effort":"low","format":localized_format("localized_generate" if assess else "localized_assess")}}):
+        with pytest.raises(BudgetError):
+            request_bound({**request,**change})
