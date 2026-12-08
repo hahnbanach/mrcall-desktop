@@ -274,6 +274,33 @@ original offsets and span digest. Test the negative boundaries and rerun the
 authenticated paid original with a private visible-verdict witness. Grade
 both factual coverage and attribution before the independent blind trial.
 
+On `b4479df3` the detached original passes all four requirements in 57 seconds
+for USD 0.091213. The previously sealed checkpoint fails in 91 seconds for
+USD 0.297317, with nine settled calls. Five reproduced project-search pages
+match the actual tool outputs. The authorized current document lies outside
+the initial alphabetical page for two searches and is absent from the 93
+candidates offered. Plausible secondary sources reach synthesis. The selector
+also falls back after receiving prose before its JSON response.
+
+Repair the existing authorized project content search so it ranks all eligible
+matches for the query before the bounded result page. Respect existing access,
+reserved-project exclusions, revision identity, continuation and input bounds.
+Preserve bounded scoring on large corpora and deterministic ties. Exercise a
+late-alphabet current authority alongside multiple plausible earlier historical
+sources and a revision comparison. Verify real retrieval, selection and
+reading against the previously failed snapshot without exposing its contents
+to product development. Handle a single unambiguous structured selection
+with surrounding model prose without accepting unknown IDs, conflicting
+selections or unrelated prose. Preserve safe and bounded fallback.
+
+The private harness must witness the transport used by the enrolled provider,
+including the installed SDK's httpx2 path. Prove a matching request, response,
+reservation and visible verdict on the two exercised transports. Repeat the
+original and the consumed checkpoint as known regressions. Independently
+seal a new representative case before implementation and reserve it for a
+fresh detached test after those regressions pass. The installed twenty-case
+assessment remains the release criterion.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
