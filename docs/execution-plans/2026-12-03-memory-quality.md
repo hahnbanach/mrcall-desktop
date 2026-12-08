@@ -258,8 +258,8 @@ can identify a present failure without reconstructing the lost prior output.
 The installed launchers still select `dea41953` for three tenants and
 `626d303d` for four. The blind trial remains unused.
 
-The diagnostic settles one USD 0.013368 call. Four claims cite the correct
-complete primary email. In each quote the model substitutes spaces for one
+The diagnostic settles one USD 0.013368 call. Three claims cite the complete
+primary email R11 and one cites a distinct email R12. In each quote the model substitutes spaces for one
 or more internal CRLF line wraps. Each quote maps uniquely to the source
 with identical words, case, punctuation and order. The unmodified validator
 accepts all four in offline replay when supplied their exact original spans.
@@ -269,7 +269,8 @@ original offsets and original text digest. Preserve strict rejection of
 changed content, ambiguous matches and joins across paragraphs, quoted
 authors, message headers or other source boundaries. Preserve exact matches
 and all existing source entitlement checks. Replay the paid visible verdict
-through the installed candidate, test the negative boundaries and rerun the
+through the installed candidate and verify each quote's own document identity,
+original offsets and span digest. Test the negative boundaries and rerun the
 authenticated paid original with a private visible-verdict witness. Grade
 both factual coverage and attribution before the independent blind trial.
 
