@@ -553,6 +553,34 @@ observed model turn through authenticated publication and grade its complete
 localized output. Exercise same-source mixed practice/experiment, later
 superseding evidence, and a truly incomplete answer before new paid trials.
 
+On `4832d08c` the real original opens the required primary but delivers no
+facts in 108 seconds. Eight calls settle for USD 0.111497. All fourteen
+generated span references are valid. Local single-source admission drops
+three responsive localized units with spans from two or three different
+originals before semantic assessment. The assessor reasonably rejects the
+two remaining optional units. The 768-token requirements stage truncates in
+two of six observed turns; here it does not prevent primary retrieval.
+On the frozen units, independent review finds that one primary supports U1
+and U3 separately. U2 needs a narrower statement: even the union of its
+references cannot prove one clause or convert a possible outcome into a
+guarantee. U1 and a corrected U2 suffice.
+
+Keep the single-source publication safeguard. Normalize responsive mixed-source
+generation into bounded alternatives per verified source before the existing
+independent assessment. Share proposed text, retain all supporting and
+competing contexts, assign stable alternative IDs locally, and allow selection
+of only a source that supports the *whole* published text. The assessor may
+split or narrow an otherwise useful statement to the source-specific material
+it establishes; any corrected unit needs its own semantic and exact-span
+binding. Separate explicitly conflicting accounts. No blanket acceptance
+of a sentence because one reference resolves. Integrate with current minimal
+localized selection, preserve legitimate gaps and avoid duplicate optional
+statements. Bound the total alternatives and prompt size without losing all
+responsive proposals before assessment. Replay the exact dev37 alternatives
+and grade the complete native response; test mixed sources, missing clauses,
+modality, conflicting witnesses and budget exhaustion. Repeat the original
+and the two conditional checkpoints with unmodified enrolled routing.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
