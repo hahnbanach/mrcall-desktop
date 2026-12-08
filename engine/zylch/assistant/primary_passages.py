@@ -9,6 +9,13 @@ LABELS = {
     "fr": ("Témoignage", "Décision", "Proposition", "Observation", "Document", "Version divergente", "Traduction"),
     "es": ("Testimonio", "Decisión", "Propuesta", "Observación", "Documento", "Versión discrepante", "Traducción"),
 }
+MAIL = {
+    "en": ("Message from", "Sender’s own words", "Quoted in the message", "Speaker not established by this passage"),
+    "it": ("Messaggio di", "Parole del mittente", "Citazione nel messaggio", "Il passaggio non identifica con certezza chi parla"),
+    "de": ("Nachricht von", "Eigene Worte des Absenders", "In der Nachricht zitiert", "Aus dieser Passage geht nicht hervor, wer spricht"),
+    "fr": ("Message de", "Propos de l’expéditeur", "Citation dans le message", "Ce passage ne permet pas d’identifier la personne qui parle"),
+    "es": ("Mensaje de", "Palabras del remitente", "Cita en el mensaje", "El pasaje no identifica con certeza a quien habla"),
+}
 ROLES = ("account", "decision", "proposal", "observation", "record", "conflict")
 
 
@@ -41,16 +48,51 @@ def passage(review, packet, selection):
     return ref, original
 
 
-def source_label(row, handle):
+def source_label(row, handle, mail_labels):
     headers = row.get("headers") or {}
     fields = (
-        headers.get("from_name") or headers.get("from"), headers.get("subject"),
+        headers.get("subject"),
         row.get("project"), row.get("path"), headers.get("date") or row.get("date"),
     )
     parts = [" ".join(value.split())[:120] for value in fields if isinstance(value, str) and value.strip()]
+    sender = headers.get("from_name") or headers.get("from")
+    if row["tool"] == "read_email" and isinstance(sender, str) and sender.strip():
+        parts.insert(0, f"{mail_labels[0]} {' '.join(sender.split())[:120]}")
     if row.get("revision") is not None:
         parts.append(f"rev. {row['revision']}")
     return " · ".join(parts) or handle
+
+
+def mail_voice(review, packet, selection, ref, quote):
+    source = review.reads[ref["id"]]
+    body = source["text"]
+    speaker = selection.get("speaker")
+    if not isinstance(speaker, str) or not speaker.strip() or len(speaker) > 160:
+        return 3, quote, [ref]
+    if selection.get("voice") == "quoted":
+        context = selection.get("attribution_context")
+        if isinstance(context, str) and quote in context and speaker in context and (context == quote or speaker in context.replace(quote, "", 1)):
+            evidence = passage(review, packet, {**selection, "quote": context})
+            if evidence and body.count(context) == 1 and context.count(quote) == 1:
+                return 2, context, [ref] if evidence[0] == ref else [ref, evidence[0]]
+    if selection.get("voice") == "sender" and source.get("body_field") == "body_plain":
+        headers = source.get("headers") or {}
+        if speaker in (headers.get("from_name"), headers.get("from")) and body.count(quote) == 1:
+            start = body.index(quote)
+            lead = body[:start + len(quote)]
+            prefix = body[:start].replace("\r\n", "\n")
+            at_boundary = not prefix.strip() or prefix.endswith("\n\n") or prefix.rstrip().endswith((".", "!", "?"))
+            if (
+                at_boundary and len(lead) <= 4096
+                and any(lead in segment for segment in [
+                    packet["reads"].get(ref["id"], {}).get("text", ""),
+                    *(s["text"] for s in packet["passages"].values() if s["id"] == ref["id"]),
+                ])
+                and all(c.isalnum() or c.isspace() or c in ".,;!?()'’-/%" for c in lead)
+                and all(line.strip("- _") for line in lead.splitlines() if line.strip())
+            ):
+                return 1, quote, [ref]
+    return 3, quote, [ref]
 
 
 def render(review, packet, response, coverage, kept_handles, checks, language):
@@ -97,15 +139,22 @@ def render(review, packet, response, coverage, kept_handles, checks, language):
             if source.get("source_kind") == "company memory card" and role != "record":
                 complete = False
                 continue
-            attribution = source_label(source, ref["id"])
+            mail_labels = MAIL.get(language, MAIL["en"])
+            attribution = source_label(source, ref["id"], mail_labels)
+            shown, support, voice = quote, [ref], None
+            if source["tool"] == "read_email":
+                voice, shown, support = mail_voice(review, packet, row, ref, quote)
+                attribution += " · " + mail_labels[voice]
+                if voice == 3 and row.get("speaker_required") is True:
+                    complete = False
             if labels:
                 attribution = f"{labels[ROLES.index(role)]} · {attribution}"
-            text = f"{attribution}\n«{quote}»"
+            text = f"{attribution}\n«{shown}»"
             candidate = packet["claims"][sid]
             translation = candidate["text"].strip()
             source_language = candidate["source_language"]
             if (
-                sid in kept_handles and row.get("faithful_translation") is True
+                sid in kept_handles and voice not in (2, 3) and row.get("faithful_translation") is True
                 and isinstance(source_language, str) and source_language.isalpha()
                 and len(source_language) in (2, 3) and source_language.lower() != language
                 and candidate["support"] == [ref] and 0 < len(translation) <= 900
@@ -113,11 +162,12 @@ def render(review, packet, response, coverage, kept_handles, checks, language):
             ):
                 marker = labels[-1] if labels else f"{source_language} → {language}"
                 text += f"\n{marker}: {translation}"
-            claim = {"text": text, "support": [ref]}
+            claim = {"text": text, "support": support}
             key = identity(claim)
+            speaker_key = (voice, row.get("speaker")) if voice in (1, 2) else (voice, None)
             if translation == quote or row.get("faithful_translation") is not True:
-                previous = next((k for k, (h, r, value) in spans.items()
-                                 if h == ref["id"] and r == role and quote in value), None)
+                previous = next((k for k, (h, r, v, value) in spans.items()
+                                 if h == ref["id"] and r == role and v == speaker_key and shown in value), None)
                 if previous is not None:
                     review.obligation_links[previous].append(oid)
                     resolved.add(sid)
@@ -125,7 +175,7 @@ def render(review, packet, response, coverage, kept_handles, checks, language):
             if key not in output and len(output) >= 24:
                 complete = False
                 continue
-            spans[key] = ref["id"], role, quote
+            spans[key] = ref["id"], role, speaker_key, shown
             output[key] = claim
             review.obligation_links.setdefault(key, []).append(oid)
             review.approved_claims.add(key)

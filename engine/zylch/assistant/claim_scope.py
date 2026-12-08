@@ -46,6 +46,16 @@ at most 640 characters per passage and eight per target. The text published is t
 passage. Set faithful_translation true only when the candidate is a faithful translation of just
 that one passage into the question language, supplied source_language differs, and every actor,
 date, clause, relation, polarity and qualifier is preserved. Omit the translation on any doubt.
+For every primary passage identify its voice independently from the document sender. The outer
+From header identifies who sent the message, not who spoke every sentence. Inspect prior text,
+quotation depth, forwarded headers, introductions, reported speech and signatures. Set voice to
+"sender" only for the sender's own words, with speaker copied from the From name/address, and
+attribution_context empty. For a nested or forwarded speaker set voice to "quoted", copy the
+speaker's exact name and the shortest contiguous attribution_context containing BOTH the name
+in its attribution and the selected words at their correct nesting level. Never infer that a
+person mentioned elsewhere spoke them. Use "uncertain" if the original does not establish this
+connection. Set speaker_required when uncertainty about who spoke leaves this requirement
+unanswered. For documents use "document"; use empty strings for inapplicable fields.
 """.strip() + "\n" + answer_coverage.ASSESS
 
 

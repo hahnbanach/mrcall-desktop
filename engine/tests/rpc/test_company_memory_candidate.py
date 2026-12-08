@@ -920,7 +920,8 @@ def exercise_primary_passages(journey, ask):
         def row(oid, selections):
             return {"id":oid,"state":"answered","reason":"The original establishes the scoped fact.",
                     "claims":[s[0] for s in selections],"next_families":[],
-                    "primary":[{"claim":key,"id":ref,"quote":quote,"role":role,"faithful_translation":translated}
+                    "primary":[{"claim":key,"id":ref,"quote":quote,"role":role,"faithful_translation":translated,
+                                "voice":"sender" if key=="S2" else "uncertain","speaker":"Taller Norte" if key=="S2" else ""}
                                for key,ref,quote,role,translated in selections]}
         return {"checks":[{"id":key,"decision":"unsupported" if key=="S2" else "keep","addresses":question,"gap":"","replacement":"","additional_support":[]} for key in fields["claims"]],
                 "coverage":[row("O1",[("S1","R1","","decision",True)]),
@@ -931,8 +932,8 @@ def exercise_primary_passages(journey, ask):
     text = result["response"]
     assert text == (
         f"Décision · registre.md\n«{process}»\nTraduction: {translation}\n\n"
-        f"Témoignage · Taller Norte · 2024-06-11\n«{cause}»\n\n"
-        f"Version divergente · Taller Norte · 2024-06-11\n«{local}»"
+        f"Témoignage · Message de Taller Norte · 2024-06-11 · Propos de l’expéditeur\n«{cause}»\n\n"
+        f"Version divergente · Message de Taller Norte · 2024-06-11 · Ce passage ne permet pas d’identifier la personne qui parle\n«{local}»"
     )
     assert invention not in text
     review = result["metadata"]["source_review"]
@@ -964,3 +965,65 @@ def test_primary_evidence_must_be_a_visible_body_span():
         assert passage(review, packet, {**ref,"quote":quote}) is None
     review.reads["R1"]["complete"] = False
     assert passage(review, packet, ref) is None
+
+
+def exercise_email_voices(journey, ask):
+    provider = journey.configure(MODELS[1])
+    question = "Who votes yes, who votes no and who abstains?"
+    phrases = ("Who votes yes", "who votes no", "who abstains")
+    votes = ("I vote yes.", "I vote no.", "I abstain.")
+    nested = "Bob wrote:\n>> I vote no."
+    body = "I vote yes.\n\n----- Forwarded message -----\nFrom: Cara\n> " + nested + "\n\nI abstain."
+    journey.documents = {"read_email":{"id":"votes","headers":{"from_name":"Alice","subject":"Poll"},"body_plain":body}}
+    provider.requirements = lambda q: {"requirements":[{"phrase":p,"target":p,"families":[]} for p in phrases]}
+
+    def judge(fields):
+        rows = []
+        checks = []
+        for i, (oid, sid) in enumerate(zip(fields["obligations"], fields["claims"])):
+            evidence = {
+                "claim":sid, "id":"R1", "quote":votes[i],
+                "role":"conflict" if i==1 else "account", "faithful_translation":False,
+                "speaker":"Bob" if i==1 else "Alice", "voice":"quoted" if i==1 else "sender",
+                "attribution_context":nested if i==1 else "", "speaker_required":True,
+            }
+            rows.append({"id":oid,"state":"answered","claims":[sid],"reason":"The respondent supplied a vote.",
+                         "primary":[evidence],"next_families":[]})
+            checks.append({"id":sid,"decision":"keep","addresses":phrases[i],"gap":"","replacement":"","additional_support":[]})
+        return {"coverage":rows,"checks":checks}
+
+    provider.adjudicate = judge
+    provider.replies = [calls(["read_email"]), "All votes came from Alice.", review_json([(v,"R1",v) for v in votes])]
+    result = asyncio.run(ask(question))
+    paragraphs = result["response"].split("\n\n")
+    assert paragraphs == [
+        "Account · Message from Alice · Poll · Sender’s own words\n«I vote yes.»",
+        "Conflicting account · Message from Alice · Poll · Quoted in the message\n«Bob wrote:\n>> I vote no.»",
+        "Account · Message from Alice · Poll · Speaker not established by this passage\n«I abstain.»",
+        "I could not verify the following from the records examined. who abstains",
+    ]
+    review = result["metadata"]["source_review"]
+    assert [r["state"] for r in review["coverage_checks"][-1]["obligations"]] == ["answered","answered","partial"]
+    assert len(review["support"][1]["citations"]) == 2
+    assert_settled(provider)
+    return {"scenario":"email_voices","paragraphs":paragraphs,"calls":len(provider.requests),"all_requests_settled":True}
+
+
+def test_email_sender_and_nested_voices_are_separately_attributed(journey):
+    exercise_email_voices(journey, journey.ask)
+
+
+def test_inline_reported_words_cannot_inherit_the_message_sender():
+    from zylch.assistant.primary_passages import mail_voice
+    from zylch.assistant.source_review import SourceReview
+
+    body = "Sam remembers Lee saying I object."
+    review = SourceReview("Who objected?")
+    review.reads["R1"] = {"tool":"read_email", "body_field":"body_plain", "headers":{"from_name":"Sam"},
+                          "text":body, "email_id":"appeal", "complete":True}
+    packet = {"reads":{"R1":{"text":body}}, "passages":{}}
+    ref = {"id":"R1","quote":"I object."}
+    select = {**ref,"claim":"S1","voice":"sender","speaker":"Sam"}
+    assert mail_voice(review, packet, select, ref, ref["quote"])[0] == 3
+    assert mail_voice(review, packet, {**select,"voice":"quoted","speaker":"Lee","attribution_context":body}, ref, ref["quote"])[0] == 2
+    assert mail_voice(review, packet, {**select,"voice":"quoted","speaker":"Lee","attribution_context":"Lee says I object."}, ref, ref["quote"])[0] == 3

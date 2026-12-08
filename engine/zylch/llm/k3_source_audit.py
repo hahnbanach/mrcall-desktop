@@ -63,6 +63,8 @@ def scope_format():
             "primary": array(record({
                 "claim": string, "id": string, "quote": string,
                 "role": {"type":"string","enum":["account","decision","proposal","observation","record","conflict"]},
+                "voice": {"type":"string","enum":["sender","quoted","uncertain","document"]},
+                "speaker": string, "attribution_context": string, "speaker_required": {"type":"boolean"},
                 "faithful_translation": {"type":"boolean"},
             })),
             "next_families": array({"type": "string", "enum": ["projects", "memory", "mail"]}),
