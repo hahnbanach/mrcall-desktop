@@ -245,6 +245,19 @@ Apply the same source, quote, conflict and attribution checks on both attempts.
 Exercise the actual request shape, refusal, retry, accounting and deadline.
 Repeat the paid original before consuming the blind intent.
 
+The paid original on source `43ba0e85` completes in 123 seconds, settles
+eight calls for USD 0.147487 and delivers zero of four required facts. Three
+complete emails include the required primary. Reconstruction reproduces the
+7,859 audit input bytes. K3 returns a visible company verdict in Italian,
+but no accepted claim reaches the user. The historical verdict digest cannot
+distinguish model abstention from rejected citations. Retain the frozen
+original and run a separately metered diagnostic on the same staged wheel,
+source packet and route. The private witness must bind the visible verdict,
+individual validation decisions and rendered answer. A new provider response
+can identify a present failure without reconstructing the lost prior output.
+The installed launchers still select `dea41953` for three tenants and
+`626d303d` for four. The blind trial remains unused.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
