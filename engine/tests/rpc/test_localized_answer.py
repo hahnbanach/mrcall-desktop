@@ -28,8 +28,15 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
     }
     if variant == "unknown_voice":
         journey.documents["read_email"]["body_plain"] = "Forwarded message:\n> " + email
-    if variant in ("named_voice", "ambiguous_voice"):
-        intro = "Ada wrote:" if variant == "named_voice" else "Ada or Lee wrote:"
+    intros = {
+        "named_voice": "Bob wrote:",
+        "dated_voice": "On Tuesday Bob wrote:",
+        "dated_comma_voice": "On Tuesday, Bob wrote:",
+        "ambiguous_voice": "Bob or Sam wrote:",
+        "dated_ambiguous_voice": "On Tuesday, Bob or Sam wrote:",
+    }
+    if variant in intros:
+        intro = intros[variant]
         journey.documents["read_email"]["body_plain"] = "> " + intro + "\n>> " + email
     provider.requirements = lambda q: {
         "requirements": [
@@ -97,7 +104,7 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
         ]
         if variant == "bad_ref":
             checked[1]["spans"] = ["P999"]
-        if variant in ("unknown_voice", "named_voice", "ambiguous_voice"):
+        if variant == "unknown_voice" or variant in intros:
             checked[2] = {
                 "id": "U3",
                 "action": "keep",
@@ -105,10 +112,10 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
                 "spans": [],
                 "requirements": ["O2"],
             }
-        if variant in ("named_voice", "ambiguous_voice"):
+        if variant in intros:
             mail = next(p for p, r in packet["passages"].items() if r["source"] == "R2")
             checked[2].update(
-                action="replace", text="Ada signale un réglage de cinq.", spans=[mail]
+                action="replace", text="Bob signale un réglage de cinq.", spans=[mail]
             )
         return {"decisions": checked, "complete": ["O1"]}
 
@@ -138,15 +145,14 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
         assert "le séchoir" in text and "Les sources examinées" in text
         assert stages.count("localized_generate") == 1
         assert stages.count("localized_assess") == (2 if variant == "retry" else 1)
-        if variant == "named_voice":
+        if variant in ("named_voice", "dated_voice", "dated_comma_voice"):
             assert (
-                "Ada signale un réglage de cinq." in text
-                and "Citation dans le message · Ada" in text
-            )
-            assert "Message de Morgan" in text
-        if variant == "ambiguous_voice":
+                "Bob signale un réglage de cinq.\nMessage de Morgan · 2024-06-02 · "
+                "Citation dans le message · Bob"
+            ) in text.split("\n\n")
+        if variant in ("ambiguous_voice", "dated_ambiguous_voice"):
             assert (
-                "Ada signale un réglage de cinq." not in text
+                "Bob signale un réglage de cinq." not in text
                 and "ne permet pas d’identifier" in text
             )
         if variant == "unknown_voice":
@@ -156,7 +162,12 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
             u["spans"] and u["decision_sha256"] for u in review["scope_decisions"][-1]["units"]
         )
     assert_settled(provider)
-    return {"scenario": variant, "calls": stages, "settled": True}
+    return {
+        "scenario": variant,
+        "calls": stages,
+        "settled": True,
+        **({"response": text} if variant in intros else {}),
+    }
 
 
 @pytest.mark.parametrize(
@@ -168,6 +179,9 @@ def exercise(journey, ask, monkeypatch, variant="correct", model=None):
         "unknown_voice",
         "named_voice",
         "ambiguous_voice",
+        "dated_voice",
+        "dated_comma_voice",
+        "dated_ambiguous_voice",
         "refused",
         "late",
         "empty_assess",

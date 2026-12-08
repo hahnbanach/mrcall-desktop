@@ -3,6 +3,7 @@
 import hashlib
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 
 from zylch.services.source_ranking import ranked_positions
 from .claim_scope import identity
@@ -56,6 +57,25 @@ def sentence_ranges(text):
             start = i + 1
 
 
+def reply_author(clause):
+    prefix, space, dated = clause.partition(" ")
+    if prefix.casefold() != "on":
+        return clause
+    if not space or len(dated) > 200:
+        return ""
+    fields = dated.split()
+    formats = ("%A", "%a", "%Y-%m-%d", "%d %b %Y", "%a, %d %b %Y", "%A, %B %d, %Y")
+    for count in range(min(5, len(fields) - 1), 0, -1):
+        date = " ".join(fields[:count]).removesuffix(",")
+        for fmt in formats:
+            try:
+                datetime.strptime(date, fmt)
+            except ValueError:
+                continue
+            return " ".join(fields[count:])
+    return ""
+
+
 def quoted_attributions(body):
     previous = None
     start = 0
@@ -66,8 +86,10 @@ def quoted_attributions(body):
         if previous and depth == previous[0] + 1 and words:
             level, header, header_start = previous
             for suffix in (" wrote:", " ha scritto:", " a écrit :", " schrieb:", " escribió:"):
-                name = header.removesuffix(suffix)
-                if name == header or not (1 <= len(name.split()) <= 4 and len(name) <= 120):
+                if not header.endswith(suffix):
+                    continue
+                name = reply_author(header.removesuffix(suffix))
+                if not (1 <= len(name.split()) <= 4 and len(name) <= 120):
                     continue
                 if all(
                     word[0].isupper() and all(c.isalpha() or c in "’-'" for c in word)
