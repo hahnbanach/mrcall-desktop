@@ -423,6 +423,30 @@ exhaustion and staggered partials. Record the effective output contract,
 per-phase time, useful visible output and final published support for the
 next real test. The regression and v2 remain conditional on full prior passes.
 
+On `0e6645a8` the compact verifier returns a usable decision. The real original
+nevertheless fails after nine project searches and one complete secondary
+discussion. Both question requirements identify other relevant source families,
+but marking them answered suppresses further discovery. The 98.8-second
+answer contains three English excerpts with Italian labels, one contained in
+another and one labeled conflicting without an opposing proposition. Eight
+calls settle for USD 0.126395. Retain the successful compact transport.
+
+Move the bounded search for a suitable original ahead of early closure when
+an actual-practice question is supported only by an indirect discussion and
+other relevant source families are still untried. Reuse existing obligation,
+evidence-role and native cross-family discovery logic; do not introduce a
+further model judge or route. A genuinely direct operating account or native
+current authority can suffice on its own. Search where relevant once, preserve
+evidence and admit a scoped partial when direct evidence is unavailable.
+Do not treat a model's bare 'answered' as proof that the source has the
+required authority. Use the existing synthesis and checked localized text to
+answer in the user's language, with short traceable excerpts. An original
+in another language remains evidence; labels alone do not localize an answer.
+Collapse contained spans from the same original; a conflict requires distinct
+opposed evidence on the same proposition. Replay the paid dev30 input and
+all previously qualified primary, cross-language, project-only, scoped-partial
+and deadline controls. Rerun the lead-owned paid gates before any promotion.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
