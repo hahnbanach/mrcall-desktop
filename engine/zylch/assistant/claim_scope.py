@@ -17,7 +17,9 @@ from a proposal. Omit optional details. A partial can select supported facts AND
 Return {"decisions":[{"o":"O1","state":"answered|partial|missing|withdrawn","use":["P1/account/sender"]}]}.
 For each selection give exactly option/role/voice. Roles: account (the applicable actor’s direct account), decision, observation, proposal,
 record, operative. Use operative only for a binding operational record that directly establishes
-the specific practice, actor and period. For genuinely incompatible propositions about the same
+the specific practice, actor and period. For a practice statement select each cited passage
+itself and classify its own authority for this obligation. Select observations about experiments
+separately. Never transfer an operative role to a different passage in the same record. For genuinely incompatible propositions about the same
 subject and time use conflict:P2, where P2 is the opposing passage selected for this obligation.
 A caveat, missing validation, or changed date alone is not a conflict. Only record for a memory card. Voice: doc for a document; sender for an email
 sender's own words; a second passage ID for a named quoted speaker's enclosing attribution from
@@ -401,6 +403,7 @@ def apply(review, verdict, choices, response):
                     "claim": pid,
                     "id": h,
                     "quote": ref["quote"],
+                    "span": (h, a, b),
                     "role": role,
                     "opposing": opposing,
                     "voice": voice,
@@ -439,7 +442,7 @@ def apply(review, verdict, choices, response):
                     covering,
                     key=lambda i: choices.options[i]["key"][2] - choices.options[i]["key"][1],
                 )
-                bindings.append((chosen, choices.options[pid]["ref"]))
+                bindings.append((chosen, choices.options[pid]["ref"], choices.options[pid]["key"]))
             if len(bindings) == len(choices.candidates[sid]):
                 approved_statements.append((choices.wire["statements"][sid], bindings))
         coverage[oid] = {

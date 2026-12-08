@@ -938,7 +938,7 @@ def exercise_localized_statement(journey, ask):
             {"text":"The stove never cooled.","source_language":"","support":[{"id":"R1","quote":body}]}
         ],"gaps":[],"follow_up":""})
     def choose(fields):
-        rows = selection(fields, {"O1":[(second,"observation","doc"),(line,"operative","doc"),(body,"account","doc")]})
+        rows = selection(fields, {"O1":[(second,"operative","doc"),(line,"operative","doc"),(body,"account","doc")]})
         rows["decisions"][0]["use"].append("S1/text/doc")
         return rows
     provider.adjudicate = choose
@@ -1007,6 +1007,46 @@ def exercise_distinct_partial_sources(journey, ask):
 
 def test_operating_evidence_applies_to_the_selected_statement(journey):
     exercise_distinct_partial_sources(journey, journey.ask)
+
+
+def exercise_mixed_operating_passages(journey, ask, grouped):
+    provider = journey.configure(MODELS[1])
+    question = "Which setting does the night shift use for the pump and for the dryer?"
+    pump = "The night shift uses pump level two."
+    dryer = "The dryer experiment reached level six."
+    log = pump + "\n" + dryer
+    right = "The pump operates at level two on the night shift."
+    wrong = "The shift runs the pump at two and the dryer at six."
+    journey.documents = {"read_document":{"path":"night-log.md","text":log}}
+    phrases = ("the pump", "the dryer")
+    provider.assess_originals = lambda f: {"requirements":[{"phrase":phrase,"target":phrase,
+        "need":"practice","families":[],"direct":{"id":"R1","quote":pump} if i==0 else {"id":"","quote":""}}
+        for i,phrase in enumerate(phrases)]}
+    def choose(fields):
+        rows = selection(fields, {"O1":[(pump,"operative","doc")],
+            "O2":[(log,"operative","doc")] if grouped else [(pump,"operative","doc"),(dryer,"observation","doc")]})
+        rows["decisions"][0]["use"].append("S1/text/doc")
+        rows["decisions"][1]["use"].append("S2/text/doc")
+        return rows
+    provider.adjudicate = choose
+    provider.replies = [calls(["read_document"]), wrong, json.dumps({"kind":"company","language":"en",
+        "claims":[{"text":right,"support":[{"id":"R1","quote":pump}]},
+                  {"text":wrong,"support":[{"id":"R1","quote":pump},{"id":"R1","quote":dryer}]}],
+        "gaps":[],"follow_up":""})]
+    result = asyncio.run(ask(question))
+    observed = result["response"]
+    expected = (f"{right}\nRecord · night-log.md\n«{log}»" if grouped else
+                f"{right}\nRecord · night-log.md\n«{pump}»\n\nObservation · night-log.md\n«{dryer}»")
+    assert observed == expected + "\n\nI could not verify the following from the records examined. the dryer"
+    states = result["metadata"]["source_review"]["coverage_checks"][-1]["obligations"]
+    assert [r["state"] for r in states] == ["answered","partial"]
+    assert_settled(provider)
+    return {"scenario":"mixed_operating_passages","enclosing_selection":grouped,"all_requests_settled":True}
+
+
+@pytest.mark.parametrize("grouped", [False,True])
+def test_one_document_cannot_lend_authority_between_practices(journey, grouped):
+    exercise_mixed_operating_passages(journey, journey.ask, grouped)
 
 
 def exercise_translation_once(journey, ask, order):

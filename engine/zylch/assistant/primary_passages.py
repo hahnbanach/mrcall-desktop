@@ -137,7 +137,10 @@ def render(review, packet, selected, coverage, language):
             rows = []
         complete = bool(rows)
         practice = review.obligations[oid].get("need") in ("practice", "unspecified")
-        direct = set()
+        direct = {}
+        planned = {
+            (p["id"], p["start"], p["end"]) for p in review.obligations[oid].get("direct", [])
+        }
         supported = {}
         for row in rows:
             if not isinstance(row, dict):
@@ -164,26 +167,16 @@ def render(review, packet, selected, coverage, language):
                 attribution += " · " + mail_labels[voice]
                 if voice == 3 and row.get("speaker_required") is True:
                     complete = False
-            proofs = review.obligations[oid].get("direct", [])
-            offset = source["text"].find(quote)
-            stop = offset + len(quote)
+            span_key = row["span"]
             if (
-                any(
-                    p["id"] == ref["id"]
-                    and (
-                        p["start"] <= offset
-                        and stop <= p["end"]
-                        or offset <= p["start"]
-                        and p["end"] <= stop
-                    )
-                    for p in proofs
-                )
+                span_key in planned
+                and role in ("account", "decision", "record", "operative")
                 or role == "operative"
                 and source["tool"] in ("read_document", "read_company_project")
                 or role == "account"
                 and voice in (1, 2)
             ):
-                direct.add(sid)
+                direct[sid] = span_key
             if labels:
                 attribution = f"{labels[ROLES.index('record' if role == 'operative' else role)]} · {attribution}"
             translated = marker = ""
@@ -243,17 +236,20 @@ def render(review, packet, selected, coverage, language):
             review.approved_claims.add(key)
             resolved.add(sid)
         statements = obligation.pop("statements", [])
-        if practice and obligation["state"] == "answered" and not direct:
+        if (
+            practice
+            and obligation["state"] == "answered"
+            and (not direct or not statements and resolved - direct.keys())
+        ):
             obligation["state"] = "partial" if resolved else "missing"
         for sentence, bindings in statements:
-            ids = [pid for pid, _ in bindings]
-            if practice:
-                direct_sources = {ref["id"] for sid, ref in bindings if sid in direct}
-                if any(ref["id"] not in direct_sources for _, ref in bindings):
-                    continue
+            ids = [pid for pid, _, _ in bindings]
+            if practice and any(direct.get(sid) != span for sid, _, span in bindings):
+                complete = False
+                continue
             if all(i in resolved and supported.get(i) for i in ids):
                 keys = [supported[i] for i in ids]
-                refs = [ref for _, ref in bindings]
+                refs = [ref for _, ref, _ in bindings]
                 sentences.setdefault(sentence, ([], [], []))
                 destinations, citations, links = sentences[sentence]
                 destinations.extend(keys)
