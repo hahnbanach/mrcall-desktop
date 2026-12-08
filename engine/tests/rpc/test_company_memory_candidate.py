@@ -154,12 +154,21 @@ def review_json(claims=(), gaps=(), follow=""):
 class ScriptedProvider:
     def __init__(self, model):
         self.model = model
-        self.requests, self.holds, self.replies = [], [], []
+        self.requests, self.scripted_requests, self.holds, self.replies = [], [], [], []
+        self.adjudicate = lambda fields: {"checks": [
+            {"id": k, "decision": "keep", "addresses":fields["question"], "replacement":"", "additional_support": [], "gap": ""}
+            for k in fields["claims"]
+        ]}
 
     def handle(self, request):
         body = json.loads(request.content)
-        index = len(self.requests)
-        assert index < len(self.replies), "Unexpected inference/retry"
+        index = len(self.scripted_requests)
+        content = body["messages"][-1]["content"]
+        fields = {}
+        if not body.get("tools") and isinstance(content, str) and content.startswith("{"):
+            fields = json.loads(content)
+        scope = isinstance(fields, dict) and "passages" in fields and "claims" in fields
+        assert scope or index < len(self.replies), "Unexpected inference/retry"
         assert body["model"] == self.model
         assert request.url.host in {"openrouter.ai", "api.anthropic.com"}
         expected_path = (
@@ -177,9 +186,9 @@ class ScriptedProvider:
             assert body["plugins"] == [{"id": "context-compression", "enabled": False}]
         if self.model == MODELS[1]:
             if body.get("response_format"):
-                from zylch.llm.k3_source_audit import output_format
+                from zylch.llm.k3_source_audit import output_format, scope_format
                 assert body["reasoning"] == {"effort": "low"}
-                assert body["response_format"]["json_schema"]["schema"] == output_format()["schema"]
+                assert body["response_format"]["json_schema"]["schema"] == (scope_format() if scope else output_format())["schema"]
                 assert not body.get("tools")
             else:
                 assert body["reasoning"] == {"effort": "max"}
@@ -202,7 +211,11 @@ class ScriptedProvider:
         assert active[0]["model"] == self.model and active[0]["reserved_micro_usd"] > 0
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
-        response = self.replies[index]
+        if scope:
+            response = json.dumps(self.adjudicate(fields))
+        else:
+            self.scripted_requests.append(body)
+            response = self.replies[index]
         if callable(response):
             response = response(body)
         if isinstance(response, httpx.Response):
@@ -462,7 +475,7 @@ def test_short_rpc_question_large_evidence_continues_without_widening_authority(
     assert "truncated_tool_results" not in result["metadata"]
     assert journey.executed == [(name, "evidence") for name in READ_NAMES]
     assert not journey.notifications and snapshot() == before
-    assert len(provider.requests) == 4
+    assert len(provider.scripted_requests) == 4
     assert_settled(provider)
 
 
@@ -491,7 +504,7 @@ def test_rpc_retrieval_empty_and_failure_remain_distinct_in_continuation(journey
     assert asyncio.run(journey.ask("What does this source establish?"))["response"].startswith(
         "I could not verify"
     )
-    assert snapshot() == before and len(provider.requests) == 3
+    assert snapshot() == before and len(provider.scripted_requests) == 3
     assert_settled(provider)
 
 
@@ -526,7 +539,7 @@ def test_rpc_cutoff_marks_partial_and_narrow_followup_preserves_exact_source(jou
         (READ_NAMES[0], "broad"),
         (READ_NAMES[0], "source:patent-receipt-25"),
     ]
-    assert snapshot() == before and len(provider.requests) == 4
+    assert snapshot() == before and len(provider.scripted_requests) == 4
     assert_settled(provider)
 
 
@@ -565,7 +578,7 @@ def test_rpc_evidence_review_retrieves_missing_authority_and_removes_inferences(
     assert "two night sessions" in result["response"] and "partner proposed" in result["response"]
     assert "could not verify" in result["response"] and "permanent" not in result["response"]
     assert result["metadata"]["source_review"]["checks"] == 2
-    assert len(provider.requests) == 5 and not journey.notifications and snapshot() == before
+    assert len(provider.scripted_requests) == 5 and not journey.notifications and snapshot() == before
     for private in [question, memo, mail, proposed, check_again]:
         assert private not in caplog.text
     assert_settled(provider)
@@ -626,6 +639,8 @@ def test_partial_or_unseen_project_text_cannot_support_a_statement():
     observe(3, "May")
     assert review.evaluate(claim, "May.", False)[0] is None
     observe(0, "In ")
+    from zylch.assistant.claim_scope import identity
+    review.approved_claims.add(identity(json.loads(claim)["claims"][0]))
     assert review.evaluate(claim, "May.", False) == ("The survey ended in May.", None)
     invented = review_json([("It ended in June.", "R1", "June")])
     response, guidance = review.evaluate(invented, "June.", True)
@@ -669,6 +684,8 @@ def test_linked_card_requires_an_attempt_to_open_its_original():
     review.observe([opened], [{"tool_use_id": "b", "content": '{"status":"error","data":null}'}])
     qualified = "The internal note records 13 crates."
     report = review_json([(qualified, "R1.1", "13 crates")], [question])
+    from zylch.assistant.claim_scope import identity
+    review.approved_claims.add(identity(json.loads(report)["claims"][0]))
     answer, follow = review.evaluate(report, qualified, True)
     assert follow is None and qualified in answer and "could not verify" in answer
 
@@ -708,8 +725,12 @@ def test_budget_after_followup_returns_only_still_verified_information(journey, 
     async def ask():
         from zylch.rpc.dispatch import dispatch_raw
 
-        frame = {"jsonrpc": "2.0", "id": 7, "method": "chat.send",
-                 "params": {"message": question, "mutation_policy": "read_only", "policy_version": 1}}
+        frame = {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "chat.send",
+            "params": {"message": question, "mutation_policy": "read_only", "policy_version": 1},
+        }
         raw = await dispatch_raw(json.dumps(frame), lambda *args: None)
         return raw["result"]
 
@@ -721,5 +742,124 @@ def test_budget_after_followup_returns_only_still_verified_information(journey, 
         assert receipt["support"][0]["citations"][0]["id"] == "R1"
     else:
         assert statement not in text and not receipt.get("support")
-    assert snapshot() == before and len(provider.requests) == 4
+    assert snapshot() == before and len(provider.scripted_requests) == 4
     assert_settled(provider)
+
+
+def exercise_claim_review(journey, variant, ask):
+    repair = variant.startswith("repair")
+    provider = journey.configure(MODELS[1])
+    question = (
+        "Which dock is open?"
+        if variant not in ("terms", "repair", "repair_rejected")
+        else "Which dock is open and under which conditions is storage waived?"
+    )
+    core = "Dock H is open."
+    condition = "For vessels arriving before noon only:"
+    waiver = "Storage is waived."
+    extra = "The hull is painted gold."
+    full = "\n".join((core, condition, waiver, extra))
+    journey.documents = {"read_document": {"path": "harbor.md", "text": full}}
+    qualified = "Storage is waived only for vessels arriving before noon."
+    invented = "Storage is waived for vessels arriving on Sundays."
+    candidates = [
+        (core, "R1", core),
+        (waiver, "R1", waiver),
+        (qualified, "R1", waiver),
+        (invented, "R1", waiver),
+        (extra, "R1", extra),
+    ]
+    if repair:
+        candidates = candidates[:2]
+    provider.replies = [
+        calls(["read_document"]),
+        "I will check the sources.",
+        review_json(candidates),
+    ]
+
+    def adjudicate(fields):
+        assert fields["question"] == question
+        assert any(
+            condition + "\n" + waiver in span["text"] for span in fields["passages"].values()
+        )
+        if variant == "malformed":
+            return {
+                "checks": [
+                    {"id": "unknown", "decision": "keep", "additional_support": [], "gap": ""}
+                ]
+            }
+        checks = []
+        for i, claim in fields["claims"].items():
+            text = claim["text"]
+            if repair and text == waiver:
+                checks.append(
+                    {
+                        "id": i,
+                        "addresses": "under which conditions is storage waived",
+                        "decision": "repair",
+                        "replacement": qualified,
+                        "additional_support": [{"id": "R1", "quote": condition}],
+                        "gap": "",
+                    }
+                )
+                continue
+            if variant == "repair_rejected" and text == qualified:
+                checks.append(
+                    {
+                        "id": i,
+                        "addresses": question,
+                        "decision": "unsupported",
+                        "replacement": "",
+                        "additional_support": [],
+                        "gap": "under which conditions is storage waived",
+                    }
+                )
+                continue
+            keep = text == core or variant in ("terms", "repair") and text == qualified
+            out_of_scope = text == extra or variant == "scope" and text != core
+            checks.append(
+                {
+                    "id": i,
+                    "addresses": question,
+                    "replacement": "",
+                    "decision": "keep" if keep else "irrelevant" if out_of_scope else "unsupported",
+                    "additional_support": [{"id": "R1", "quote": condition}]
+                    if text == qualified and keep
+                    else [],
+                    "gap": "",
+                }
+            )
+        return {"checks": checks[:1] if variant == "scope_partial" else checks}
+
+    provider.adjudicate = adjudicate
+    result = asyncio.run(ask(question))
+    text = result["response"]
+    review = result["metadata"]["source_review"]
+    assert waiver not in text and invented not in text and extra not in text
+    assert (core in text) == (variant != "malformed")
+    assert (qualified in text) == (variant in ("terms", "repair"))
+    if variant == "scope":
+        assert text == core
+    elif variant == "malformed":
+        assert not review.get("support") and "could not verify" in text
+    elif variant in ("repair_rejected", "scope_partial"):
+        assert "could not verify" in text
+    else:
+        assert len(review["support"][1]["citations"]) == 2 and "could not verify" not in text
+    assert review["reviews"][-1]["purpose"] == "claim_scope"
+    assert len(provider.requests) == (5 if repair else 4)
+    assert_settled(provider)
+    return {
+        "scenario": variant,
+        "calls": len(provider.requests),
+        "support": len(review.get("support", [])),
+        "stages": [r["purpose"] for r in review["reviews"]],
+        "all_requests_settled": True,
+    }
+
+
+@pytest.mark.parametrize(
+    "variant", ["scope", "scope_partial", "terms", "malformed", "repair", "repair_rejected"]
+)
+def test_scoped_claims_require_the_question_and_original_context(journey, variant):
+    exercise_claim_review(journey, variant, journey.ask)

@@ -42,15 +42,31 @@ def output_format():
     }
 
 
+def scope_format():
+    string = {"type": "string"}
+    check = record(
+        {
+            "id": string,
+            "decision": {"type": "string", "enum": ["keep", "unsupported", "irrelevant", "repair"]},
+            "addresses": string,
+            "replacement": string,
+            "additional_support": array(record({"id": string, "quote": string})),
+            "gap": string,
+        }
+    )
+    return {"type": "json_schema", "schema": record({"checks": array(check)})}
+
+
 def matches(request):
+    from zylch.assistant.claim_scope import POLICY, identity
+
     system = request.get("system")
     messages = request.get("messages")
     if (
         not isinstance(system, str)
-        or not system.startswith(TASK + "\n")
+        or not (system.startswith(TASK + "\n") or system.startswith(POLICY))
         or request.get("tools")
         or request.get("tool_choice")
-        or request["output_config"].get("format") != output_format()
         or type(request.get("max_tokens")) is not int
         or not 1 <= request["max_tokens"] <= CAP
         or not isinstance(messages, list)
@@ -66,11 +82,58 @@ def matches(request):
     instruction = (
         prefix if delimiter and len(clock_line) < 140 and "\n" not in clock_line else system
     )
-    if instruction not in (base, base + "\n" + RETRY):
-        return False
     try:
         packet = json.loads(messages[0]["content"])
     except (ValueError, KeyError, TypeError):
+        return False
+    schema = request["output_config"].get("format")
+    if instruction == POLICY:
+        if not (
+            schema == scope_format()
+            and request["max_tokens"] <= 2048
+            and isinstance(packet, dict)
+            and isinstance(packet.get("question"), str)
+            and isinstance(packet.get("claims"), dict)
+            and 0 < len(packet["claims"]) <= 24
+            and isinstance(packet.get("reads"), dict)
+            and isinstance(packet.get("passages"), dict)
+            and bool(packet["passages"])
+        ):
+            return False
+        for claim in packet["claims"].values():
+            if not isinstance(claim, dict) or not isinstance(claim.get("text"), str):
+                return False
+            refs = claim.get("support")
+            if (
+                not isinstance(refs, list)
+                or not 1 <= len(refs) <= 12
+                or not all(isinstance(r, dict) for r in refs)
+            ):
+                return False
+            keys = [identity(ref) for ref in refs]
+            if claim.get("passages") != keys:
+                return False
+            for key, ref in zip(keys, refs):
+                span = packet["passages"].get(key)
+                if (
+                    not isinstance(span, dict)
+                    or not isinstance(ref.get("id"), str)
+                    or span.get("id") != ref["id"]
+                    or not isinstance(ref.get("quote"), str)
+                    or not isinstance(span.get("text"), str)
+                    or not span["text"]
+                    or not isinstance(span.get("source"), dict)
+                    or span["source"].get("tool")
+                    not in {
+                        "read_email",
+                        "read_document",
+                        "read_company_project",
+                        "search_local_memory",
+                    }
+                ):
+                    return False
+        return True
+    if instruction not in (base, base + "\n" + RETRY) or schema != output_format():
         return False
     return (
         isinstance(packet, dict)

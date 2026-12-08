@@ -109,6 +109,8 @@ def test_previously_supported_wrapped_body_requires_unchanged_authorized_bytes(c
         "gaps": [],
         "follow_up": "",
     }
+    from zylch.assistant.claim_scope import identity
+    review.approved_claims.add(identity(verdict["claims"][0]))
     assert review.evaluate(json.dumps(verdict), "", True)[0] == verdict["claims"][0]["text"]
     assert review.support[0]["citations"][0]["match"] == "line_wrap"
 

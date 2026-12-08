@@ -221,7 +221,7 @@ def coverage_case(journey, monkeypatch):
         def dispatch(body):
             if "tools" in body:
                 if scenario == "entry_history":
-                    stage = len(model.requests)
+                    stage = len(model.scripted_requests)
                     if stage == 1:
                         return calls(["search_company_projects"], entry_project)
                     if stage == 2:
@@ -238,7 +238,7 @@ def coverage_case(journey, monkeypatch):
                 if scenario == "entry_competitor":
                     return calls(["search_local_emails"], "unrelated")
                 if scenario == "late_compare":
-                    stage = len(model.requests)
+                    stage = len(model.scripted_requests)
                     if stage == 1:
                         return [
                             {
@@ -276,9 +276,9 @@ def coverage_case(journey, monkeypatch):
                         for r in data
                     ]
                 if early:
-                    if len(model.requests) == 1:
+                    if len(model.scripted_requests) == 1:
                         return calls(["search_local_emails"], "subject:buoy")
-                    assert len(model.requests) == 2
+                    assert len(model.scripted_requests) == 2
                     original = {
                         "type": "tool_use",
                         "name": "read_email",
@@ -302,7 +302,7 @@ def coverage_case(journey, monkeypatch):
                             "input": {"email_id": "unavailable"},
                         },
                     ]
-                if rediscovery and len(model.requests) == 1:
+                if rediscovery and len(model.scripted_requests) == 1:
                     return [
                         {
                             "type": "tool_use",
@@ -312,10 +312,10 @@ def coverage_case(journey, monkeypatch):
                         }
                         for offset in (0, 11, 22)
                     ]
-                if scenario == "pending" and len(model.requests) == 1:
+                if scenario == "pending" and len(model.scripted_requests) == 1:
                     return calls(["search_company_projects"], "notice.txt")
                 if project or pending:
-                    if len(model.requests) == (2 if scenario == "pending" else 1):
+                    if len(model.scripted_requests) == (2 if scenario == "pending" else 1):
                         return [
                             {
                                 "type": "tool_use",
@@ -334,7 +334,7 @@ def coverage_case(journey, monkeypatch):
                 return calls(
                     [tool],
                     "notice" if scenario == "ranked_original" else "mooring",
-                    str(len(model.requests)),
+                    str(len(model.scripted_requests)),
                 )
             payload = json.loads(body["messages"][-1]["content"])
             if entry_case:
@@ -374,7 +374,7 @@ def coverage_case(journey, monkeypatch):
                         settings.write_text(
                             old.replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
                         )
-                    if len(model.requests) == 3 or scenario == "audit_twice":
+                    if len(model.scripted_requests) == 3 or scenario == "audit_twice":
                         reason = (
                             "stop" if scenario in {"audit_empty", "audit_refusal"} else "length"
                         )
@@ -397,8 +397,8 @@ def coverage_case(journey, monkeypatch):
                                 "choices": [{"finish_reason": reason, "message": message}],
                             },
                         )
-                    assert model.requests[2]["messages"][-1] == body["messages"][-1]
-                    assert model.requests[2]["messages"][0] != body["messages"][0]
+                    assert model.scripted_requests[2]["messages"][-1] == body["messages"][-1]
+                    assert model.scripted_requests[2]["messages"][0] != body["messages"][0]
                 assert payload["draft"] == ""
                 assert all("discovery_only" not in r for r in payload["reads"].values())
                 if scenario == "early_malformed":
@@ -541,18 +541,18 @@ def coverage_case(journey, monkeypatch):
                     assert len(receipt["support"]) == 2
                 if scenario == "early_lookup":
                     assert receipt["coverage"]["trigger"] == "missing_source"
-                    assert len(model.requests) == 6
+                    assert len(model.scripted_requests) == 6
                 elif terminal and scenario not in {
                     "audit_deadline",
                     "audit_denied",
                     "audit_refusal",
                 }:
-                    assert len(model.requests) == 4 and len(receipt["reviews"]) == 2
+                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] != "claim_scope"]) == 2
                     assert receipt["reviews"][1]["purpose"] == "answer_retry"
                     if scenario != "audit_twice":
                         assert receipt["reviews"][1]["reasoning_tokens"] == 3
                 else:
-                    assert len(model.requests) == 3
+                    assert len(model.scripted_requests) == 3
             elif late:
                 pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]
                 assert pages[0]["project"] == target["project"] and all(
@@ -576,7 +576,7 @@ def coverage_case(journey, monkeypatch):
                 assert statement in result["response"]
             elif project:
                 assert tools_read == ["read_company_project"]
-                assert len(model.requests) == 2
+                assert len(model.scripted_requests) == 2
                 assert result["response"] == statement, result
             elif pending:
                 pages = [r for r in receipt["reads"] if r["tool"] == "read_company_project"]

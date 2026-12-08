@@ -40,7 +40,9 @@ For company questions return {"kind":"company","claims":[{"text":"one supported 
 "language":"two-letter user language","gaps":["verbatim contiguous phrase from the question"],"follow_up":"targeted retrieval instructions"}.
 The claims are the user-visible answer. Write complete concise sentences, cite each source by
 human-readable title, author or date within the statement, and supply exact support for every
-material assertion. Omit unsupported clauses, even inside otherwise accurate statements.
+material assertion. Answer only what was asked and include context necessary to interpret it.
+Retain material preconditions, exceptions, attribution and applicability in both the assertion and
+its verbatim support. Omit tangential facts and unsupported clauses.
 Only reads marked complete may support claims. A complete company memory card establishes what
 is recorded there. Attribute it accordingly, open linked originals, and never turn a card alone
 into proof of an outside party's actions, binding terms, current legal or certification status.
@@ -83,6 +85,7 @@ class SourceReview:
     checks: int = 0
     company_required: bool = False
     support: list = field(default_factory=list)
+    approved_claims: set = field(default_factory=set)
     review_calls: list = field(default_factory=list)
     synthesis_failed: bool = False
     synthesis_retried: bool = False
@@ -484,6 +487,9 @@ class SourceReview:
         }
 
     def evaluate(self, text, draft, final):
+        from .claim_scope import identity
+
+        approved, self.approved_claims = self.approved_claims, set()
         self.checks += 1
         self.follow_up = ""
         try:
@@ -532,7 +538,7 @@ class SourceReview:
                     ):
                         continue
                     citations = [self._citation(ref) for ref in claim["support"]]
-                    if all(citations):
+                    if all(citations) and identity(claim) in approved:
                         supported.append((claim["text"].strip(), citations))
                 valid_gaps = [
                     s for s in gaps if isinstance(s, str) and s.strip() and s in self.question

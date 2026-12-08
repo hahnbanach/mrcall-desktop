@@ -337,7 +337,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         except SourceDeadline as error:
             review.recheck_partial = True
             assistant_message = review.partial or (review.unresolved() + " " + review.question)
-            if error.args != ("answer",) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
+            if error.args not in (("answer",), ("claim_scope",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
                 try:
                     audit = await self._source_verdict(review, "", True, clock)
                     assistant_message, _ = review.evaluate(audit, "", True)
@@ -490,6 +490,32 @@ class ZylchAIAgent(BaseConversationalAgent):
                 raise RetrievalDeferred("A previously reviewed source changed or became inaccessible.")
 
     async def _source_verdict(self, review, draft, final, clock):
+        from . import claim_scope
+
+        review.approved_claims.clear()
+        text = await self._synthesize_sources(review, draft, final, clock)
+        verdict = object_reply(text)
+        fields = claim_scope.request(review, verdict)
+        if fields is None:
+            return text
+        response = await self._review_json(review, fields, claim_scope.POLICY, clock, "claim_scope")
+        repairs = []
+        audited = claim_scope.apply(review, verdict, fields, object_reply(response), repairs)
+        if repairs:
+            revision = {**verdict, "claims": [claim for claim, _ in repairs], "gaps": []}
+            passages = claim_scope.request(review, revision)
+            confirmed = {"claims": [], "gaps": [gap for _, gap in repairs]}
+            if passages:
+                try:
+                    response = await self._review_json(review, passages, claim_scope.POLICY, clock, "claim_scope")
+                    confirmed = claim_scope.apply(review, revision, passages, object_reply(response))
+                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
+                    review.review_calls.append({"purpose": "claim_repair", "stop": type(error).__name__})
+            audited["claims"].extend(confirmed["claims"])
+            audited["gaps"] = list(dict.fromkeys([*audited["gaps"], *confirmed["gaps"]]))
+        return json.dumps(audited, ensure_ascii=False)
+
+    async def _synthesize_sources(self, review, draft, final, clock):
         messages = review.request(draft, final)
         from ..llm import k3_source_audit
         from ..llm.k3_reasoning import MODEL as K3
@@ -523,6 +549,10 @@ class ZylchAIAgent(BaseConversationalAgent):
             controls = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "max"}}
         answer = purpose in ("answer", "answer_retry")
         cap = min(self.max_tokens, 4096 if answer else 2048)
+        if purpose == "claim_scope" and getattr(self.client, "model", None) == K3:
+            from ..llm.k3_source_audit import scope_format
+
+            controls["output_config"] = {"effort": "low", "format": scope_format()}
         if source_audit:
             from ..llm.k3_source_audit import output_format
 
@@ -531,7 +561,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         response = await review.dispatch(lambda: self.client.create_message(
             messages=messages, system=policy, max_tokens=cap, run_clock=clock,
             **guard, **controls,
-        ), purpose, final=answer, input_bytes=len(messages[0]["content"].encode()))
+        ), purpose, final=answer or purpose == "claim_scope", input_bytes=len(messages[0]["content"].encode()))
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
