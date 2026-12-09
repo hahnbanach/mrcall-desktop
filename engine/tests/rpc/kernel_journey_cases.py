@@ -347,7 +347,7 @@ class Journey:
 # ─── Reading the scripted transports ──────────────────────────────────
 
 
-def tool_results(llm) -> List[str]:
+def tool_results(llm, tool_use_id=None) -> List[str]:
     """Every ``tool_result`` content the outer agent was handed, in order."""
     out: List[str] = []
     for call in llm._client.messages.create.calls:
@@ -357,8 +357,73 @@ def tool_results(llm) -> List[str]:
                 continue
             for block in content:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
-                    out.append(str(block.get("content")))
+                    if tool_use_id is None or block["tool_use_id"] == tool_use_id:
+                        out.append(str(block.get("content")))
     return out
+
+
+def memory_search(monkeypatch, tool_id, query, statements=()):
+    evidence = dict(statements)
+
+    def review(fields):
+        if set(fields) == {"question", "originals"}:
+            question = fields["question"]
+            return {
+                "source_scope": {"instruction": "", "allowed": ["memory", "projects", "mail"]},
+                "requirements": [
+                    {
+                        "phrase": question,
+                        "target": question,
+                        "families": ["memory"],
+                        "need": "scoped",
+                        "direct": {"id": "", "quote": ""},
+                    }
+                ],
+            }
+        if "claim" in fields:
+            passages = " ".join(row["text"] for row in fields["passages"].values())
+            anchors = evidence[fields["claim"]]
+            assert all(anchor in passages for anchor in anchors), (anchors, passages)
+            return {"decision": "supported", "narrowed_claim": ""}
+        if "options" in fields:
+            result = {}
+            for oid, choices in fields["options"].items():
+                picks = [key for key, (_, anchor) in choices.items() if anchor == "scoped"]
+                first, *also = picks
+                result[oid] = {"state": "covered", "first": first, "also": also}
+            return result
+        if "passages" in fields:
+            passages = fields["passages"]
+            if not evidence:
+                first = next(iter(passages.values()))["text"].splitlines()[0]
+                evidence[first] = (first,)
+            units = []
+            for statement, anchors in evidence.items():
+                ids = [
+                    next(pid for pid, row in passages.items() if anchor in row["text"])
+                    for anchor in anchors
+                ]
+                units.append({"text": statement, "spans": list(dict.fromkeys(ids))})
+            return {"language": "it", "units": units}
+        if "reads" in fields:
+            assert not any(
+                row.get("complete") and row.get("text") for row in fields["reads"].values()
+            )
+            return {
+                "kind": "company",
+                "language": "it",
+                "claims": [],
+                "gaps": [fields["question"]],
+                "follow_up": "",
+            }
+        raise AssertionError(f"Unexpected memory search review fields: {sorted(fields)}")
+
+    return env.outer(
+        monkeypatch,
+        env.response(tool_call(tool_id, "search_local_memory", query=query)),
+        env.response(env.text_block(" ".join(evidence) or "Search complete.")),
+        review=review,
+    )
 
 
 def count_agent_inits(monkeypatch) -> List[int]:

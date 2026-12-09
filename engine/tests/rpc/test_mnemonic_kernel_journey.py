@@ -128,10 +128,13 @@ def test_case_2_cs_ask_refuses_every_write_and_still_answers_a_search(journey, m
     assert journey.operations() == []
 
     # A read-only search still answers: the real tool, the seeded row.
-    env.outer(
+    cases.memory_search(
         monkeypatch,
-        env.response(cases.tool_call("tu-search", "search_local_memory", query="Acme")),
-        env.response(env.text_block("Acme Srl: info@acme.test")),
+        "tu-search",
+        "Acme",
+        [
+            ("Acme Srl: info@acme.test", ("Acme Srl", "info@acme.test")),
+        ],
     )
     company_before = journey.snapshot()
     result = journey.kernel.ask("Che email ha Acme?")
