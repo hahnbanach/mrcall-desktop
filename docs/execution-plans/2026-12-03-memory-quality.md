@@ -262,6 +262,16 @@ CHAT can publish only the supported responsive subset. Measure the live
 original and independently exercise the actual Sonnet compiler on a fresh
 nonblind qualification input if the ordered regression is unavailable.
 
+The first dev63 archive trial also exposes a distinct runtime defect.
+An arithmetic operand repeats an unissued passage ID from an already
+unbound draft. The local operand lookup raises `StopIteration` before
+recovery; replay without the observer reproduces the exception. Validate
+against the authorized catalog before operand lookup, return an unsupported
+calculation for unknown IDs and skip arithmetic on already unbound units.
+Keep intact responsive siblings and exercise normal bounded correction when
+all proposed units lack admissible sources. Cover the actual failure shape
+and a valid calculation beside a rejected one through ordinary CHAT.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
