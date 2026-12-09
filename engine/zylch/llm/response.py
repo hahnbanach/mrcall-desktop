@@ -140,6 +140,21 @@ class LLMResponse:
         return getattr(self._raw, "stop_reason", None)
 
     @property
+    def visible_transport_receipt(self):
+        import hashlib
+        wire = getattr(self._raw,"raw_content",None)
+        reason = getattr(self._raw,"original_stop_reason",None)
+        if not isinstance(wire,dict) or not isinstance(reason,str):
+            return {}
+        text = wire.get("content")
+        if text is not None and not isinstance(text,str):
+            return {}
+        admitted = "".join(b.text for b in self.content if isinstance(b, TextBlock)) if self.stop_reason=="end_turn" else ""
+        return {"transport_finish_reason":reason,
+                "transport_visible_sha256":hashlib.sha256((text or "").encode()).hexdigest(),
+                "admitted_visible_sha256":hashlib.sha256(admitted.encode()).hexdigest()}
+
+    @property
     def reported_reasoning_tokens(self) -> Optional[int]:
         usage = getattr(self._raw, "usage", None)
         details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None

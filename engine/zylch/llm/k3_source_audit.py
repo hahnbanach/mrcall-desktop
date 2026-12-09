@@ -68,7 +68,7 @@ def requirements_format():
     return {"type": "json_schema", "schema": record({"requirements": array(requirement)})}
 
 
-def localized_format(purpose):
+def localized_format(purpose, packet=None):
     string = {"type": "string"}
     if purpose == "localized_generate":
         properties = {
@@ -76,31 +76,18 @@ def localized_format(purpose):
             "units": array(record({"text": string, "spans": array(string)})),
         }
     else:
-        properties = {
-            "decisions": array(
-                record(
-                    {
-                        "id": string,
-                        "action": {"type": "string", "enum": ["keep", "drop", "replace"]},
-                        "text": string,
-                        "spans": array(string),
-                        "requirements": array(string),
-                        "basis": array(string),
-                    }
-                )
-            ),
-            "complete": array(record({"id": string, "units": array(string)})),
-        }
+        from zylch.assistant.assessment_choices import response_schema
+        return {"type":"json_schema","schema":response_schema(packet, record, array)}
     return {"type": "json_schema", "schema": record(properties)}
 
 
 def localized_packet(packet, assessment):
     keys = {"question", "requirements", "sources", "passages"} | (
-        {"units", "needs"} if assessment else set()
+        {"units", "needs", "options"} if assessment else set()
     )
     if (
         not isinstance(packet, dict)
-        or set(packet) != keys
+        or set(packet) not in ([keys, keys | {"prior"}] if assessment else [keys])
         or not isinstance(packet["question"], str)
         or not packet["question"].strip()
     ):
@@ -193,7 +180,7 @@ def localized_packet(packet, assessment):
                 other = u.get("competing", [])
                 if not isinstance(other,list) or len(other)>96 or not all(isinstance(p,str) and p in passages for p in other):
                     return False
-        return all(
+        valid = all(
             numbered(k, "U")
             and isinstance(u["spans"], list)
             and 1 <= len(u["spans"]) <= 8
@@ -201,6 +188,12 @@ def localized_packet(packet, assessment):
             and len({passages[p]["source"] for p in u["spans"]}) == 1
             for k, u in units.items()
         )
+        if not valid:
+            return False
+        from zylch.assistant.assessment_choices import issue
+        prior=packet.get("prior",[])
+        return (packet["options"]==issue(packet) and isinstance(prior,list) and len(prior)<=12
+                and all(isinstance(k,str) and k in units for k in prior))
     return True
 
 
@@ -239,8 +232,8 @@ def matches(request):
     schema = request["output_config"].get("format")
     for purpose, policy, cap in [("localized_generate",local.GENERATE,local.GEN_CAP),("localized_assess",local.ASSESS,local.CHECK_CAP)]:
         if instruction in (policy,policy+"\n"+local.RETRY):
-            return (schema==localized_format(purpose) and request["max_tokens"] <= cap
-                    and localized_packet(packet,purpose=="localized_assess"))
+            return (request["max_tokens"] <= cap and localized_packet(packet,purpose=="localized_assess")
+                    and schema==localized_format(purpose,packet))
     if instruction == PLAN:
         return (
             schema == requirements_format()

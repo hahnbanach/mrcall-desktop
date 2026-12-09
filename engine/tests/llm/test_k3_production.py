@@ -356,13 +356,15 @@ def test_localized_low_effort_contract_is_narrowly_priced_and_routed(assess):
     from zylch.llm.k3_source_audit import localized_format
 
     purpose = "localized_assess" if assess else "localized_generate"
-    form = localized_format(purpose)
     packet = {"question":"Which setting is specified?","requirements":{"O1":"Operating setting."},
               "sources":{"R1":{"tool":"read_document","path":"log.md"}},
               "passages":{"P1":{"source":"R1","text":"The valve is shut.","voice":"document"}}}
     if assess:
         packet["needs"]={"O1":"practice"}
         packet["units"]={"U1":{"text":"The valve is shut.","spans":["P1"]}}
+        from zylch.assistant.assessment_choices import issue
+        packet["options"]=issue(packet)
+    form=localized_format(purpose,packet)
     cap=local.CHECK_CAP if assess else local.GEN_CAP
     request={**req(),"system":local.ASSESS if assess else local.GENERATE,
              "messages":[{"role":"user","content":json.dumps(packet)}],
@@ -374,6 +376,6 @@ def test_localized_low_effort_contract_is_narrowly_priced_and_routed(assess):
     malformed={**packet,"passages":{"P1":{"source":"absent","text":"The valve is shut.","voice":"sender"}}}
     for change in ({"max_tokens":cap+1},{"messages":[{"role":"user","content":json.dumps(malformed)}]},
                    {"tools":[{"name":"unrelated"}]},{"system":request["system"]+" altered"},
-                   {"output_config":{"effort":"low","format":localized_format("localized_generate" if assess else "localized_assess")}}):
+                   {"output_config":{"effort":"low","format":localized_format("localized_generate") if assess else {"type":"json_schema","schema":{}}}}):
         with pytest.raises(BudgetError):
             request_bound({**request,**change})

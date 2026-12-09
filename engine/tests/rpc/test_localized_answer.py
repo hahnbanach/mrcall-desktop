@@ -714,3 +714,122 @@ def test_alternatives_preserve_each_proposal_and_all_context_within_cap():
         for i in range(11)
     )
     assert wire["U12"]["same_text_as"] == "U1"
+
+
+def exercise_option_schema(journey, ask, model_name, variant):
+    import hashlib
+    import jsonschema
+
+    provider = journey.configure(model_name)
+    question = "Qui contrôle le scellé et comment le consigne-t-on ?"
+    mail = "I inspect the seal before opening."
+    document = "The duty log records each inspection."
+    extra = "The log may move online in spring."
+    one = "Ari contrôle le scellé avant l’ouverture."
+    two = "Chaque contrôle est consigné dans le registre de garde."
+    speculation = "Le registre est désormais en ligne."
+    journey.documents = {
+        "read_email": {"id": "seal", "body_plain": mail, "headers": {"from_name": "Ari"}},
+        "read_document": {"path": "ledger", "text": document + " " + extra},
+    }
+    provider.replies = [calls(["read_email", "read_document"]), one]
+    provider.assess_originals = lambda f: {
+        "requirements": [
+            {
+                "phrase": part,
+                "target": part,
+                "need": "practice",
+                "families": [],
+                "direct": {"id": "", "quote": ""},
+            }
+            for part in ("Qui contrôle le scellé", "comment le consigne-t-on")
+        ]
+    }
+    seen = 0
+    truncated = '{"incomplete":'
+
+    def localized(packet, request):
+        nonlocal seen
+        ids = {v["text"]: p for p, v in packet["passages"].items()}
+        if "units" not in packet:
+            return {
+                "language": "fr",
+                "units": [
+                    {"text": one, "spans": [ids[mail]]},
+                    {"text": speculation, "spans": [ids[document]]},
+                    {"text": speculation, "spans": [ids[extra]]},
+                ],
+            }
+        seen += 1
+        schema = (
+            request["response_format"]["json_schema"]
+            if "response_format" in request
+            else request["output_config"]["format"]
+        )["schema"]
+        find = lambda o, u, p: next(k for k, v in packet["options"][o].items() if v == [u, p])
+        k = find("O1", "U1", ids[mail])
+        n = find("O2", "U2", ids[document])
+        repair = {"choice": n, "text": two, "anchor": ids[document], "support": []}
+        output = {
+            "O1": {"state": "covered", "first": k, "also": []},
+            "O2": {"state": "covered", "first": repair, "also": []},
+        }
+        jsonschema.validate(output, schema)
+        for bad in [
+            {**output, "O2": {**output["O2"], "first": k}},
+            {**output, "O2": {**output["O2"], "first": {**repair, "anchor": ids[mail]}}},
+            {**output, "O1": {"state": "missing", "first": k, "also": []}},
+            {**output, "O1": {"state": "covered"}},
+            {**output, "O1": {**output["O1"], "first": find("O1", "U1", "scoped")}},
+            {**output, "O1": {**output["O1"], "also": ["O1/P1/direct"]}},
+            {"decisions": [], "complete": []},
+        ]:
+            with pytest.raises(jsonschema.ValidationError):
+                jsonschema.validate(bad, schema)
+        if variant == "truncated" and seen == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "model": provider.model,
+                    "choices": [
+                        {
+                            "finish_reason": "length",
+                            "message": {"role": "assistant", "content": truncated},
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 140, "completion_tokens": 2048, "cost": "0.00002"},
+                },
+            )
+        return output
+
+    provider.localized = localized
+    result = asyncio.run(ask(question))
+    text = result["response"]
+    assert text == one + "\nMessage de Ari · Propos de l’expéditeur\n\n" + two + "\nledger"
+    reviews = [
+        r
+        for r in result["metadata"]["source_review"]["reviews"]
+        if r["purpose"] == "localized_assess"
+    ]
+    if variant == "truncated":
+        assert (
+            reviews[0]["transport_finish_reason"] == "length" and reviews[0]["stop"] == "max_tokens"
+        )
+        assert (
+            reviews[0]["transport_visible_sha256"] == hashlib.sha256(truncated.encode()).hexdigest()
+        )
+        assert (
+            reviews[0]["admitted_visible_sha256"]
+            == reviews[0]["output_sha256"]
+            == hashlib.sha256(b"").hexdigest()
+        )
+    assert len(reviews) == (2 if variant == "truncated" else 1)
+    assert_settled(provider)
+    return {"scenario": variant, "text": text, "settled": True}
+
+
+@pytest.mark.parametrize(
+    "model,mode", [(MODELS[0], "direct"), (MODELS[-1], "router"), (MODELS[1], "truncated")]
+)
+def test_dynamic_wire_options(journey, model, mode):
+    exercise_option_schema(journey, journey.ask, model, mode)

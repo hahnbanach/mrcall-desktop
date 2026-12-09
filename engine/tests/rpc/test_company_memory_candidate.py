@@ -315,6 +315,53 @@ class ScriptedProvider:
                     d["basis"].append(f"{oid}/{pid}/{role}")
         return {**result, "complete": complete}
 
+    def option_reply(self, packet, result):
+        if not isinstance(result,dict) or not isinstance(result.get("decisions"),list):
+            return result
+        if not result["decisions"]:
+            return {}
+        covers={c["id"]:c["units"] for c in result["complete"]}
+        output={oid:{"state":"missing","keep":[],"narrow":[]} for oid in packet["options"]}
+        if "prior" in packet: output["withdraw"]=[]
+        for d in result["decisions"]:
+            uid=d["id"]
+            if d["action"]=="drop":
+                if uid in packet.get("prior",[]): output["withdraw"].append(uid)
+                continue
+            for oid in d["requirements"]:
+                if oid in covers and uid not in covers[oid]:continue
+                row=output[oid]
+                row["state"]="covered" if oid in covers else "partial"
+                ids=d["spans"] or packet["units"][uid]["spans"]
+                basis={parts[1]:parts[2] for v in d["basis"] if (parts:=v.split("/"))[0]==oid}
+                direct=next((p for p in ids if basis.get(p)=="direct"),None)
+                choices=packet["options"][oid]
+                key=next((k for k,(u,a) in choices.items() if u==uid and a==(direct or "scoped")),"invalid")
+                if d["action"]=="replace" and direct and key=="invalid":
+                    key=next((k for k,(u,a) in choices.items() if u==uid and a!="scoped"),"invalid")
+                if set(ids)!=set(basis):key="invalid"
+                if d["action"]=="keep":
+                    row["keep"].append(key)
+                else:
+                    anchor=direct or ids[0]
+                    row["narrow"].append({"choice":key,"text":d["text"],"anchor":anchor,"support":[p for p in ids if p!=anchor]})
+        final={}
+        from zylch.assistant.assessment_choices import can_cover
+        for oid,row in output.items():
+            if oid=="withdraw":
+                final[oid]=row
+                continue
+            picks=[*row["keep"],*row["narrow"]]
+            if not picks:
+                final[oid]={"state":"missing"}
+                continue
+            state=row["state"]
+            for pick in picks:
+                key=pick if isinstance(pick,str) else pick["choice"]
+                if key in packet["options"][oid] and not can_cover(packet,oid,key): state="partial"
+            final[oid]={"state":state,"first":picks[0],"also":picks[1:]}
+        return final
+
     def handle(self, request):
         body = json.loads(request.content)
         index = len(self.scripted_requests)
@@ -346,7 +393,7 @@ class ScriptedProvider:
             if body.get("response_format"):
                 from zylch.llm.k3_source_audit import output_format, requirements_format, scope_format, localized_format
                 assert body["reasoning"] == {"effort": "low"}
-                assert body["response_format"]["json_schema"]["schema"] == (localized_format("localized_assess" if assessment else "localized_generate") if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
+                assert body["response_format"]["json_schema"]["schema"] == (localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
                 assert not body.get("tools")
             else:
                 assert body["reasoning"] == {"effort": "max"}
@@ -372,7 +419,10 @@ class ScriptedProvider:
         if localized:
             result = getattr(self,"localized",self.replay_units)(fields,body)
             if assessment:
-                result = self.structured_assessment(fields, result)
+                from zylch.llm.k3_source_audit import localized_format
+                advertised = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
+                assert advertised["schema"] == localized_format("localized_assess",fields)["schema"]
+                result = self.option_reply(fields,self.structured_assessment(fields, result))
             response = json.dumps(result) if isinstance(result,dict) else result
         elif requirements:
             if hasattr(self, "assess_originals"):

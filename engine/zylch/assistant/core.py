@@ -602,20 +602,17 @@ class ZylchAIAgent(BaseConversationalAgent):
                         prior = local.include_prior(review, catalog, candidates)
                         if candidates:
                             checked_catalog = local.assessment_catalog(catalog, candidates)
-                            assessment = {
-                                **local.fields(review, checked_catalog),
-                                "needs": {o: r["need"] for o, r in review.obligations.items()},
-                                "units": local.assessment_units(checked_catalog, candidates),
-                            }
+                            assessment = local.assessment_packet(review, checked_catalog, candidates, prior)
                             raw = await self._review_json(
                                 review, assessment, local.ASSESS + suffix, clock, "localized_assess"
                             )
                             response = object_reply(raw)
+                            previous_decisions = len(review.scope_decisions)
                             audited["claims"] = local.publish(
                                 review, checked_catalog, candidates, response, prior, superseded
                             )
                             review.review_calls[-1]["accepted_units"] = len(audited["claims"])
-                            if audited["claims"] or local.decisive_drops(candidates, response):
+                            if audited["claims"] or (len(review.scope_decisions)>previous_decisions and review.scope_decisions[-1]["decision_complete"]):
                                 break
                 except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
                     review.review_calls.append(
@@ -696,8 +693,11 @@ class ZylchAIAgent(BaseConversationalAgent):
             from . import localized_answer as local
             from ..llm.k3_source_audit import localized_format
             cap = min(self.max_tokens, local.GEN_CAP if purpose=="localized_generate" else local.CHECK_CAP)
-            if getattr(self.client, "model", None) == K3:
-                controls["output_config"] = {"effort":"low","format":localized_format(purpose)}
+            if purpose=="localized_assess" or getattr(self.client, "model", None) == K3:
+                form=localized_format(purpose, json.loads(messages[0]["content"]))
+                controls["output_config"] = {"format":form}
+                if getattr(self.client,"model",None)==K3:
+                    controls["output_config"]["effort"]="low"
         started = time.monotonic()
         response = await review.dispatch(lambda: self.client.create_message(
             messages=messages, system=policy, max_tokens=cap, run_clock=clock,
@@ -708,6 +708,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
         if localized:
             record = review.review_calls[-1]
+            record.update(getattr(response, "visible_transport_receipt", {}) or {})
             record.update(effort="low" if getattr(self.client, "model", None) == K3 else "provider_default", output_cap=cap, visible_chars=len(text),
                           remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
             reasoning = getattr(response, "reported_reasoning_tokens", None)
