@@ -83,6 +83,17 @@ def coverage_case(journey, monkeypatch):
         if scenario == "joined_sentence":
             split = statement.index("assigned") + 3
             project_text = "é" * (8192-split-2) + ". " + statement
+        unopened = scenario.startswith("unopened_")
+        if unopened:
+            if scenario == "unopened_covered":
+                project_text = statement
+            def assess(fields):
+                direct = next(({"id": h, "quote": statement} for h,r in fields["originals"].items()
+                               if statement in r["text"]), {"id":"","quote":""})
+                return {"requirements":[{"phrase":question,"target":question,"families":["projects","memory","mail"],
+                                         "need":"practice","direct":direct}]}
+            model.assess_originals = assess
+            model.direct_passages = {"O1":[statement]}
         material = scenario in {"material_project","material_recovery","material_absent","material_partial","material_final_window","material_final_gap","material_scope_retry","material_scope_exhausted","material_scope_partial","material_scope_invalid","material_scope_late"}
         if material:
             question = "Which berth does the harbour use, and who assigns it?"
@@ -229,14 +240,40 @@ def coverage_case(journey, monkeypatch):
                     thread_id="log",
                     owner_id="peer@example.test" if scenario in ("restricted","material_absent") else owner,
                     date=datetime(2026, 5, 1),
-                    subject="Buoy log" if rediscovery else "Buoy inspection",
+                    subject="Signed assignment" if scenario == "unopened_locators" else "Buoy log" if rediscovery else "Buoy inspection",
                     body_plain=mail_text,
-                    from_name="Duty pilot" if material else None,
+                    from_name="Inspection team" if unopened else "Duty pilot" if material else None,
                 )
             )
             session.add(EmailBlob(blob_id=hit.blob_id, email_id="original", owner_id=owner))
 
         hits = [hit]
+        if unopened:
+            hits = []
+            with database.get_session() as session:
+                for n in range(14 if scenario == "unopened_early" else 42):
+                    name = f"inspection-{n}"
+                    content = ((question + " ") * 10) + (str(n) if n < 8 and scenario == "unopened_late" else "")
+                    hits.append(SimpleNamespace(blob_id=name, namespace=hit.namespace, content=content,
+                                                hybrid_score=1, fts_score=1, semantic_score=1))
+                    session.add(Blob(id=name, namespace=hit.namespace, owner_id=owner, content=content))
+                    session.add(Email(id=name, gmail_id=name, thread_id=name, owner_id=owner, subject=("Inspection order invoice " + str(n) if n < 8 and scenario == "unopened_late" else "Inspection order invoice"),
+                                      body_plain="Equipment was invoiced.", date=datetime(2026, 6, 1)))
+                    session.flush()
+                    session.add(EmailBlob(blob_id=name, email_id=name, owner_id=owner))
+                hit.content = "Signed assignment from the duty inspector for the receiving wharf."
+                session.query(Blob).filter(Blob.id==hit.blob_id).update({Blob.content:hit.content})
+                hits.insert(2 if scenario == "unopened_early" else 19, hit)
+            if scenario == "unopened_locators":
+                hits = []
+            if scenario == "unopened_exhausted":
+                from zylch.assistant.source_review import SourceReview
+                original = SourceReview.observe
+                def expire(review, blocks, results):
+                    original(review,blocks,results)
+                    if review.has_original():
+                        review.started = time.monotonic() - 400
+                monkeypatch.setattr(SourceReview,"observe",expire)
         if scenario == "ranked_original" or rediscovery:
             hits = [
                 SimpleNamespace(
@@ -288,6 +325,16 @@ def coverage_case(journey, monkeypatch):
 
         def dispatch(body):
             if "tools" in body:
+                if unopened:
+                    if len(model.scripted_requests) == 1:
+                        return [*calls(["search_local_memory","search_company_projects"],"inspection"), *calls(["search_local_emails"],"subject:assignment" if scenario == "unopened_locators" else "subject:invoice","mail")]
+                    if scenario == "unopened_locators":
+                        return "The searches located an inspection record."
+                    memory = json.loads(model.results(body)["read-0"])["data"]
+                    assert len(memory["previews"]) == 10
+                    assert not any("original" in row.get("email_ids", []) for row in memory["previews"])
+                    return [{"type":"tool_use","id":"note","name":"read_company_project",
+                             "input":{"project":"quay","path":"notice.txt"}}]
                 if material:
                     if len(model.scripted_requests) == 1:
                         return calls(["search_company_projects"],"notice.txt")
@@ -410,6 +457,14 @@ def coverage_case(journey, monkeypatch):
                     str(len(model.scripted_requests)),
                 )
             payload = json.loads(body["messages"][-1]["content"])
+            if unopened and "candidates" in payload:
+                assert payload["missing_requirements"] == {"O1":question}
+                options.extend(payload["candidates"])
+                chosen = [c["id"] for c in options if "Signed assignment" in c["card_excerpt"] or "Signed assignment" in c["title"]]
+                assert len(chosen) == 1 and (scenario == "unopened_locators" or len(options) >= 14)
+                if scenario == "unopened_denied":
+                    monkeypatch.setattr(Storage,"get_email_by_supabase_id",lambda *a,**kw: None)
+                return json.dumps({"open":[] if scenario == "unopened_irrelevant" else chosen})
             if material:
                 if "alternative_families" in payload:
                     assert set(payload["alternative_families"])=={"memory","mail"}
@@ -613,6 +668,19 @@ def coverage_case(journey, monkeypatch):
             if baseline:
                 assert tools_read == ["search_company_projects"] * 10
                 assert statement not in result["response"]
+            elif unopened:
+                opened = [r for r in receipt["reads"] if r["tool"] == "read_email"]
+                expected = scenario in ("unopened_early", "unopened_late", "unopened_locators")
+                assert sum(r["purpose"] == "original_selection" for r in receipt["reviews"]) == (
+                    0 if scenario in ("unopened_covered","unopened_exhausted") else 1)
+                assert [r["complete"] for r in opened] == (
+                    [True] if expected else [False] if scenario == "unopened_denied" else [])
+                assert (statement in result["response"]) == (expected or scenario == "unopened_covered")
+                if expected:
+                    if scenario != "unopened_locators":
+                        assert receipt["coverage"]["selected_positions"][0] > 3
+                        assert opened[0]["source_linked"]
+                    assert receipt["support"][0]["citations"][0]["id"] == opened[0]["id"]
             elif material:
                 decisions=receipt["coverage_checks"]
                 if scenario in ("material_final_window", "material_final_gap"):
@@ -875,6 +943,8 @@ def coverage_case(journey, monkeypatch):
         "pending",
         "direct_pending",
         "joined_sentence",
+        "unopened_early", "unopened_late", "unopened_denied", "unopened_exhausted",
+        "unopened_irrelevant", "unopened_covered", "unopened_locators",
         "ranked_original",
         "wrapped_original",
         "late_project",
@@ -1012,3 +1082,24 @@ def test_bounded_structured_project_selection(response, selection):
     from zylch.assistant.source_coverage import selected_handles
 
     assert selected_handles(response) == selection
+
+
+def test_completed_original_selection_is_not_repeated_for_the_same_disclosure():
+    from zylch.assistant.source_review import SourceReview
+
+    review = SourceReview("Which signal does the night watch use?", session=None)
+    coverage = review.coverage
+    selected_packets = []
+
+    async def abstain(review, fields, instruction, clock, purpose):
+        selected_packets.append(fields)
+        return '{"open":[]}'
+
+    agent = SimpleNamespace(tool_map={"read_email": object()}, _review_json=abstain)
+    coverage.track("search_local_emails", {"matches":[{"id":"dispatch","subject":"Signal trial"}]},
+                   "R1", {"query":"signal"})
+    missing = {"O1":"The signal in service."}
+    asyncio.run(coverage.select_originals(agent, review, None, None, "control", ["mail"], {}, missing))
+    asyncio.run(coverage.select_originals(agent, review, None, None, "control", ["mail"], {}))
+    assert len(selected_packets) == 1
+    assert coverage.decision["selection"] == "no_selection" and not coverage.decision["opened"]

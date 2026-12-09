@@ -270,7 +270,7 @@ class SourceReview:
             data = reply.get("data")
             evidence = self._new_evidence(block.name, data)
             item["outcome"] = "empty" if not evidence else "repeat" if seen else "new"
-            self.coverage.track(block.name, data, handle, block.input)
+            self.coverage.track(block.name, data, handle, block.input, self.question)
             if not seen and evidence:
                 self._discard_partial()
             if block.name == "search_local_memory" and isinstance(data, dict) and data.get("found"):

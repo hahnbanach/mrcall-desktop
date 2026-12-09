@@ -1,9 +1,10 @@
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
 
 from zylch.llm.response import ToolUseBlock
-from zylch.services.source_ranking import ranked_positions
+from zylch.services.source_ranking import passage, ranked_positions, terms
 
 DISCOVERY = {
     "projects": "search_company_projects",
@@ -92,6 +93,8 @@ class SourceCoverage:
     continuations: dict = field(default_factory=dict)
     decision: dict = field(default_factory=dict)
     opened_entries: set = field(default_factory=set)
+    offered_originals: set = field(default_factory=set)
+    gap_selection_attempted: bool = False
     histories: set = field(default_factory=set)
     searches: dict = field(default_factory=dict)
 
@@ -111,13 +114,14 @@ class SourceCoverage:
         if key and type(limit) is int:
             self.searches[key] = max(limit, self.searches.get(key, 0))
 
-    def track(self, tool, data, handle, params):
+    def track(self, tool, data, handle, params, question=""):
         if not isinstance(data, dict):
             return
         if tool == "search_local_memory":
             cards = data.get("results", [])
             if "messages" in data and params.get("source_blob_id"):
                 cards = [{"blob_id": params["source_blob_id"], "email_sources": data}]
+            query_terms = terms(question or params.get("query") or "")
             for card in cards:
                 if not isinstance(card, dict) or not card.get("blob_id"):
                     continue
@@ -130,7 +134,7 @@ class SourceCoverage:
                             {"email_id": doc["email_id"], "source_blob_id": card["blob_id"]},
                             {
                                 **doc,
-                                "card_excerpt": card.get("card_excerpt") or card.get("content"),
+                                "card_excerpt": passage(card.get("card_excerpt") or card.get("content"), query_terms, 384),
                                 "card_rank": card.get("rank"),
                             },
                             handle,
@@ -200,7 +204,7 @@ class SourceCoverage:
         if excerpt:
             existing.update(excerpt=excerpt[:384], excerpt_from=handle)
         if doc.get("card_excerpt"):
-            existing.update(card_excerpt=doc["card_excerpt"][:256], card_from=handle)
+            existing.update(card_excerpt=doc["card_excerpt"][:384], card_from=handle)
         if doc.get("card_rank") is not None:
             existing["card_rank"] = doc["card_rank"]
 
@@ -334,7 +338,7 @@ class SourceCoverage:
         plan = await agent._review_json(review, fields, PLAN, clock, "coverage_plan")
         verdict = object_reply(plan)
         if not guidance and verdict.get("kind") == "sufficient":
-            audit = await agent._source_verdict(review, "", False, clock)
+            audit = await agent._source_verdict(review, "", False, clock, turn_id)
             answer, _ = review.evaluate(audit, "", False)
             if answer is not None and review.support:
                 self.decision["stop"] = "supported_before_search"
@@ -376,6 +380,18 @@ class SourceCoverage:
         if calls and len(self.rounds) < ROUND_LIMIT:
             await self._run(agent, review, calls, turn_id)
             await self.open_project_entries(agent, review, turn_id, include_history=True)
+        await self.select_originals(agent, review, family, clock, turn_id, selected, queries)
+        self.decision["stop"] = "final_review"
+        audit = await agent._source_verdict(review, "", True, clock, turn_id)
+        answer, _ = review.evaluate(audit, "", True)
+        if review.wanted_families and not review.recovery_limit():
+            return await self.recover(agent, review, None, clock, turn_id,
+                                      "Resolve the remaining material requirements.")
+        if review.wanted_families and review.coverage_checks:
+            review.coverage_checks[-1]["decision"] = review.recovery_limit()
+        return answer
+
+    async def select_originals(self, agent, review, family, clock, turn_id, selected, queries, missing=None):
         opened = {
             r.get("email_id")
             for r in review.reads.values()
@@ -385,10 +401,16 @@ class SourceCoverage:
         for candidate in self.candidates:
             if candidate["tool"] == "read_email" and candidate["params"]["email_id"] in opened:
                 continue
+            if missing and candidate["family"] not in selected and not (
+                candidate["tool"] == "read_email" and {"memory", "mail"} & set(selected)
+            ):
+                continue
             if candidate["tool"] not in agent.tool_map:
                 continue
             if candidate["tool"] == "read_company_project":
                 key = tuple(candidate["params"][k] for k in PROJECT_LOCATOR)
+                if missing and key in review.pages and key not in self.continuations:
+                    continue
                 if key in self.continuations:
                     candidate = {**candidate, "params": self.continuations[key]}
             candidates.append(candidate)
@@ -429,7 +451,17 @@ class SourceCoverage:
                 ranked.append(candidate)
             shortlist = []
             for group in DISCOVERY:
-                shortlist.extend([c for c in ranked if c["family"] == group][:32])
+                group_rows = [c for c in ranked if c["family"] == group]
+                if missing:
+                    counts = {}
+                    breadth = []
+                    for row in group_rows:
+                        key = (row["title"], row["card_excerpt"] or row["excerpt"])
+                        occurrence = counts.get(key, 0)
+                        breadth.append((occurrence, row))
+                        counts[key] = occurrence + 1
+                    group_rows = [r for _, r in sorted(breadth, key=lambda pair: pair[0])]
+                shortlist.extend(group_rows[:32])
             allowed = {c["id"]: c for c in shortlist}
             shortlist = [c for c in ranked if c["id"] in allowed]
             fields = {
@@ -437,6 +469,18 @@ class SourceCoverage:
                 "candidates": shortlist,
                 "previously_searched_family": family,
             }
+            signatures = {
+                hashlib.sha256(json.dumps([c["id"], c["params"], c["title"], c["excerpt"],
+                                           c["card_excerpt"]], sort_keys=True).encode()).digest()
+                for c in shortlist
+            }
+            if signatures <= self.offered_originals or (missing and self.gap_selection_attempted):
+                return
+            if missing:
+                self.gap_selection_attempted = True
+                self.decision = {"trigger": "unopened_originals", "remaining": ROUND_LIMIT - len(self.rounds)}
+                fields["missing_requirements"] = missing
+            self.offered_originals.update(signatures)
             response = (
                 await agent._review_json(review, fields, SELECT, clock, "original_selection")
                 if self.decision["remaining"] >= 2
@@ -444,7 +488,7 @@ class SourceCoverage:
             )
             ids = selected_handles(response)
             if (
-                ids is None and selection_needs_confirmation(response, allowed)
+                not missing and ids is None and selection_needs_confirmation(response, allowed)
                 and review.can_confirm_selection()
             ):
                 confirmation = await agent._review_json(
@@ -459,7 +503,7 @@ class SourceCoverage:
                 and all(isinstance(i, str) and i in allowed for i in ids)
             )
             chosen = [allowed[i] for i in dict.fromkeys(ids)] if valid else []
-            if not chosen:
+            if not chosen and not missing:
                 for group in selected:
                     match = next((c for c in shortlist if c["family"] == group), None)
                     if match:
@@ -471,8 +515,9 @@ class SourceCoverage:
                 discovered=len(candidates),
                 unique=len(ranked),
                 offered=len(shortlist),
-                selection="valid" if valid else "ranked_fallback",
+                selection="valid" if valid else "no_selection" if missing else "ranked_fallback",
                 opened=[c["id"] for c in chosen],
+                selected_positions=[shortlist.index(c) + 1 for c in chosen],
             )
             pending = []
             for candidate in chosen:
@@ -483,16 +528,6 @@ class SourceCoverage:
                         continue
                 pending.append((candidate["tool"], params))
             await self.open_pages(agent, review, pending, turn_id)
-        self.decision["stop"] = "final_review"
-        audit = await agent._source_verdict(review, "", True, clock)
-        answer, _ = review.evaluate(audit, "", True)
-        if review.wanted_families and not review.recovery_limit():
-            return await self.recover(agent, review, None, clock, turn_id,
-                                      "Resolve the remaining material requirements.")
-        if review.wanted_families and review.coverage_checks:
-            review.coverage_checks[-1]["decision"] = review.recovery_limit()
-        return answer
-
     async def _run(self, agent, review, calls, turn_id):
         guard = agent._source_policy(review)["before_source_disclosure"]
         guard()

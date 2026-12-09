@@ -340,7 +340,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             assistant_message = review.partial or (review.unresolved() + " " + review.question)
             if error.args not in (("answer",), ("question_requirements",), ("localized_generate",), ("localized_assess",), ("unit_entailment",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
                 try:
-                    audit = await self._source_verdict(review, "", True, clock)
+                    audit = await self._source_verdict(review, "", True, clock, turn_id)
                     assistant_message, _ = review.evaluate(audit, "", True)
                 except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as final_error:
                     review.review_calls.append({"purpose": "finalization", "stop": type(final_error).__name__})
@@ -385,7 +385,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                 if not review:
                     return draft
                 final = review.checks >= 2 or step >= ROUND_LIMIT
-                audit = await self._source_verdict(review, draft, final, clock)
+                audit = await self._source_verdict(review, draft, final, clock, turn_id)
                 assistant_message, guidance = review.evaluate(audit, draft, final)
                 if review.wanted_families:
                     limit = review.recovery_limit()
@@ -462,7 +462,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                 and (step >= 2 or any(block.input.get(k) for k in ("email_id", "path", "filename")))
                 for block in response.content
             ):
-                audit = await self._source_verdict(review, "", False, clock)
+                audit = await self._source_verdict(review, "", False, clock, turn_id)
                 answer, guidance = review.evaluate(audit, "", False)
                 if answer is not None:
                     return answer
@@ -514,7 +514,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                 count += 1
         return count
 
-    async def _source_verdict(self, review, draft, final, clock):
+    async def _source_verdict(self, review, draft, final, clock, turn_id):
         from .source_coverage import DISCOVERY, FAMILY
 
         used = {FAMILY.get(r["tool"]) for group in review.coverage.rounds for r in group}
@@ -523,7 +523,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         if not final and review.has_original() and untried and len(review.coverage.rounds) < ROUND_LIMIT - 1 and remaining > 10:
             review.audit_until = review.discovery_seconds - min(60, remaining / 3)
         try:
-            return await self._assess_sources(review, draft, final, clock)
+            return await self._assess_sources(review, draft, final, clock, turn_id)
         except SourceDeadline:
             if review.audit_until is None or time.monotonic() - review.started >= review.discovery_seconds:
                 raise
@@ -534,7 +534,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         finally:
             review.audit_until = None
 
-    async def _assess_sources(self, review, draft, final, clock):
+    async def _assess_sources(self, review, draft, final, clock, turn_id):
         from . import answer_coverage, claim_scope
 
         async def initialize_requirements():
@@ -545,10 +545,20 @@ class ZylchAIAgent(BaseConversationalAgent):
             answer_coverage.initialize(review, object_reply(requirements), fields["originals"])
 
         review.approved_claims.clear()
-        if review.has_source_text() and not review.obligations:
+        can_open_originals = bool(review.coverage.candidates) and not review.recovery_limit()
+        if not review.obligations and (review.has_source_text() or can_open_originals):
             await initialize_requirements()
             if discovery := answer_coverage.preflight(review, self.tool_map):
                 return json.dumps(discovery, ensure_ascii=False)
+        if can_open_originals and not review.coverage.gap_selection_attempted:
+            missing = {oid: row["target"] for oid, row in review.obligations.items()
+                       if row["need"] in ("practice", "unspecified") and not row["direct"]
+                       and row["families"] and review.assessments.get(oid, {}).get("state") != "answered"}
+            if missing:
+                families = {f for oid in missing for f in review.obligations[oid]["families"]}
+                await review.coverage.select_originals(
+                    self, review, None, clock, turn_id, families, missing, missing
+                )
         review.assessments.clear()
         review.narrowed_gaps.clear()
         review.obligation_links.clear()
