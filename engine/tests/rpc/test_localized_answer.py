@@ -1348,10 +1348,12 @@ def exercise_compact(journey, ask, variant, model):
     provider.compact=compact
     if variant in ("quantity","wrong_quantity"):
         def quantity_verdict(fields, body):
-            assert question in fields["claim"]
-            assert all(any(line in part["text"] for part in fields["passages"].values()) for line in (core,extra,"Inspection duration"))
-            return {"decision":"unsupported" if "At least one proposed operand" in fields["claim"] else "supported","narrowed_claim":""}
-        provider.entail=quantity_verdict
+            assert question == fields["question"]
+            passages = [part["text"] for doc in fields["documents"] for part in doc["passages"].values()]
+            assert all(any(line in part for part in passages) for line in (core, extra, "Inspection duration"))
+            assert all(proposition["calculations"] for proposition in fields["propositions"].values())
+            return dict.fromkeys(fields["propositions"], "supported")
+        provider.ground=quantity_verdict
     try:
         result=asyncio.run(ask(question)); receipt=result["metadata"]["source_review"]
         text=result["response"]
@@ -1365,7 +1367,7 @@ def exercise_compact(journey, ask, variant, model):
             assert "7 h longer" not in text
         elif variant=="quantity":
             assert "5 h longer" in text
-        elif variant=="refused_audit":
+        elif variant in ("refused_audit","unfunded_repair"):
             assert core not in text
         else:
             assert core in text
@@ -1377,7 +1379,7 @@ def exercise_compact(journey, ask, variant, model):
             assert stages == ["compact_write","compact_audit"]
         if variant in ("partial","tail"):
             assert stages==["compact_write","compact_audit","compact_repair","compact_audit"]
-        if variant not in ("refused_audit","wrong_quantity","ambiguous","revoked"):
+        if variant not in ("refused_audit","unfunded_repair","wrong_quantity","ambiguous","revoked"):
             assert all(c.get("byte_end",0)>c["byte_start"] for u in receipt["support"] for c in u["citations"])
         assert_settled(provider)
         return {"scenario":variant,"text":text,"stages":stages,"reviews":receipt["reviews"]}
@@ -1476,12 +1478,11 @@ def exercise_compact_dependencies(journey, ask, mode, model):
         provider.compact=respond
         if not revoke:
             def confirm(fields, body):
-                assert mode not in ("late_basis","unfunded_basis","calculation_not_applicable")
-                assert question in fields["claim"] and any(core in r["text"] for r in fields["passages"].values())
-                counter="At least one proposed operand" in fields["claim"]
-                valid=mode in ("product","quotient","symbolic")
-                return {"decision":"supported" if valid!=counter else "unsupported","narrowed_claim":""}
-            provider.entail=confirm
+                assert question == fields["question"]
+                assert any(core in r["text"] for d in fields["documents"] for r in d["passages"].values())
+                return {uid:("supported" if not item["calculations"] or mode in ("product","quotient","symbolic") else "insufficient")
+                        for uid,item in fields["propositions"].items()}
+            provider.ground=confirm
         result=asyncio.run(ask(question)); text=result["response"]
         receipt=result["metadata"]["source_review"]
         if revoke:
@@ -1490,7 +1491,9 @@ def exercise_compact_dependencies(journey, ask, mode, model):
         elif mode in ("product","quotient","symbolic"):
             assert f"The result is {amount}." in text
             assert len(receipt["support"])==1 and len(receipt["support"][0]["citations"])==2
-        elif mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate","absorbed","late_basis","unfunded_basis"):
+        elif mode in ("late_basis","unfunded_basis"):
+            assert core not in text and "The result is" not in text and not receipt.get("support")
+        elif mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate","absorbed"):
             assert core in text and "The result is" not in text and len(receipt["support"])==(2 if mode=="absorbed" else 1)
             if mode=="absorbed":
                 assert condition in text
@@ -1547,15 +1550,14 @@ def exercise_multiple_calculations(journey, ask, limited=False):
         provider.compact=respond
         checks=[]
         def confirm(fields,body):
-            assert all(any(line in p["text"] for p in fields["passages"].values()) for line in source)
-            checks.append(fields["claim"])
-            return {"decision":"unsupported" if "At least one proposed operand" in fields["claim"] else "supported","narrowed_claim":""}
-        provider.entail=confirm
+            assert all(any(line in p["text"] for d in fields["documents"] for p in d["passages"].values()) for line in source)
+            checks.extend(fields["propositions"])
+            assert all(item["calculations"] for item in fields["propositions"].values())
+            return dict.fromkeys(fields["propositions"], "supported")
+        provider.ground=confirm
         result=asyncio.run(ask(question)); text=result["response"]
-        assert all(fact in text for fact in facts[:2]) and (facts[2] in text)==(not limited)
-        assert len(checks)==len(set(checks))==(2 if limited else 4)
-        if limited:
-            assert requests[1] in text and "whether these findings" not in text
+        assert all(fact in text for fact in facts)
+        assert checks == ["U1","U2","U3"]
         assert_settled(provider)
         return {"text":text,"checks":len(checks),"review":result["metadata"]["source_review"]}
     finally:
@@ -1601,7 +1603,7 @@ def exercise_direct_quantities(journey, ask, mode, model):
             ids={r["text"].strip():k for k,r in parts.items()}
             if stage=="compact_write":
                 if pair:
-                    provider.current_review.started=time.monotonic()-(447 if mode=="pair_insufficient_time" else 181)
+                    provider.current_review.started=time.monotonic()-(480 if mode=="pair_insufficient_time" else 181)
                 return f"{written} [{ids[source]}] {sibling} [{ids[observation]}]"
             if stage=="compact_repair":
                 return ""
@@ -1611,7 +1613,7 @@ def exercise_direct_quantities(journey, ask, mode, model):
                     from pathlib import Path
                     import os
                     profile=Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
-                    profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.095"))
+                    profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.005"))
             flags={**dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","derived":False,"independent":True,"calculations":[],"needs":["O1"]}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":dict.fromkeys(("U1","U2"),flags),"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
@@ -1619,47 +1621,45 @@ def exercise_direct_quantities(journey, ask, mode, model):
         available=[]
         holds=[]
         def confirm(fields,body):
-            assert source in [r["text"].strip() for r in fields["passages"].values()] and (written in fields["claim"] or grouped)
-            checked.append(fields["claim"])
-            counter="It is not a direct observation" in fields["claim"]
+            docs={pid:part["text"].strip() for doc in fields["documents"] for pid,part in doc["passages"].items()}
+            assert source in docs.values() and observation in docs.values() and fields["question"] == question
+            propositions = fields["propositions"]
+            assert propositions["U1"]["statement"] == written and [docs[p] for p in propositions["U1"]["cited"]] == [source]
+            assert propositions["U2"]["statement"] == sibling and [docs[p] for p in propositions["U2"]["cited"]] == [observation]
+            checked.extend(propositions)
             if pair:
                 from zylch.llm.budget import budget_snapshot
                 review=provider.current_review
                 holds.append(round(budget_snapshot(OWNER)["reserved_usd"]*1000000))
                 available.append(review.audit_until-(time.monotonic()-review.started))
-                if mode=="pair_timeout" and counter:
+                if mode=="pair_timeout":
                     raise TimeoutError("Controlled transport timeout")
-                review.started-=80 if counter else 28
-            supported=pair or mode in ("reworded","paraphrase","direct_group") or mode=="direct_mixed" and sibling not in fields["claim"]
-            return {"decision":"supported" if supported!=counter else "unsupported","narrowed_claim":""}
-        provider.entail=confirm
-        result=asyncio.run(ask(question)); text=result["response"]
+                review.started-=28
+            good=pair or grouped or mode in ("reworded","verbatim","ordinary","paraphrase")
+            return {"U1":"supported" if good else "insufficient", "U2":"contradicted" if mode=="direct_mixed" else "supported"}
+        provider.ground=confirm
+        result=asyncio.run(ask(question)); text=result["response"];receipt=result["metadata"]["source_review"]
         if pair:
             from zylch.llm.budget import budget_snapshot
-            assert "source_review" in result["metadata"],result
-            receipt=result["metadata"]["source_review"]
-            stage=next(s for s in receipt["stages"] if s["stage"]=="direct_attestation")
-            assert observation in text and (written in text)==stage["accepted"]==(mode=="pair_complete")
+            stage=next(s for s in receipt["stages"] if s["stage"]=="grounding_admission")
+            assert (observation in text)==(written in text)==(mode=="pair_complete")
             if mode=="pair_budget":
-                assert not checked and max(stage["reading_bounds_micro_usd"])<95000<stage["joint_bound_micro_usd"]
+                assert not checked and stage["stop"]=="insufficient_budget"
             elif mode=="pair_insufficient_time":
                 assert not checked and stage["stop"]=="not_admitted"
             else:
-                assert len(checked)==2 and available[1]>80 and holds==stage["reading_bounds_micro_usd"]
-                assert sum(holds)==stage["joint_bound_micro_usd"]
-                assert len(stage["readings"])==(1 if mode=="pair_timeout" else 2)
+                assert checked==["U1","U2"] and available[0]>80 and holds==[stage["bound_micro_usd"]]
             if mode=="pair_timeout":
-                assert budget_snapshot(OWNER)["reserved_usd"]==pytest.approx(holds[1]/1000000)
+                assert budget_snapshot(OWNER)["reserved_usd"]==pytest.approx(holds[0]/1000000)
             else:
                 assert_settled(provider)
             return {"text":text,"remaining_seconds":available,"holds":holds,"review":receipt}
         if grouped:
             assert written in text and (sibling in text)==(mode=="direct_group")
-            assert len(checked)==(2 if mode=="direct_group" else 4)
-            assert_settled(provider)
-            return {"text":text,"checks":len(checked),"review":result["metadata"]["source_review"]}
-        assert observation in text and (written in text)==(mode in ("verbatim","reworded","ordinary","paraphrase"))
-        assert len(checked)=={"verbatim":0,"reworded":2,"not_stated":1,"other_role":1,"words":1,"ordinary":0,"paraphrase":2}[mode]
+            assert receipt["support"][0]["citations"][0]["source_sha256"]
+        else:
+            assert observation in text and (written in text)==(mode in ("verbatim","reworded","ordinary","paraphrase"))
+        assert checked==["U1","U2"]
         assert_settled(provider)
         return {"text":text,"checks":len(checked),"review":result["metadata"]["source_review"]}
     finally:
@@ -1731,16 +1731,17 @@ def exercise_comparison_status(journey, ask, mode, model):
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":entries,"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
         def confirm(fields,body):
-            items=json.loads(fields["claim"].split("Statements and their cited passages: ",1)[1].split("\n",1)[0])
-            for item in items:
+            items=fields["propositions"]
+            passages={k:r for d in fields["documents"] for k,r in d["passages"].items()}
+            for item in items.values():
                 i=claims.index(item["statement"])
                 assert item["cited"]==[proof["ids"][i]]
-                assert fields["passages"][item["cited"][0]]["text"].strip()==source[i]
+                assert passages[item["cited"][0]]["text"].strip()==source[i]
                 if not replay:
                     assert i!=2
-            checked.extend(item["statement"] for item in items)
-            return {"decision":"unsupported" if "It is not a direct observation" in fields["claim"] else "supported","narrowed_claim":""}
-        provider.entail=confirm
+            checked.extend(item["statement"] for item in items.values())
+            return dict.fromkeys(items,"supported")
+        provider.ground=confirm
         result=asyncio.run(ask(question)); text=result["response"]; receipt=result["metadata"]["source_review"]
         expected=set(range(len(claims)))
         if mode=="thirteen":
@@ -1760,3 +1761,84 @@ def exercise_comparison_status(journey, ask, mode, model):
 @pytest.mark.parametrize("mode",["seven","thirteen","mixed","malformed","unknown","missing"])
 def test_source_comparison_status(journey,mode):
     exercise_comparison_status(journey,journey.ask,mode,MODELS[1])
+
+
+def exercise_grounding_groups(journey, ask, mode, model):
+    import httpx
+    from zylch.auth import set_session, clear_session
+    from zylch.assistant import compact_answer as contract
+    from zylch.llm.k3_source_audit import matches
+    from tests.rpc.test_company_memory_candidate import OWNER
+
+    question = "Which depot is in service and what are its terms?"
+    first = "The eastern depot is in service."
+    rest = ["The charge is 24 EUR.", "The charge is twenty-four euros.", "The rate is 3 EUR per month.",
+            "Service began last year.", "The eastern depot is in service and delivery is free.",
+            "Only the eastern depot may be used."]
+    notice = "The eastern depot is open for service."
+    proposal = "The proposed monthly rate is 3 EUR. Free delivery is under consideration."
+    contrary = "The proposal was cancelled. The rate now applies per day, starting this year."
+    set_session(uid=OWNER, email=OWNER+"@example.test", id_token="local-control", expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        provider = journey.configure(model)
+        provider.replies = [calls(["read_document","read_email"]), "I checked both sources."]
+        journey.documents.update(read_document={"path":"depot.md", "text":notice+"\n\n"+proposal},
+                                 read_email={"id":"terms","headers":{"subject":"Revision"},"body_plain":contrary})
+        provider.assess_originals = lambda f: {"requirements":[{"phrase":question,"target":question,"families":[],"need":"scoped","direct":{"id":"","quote":""}}]}
+        def draft(stage, fields):
+            if stage == "compact_repair":
+                if mode == "empty":
+                    pid=fields["units"][-1]["passages"][0]
+                    return {"keep":[],"changes":[{"for":"U7","text":notice,"passages":[pid]}]}
+                return ""
+            ids = {v["text"].strip():p for d in fields["documents"] for p,v in d["passages"].items()}
+            if stage == "compact_write":
+                return " ".join(f"{line} [{ids[notice if i in (0,5,6) else proposal]}]" for i,line in enumerate([first,*rest]))
+            unit = {**dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","independent":True,"needs":["O1"],"derived":False,"calculations":[]}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),
+                    "units":dict.fromkeys((u["id"] for u in fields["units"]), unit),
+                    "coverage":{"O1":{"state":"covered","gap":""}}}
+        provider.compact = draft
+        receipts=[]
+        def judge(fields, wire):
+            items = fields["propositions"]
+            passages={p:v["text"].strip() for d in fields["documents"] for p,v in d["passages"].items()}
+            assert {notice,proposal,contrary} <= set(passages.values())
+            assert not any(contrary == passages[p] for u in items.values() for p in u["cited"])
+            for uid, item in items.items():
+                assert item["statement"] == [first,*rest][int(uid[1:])-1]
+                assert item["needs"] == ["O1"] and item["calculations"] == []
+            native_low = model == MODELS[1]
+            if native_low:
+                native={"model":model,"system":wire["messages"][0]["content"],"messages":wire["messages"][1:],
+                        "thinking":{"type":"adaptive"},"output_config":{"effort":"low","format":contract.schema("compact_ground",fields)},
+                        "service_tier":"standard_only","max_tokens":wire["max_tokens"]}
+                assert matches(native) and not matches({**native,"tools":[]}) and not matches({**native,"max_tokens":contract.CAP})
+                tampered=json.loads(json.dumps(fields))
+                tampered["propositions"][next(iter(items))]["cited"]=["P999"]
+                assert not matches({**native,"messages":[{"role":"user","content":json.dumps(tampered)}]})
+            receipts.append({"ids":list(items),"native_low":native_low,"cap":wire["max_tokens"],"documents":len(fields["documents"])})
+            if "U7" in items:
+                if mode=="empty":
+                    return ""
+                if mode=="truncated":
+                    return httpx.Response(200,json={"model":model,"choices":[{"finish_reason":"length","message":{"role":"assistant","content":'{"U7":"supported"}'}}],
+                                                     "usage":{"prompt_tokens":140,"completion_tokens":contract.GROUND_CAP,"cost":"0.00002"}})
+                return {"U7":"uncertain"}
+            return {"U1":"supported","U2":"insufficient","U3":"insufficient","U4":"contradicted","U5":"contradicted","U6":"insufficient"}
+        provider.ground=judge
+        result=asyncio.run(ask(question));text=result["response"];review=result["metadata"]["source_review"]
+        assert first+"\ndepot.md" in text and all(s not in text for s in rest)
+        assert len(review["support"])==1 and review["support"][0]["citations"][0]["source_sha256"]
+        assert [r["ids"] for r in receipts]==[["U1","U2","U3","U4","U5","U6"],["U7"]]
+        assert all(r["cap"]==contract.GROUND_CAP for r in receipts)
+        assert all(r["purpose"]!="unit_entailment" for r in review["reviews"])
+        assert_settled(provider)
+        return {"mode":mode,"text":text,"groups":receipts,"review":review}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model",[("uncertain",MODELS[0]),("uncertain",MODELS[-1]),("empty",MODELS[1]),("truncated",MODELS[1])])
+def test_grounding_requires_complete_individual_support(journey, mode, model):
+    exercise_grounding_groups(journey,journey.ask,mode,model)

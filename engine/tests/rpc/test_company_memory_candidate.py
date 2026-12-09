@@ -408,7 +408,7 @@ class ScriptedProvider:
         compact = "documents" in fields and "requirements" in fields
         if compact:
             from zylch.assistant import compact_answer
-            stage = "compact_repair" if "rejections" in fields else "compact_audit" if "answer" in fields else "compact_write"
+            stage = "compact_ground" if "propositions" in fields else "compact_repair" if "rejections" in fields else "compact_audit" if "answer" in fields else "compact_write"
         scope = isinstance(fields, dict) and "sources" in fields and "proposals" in fields
         from zylch.assistant import unit_entailment
         from zylch.assistant import unit_recovery
@@ -448,7 +448,7 @@ class ScriptedProvider:
                 assert body["max_tokens"] == 8192
             else:
                 fields = json.loads(body["messages"][-1]["content"])
-                assert body["max_tokens"] == (8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 768 if requirements else 2048)
+                assert body["max_tokens"] == (compact_answer.GROUND_CAP if compact and stage=="compact_ground" else 8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 768 if requirements else 2048)
         with db.get_engine().connect() as connection:
             active = (
                 connection.execute(
@@ -465,7 +465,11 @@ class ScriptedProvider:
             if stage != "compact_write":
                 fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
                 assert fmt["schema"] == compact_answer.schema(stage,fields)["schema"]
-            result = self.compact(stage, fields)
+            if stage == "compact_ground":
+                assert set(fields) == {"question", "requirements", "documents", "propositions"}
+                result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
+            else:
+                result = self.compact(stage, fields)
             response = json.dumps(result) if isinstance(result,dict) else result
         elif recovered:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")

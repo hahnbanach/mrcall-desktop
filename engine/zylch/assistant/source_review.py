@@ -113,7 +113,7 @@ class SourceReview:
     explicit_scope: bool = False
     source_access_checked: bool = False
     attestation_timed_out: bool = False
-    attestation_pairs: dict = field(default_factory=dict)
+    grounding_decisions: dict = field(default_factory=dict)
     wanted_families: list = field(default_factory=list)
     audit_until: float | None = None
     partial_candidates: list = field(default_factory=list)

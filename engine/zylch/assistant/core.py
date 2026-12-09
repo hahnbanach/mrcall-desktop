@@ -596,15 +596,14 @@ class ZylchAIAgent(BaseConversationalAgent):
                 async def compact_call(fields, policy, purpose):
                     return await self._review_json(review, fields, policy, clock, purpose)
 
-                async def pair_bound(fields):
-                    from . import unit_entailment
-                    cap, controls = self._entailment_controls()
+                async def ground_bound(fields):
+                    cap, controls = self._grounding_controls(fields)
                     return await asyncio.to_thread(self.client.message_cost_bound,
                         messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
-                        system=unit_entailment.POLICY, run_clock=clock, max_tokens=cap,
+                        system=compact_answer.GROUND, run_clock=clock, max_tokens=cap,
                         **controls, **self._source_policy(review))
 
-                checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, pair_bound)
+                checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, ground_bound)
                 claims = []
                 for claim, links in checked:
                     if all(review._citation(ref) for ref in claim["support"]):
@@ -789,6 +788,16 @@ class ZylchAIAgent(BaseConversationalAgent):
             controls["output_config"]["effort"] = "max"
         return min(self.max_tokens,unit_entailment.CAP), controls
 
+    def _grounding_controls(self, fields):
+        from ..llm.k3_reasoning import MODEL as K3
+        from . import compact_answer
+
+        controls = {"output_config":{"format":compact_answer.schema("compact_ground", fields)}}
+        if self.client.model == K3:
+            controls["thinking"] = {"type":"adaptive"}
+            controls["output_config"]["effort"] = "low"
+        return compact_answer.GROUND_CAP, controls
+
     async def _review_json(self, review, fields, instruction, clock, purpose):
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
         return await self._review_message(review, messages, instruction, clock, purpose)
@@ -819,8 +828,10 @@ class ZylchAIAgent(BaseConversationalAgent):
                 if getattr(self.client,"model",None)==K3:
                     controls["output_config"]["effort"]="low"
         from . import compact_answer
-        compact = purpose in ("compact_write", "compact_audit", "compact_repair")
-        if compact:
+        compact = purpose in ("compact_write", "compact_audit", "compact_repair", "compact_ground")
+        if purpose == "compact_ground":
+            cap, controls = self._grounding_controls(json.loads(messages[0]["content"]))
+        elif compact:
             cap = compact_answer.CAP
             if purpose != "compact_write":
                 controls.setdefault("output_config", {})["format"] = compact_answer.schema(
