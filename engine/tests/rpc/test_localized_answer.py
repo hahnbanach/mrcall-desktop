@@ -2272,3 +2272,170 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
                                        ("receipt",MODELS[0]),("wrong_binding",MODELS[-1]),("ground_repair",MODELS[1]),("invented_narrow",MODELS[0]),("date_both",MODELS[1]),("date_missing",MODELS[-1])])
 def test_complete_propositions_and_source_dates(journey,mode,model,monkeypatch):
     exercise_complete_propositions(journey,journey.ask,mode,model,monkeypatch)
+
+
+def exercise_audit_links(journey, ask, mode, model):
+    from zylch.auth import set_session,clear_session
+    from zylch.assistant import compact_answer as contract
+    from tests.rpc.test_company_memory_candidate import OWNER
+
+    question="Which gate receives the samples and who records arrivals?"
+    topics=["Which gate receives the samples","who records arrivals"]
+    lines=["The east gate receives the samples.","Iris records arrivals.","The stores open at dawn.",
+           "The yard has two gates.","The rota is printed on blue paper."]
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        provider=journey.configure(model)
+        journey.documents["read_document"]={"path":"operations.md","text":"\n\n".join(lines)}
+        provider.replies=[calls(["read_document"]),"I checked the operations manual."]
+        provider.assess_originals=lambda p:{"requirements":[
+            {"phrase":q,"target":q,"families":[],"need":"scoped","direct":{"id":"","quote":""}} for q in topics]}
+        repairs=[]
+        corrected=False
+        def respond(stage,p):
+            nonlocal corrected
+            ids={r["text"].strip():pid for d in p["documents"] for pid,r in d["passages"].items()}
+            if stage=="compact_write":
+                return {"statements":[contract.written_proposition(line,[ids[line]]) for line in lines]}
+            if stage=="compact_repair":
+                repairs.append(p["rejections"])
+                if mode=="restore":
+                    assert "O2" in repairs[-1]["missing"]
+                    corrected=True
+                    return {"keep":[{"unit":"U1","passages":[ids[lines[0]]]}],
+                            "changes":[{"for":"O2","text":lines[1],"passages":[ids[lines[1]]]}]}
+                return ""
+            flags={}
+            for r in p["units"]:
+                idx=lines.index(r["text"])
+                links=(["O1"] if idx==0 else ["O2"]) if corrected else ["O1"] if mode=="late" and idx==0 else []
+                flags[r["id"]]={**dict.fromkeys(contract.LOCAL,True),"relevant":idx!=3,
+                    "answer_use":"incidental" if idx==4 else "answer","needs":links,"independent":True,
+                    "comparison":"not_applicable","derived":False,"calculations":[]}
+            if mode=="late":
+                provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-44)
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":flags,
+                    "coverage":{o:{"state":"covered","gap":""} for o in p["requirements"]}}
+        provider.compact=respond
+        mapping=[]
+        def link(p,wire):
+            assert p["question"]==question and list(p["requirements"].values())==topics
+            assert p["candidates"]=={"U1":lines[0],"U2":lines[1],"U3":lines[2]}
+            form=(wire.get("response_format") or {}).get("json_schema") or wire["output_config"]["format"]
+            spec=form["schema"]["properties"]["links"]["items"]
+            assert spec["properties"]["id"]["enum"]==["O1","O2"] and spec["properties"]["use"]["items"]["enum"]==["U1","U2","U3"]
+            assert wire["max_tokens"]==contract.SELECT_CAP
+            if model==MODELS[1]:
+                from zylch.llm.k3_source_audit import matches
+                native={"model":model,"system":wire["messages"][0]["content"],"messages":wire["messages"][1:],
+                        "thinking":{"type":"adaptive"},"output_config":{"effort":"low","format":contract.schema("compact_link",p)},
+                        "service_tier":"standard_only","max_tokens":wire["max_tokens"]}
+                assert matches(native) and not matches({**native,"tools":[]})
+                altered={**p,"requirements":{"O1":"unrequested source topic"}}
+                assert not matches({**native,"messages":[{"role":"user","content":json.dumps(altered)}]})
+            mapping.append(p["candidates"])
+            if mode=="full":
+                return {"links":[{"id":"O1","use":["U1","U3"]},{"id":"O2","use":["U2"]}]}
+            return {"links":[{"id":"O1","use":["U1"]},{"id":"O2","use":["U999"]}]}
+        provider.link_requirements=link
+        grounded={}
+        def confirm(p,wire):
+            for uid,r in p["propositions"].items():
+                assert r["statement"]==lines[int(uid[1:])-1]
+                grounded[uid]=r["needs"]
+            return dict.fromkeys(p["propositions"],"supported")
+        provider.ground=confirm
+        provider.choose_certified=lambda f,w:{o:{"use":[u] if u in f["certified"] else [],"complete":u in f["certified"]}
+                                              for o,u in (("O1","U1"),("O2","U2"))}
+        result=asyncio.run(ask(question));review=result["metadata"]["source_review"];text=result["response"]
+        if mapping:
+            assert next(r for r in review["stages"] if r["stage"]=="requirement_links")["bound_micro_usd"]>0
+        assert bool(mapping)==(mode!="late") and len(mapping)<=1
+        assert lines[0] in text and (lines[1] in text)==(mode in ("full","restore"))
+        assert all(line not in text for line in lines[2:])
+        assert grounded["U1"]==["O1"] and "U4" not in grounded and "U5" not in grounded
+        if mode in ("full","restore"):
+            assert grounded["U2"]==["O2"] and text=="\n\n".join(line+"\noperations.md" for line in lines[:2])
+        if mode=="partial":
+            assert "U2" not in grounded and repairs and "O2" in repairs[0]["missing"]
+        if mode=="late":
+            assert not repairs and next(r for r in review["stages"] if r["stage"]=="requirement_links")["stop"]=="deadline"
+        assert_settled(provider)
+        return {"text":text,"grounded":grounded,"mapping":mapping,"repairs":repairs,"review":review}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model",[("full",MODELS[1]),("partial",MODELS[-1]),("restore",MODELS[0]),("late",MODELS[1])])
+def test_reconcile_missing_answer_links(journey,mode,model):
+    exercise_audit_links(journey,journey.ask,mode,model)
+
+
+def exercise_unknown_operands(journey, ask, mode, model):
+    from zylch.auth import set_session,clear_session
+    from zylch.assistant import compact_answer as contract
+    from tests.rpc.test_company_memory_candidate import OWNER
+
+    question="How much longer does the loaded cycle take?"
+    base="The loaded cycle takes 8 h."
+    other="The empty cycle takes 3 h."
+    valid="The loaded cycle takes 5 h longer."
+    invalid="The loaded cycle takes 9 h longer."
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        provider=journey.configure(model)
+        journey.documents["read_document"]={"path":"cycles.md","text":base+"\n\n"+other}
+        provider.replies=[calls(["read_document"]),"I checked the log."]
+        provider.assess_originals=lambda p:{"requirements":[{"phrase":question,"target":question,"families":[],
+                                                 "need":"scoped","direct":{"id":"","quote":""}}]}
+        stages=[]
+        def respond(stage,p):
+            stages.append(stage)
+            passages=p["documents"][0]["passages"]
+            ids={r["text"].strip():pid for pid,r in passages.items()}
+            a,b=ids[base],ids[other]
+            if stage=="compact_write":
+                bad=contract.written_proposition(invalid,[] if mode=="no_refs" else [a,"P999"])
+                return {"statements":[contract.written_proposition(valid,[a,b]),bad] if mode=="mixed" else [bad]}
+            if stage=="compact_repair":
+                if mode=="mixed":
+                    return ""
+                assert p["rejections"]["missing"]==["O1"] and not p["units"][0]["bound"]
+                return {"keep":[],"changes":[{"for":"U1","text":valid,"passages":[a,"P999"] if mode=="bad_repair" else [a,b]}]}
+            checked={}
+            for r in p["units"]:
+                correct=r["text"]==valid
+                calc={"op":"subtract","result":"5" if correct else "9","unit":"h",
+                    "left":{"passage":a,"literal":"8","unit":"h","basis":"The loaded cycle","relation":"takes",
+                            "basis_scope":"unconditional","context":quantity_context(passages,a)},
+                    "right":{"passage":b if correct else "P999","literal":"3","unit":"h","basis":"The empty cycle",
+                             "relation":"takes","basis_scope":"unconditional","context":quantity_context(passages,b)}}
+                checked[r["id"]]={**dict.fromkeys(contract.LOCAL,True),"independent":True,"needs":["O1"],
+                                  "comparison":"verified","derived":True,"calculations":[calc]}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":checked,
+                    "coverage":{"O1":{"state":"covered","gap":""}}}
+        provider.compact=respond
+        grounded=[]
+        def confirm(p,w):
+            for item in p["propositions"].values():
+                assert item["statement"]==valid and len(item["cited"])==2 and item["calculations"]
+                grounded.append(item["statement"])
+            return dict.fromkeys(p["propositions"],"supported")
+        provider.ground=confirm
+        result=asyncio.run(ask(question));review=result["metadata"]["source_review"];text=result["response"]
+        if mode=="bad_repair":
+            assert valid not in text and invalid not in text and not grounded and not review.get("support")
+            assert stages==["compact_write","compact_repair"]
+        else:
+            assert text==valid+"\ncycles.md" and grounded==[valid] and len(review["support"][0]["citations"])==2
+        if mode not in ("mixed","bad_repair"):
+            assert stages==["compact_write","compact_repair","compact_audit"]
+        assert_settled(provider)
+        return {"text":text,"stages":stages,"grounded":grounded,"review":review}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model",[("mixed",MODELS[1]),("unissued",MODELS[-1]),("no_refs",MODELS[1]),("bad_repair",MODELS[0])])
+def test_unknown_arithmetic_references(journey,mode,model):
+    exercise_unknown_operands(journey,journey.ask,mode,model)

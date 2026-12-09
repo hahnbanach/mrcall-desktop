@@ -600,7 +600,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                     cap, controls = self._compact_decision_controls(stage, fields)
                     return await asyncio.to_thread(self.client.message_cost_bound,
                         messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
-                        system=compact_answer.SELECT if stage == "compact_select" else compact_answer.GROUND, run_clock=clock, max_tokens=cap,
+                        system={"compact_select":compact_answer.SELECT,"compact_link":compact_answer.LINK,"compact_ground":compact_answer.GROUND}[stage], run_clock=clock, max_tokens=cap,
                         **controls, **self._source_policy(review))
 
                 checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, decision_bound)
@@ -828,8 +828,8 @@ class ZylchAIAgent(BaseConversationalAgent):
                 if getattr(self.client,"model",None)==K3:
                     controls["output_config"]["effort"]="low"
         from . import compact_answer
-        compact = purpose in ("compact_write", "compact_audit", "compact_repair", "compact_ground", "compact_select")
-        if purpose in ("compact_ground", "compact_select"):
+        compact = purpose in ("compact_write", "compact_audit", "compact_repair", "compact_ground", "compact_select", "compact_link")
+        if purpose in ("compact_ground", "compact_select", "compact_link"):
             cap, controls = self._compact_decision_controls(purpose, json.loads(messages[0]["content"]))
         elif compact:
             cap = compact_answer.CAP
