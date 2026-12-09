@@ -1565,3 +1565,50 @@ def exercise_multiple_calculations(journey, ask, limited=False):
 @pytest.mark.parametrize("limited",[False,True])
 def test_shared_and_distinct_calculation_bases(journey,limited):
     exercise_multiple_calculations(journey,journey.ask,limited)
+
+
+def exercise_direct_quantities(journey, ask, mode, model):
+    from tests.rpc.test_company_memory_candidate import OWNER
+    from zylch.auth import set_session,clear_session
+    from zylch.assistant import compact_answer as contract
+
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        question="What was the full charge?"
+        observation="The load weighs 8 kg."
+        source={"verbatim":"The full charge was 24 EUR.","reworded":"The full charge was twenty-four euros.",
+                "not_stated":"For each shift the storage rate is 3 EUR/kg.","other_role":"The previous tenant paid 24 EUR."}[mode]
+        written="The full charge was 24 EUR."
+        provider=journey.configure(model)
+        provider.replies=[calls(["read_document"]),"I checked the statement."]
+        journey.documents["read_document"]={"path":"billing.md","text":source+"\n\n"+observation}
+        provider.assess_originals=lambda f: {"requirements":[{"phrase":question,"target":question,"families":[],"need":"scoped","direct":{"id":"","quote":""}}]}
+        def respond(stage,f):
+            parts=f["documents"][0]["passages"]
+            ids={r["text"].strip():k for k,r in parts.items()}
+            if stage=="compact_write":
+                return f"{written} [{ids[source]}] {observation} [{ids[observation]}]"
+            if stage=="compact_repair":
+                return ""
+            flags={**dict.fromkeys(contract.LOCAL, True),"derived":False,"independent":True,"calculations":[],"needs":["O1"]}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":dict.fromkeys(("U1","U2"),flags),"coverage":{"O1":{"state":"covered","gap":""}}}
+        provider.compact=respond
+        checked=[]
+        def confirm(fields,body):
+            assert source in [r["text"].strip() for r in fields["passages"].values()] and written in fields["claim"]
+            checked.append(fields["claim"])
+            counter="It is not a direct observation" in fields["claim"]
+            return {"decision":"supported" if (mode=="reworded")!=counter else "unsupported","narrowed_claim":""}
+        provider.entail=confirm
+        result=asyncio.run(ask(question)); text=result["response"]
+        assert observation in text and (written in text)==(mode in ("verbatim","reworded"))
+        assert len(checked)=={"verbatim":0,"reworded":2,"not_stated":1,"other_role":1}[mode]
+        assert_settled(provider)
+        return {"text":text,"checks":len(checked),"review":result["metadata"]["source_review"]}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode",["verbatim","reworded","not_stated","other_role"])
+def test_direct_numeric_statements(journey,mode):
+    exercise_direct_quantities(journey,journey.ask,mode,MODELS[1])

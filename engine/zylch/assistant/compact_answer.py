@@ -322,9 +322,70 @@ def computed(row, checks, originals):
     return True
 
 
-async def confirm_bases(review, originals, checks, call, latest):
+async def check_readings(review, document, ids, context, readings, call, latest, stage):
     from . import unit_entailment
 
+    rows = document["passages"]
+    sources = {"R1": {"tool": document["tool"], **document["origin"]}}
+    passages = {
+        pid: {
+            "source": "R1",
+            "text": part["text"],
+            "voice": "document" if document["tool"] != "read_email" else "unestablished",
+        }
+        for pid, part in rows.items()
+        if part["text"].strip()
+    }
+    packets = [
+        (
+            expected,
+            {"claim": context + interpretation, "sources": sources, "passages": passages},
+        )
+        for expected, interpretation in readings
+    ]
+    for index, (expected, packet) in enumerate(packets):
+        key = identity(packet)
+        if key not in review.unit_verdicts:
+            pending = sum(identity(p) not in review.unit_verdicts for _, p in packets[index:])
+            remaining = latest - (time.monotonic() - review.started)
+            if (
+                review.unit_call_count + pending > unit_entailment.MAX_CALLS
+                or remaining < pending * 10
+            ):
+                review.stages.append({"stage": stage, "claim_sha256": key, "stop": "not_admitted"})
+                return False
+            deadline = latest - remaining * (pending - 1) / pending
+            review.unit_call_count += 1
+            try:
+                reply = await call("unit_entailment", packet, unit_entailment.POLICY, deadline)
+            except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
+                review.stages.append(
+                    {
+                        "stage": stage,
+                        "claim_sha256": key,
+                        "stop": type(error).__name__,
+                    }
+                )
+                return False
+            review.unit_verdicts[key] = unit_entailment.parse(reply)
+        verdict = review.unit_verdicts[key]
+        agreed = verdict == (expected, "")
+        review.stages.append(
+            {
+                "stage": stage,
+                "claim_sha256": key,
+                "passages": ids,
+                "expected": expected,
+                "decision": verdict[0] if verdict else "unverified",
+                "accepted": agreed,
+            }
+        )
+        if not agreed:
+            return False
+    return True
+
+
+async def confirm_bases(review, originals, checks, call, latest):
     operands = set()
     for calculation in checks["calculations"]:
         for side in ("left", "right"):
@@ -343,16 +404,6 @@ async def confirm_bases(review, originals, checks, call, latest):
             ],
             ensure_ascii=False,
         )
-        sources = {"R1": {"tool": document["tool"], **document["origin"]}}
-        passages = {
-            pid: {
-                "source": "R1",
-                "text": part["text"],
-                "voice": "document" if document["tool"] != "read_email" else "unestablished",
-            }
-            for pid, part in rows.items()
-            if part["text"].strip()
-        }
         targets = [review.obligations[oid]["target"] for oid in checks["needs"]]
         context = f"Requested calculation: {review.question}\nApplicable question scope: {json.dumps(targets, ensure_ascii=False)}\nProposed operands: {description}\n"
         readings = (
@@ -365,55 +416,57 @@ async def confirm_bases(review, originals, checks, call, latest):
                 "At least one proposed operand omits a denominator, additional factor, or applicability condition required by this original for the requested calculation. The stated units and values alone would misrepresent its scope.",
             ),
         )
-        packets = [
-            (
-                expected,
-                {"claim": context + interpretation, "sources": sources, "passages": passages},
-            )
-            for expected, interpretation in readings
-        ]
-        for index, (expected, packet) in enumerate(packets):
-            key = identity(packet)
-            if key not in review.unit_verdicts:
-                pending = sum(identity(p) not in review.unit_verdicts for _, p in packets[index:])
-                remaining = latest - (time.monotonic() - review.started)
-                if (
-                    review.unit_call_count + pending > unit_entailment.MAX_CALLS
-                    or remaining < pending * 10
-                ):
-                    review.stages.append(
-                        {"stage": "calculation_basis", "claim_sha256": key, "stop": "not_admitted"}
-                    )
-                    return False
-                deadline = latest - remaining * (pending - 1) / pending
-                review.unit_call_count += 1
-                try:
-                    reply = await call("unit_entailment", packet, unit_entailment.POLICY, deadline)
-                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
-                    review.stages.append(
-                        {
-                            "stage": "calculation_basis",
-                            "claim_sha256": key,
-                            "stop": type(error).__name__,
-                        }
-                    )
-                    return False
-                review.unit_verdicts[key] = unit_entailment.parse(reply)
-            verdict = review.unit_verdicts[key]
-            agreed = verdict == (expected, "")
-            review.stages.append(
-                {
-                    "stage": "calculation_basis",
-                    "claim_sha256": key,
-                    "passages": [r[0] for r in selected],
-                    "expected": expected,
-                    "decision": verdict[0] if verdict else "unverified",
-                    "accepted": agreed,
-                }
-            )
-            if not agreed:
-                return False
+        if not await check_readings(
+            review,
+            document,
+            [r[0] for r in selected],
+            context,
+            readings,
+            call,
+            latest,
+            "calculation_basis",
+        ):
+            return False
     return True
+
+
+async def confirm_direct_amount(review, originals, row, needs, call, latest):
+    words = row["text"]
+    if not any(char.isdecimal() for char in words):
+        return True
+    ids = row["passages"]
+    if any(
+        not originals.rows[p].get("headings")
+        and originals.operand_scope(p).strip() == words.strip()
+        for p in ids
+    ):
+        return True
+    targets = [review.obligations[o]["target"] for o in needs]
+    base = f"User question: {review.question}\nApplicable question scope: {json.dumps(targets, ensure_ascii=False)}\nStatement: {words}\n"
+    readings = (
+        (
+            "supported",
+            "The cited original explicitly states this amount on the stated basis and for this scope. Only wording or notation may differ; no computation, assumed condition, or change of economic or physical meaning is necessary.",
+        ),
+        (
+            "unsupported",
+            "The statement would require calculating a new amount, or changing the meaning, unit or applicability of a quantity appearing in the original. It is not a direct observation at the stated scope.",
+        ),
+    )
+    for document in originals.documents:
+        selected = [pid for pid in ids if pid in document["passages"]]
+        if selected and await check_readings(
+            review,
+            document,
+            selected,
+            base + f"Cited passages: {', '.join(selected)}\n",
+            readings,
+            call,
+            latest,
+            "direct_quantity",
+        ):
+            return True
+    return False
 
 
 def repair(rows, reply, failed, missing, originals):
@@ -525,9 +578,14 @@ async def answer(review, originals, call, client):
                         flags_failed.append("invalid_local_evidence")
                     if not computed(row, flags, originals):
                         flags_failed.append("invalid_calculation")
-                    if not flags_failed and flags["derived"] and flags["needs"]:
-                        if not await confirm_bases(review, originals, flags, dispatch, latest):
-                            flags_failed.append("unverified_calculation_basis")
+                    if not flags_failed and flags["needs"]:
+                        if flags["derived"]:
+                            if not await confirm_bases(review, originals, flags, dispatch, latest):
+                                flags_failed.append("unverified_calculation_basis")
+                        elif not await confirm_direct_amount(
+                            review, originals, row, flags["needs"], dispatch, latest
+                        ):
+                            flags_failed.append("unverified_direct_amount")
                     if flags_failed or not flags["needs"]:
                         failed[row["id"]] = flags_failed or ["irrelevant"]
                     else:
@@ -576,9 +634,11 @@ async def answer(review, originals, call, client):
                     for oid in passed_needs - removed:
                         coverage[oid] = policy["coverage"][oid]
                 for uid, reasons in failed.items():
-                    if not {"invalid_calculation", "unverified_calculation_basis"}.intersection(
-                        reasons
-                    ):
+                    if not {
+                        "invalid_calculation",
+                        "unverified_calculation_basis",
+                        "unverified_direct_amount",
+                    }.intersection(reasons):
                         continue
                     for oid in policy["units"][uid]["needs"]:
                         target = needs[oid]
