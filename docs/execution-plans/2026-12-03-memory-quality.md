@@ -294,6 +294,46 @@ Separately locate the first catalog/search divergence for the short event
 question and measure the actual source spans/adjacent headers available
 to the final grounder before choosing changes to those mechanisms.
 
+The dev64 original earns 4/4 on the core and fails strict support.
+The selection call consumes all 768 tokens in reasoning with no visible
+decision. Its fallback publishes all six associated units. The two
+source-bound core units cover the question; binary need links alone permit
+nine different pairs. Neither shortest text nor first ID proves sufficiency.
+The delivered extras include named speakers absent from their own cited
+spans and shelf lives from distinct offers with unresolved applicability.
+Independent receipt `2701ba3c2fddcc8c7aef3f8ced200e4f0279ba651c7006dc4bdcfeebbf8eecd6`.
+
+Build a verified basic answer for each question need before discretionary
+expansion. Reuse the compact audit, link, grounding and selection stages.
+Require explicit evidence that each retained unit contributes a requested
+fact or a qualification essential to that fact. Preserve complementary
+units and their dependencies. Bound decision output to the work actually
+requested and prove sufficient visible output on the native enrollment.
+If final selection is incomplete, publish the already grounded basic answer
+with precise remaining gaps. Publishing every associated unit on an
+absent final decision is unsafe. In paired CHAT controls force a truncated
+final selection and add true but redundant facts: the basic answer must be
+stable. Explicit requests for the extra terms must include them with their
+individual scope. Avoid choosing subsets based on known release answers.
+
+Bind a named speaker and reported party to their own local header, signature
+or explicit source wording. Complete a truncated evidentiary phrase with
+its adjacent authorized span when needed; validate the expanded bytes and
+maintain exact citation ranges. Test named attribution supported elsewhere
+in the packet but missing from the cited passages, and separate speaker and
+reported-party roles. Preserve the supported proposition when its local
+evidence can be completed; remove ungrounded additions.
+
+The project search preceding the short event answer rejects the authorized
+timeline before ranking: all three distinctive query terms occur separately
+but the phrase never occurs contiguously. Extend the existing project search
+with a bounded term-based recovery after an empty phrase search, respecting
+explicit exact-match requests, the tenant, hidden-project rules, current
+revision and version-pinned reads. Verify eligibility and actual opening
+through ordinary CHAT alongside an irrelevant near match and an inaccessible
+document. Then exercise the original, ordered regression and blind as
+eligible, the six archives, and the remaining production release gates.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
