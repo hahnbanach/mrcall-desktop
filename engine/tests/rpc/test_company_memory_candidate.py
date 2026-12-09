@@ -492,6 +492,7 @@ class ScriptedProvider:
                     for row in result.values():
                         if isinstance(row, dict):
                             row.setdefault("exclude", [])
+                    result = {"decisions":[{"id":oid,**row} for oid,row in result.items()]}
             elif stage == "compact_ground":
                 assert set(fields) == {"question", "requirements", "documents", "propositions"}
                 result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
@@ -505,6 +506,11 @@ class ScriptedProvider:
                     for flags in self.compact_flags.values():
                         flags.setdefault("answer_use", "answer")
                         flags.setdefault("requires_units", [])
+                    for key in ("units","coverage"):
+                        if isinstance(result.get(key),dict):
+                            result[key]=[{"id":uid,**entry} for uid,entry in result[key].items()]
+                    if hasattr(self,"audit_wire"):
+                        result=self.audit_wire(result)
             response = json.dumps(result) if isinstance(result,dict) else result
         elif recovered:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
@@ -701,7 +707,7 @@ def journey(tmp_path, monkeypatch):
             session.add(Draft(owner_id=OWNER, subject="Protected fixture", body="Unchanged"))
         return state.provider
 
-    async def ask(message):
+    async def ask(message, *, allow_error=False):
         from zylch.rpc.dispatch import dispatch_raw
 
         response = await asyncio.wait_for(
@@ -725,7 +731,8 @@ def journey(tmp_path, monkeypatch):
         )
         assert "error" not in response, response
         result = response["result"]
-        assert not result["metadata"].get("error"), result
+        if not allow_error:
+            assert not result["metadata"].get("error"), result
         return result
 
     state.configure, state.ask = configure, ask

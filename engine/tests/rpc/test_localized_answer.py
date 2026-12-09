@@ -1678,7 +1678,8 @@ def exercise_comparison_status(journey, ask, mode, model):
 
     set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
     try:
-        replay=mode in ("seven","thirteen")
+        volume=mode in ("volume","rejected_ids","http400")
+        replay=volume or mode in ("seven","thirteen")
         question="What work did the signed register assign, who assigned it, to whom, and where?"
         original="In the signed register, Director Imani assigned the dock crew to inspect the west quay."
         direct="Director Imani assigned the west quay inspection to the dock crew."
@@ -1686,18 +1687,22 @@ def exercise_comparison_status(journey, ask, mode, model):
                 "The two carriers did not disclose their prices."]
         claims=[direct,"Cedar quotes a shorter lead time than Ash for the same delivery service.","Cedar is less expensive than Ash."]
         if replay:
-            count=7 if mode=="seven" else 13
+            count=32 if volume else 7 if mode=="seven" else 13
             source=[f"Register entry {i+1} assigns inspection of berth Sigma-{i+1} to the river crew." for i in range(count)]
             claims=[f"According to entry {i+1}, the river crew was assigned to inspect berth Sigma-{i+1}." for i in range(count)]
             source[5],claims[5]=original,direct
         else:
             question+=" How do the carriers compare?"
+        topics=[f"berths in group {i}" for i in range(1,9)] if volume else [question]
+        if volume:
+            question="Which assignment does the register give for "+", ".join(topics)+"?"
         provider=journey.configure(model)
         provider.replies=[calls(["read_document"]),"I checked the records."]
         journey.documents["read_document"]={"path":"approved-register.md","text":"\n\n".join(source)}
-        provider.assess_originals=lambda f: {"requirements":[{"phrase":question,"target":question,"families":[],"need":"scoped","direct":{"id":"","quote":""}}]}
+        provider.assess_originals=lambda f: {"requirements":[{"phrase":topic,"target":topic,"families":[],"need":"scoped","direct":{"id":"","quote":""}} for topic in topics]}
         checked=[]
         proof={}
+        audit_packet={}
         def respond(stage,f):
             ids={r["text"].strip():k for doc in f["documents"] for k,r in doc["passages"].items()}
             if stage=="compact_write":
@@ -1707,7 +1712,21 @@ def exercise_comparison_status(journey, ask, mode, model):
                 return ""
             wire=provider.requests[-1]
             form=(wire.get("response_format") or {}).get("json_schema") or wire["output_config"]["format"]
-            spec=form["schema"]["properties"]["units"]["properties"]["U1"]
+            if volume:
+                audit_packet.update(f)
+                assert len(f["units"])==32 and len(f["requirements"])==8
+                one={**f,"units":f["units"][:1],"requirements":{"O1":topics[0]}}
+                encoded=json.dumps(form["schema"],separators=(",",":")).encode()
+                import hashlib
+                proof.update(schema_bytes=len(encoded), schema_sha256=hashlib.sha256(encoded).hexdigest(),
+                             units=len(f["units"]), requirements=len(f["requirements"]),
+                             request_bytes=len(json.dumps(wire,separators=(",",":")).encode()))
+                if mode=="http400":
+                    import httpx
+                    return httpx.Response(400,json={"type":"error","error":{"type":"invalid_request_error",
+                        "message":"The compiled grammar is too large, which would cause performance issues."}})
+                assert form["schema"]==contract.schema(stage,one)["schema"] and len(encoded)<8192
+            spec=form["schema"]["properties"]["units"]["items"]
             assert spec["properties"]["comparison"]["type"]=="string"
             assert spec["properties"]["comparison"]["enum"]==["not_applicable","verified","failed"]
             assert "comparison" in spec["required"]
@@ -1726,10 +1745,39 @@ def exercise_comparison_status(journey, ask, mode, model):
                     flags["comparison"]="unknown"
                 if i==2 and mode=="missing":
                     del flags["comparison"]
+                if volume:
+                    flags["needs"]=[f"O{1+i//4}"]
                 entries[f"U{i+1}"]=flags
             proof["ids"]=[ids[line] for line in source]
-            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":entries,"coverage":{"O1":{"state":"covered","gap":""}}}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":entries,"coverage":{oid:{"state":"covered","gap":""} for oid in f["requirements"]}}
         provider.compact=respond
+        if volume:
+            from copy import deepcopy
+            def validate_wire(wire):
+                def verdict(value):
+                    return contract.audited_policy(json.dumps(value),audit_packet)
+                assert verdict(wire)
+                for key in ("units","coverage"):
+                    for action in ("missing","duplicate","unknown"):
+                        altered=deepcopy(wire)
+                        if action=="missing":
+                            altered[key].pop()
+                        elif action=="duplicate":
+                            altered[key][-1]=altered[key][0]
+                        else:
+                            altered[key][-1]["id"]="unissued"
+                        assert verdict(altered) is None
+                for field in ("needs","requires_units"):
+                    altered=deepcopy(wire)
+                    altered["units"][-1][field]=["unissued"]
+                    assert verdict(altered) is None
+                altered=deepcopy(wire)
+                del altered["units"][0]["supported"]
+                assert verdict(altered) is None
+                if mode=="rejected_ids":
+                    wire["units"][-1]["id"]=wire["units"][0]["id"]
+                return wire
+            provider.audit_wire=validate_wire
         def confirm(fields,body):
             items=fields["propositions"]
             passages={k:r for d in fields["documents"] for k,r in d["passages"].items()}
@@ -1742,7 +1790,26 @@ def exercise_comparison_status(journey, ask, mode, model):
             checked.extend(item["statement"] for item in items.values())
             return dict.fromkeys(items,"supported")
         provider.ground=confirm
-        result=asyncio.run(ask(question)); text=result["response"]; receipt=result["metadata"]["source_review"]
+        result=asyncio.run(ask(question)); text=result["response"]
+        if mode=="http400":
+            from sqlalchemy import select
+            from zylch.storage import database
+            from zylch.storage.models import LlmReservation,LlmUsage
+            with database.get_engine().connect() as conn:
+                charges=conn.execute(select(LlmUsage.__table__)).mappings().all()
+                holds=conn.execute(select(LlmReservation.__table__)).mappings().all()
+            assert result["metadata"].get("error") and not checked and all(line not in text for line in claims)
+            outstanding=sum(h["settled_at"] is None for h in holds)
+            assert outstanding==int("/" in model) and len(holds)==len(provider.requests)==len(charges)+outstanding
+            empty=[r for r in charges if r["input_tokens"]==r["output_tokens"]==0 and r["est_cost_usd"]==0]
+            assert len(empty)==1-outstanding and len(charges)>1
+            return {"grammar":proof,"delivered_facts":0,"simulated_http":400,"zero_settlements":len(empty),
+                    "unresolved_holds":outstanding,"simulated_successful_usage_rows":len(charges)-len(empty)}
+        receipt=result["metadata"]["source_review"]
+        if mode=="rejected_ids":
+            assert not checked and not receipt.get("support") and all(line not in text for line in claims)
+            assert_settled(provider)
+            return {"text":text,"grammar":proof,"review":receipt}
         expected=set(range(len(claims)))
         if mode=="thirteen":
             expected-={1,12}
@@ -1753,7 +1820,7 @@ def exercise_comparison_status(journey, ask, mode, model):
         assert len(receipt["support"])==len(expected)
         assert all(c["source_sha256"] and c["byte_end"]>c["byte_start"] for u in receipt["support"] for c in u["citations"])
         assert_settled(provider)
-        return {"text":text,"attested_units":len(set(checked)),"published":len(receipt["support"]),"review":receipt}
+        return {"text":text,"attested_units":len(set(checked)),"published":len(receipt["support"]),"grammar":proof,"review":receipt}
     finally:
         clear_session()
 
@@ -1761,6 +1828,20 @@ def exercise_comparison_status(journey, ask, mode, model):
 @pytest.mark.parametrize("mode",["seven","thirteen","mixed","malformed","unknown","missing"])
 def test_source_comparison_status(journey,mode):
     exercise_comparison_status(journey,journey.ask,mode,MODELS[1])
+
+
+@pytest.mark.parametrize("model",MODELS)
+def test_full_size_compact_audit(journey,model):
+    exercise_comparison_status(journey,journey.ask,"volume",model)
+
+
+def test_duplicate_decision_in_full_audit_fails_closed(journey):
+    exercise_comparison_status(journey,journey.ask,"rejected_ids",MODELS[-1])
+
+
+@pytest.mark.parametrize("model",[MODELS[0],MODELS[-1]])
+def test_provider_grammar_refusal_uses_native_settlement(journey,model):
+    exercise_comparison_status(journey,lambda question:journey.ask(question,allow_error=True),"http400",model)
 
 
 def exercise_grounding_groups(journey, ask, mode, model):
