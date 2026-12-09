@@ -240,6 +240,28 @@ and cross-account reads. Run all 50 cases with the pinned installed
 kernel and repeat the workflow on the fixture commit. Preserve the
 approved product wheel during this test-only change.
 
+The dev63 original opens the same primary source as dev60, but earns
+0/4. The audit marks all four complete statements relevant and supported
+and both requirements covered, while returning no links between them.
+The application treats the missing links as four explicit exclusions and
+presents the repair with no outstanding requirements. It then rejects
+the repair's additions for those requirements. Seven calls settle for
+USD 0.199656, with no truncation or new open hold. Preserve the actual
+failure receipt `51630071e71c43254d24e45e3d0f786fc0256c0ada975cefc048c5112e14c50c`.
+
+Resolve internal coverage inconsistencies before treating a statement
+as irrelevant or a requirement as satisfied. Reconcile only the issued
+statement and requirement IDs against the actual question and existing
+text, reusing bounded selection or assessment machinery. A missing link
+is an unresolved decision. Preserve explicit exclusions, partial supported
+answers, sentence-local provenance and hard native admission. Ground
+and select the resulting statements before delivery. Test multiple needs
+and multiple candidate statements with missing links, genuine irrelevance,
+incomplete mapping and insufficient time. Demonstrate that the ordinary
+CHAT can publish only the supported responsive subset. Measure the live
+original and independently exercise the actual Sonnet compiler on a fresh
+nonblind qualification input if the ordered regression is unavailable.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
