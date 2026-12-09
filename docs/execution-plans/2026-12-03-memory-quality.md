@@ -24,18 +24,20 @@ package evidence directory and a fresh independent composition review.
 ### Claude handoff — R5 paused after the dev67 live interruption
 
 This checkpoint governs resumption. Earlier funding and dispatch instructions
-below document previous runs. They do not authorize new paid activity. Start
-with read-only reconciliation. Obtain a fresh operator budget and authorization
-before paid calls, delegated model work, or rollout. Account for coding-agent
-and provider usage separately. Preserve the existing automatic goal block.
+below document previous runs. The operator's December 9 authorization covers
+USD 10 of further application-provider spend; USD 0.847146 is settled and one
+USD 0.244538 reservation is open against it. Account for coding-agent and
+provider usage separately. Preserve the existing automatic goal block.
 
 **Verified state**
 
 - Hosted fleet: three running R5 dev17 engines (`dea41953`) and four dev16
-  engines (`626d303d`). Dev67 is a candidate on
-  `origin/memory/r5-original-ranking`, commit
-  `f9ca0eb7baba6291a3f8ed5ffcf2b1add46ed5e5`. It is not merged into main or
-  deployed. Production, Mario and Support are the existing R5 canaries.
+  engines (`626d303d`). The candidate line is
+  `origin/memory/r5-original-ranking`: dev67 is commit
+  `f9ca0eb7baba6291a3f8ed5ffcf2b1add46ed5e5` and the tip is dev70,
+  `7e8877d08891e0d2a41aded66578bafd2d4f8cec`. No candidate is merged into
+  main or deployed. Production, Mario and Support are the existing R5
+  canaries.
 - Dev60 passed the live original, including all four required facts and local
   citation support. Its ordered Sonnet regression failed with HTTP 400 on the
   audit grammar. The dev64 Sonnet diagnostic accepted its smaller audit schema.
@@ -51,13 +53,13 @@ and provider usage separately. Preserve the existing automatic goal block.
   email discovery and source binding across pages. All 16 protected role
   fingerprints match. The exact commit passes CI for memory writes
   (`48340075764`), kernel journey (`48340075871`) and RPC (`48340075602`).
-- The dev67 original was stopped from outside 175.7 seconds after its intent.
-  The supervising coding session stopped the trial unit and interrupted the
-  gate; the unit deactivated cleanly with no engine exception. The intent is
-  consumed and the request records `request_failed`. There is no answer, no
-  `accounting.json` and no `post.json`. The gate's own unit stop then found
-  the unit already gone, which is the failed cleanup receipt. Neither
-  regression nor blind ran.
+- The first dev67 original in `detached-f9ca0eb7` has a consumed intent and
+  no answer, `accounting.json` or `post.json`. Its request records
+  `request_failed` 175.7 seconds after the intent. The cause is an outside
+  stop of the trial unit by the supervising coding session; the unit
+  deactivated cleanly with no engine exception. The failed cleanup receipt
+  is the gate's own stop of a unit that was already gone. Its regression
+  and blind slots are unused.
 - The trial unit, its mount namespace, its `/dev/shm` working copies, its
   sockets and the paid serial lock are gone or free. The seven hosted units
   kept their 07:01:53 UTC start and have no new drop-in, pause or drain.
@@ -67,10 +69,11 @@ and provider usage separately. Preserve the existing automatic goal block.
   USD 0.215184 bound and no usage row; the request was in flight for 99.9
   seconds when the unit stopped and no provider identifier was received.
   Whether the provider billed it is not established. The eight earlier open
-  reservations are unchanged at USD 2.845550. The qualification journals
-  now account for 710 reservations: 701 settled for USD 19.916183 and nine
-  open with a USD 3.060734 bound. No payer reservation created after the
-  pre-dispatch snapshot is unassigned. Nothing in the engine closes an open
+  reservations are unchanged at USD 2.845550. With the later trials, the
+  qualification journals account for 745 reservations: 735 settled for
+  USD 20.763329 and ten open with a USD 3.305272 bound. The tenth open
+  reservation is the dev68 proof request `034c163c`. No payer reservation
+  of the interrupted trial's interval is unassigned. Nothing in the engine closes an open
   OpenRouter reservation after its process dies; it stops gating the payer's
   daily cap one hour after creation and stays in the harness prior-liability
   count. These are application-provider figures and exclude coding-agent
@@ -92,10 +95,10 @@ and provider usage separately. Preserve the existing automatic goal block.
   generation had USD 1.092446 left, and single reservations reach about
   USD 1.0, so a turn would have been refused after consuming its intent.
   The operator authorized USD 10 of further provider spend on December 9.
-  One transaction on the live production ledger closed the second guard and
-  opened `_dev67_funding_` with the remaining allowance plus USD 6.5, an
-  allocation of USD 7.592446. The engine kept running and the other three
-  guards are unchanged. The mechanism, rehearsal, backup and receipts are in
+  On the live production ledger the second guard is closed with its audit
+  retained, and `_dev67_funding_` is active with the earlier remainder plus
+  USD 6.5, an allocation of USD 7.592446. The other three guards are
+  unchanged. The mechanism, rehearsal, backup and receipts are in
   `funding-gen3-dea41953` under the private evidence root. Every reader
   still bound to the two-generation module now refuses production: the
   archive harness, `paid-dea41953`, and the `rollout-dea41953` controller,
@@ -183,9 +186,8 @@ and provider usage separately. Preserve the existing automatic goal block.
 - Three completed K3 turns on this question on December 9 lose the answer
   at three different stages: local certification, the time budget, and
   proof witnesses after a truncated requirements reply. The offline preview
-  adds a fourth, content scope. Each repair so far removes one cause. The
-  chain is about ten sequential model calls, and any one unusable reply ends
-  in abstention.
+  adds a fourth, content scope. The chain is about ten sequential model
+  calls, and any one unusable reply ends in abstention.
 - Dev70 (`7e8877d0`, wheel `6e360b70`) contains the review corrections, a
   1280-token cap for the requirements, selection and link replies, and one
   repeated request after a cap-exhausted or empty requirements, coverage
@@ -193,30 +195,35 @@ and provider usage separately. Preserve the existing automatic goal block.
   fingerprints and grammars equal dev69, and CI passes (`48410024637`,
   `48410025056`, `48410024522`). The sealed folder `detached-7e8877d0` has
   four passing preflights and an unused original intent. Dev70 has no
-  independent review of its three commits. It does not repeat compact-chain
-  requests and does not change proof-witness validation, so the recorded
-  dev69 replies still publish nothing on it.
+  independent review of its three commits. It repeats no compact-chain
+  request after an unusable reply and does not change proof-witness
+  validation, so the recorded dev69 replies still publish nothing on it.
 - A measurement over the receipts of all 35 compact-chain K3 turns from
-  dev54 to dev69 counts 10 published answers and 25 lost ones. In 24 of the
-  25, the first stage that lost the answer has a cause repaired in a later
-  candidate, and each repair exposed a different stage. Every `max_tokens`
-  stop on K3 spends nearly the whole cap on reasoning and returns no usable
-  text: 8 of 45 `question_requirements` calls at the 768 cap, 1 of 4
-  `compact_select` calls, 5 of 29 `coverage_plan` calls and 1 of 39
-  `original_selection` calls. Eleven of 14 list-form audits link no unit to
-  any requirement. The write, audit, ground and proof stages never return
-  an unusable reply. After crediting every recorded repair, one K3 turn
-  publishes an answer with probability between 0.61 and 0.76, and seven
-  consecutive turns with probability between 0.03 and 0.15. Five of the ten
-  published answers pass the independent grade, all from dev58 to dev64;
-  the failures are extra or over-generalised content, attribution and
-  support. The current chain shape has no graded published answer, and no
-  archive question has run on dev67 or later. On the direct Sonnet route
+  dev54 to dev69 counts 10 published answers and 25 lost ones. By the
+  analyst's reading, 24 of the 25 first losses have a cause repaired in a
+  later candidate, each at a different stage from the next loss. A K3 reply
+  that stops at `max_tokens` returns no usable text and spends most of its
+  cap on reasoning, 545 tokens or more of 768 where the count is recorded.
+  Within the compact-chain turns this happens in 5 of 34
+  `question_requirements` calls, 5 of 19 `coverage_plan` calls, 1 of 28
+  `original_selection` calls and 1 of 4 `compact_select` calls. Eleven of
+  14 list-form audits link no unit to any requirement. The write, audit,
+  ground and proof stages never stop at their cap. For the chain as built
+  in dev69, one K3 turn publishes an answer with estimated probability 0.61
+  (90% interval 0.39 to 0.76) and seven consecutive turns with 0.03 (0.001
+  to 0.15). Crediting the dev70 repairs gives 0.68 (0.45 to 0.84) for one
+  turn and 0.07 (0.004 to 0.29) for seven. The estimates pool candidates
+  with different prompts and caps and assume independent stages. Five of
+  the ten published answers pass the independent grade, all from dev58 to
+  dev64; the failures are extra or over-generalised content, attribution
+  and support. The current chain shape has no graded published answer, and
+  no archive question has run on dev67 or later. On the direct Sonnet route
   two of three audit requests returned HTTP 400 and the current proof
   grammar has never been sent. Modelled elapsed time for the current chain
   is 396 seconds at the median and 540 at the 99th percentile. The
-  analysis scripts and outputs are in the session scratch directory and are
-  not durable evidence.
+  analysis scripts and outputs, the replays, the offline preview, the
+  review logs and the worker reports of December 9 are in
+  `session-20261209-claude` under the private evidence root.
 
 **Private evidence** — use the existing root under
 `~/.local/state/codex-evidence/mq-dec-delivery`. The `detached-f9ca0eb7`
