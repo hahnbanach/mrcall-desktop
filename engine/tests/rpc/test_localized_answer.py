@@ -1037,6 +1037,170 @@ def exercise_unit_entailment(journey, ask, variant):
     return {"scenario": variant, "text": text, "reviews": rows, "coverage": coverage, "coverage_calls": cover_calls}
 
 
-@pytest.mark.parametrize("variant", ["narrow", "direct", "required", "direct_required", "invalid_coverage", "expired_coverage", "refused_coverage", "direct_invalid", "direct_expired", "direct_refused", "reject", "cap", "deadline", "budget", "truncated"])
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "narrow",
+        "direct",
+        "required",
+        "direct_required",
+        "invalid_coverage",
+        "expired_coverage",
+        "refused_coverage",
+        "direct_invalid",
+        "direct_expired",
+        "direct_refused",
+        "reject",
+        "cap",
+        "deadline",
+        "budget",
+        "truncated",
+    ],
+)
 def test_claim_only_verified_before_publish(journey, variant):
     exercise_unit_entailment(journey, journey.ask, variant)
+
+
+def exercise_preselection_recovery(journey, ask, mode):
+    from pathlib import Path
+    import os
+
+    provider = journey.configure(MODELS[-1] if mode == "direct_partial" else MODELS[1])
+    question = "Which crane opens the vault and who logs each opening?"
+    first = "The vault uses the blue crane."
+    second = "Rina logs each opening."
+    extra = "The vault has a brass lock."
+    wrong = "Every crane can open the vault."
+    journey.documents = {
+        "read_document": {"path": "ledger", "text": " ".join([first, second, extra])}
+    }
+    provider.replies = [calls(["read_document"]), first]
+    provider.assess_originals = lambda f: {
+        "requirements": [
+            {
+                "phrase": question,
+                "target": question,
+                "families": [],
+                "need": "practice",
+                "direct": {"id": "", "quote": ""},
+            }
+        ]
+    }
+
+    def prioritize(p, request):
+        if "units" not in p:
+            ids = {v["text"]: pid for pid, v in p["passages"].items()}
+            claims = [(first, first), (second, second), (extra, extra), (wrong, first)]
+            return {"language": "en", "units": [{"text": t, "spans": [ids[q]]} for t, q in claims]}
+        if mode == "deadline":
+            import time
+
+            review = provider.current_review
+            review.started = time.monotonic() - review.final_seconds + 7
+        if mode == "budget":
+            env = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
+            env.write_text(
+                env.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
+            )
+        if mode == "malformed":
+            return {"O1": {"state": "covered", "first": "A9999", "also": []}}
+        return {"O1": {"state": "missing"}}
+
+    provider.localized = prioritize
+    seen = []
+
+    def entail(p, req):
+        seen.append(p["claim"])
+        decision = (
+            "unsupported"
+            if p["claim"] == wrong or mode in ("partial", "direct_partial") and p["claim"] == second
+            else "supported"
+        )
+        return {"decision": decision, "narrowed_claim": ""}
+
+    provider.entail = entail
+
+    def select(p):
+        assert wrong not in [u["text"] for u in p["units"].values()]
+        if mode == "unrelated":
+            return {"O1": {"state": "missing"}}
+        if mode == "unsafe":
+            return {"O1": {"state": "covered", "first": "A9999", "also": []}}
+        picks = []
+        for fact in (first, second):
+            for uid, u in p["units"].items():
+                if u["text"] == fact:
+                    picks.append(
+                        next(
+                            k
+                            for k, (i, pid) in p["options"]["O1"].items()
+                            if i == uid and pid != "scoped"
+                        )
+                    )
+        if len(picks) == 1:
+            return {
+                "O1": {
+                    "state": "partial",
+                    "first": picks[0],
+                    "also": [],
+                    "gap": "who logs each opening",
+                }
+            }
+        return {"O1": {"state": "covered", "first": picks[0], "also": picks[1:]}}
+
+    provider.verified_selection = select
+    result = asyncio.run(ask(question))
+    text = result["response"]
+    review = result["metadata"]["source_review"]
+    if mode in ("budget", "deadline"):
+        assert not seen and not review.get("support") and first not in text
+        if mode == "budget":
+            assert any(r["stop"] == "DailyBudgetExceeded" for r in review["reviews"])
+        else:
+            assert any(s.get("stop") == "not_admitted_deadline" for s in review["stages"])
+    elif mode in ("unrelated", "unsafe"):
+        assert len(seen) == len(set(seen)) == 4
+        assert not review.get("support") and all(
+            v not in text for v in (first, second, wrong, extra)
+        )
+        assert review["coverage_checks"][-1]["obligations"][0]["state"] == "missing"
+        assert (
+            sum(
+                r["purpose"] in ("unit_entailment", "verified_selection") for r in review["reviews"]
+            )
+            <= 6
+        )
+    else:
+        assert len(set(seen)) == len(seen) == 4 and wrong not in text and extra not in text
+        assert first in text and (second in text) == (mode not in ("partial", "direct_partial"))
+        (receipt,) = [r for r in review["reviews"] if r["purpose"] == "verified_selection"]
+        assert all(
+            u["verified_selection"] == {k: receipt[k] for k in ("input_sha256", "output_sha256")}
+            for u in review["scope_decisions"][-1]["units"]
+        )
+        if mode in ("partial", "direct_partial"):
+            assert (
+                text.endswith("who logs each opening")
+                and review["coverage_checks"][-1]["obligations"][0]["state"] == "partial"
+            )
+        else:
+            assert text == first + "\nledger\n\n" + second + "\nledger"
+    assert_settled(provider)
+    return {"scenario": mode, "text": text, "checked": seen, "reviews": review["reviews"]}
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "missing",
+        "malformed",
+        "partial",
+        "direct_partial",
+        "budget",
+        "deadline",
+        "unrelated",
+        "unsafe",
+    ],
+)
+def test_empty_preselection_still_checks_originals(journey, mode):
+    exercise_preselection_recovery(journey, journey.ask, mode)

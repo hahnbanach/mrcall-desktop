@@ -607,6 +607,18 @@ class ZylchAIAgent(BaseConversationalAgent):
                             raw = await self._review_json(
                                 review, assessment, local.ASSESS + suffix, clock, "localized_assess"
                             )
+                            truncated = review.review_calls[-1]
+                            left = latest - (time.monotonic() - review.started)
+                            if (truncated["stop"] == "max_tokens" and not attempt and not review.scope_retried
+                                    and not review.prior_selections and left >= max(45, 1.1 * truncated["duration_seconds"] + 20)):
+                                review.scope_retried = True
+                                review.audit_until = latest - min(60, left * .4)
+                                try:
+                                    raw = await self._review_json(review, assessment, local.ASSESS + "\n" + local.RETRY, clock, "localized_assess")
+                                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
+                                    review.stages.append({"stage": "localized_selection_retry", "stop": type(error).__name__})
+                                finally:
+                                    review.audit_until = until
                             response = object_reply(raw)
                             from . import unit_entailment
 
@@ -616,8 +628,12 @@ class ZylchAIAgent(BaseConversationalAgent):
                             async def check_coverage(fields):
                                 return await self._review_json(review, fields, unit_entailment.COVERAGE_POLICY, clock, "narrowed_coverage")
 
+                            async def select_verified(fields):
+                                from . import unit_recovery
+                                return await self._review_json(review, fields, unit_recovery.POLICY, clock, "verified_selection")
+
                             selected_call = review.review_calls[-1]
-                            checked = await unit_entailment.verify(review, checked_catalog, candidates, assessment, response, evaluate, check_coverage)
+                            checked = await unit_entailment.verify(review, checked_catalog, candidates, assessment, response, evaluate, check_coverage, select_verified)
                             previous_decisions = len(review.scope_decisions)
                             audited["claims"] = local.publish(
                                 review, checked_catalog, candidates, response, checked, prior, superseded
@@ -709,12 +725,15 @@ class ZylchAIAgent(BaseConversationalAgent):
                 controls["output_config"] = {"format":form}
                 if getattr(self.client,"model",None)==K3:
                     controls["output_config"]["effort"]="low"
-        entailment = purpose in ("unit_entailment", "narrowed_coverage")
+        entailment = purpose in ("unit_entailment", "narrowed_coverage","verified_selection")
         if entailment:
             from . import unit_entailment
             cap = min(self.max_tokens, unit_entailment.CAP)
             format_ = (unit_entailment.coverage_format(json.loads(messages[0]["content"])["approved_coverage"])
                        if purpose == "narrowed_coverage" else unit_entailment.output_format())
+            if purpose=="verified_selection":
+                from . import unit_recovery
+                format_=unit_recovery.output_format(json.loads(messages[0]["content"]))
             controls.setdefault("output_config", {})["format"] = format_
         started = time.monotonic()
         response = await review.dispatch(lambda: self.client.create_message(

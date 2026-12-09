@@ -159,14 +159,21 @@ async def narrowed_coverage(review, catalog, candidates, selection, verified, ch
     return covered
 
 
-async def verify(review, catalog, candidates, selection, raw, call, check_coverage):
+async def verify(
+    review, catalog, candidates, selection, raw, call, check_coverage, select_verified
+):
+    from . import unit_recovery
     from ..llm.exceptions import LLMPromptTooLargeError
     from ..llm.budget import DailyBudgetExceeded
     from .source_review import SourceDeadline
 
     checked = decode(selection, raw, candidates)
     if checked is None:
-        return None
+        withdrawn = raw.get("withdraw", []) if isinstance(raw, dict) else []
+        withdrawals = [
+            u for u in selection.get("prior", []) if isinstance(withdrawn, list) and u in withdrawn
+        ]
+        checked = [], [], withdrawals, False
     decisions, complete, withdrawals, valid = checked
     required = {row["id"]: set(row["units"]) for row in complete}
     pending = []
@@ -180,11 +187,32 @@ async def verify(review, catalog, candidates, selection, raw, call, check_covera
     changed = set()
     reached = set()
     attempts = defaultdict(int)
-    while pending:
+    unassigned = None
+    recovered = {}
+    while True:
+        if not pending and unassigned is None:
+            unassigned = [
+                o
+                for o in review.obligations
+                if not required.get(o) or not required[o] <= established[o]
+            ]
+            if unassigned:
+                excluded = {*withdrawals, *(d["id"] for d in decisions)}
+                for uid in unit_recovery.ordered_candidates(
+                    review, catalog, candidates, excluded, unassigned
+                ):
+                    u = candidates[uid]
+                    pending.append(({"id": uid, "requirements": []}, u["text"], u["spans"], False))
+        if not pending:
+            break
 
         def priority(item):
             links = item[0]["requirements"]
-            return -len(set(links) - reached), min(attempts[o] for o in links), not item[3]
+            return (
+                -len(set(links) - reached),
+                min((attempts[o] for o in links), default=0),
+                not item[3],
+            )
 
         pending.sort(key=priority)
         d, claim, ids, narrower = pending.pop(0)
@@ -193,21 +221,19 @@ async def verify(review, catalog, candidates, selection, raw, call, check_covera
         packet = evidence_packet(review, catalog, claim, ids)
         if not packet:
             continue
-        key = identity(
-            [
-                packet,
-                [
-                    [(h, a, b, review.reads[h]["sha256"]) for h, a, b in catalog.positions[p]]
-                    for p in ids
-                ],
-            ]
+        positions = sorted(
+            (review.reads[h]["sha256"], identity(review.source_calls.get(h)), a, b)
+            for pid in ids
+            for h, a, b in catalog.positions[pid]
         )
+        key = identity([packet, positions])
         verdict = review.unit_verdicts.get(key)
         if verdict is None:
             latest = min(review.final_seconds, review.audit_until or review.final_seconds)
             elapsed = time.monotonic() - review.started
-            unit_limit = MAX_CALLS - int(bool(changed))
-            if review.unit_call_count >= unit_limit or latest - elapsed < 8:
+            unit_limit = MAX_CALLS - int(bool(changed)) - int(not d["requirements"])
+            reserve = min(60, max(12, (latest - elapsed) * 0.3)) if not d["requirements"] else 3
+            if review.unit_call_count >= unit_limit or latest - elapsed < reserve + 5:
                 review.stages.append(
                     {
                         "stage": "unit_entailment",
@@ -221,7 +247,7 @@ async def verify(review, catalog, candidates, selection, raw, call, check_covera
                 continue
             review.unit_call_count += 1
             previous = review.audit_until
-            review.audit_until = latest - 3
+            review.audit_until = latest - reserve
             try:
                 reply = await call(packet)
             except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
@@ -253,6 +279,9 @@ async def verify(review, catalog, candidates, selection, raw, call, check_covera
             pending.append((d, correction, ids, True))
         if outcome != "supported":
             continue
+        if not d["requirements"]:
+            recovered[d["id"]] = {"text": claim, "spans": ids}
+            continue
         if narrower:
             changed.update(d["requirements"])
             d = {**d, "action": "replace", "text": claim, "spans": ids}
@@ -269,4 +298,22 @@ async def verify(review, catalog, candidates, selection, raw, call, check_covera
                 review, catalog, candidates, selection, verified, changed, check_coverage
             )
         )
+    if recovered:
+        for d in verified:
+            uid = d["id"]
+            recovered.setdefault(
+                uid,
+                {
+                    "text": d["text"] or candidates[uid]["text"],
+                    "spans": d["spans"] or candidates[uid]["spans"],
+                },
+            )
+        extra, covered, usable = await unit_recovery.select(
+            review, catalog, candidates, recovered, unassigned, select_verified, MAX_CALLS
+        )
+        verified.extend(extra)
+        complete.extend(covered)
+        valid = usable and (valid or bool(extra))
+    if not verified and not valid and not withdrawals:
+        return None
     return verified, complete, withdrawals, valid

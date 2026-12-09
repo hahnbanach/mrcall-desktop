@@ -539,6 +539,7 @@ def publish(review, catalog, candidates, raw, checked, prior=None, superseded=No
                 "action": d["action"],
                 "basis": ["/".join(binding) for binding in basis if binding[0] in links],
                 "choices": d["choices"],
+                **({"verified_selection": d["verified_selection"]} if "verified_selection" in d else {}),
                 "passages": {
                     p: [
                         {
