@@ -905,6 +905,39 @@ raw answers. If all three pairs pass, qualify freshly generated answers
 on the original and the archive controls in both source orders. Reuse
 already paid raw drafts only in the explicitly labeled editorial trial.
 
+Both real controls reject the false conclusion. The narrow meeting answer
+passes independently with two retained ranges and six supporting references.
+The expanded editor retains the whole raw draft in ten ranges. Nine ranges
+pass three serial max-effort checks; the last request has no provider
+response identifier at the client deadline. No answer reaches the user.
+Keep the four settled charges of USD 0.308688 and the unresolved USD
+0.271434 reservation. The narrow run settles USD 0.082578 separately.
+Simply publishing the nine verified ranges would preserve an extraneous
+and overbroad account of planned activities. Do not extend this editor
+to the four other archived answers.
+
+Test a compact source-bound answer at generation rather than repeatedly
+editing an overlong draft. Use the same two meeting questions and complete
+authorized source, the same native K3 route and native admission. Give
+the writer numbered original passages with exact boundaries and attribution.
+Ask in ordinary language for the shortest complete answer to what the user
+asked, preserving necessary distinctions, qualifiers, conflicts and gaps.
+Let it cite one or more provided passage IDs inline for each factual
+sentence; require no JSON draft, reproduced quote, character counting or
+editorial candidate list. Use a single independent audit request on the
+compact answer, with the question, entire authorized source packet, and
+locally resolved cited passages. Check whether every material assertion
+is requested and supported as written, including timing and attribution.
+Measure this actual prompt on its authorized route. Check both false
+controls on the audit. Unchecked or contradicted text cannot publish.
+Reject dangling IDs, missing coverage or provenance, and qualify any
+material unanswered portion. Count all calls and leave material time
+for returning the result. If the meeting pair passes semantic and binding
+checks, exercise the other two pairs. Compare to the raw prose and
+editorial evidence already graded. No hand-picked fragments or known
+answers can enter inference. Subsequent original, controls and release
+gates remain independent.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
