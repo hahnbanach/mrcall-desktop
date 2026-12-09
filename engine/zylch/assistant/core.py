@@ -550,6 +550,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             if discovery := answer_coverage.preflight(review, self.tool_map):
                 return json.dumps(discovery, ensure_ascii=False)
         review.assessments.clear()
+        review.narrowed_gaps.clear()
         review.obligation_links.clear()
         superseded = set()
         if review.has_source_text():
@@ -612,8 +613,11 @@ class ZylchAIAgent(BaseConversationalAgent):
                             async def evaluate(unit):
                                 return await self._review_json(review, unit, unit_entailment.POLICY, clock, "unit_entailment")
 
+                            async def check_coverage(fields):
+                                return await self._review_json(review, fields, unit_entailment.COVERAGE_POLICY, clock, "narrowed_coverage")
+
                             selected_call = review.review_calls[-1]
-                            checked = await unit_entailment.verify(review, checked_catalog, candidates, assessment, response, evaluate)
+                            checked = await unit_entailment.verify(review, checked_catalog, candidates, assessment, response, evaluate, check_coverage)
                             previous_decisions = len(review.scope_decisions)
                             audited["claims"] = local.publish(
                                 review, checked_catalog, candidates, response, checked, prior, superseded
@@ -705,11 +709,13 @@ class ZylchAIAgent(BaseConversationalAgent):
                 controls["output_config"] = {"format":form}
                 if getattr(self.client,"model",None)==K3:
                     controls["output_config"]["effort"]="low"
-        entailment = purpose == "unit_entailment"
+        entailment = purpose in ("unit_entailment", "narrowed_coverage")
         if entailment:
             from . import unit_entailment
             cap = min(self.max_tokens, unit_entailment.CAP)
-            controls.setdefault("output_config", {})["format"] = unit_entailment.output_format()
+            format_ = (unit_entailment.coverage_format(json.loads(messages[0]["content"])["approved_coverage"])
+                       if purpose == "narrowed_coverage" else unit_entailment.output_format())
+            controls.setdefault("output_config", {})["format"] = format_
         started = time.monotonic()
         response = await review.dispatch(lambda: self.client.create_message(
             messages=messages, system=policy, max_tokens=cap, run_clock=clock,

@@ -149,7 +149,7 @@ def finish(review, verdict, tools, final):
         relevant = set(requirement["families"]) | set(info.get("next_families", []))
         untried = relevant & (enabled - tried)
         if state != "answered":
-            gaps.append(requirement["phrase"])
+            gaps.append(review.narrowed_gaps.get(oid, requirement["phrase"]))
             remaining.update(untried)
         rows.append(
             {

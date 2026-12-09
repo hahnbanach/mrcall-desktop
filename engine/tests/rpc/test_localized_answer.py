@@ -870,9 +870,13 @@ def test_dynamic_wire_options(journey, model, mode):
 def exercise_unit_entailment(journey, ask, variant):
     from zylch.assistant import unit_entailment
 
-    model = MODELS[1] if variant != "direct" else MODELS[-1]
+    direct = variant in ("direct", "direct_required")
+    narrowed = variant in ("direct", "narrow", "direct_required", "required", "invalid_coverage")
+    required = variant in ("direct_required", "required")
+    model = MODELS[-1] if direct else MODELS[1]
     provider = journey.configure(model)
-    question = "Which crane opens the vault, and who logs each opening?"
+    phrase = "Which crane opens the vault" + (" and how is it controlled" if required else "")
+    question = phrase + ", and who logs each opening?"
     seal = "Mira logs each opening."
     original = "The crane marked Blue opens the vault."
     mixed = "The crane marked Blue opens the vault with a remote switch."
@@ -898,7 +902,7 @@ def exercise_unit_entailment(journey, ask, variant):
                 "families": [],
                 "direct": {"id": "", "quote": ""},
             }
-            for q in ["Which crane opens the vault", "who logs each opening"]
+            for q in [phrase, "who logs each opening"]
         ]
     }
 
@@ -954,17 +958,27 @@ def exercise_unit_entailment(journey, ask, variant):
             })
         if claim == mixed:
             return {"decision": "partially_supported", "narrowed_claim": original}
-        if claim == seal or (claim == original and variant in ("narrow", "direct")):
+        if claim == seal or (claim == original and narrowed):
             return {"decision": "supported", "narrowed_claim": ""}
         return {"decision": "unsupported", "narrowed_claim": ""}
 
+    def coverage_verdict(packet):
+        assert packet == {"question": question, "approved_coverage": {
+            "O1": {"phrase": phrase, "target": phrase, "statements": [original]}}}
+        if variant == "invalid_coverage":
+            return {"O1": {"state": "covered", "gap": "injected material"}}
+        if required:
+            return {"O1": {"state": "partial", "gap": "how is it controlled"}}
+        return {"O1": {"state": "covered", "gap": ""}}
+
+    provider.coverage_verdict = coverage_verdict
     provider.entail = evaluate
     result = asyncio.run(ask(question))
     text = result["response"]
     review = result["metadata"]["source_review"]
     rows = [r for r in review["reviews"] if r["purpose"] == "unit_entailment"]
     assert seen[:2] == [mixed, seal] and seal in text and mixed not in text
-    assert (original in text) == (variant in ("narrow", "direct"))
+    assert (original in text) == (narrowed)
     assert seen.count(original) == (variant not in ("budget", "deadline"))
     if variant == "truncated":
         assert rows[-1]["decision"] == "invalid" and rows[-1]["transport_visible_chars"] > 0
@@ -975,15 +989,33 @@ def exercise_unit_entailment(journey, ask, variant):
     assert len(rows) == len(seen) <= unit_entailment.MAX_CALLS and all(
         r["settled_micro_usd"] > 0 for r in rows
     )
-    assert all(r["effort"] == ("provider_default" if variant == "direct" else "max") for r in rows)
+    assert all(r["effort"] == ("provider_default" if direct else "max") for r in rows)
     if variant == "cap":
         assert len(rows) == unit_entailment.MAX_CALLS
     coverage = review["coverage_checks"][-1]["obligations"]
-    assert coverage[1]["state"] == "answered" and coverage[0]["state"] != "answered"
+    cover_calls = [r for r in review["reviews"] if r["purpose"] == "narrowed_coverage"]
+    assert len(cover_calls) == int(narrowed)
+    assert len(seen) + len(cover_calls) <= unit_entailment.MAX_CALLS
+    assert coverage[1]["state"] == "answered"
+    covered = variant in ("narrow", "direct")
+    assert (coverage[0]["state"] == "answered") == covered
+    if covered or required:
+        expected = seal + "\nMessage from Mira · Sender’s own words\n\n" + original + "\nvault.txt"
+        if required:
+            expected += "\n\nI could not verify the following from the records examined. how is it controlled"
+        assert text == expected
+    if narrowed:
+        lines = text.split("\n\n")
+        assert original in lines[0] + lines[1] and seal in lines[0] + lines[1]
+        assert len(lines) == (2 if covered else 3)
+        if required:
+            assert lines[-1].endswith("how is it controlled") and "Which crane" not in lines[-1]
+        if variant == "invalid_coverage":
+            assert "injected material" not in text and lines[-1].endswith(phrase)
     assert_settled(provider)
-    return {"scenario": variant, "text": text, "reviews": rows, "coverage": coverage}
+    return {"scenario": variant, "text": text, "reviews": rows, "coverage": coverage, "coverage_calls": cover_calls}
 
 
-@pytest.mark.parametrize("variant", ["narrow", "direct", "reject", "cap", "deadline", "budget", "truncated"])
+@pytest.mark.parametrize("variant", ["narrow", "direct", "required", "direct_required", "invalid_coverage", "reject", "cap", "deadline", "budget", "truncated"])
 def test_claim_only_verified_before_publish(journey, variant):
     exercise_unit_entailment(journey, journey.ask, variant)

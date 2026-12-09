@@ -371,11 +371,12 @@ class ScriptedProvider:
             fields = json.loads(content)
         scope = isinstance(fields, dict) and "sources" in fields and "proposals" in fields
         from zylch.assistant import unit_entailment
+        narrowed = set(fields) == {"question", "approved_coverage"}
         entailment = set(fields) == {"claim", "passages", "sources"}
         localized = "passages" in fields and "sources" in fields and not entailment
         assessment = localized and "units" in fields
         requirements = set(fields) == {"question", "originals"}
-        assert entailment or localized or scope or requirements or index < len(self.replies), "Unexpected inference/retry"
+        assert narrowed or entailment or localized or scope or requirements or index < len(self.replies), "Unexpected inference/retry"
         assert body["model"] == self.model
         assert request.url.host in {"openrouter.ai", "api.anthropic.com"}
         expected_path = (
@@ -394,8 +395,8 @@ class ScriptedProvider:
         if self.model == MODELS[1]:
             if body.get("response_format"):
                 from zylch.llm.k3_source_audit import output_format, requirements_format, scope_format, localized_format
-                assert body["reasoning"] == {"effort": "max" if entailment else "low"}
-                assert body["response_format"]["json_schema"]["schema"] == (unit_entailment.output_format() if entailment else localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
+                assert body["reasoning"] == {"effort": "max" if narrowed or entailment else "low"}
+                assert body["response_format"]["json_schema"]["schema"] == (unit_entailment.coverage_format(fields["approved_coverage"]) if narrowed else unit_entailment.output_format() if entailment else localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
                 assert not body.get("tools")
             else:
                 assert body["reasoning"] == {"effort": "max"}
@@ -418,7 +419,11 @@ class ScriptedProvider:
         assert active[0]["model"] == self.model and active[0]["reserved_micro_usd"] > 0
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
-        if entailment:
+        if narrowed:
+            fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
+            assert fmt["schema"] == unit_entailment.coverage_format(fields["approved_coverage"])["schema"]
+            response = json.dumps(self.coverage_verdict(fields))
+        elif entailment:
             assert fields["sources"].keys() == {"R1"} and all(s["source"] == "R1" for s in fields["passages"].values())
             advertised = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
             assert advertised["schema"] == unit_entailment.output_format()["schema"]
