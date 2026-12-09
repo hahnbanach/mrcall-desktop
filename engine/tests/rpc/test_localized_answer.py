@@ -2712,7 +2712,8 @@ def exercise_paired_proof(journey, ask, mode, model):
     narrow="It is locked again."
     sourced=mode.startswith(("direct_","indirect"))
     conditional=mode in ("direct_failed_condition","direct_inessential_condition")
-    unlinked=mode in ("requirements_truncated","unlinked_several","unlinked_no_time","unlinked_invalid")
+    unlinked=mode in ("requirements_truncated","requirements_retry_refused","unlinked_several","unlinked_gated","unlinked_no_time","unlinked_invalid")
+    truncating={"requirements_truncated":2,"requirements_retry":1,"requirements_no_time":1,"requirements_retry_refused":1}.get(mode,0)
     repairing=mode in ("direct_no_repair","indirect_repair") or conditional
     lines=[unlocked,locked]+([early] if sourced else [])+([keys] if repairing else [])
     need={unlocked:"O1",locked:"O2",early:"O1",keys:"O2",narrow:"O2"}
@@ -2726,13 +2727,18 @@ def exercise_paired_proof(journey, ask, mode, model):
             "body_plain":"\n\n".join((unlocked,locked,keys))}
         journey.documents["read_document"]={"path":"roster.md","text":early}
         provider.replies=[calls(["read_email","read_document"]),"I checked the note."]
-        if mode=="requirements_truncated":
+        if truncating:
             # Without requirements every source family stays open, so the review asks the chat for more before it concludes.
             provider.replies+=["I checked the note."]*3
+        asked=[]
         def requirements(p):
-            if mode=="requirements_truncated" and p["originals"]:
-                # The reply spends its whole cap before any visible output: the whole question is the one requirement.
+            if p["originals"]:
+                asked.append(len(asked))
+            if p["originals"] and len(asked)<=truncating:
+                # The reply spends its whole cap before any visible output.
                 import httpx
+                if mode=="requirements_no_time":
+                    provider.current_review.started=time.monotonic()-provider.current_review.final_seconds+0.001
                 return httpx.Response(200,json={"model":model,"choices":[{"finish_reason":"length","message":{"role":"assistant","content":""}}],
                     "usage":{"prompt_tokens":100,"completion_tokens":1280,"cost":"0.00002"}})
             mail=next((h for h,row in p["originals"].items() if row["tool"]=="read_email"),"")
@@ -2758,7 +2764,7 @@ def exercise_paired_proof(journey, ask, mode, model):
                 if mode=="proof_deadline":
                     review.started=time.monotonic()-(review.final_seconds-2)
                 spent=budget_snapshot(OWNER)["spent_usd"]+0.00002
-                if mode=="gated_budget":
+                if mode in ("gated_budget","unlinked_gated"):
                     from zylch.llm.openrouter_pricing import capped
                     incoming,outgoing=capped(model)
                     # Room for one request of this size and a half, where the pair needs room for two.
@@ -2810,11 +2816,18 @@ def exercise_paired_proof(journey, ask, mode, model):
         if mode=="narrowed_proof":
             provider.delays={"compact_audit":0.3}
         failing=["Controlled failure of the advance proof."] if mode=="audit_refused_proof_failed" else []
-        if mode.startswith("audit_refused"):
+        if mode.startswith("audit_refused") or mode=="requirements_retry_refused":
             from zylch.llm.budget_pricing import DailyBudgetExceeded
             refused=[]
             def refuse_first_audit(request_kwargs,transport,**kw):
                 system=json.dumps(request_kwargs.get("system"),ensure_ascii=False)
+                if mode=="requirements_retry_refused":
+                    from zylch.assistant.answer_coverage import PLAN
+                    if PLAN[:80] in system and json.loads(request_kwargs["messages"][-1]["content"])["originals"]:
+                        refused.append(transport)
+                        if len(refused)==2:
+                            raise DailyBudgetExceeded("Controlled refusal of the second requirements hold.")
+                    return reserve(request_kwargs,transport,**kw)
                 if contract.AUDIT[:80] in system and not refused:
                     refused.append(transport)
                     raise DailyBudgetExceeded("Controlled refusal of the audit's hold.")
@@ -2886,9 +2899,22 @@ def exercise_paired_proof(journey, ask, mode, model):
                 assert links.get("stop")=="deadline" and "link" not in observations
             else:
                 assert observations["link"]==[unlocked,locked] and purposes.index("compact_proof")<purposes.index("compact_link")
-            if mode=="requirements_truncated":
-                asked=next(s for s in stages if s["stage"]=="question_requirements")
-                assert asked["stop"]=="max_tokens" and list(report["obligations"])==["O1"] and links["links"]=={"O1":list(links["candidates"])}
+            if mode in ("requirements_truncated","requirements_retry_refused"):
+                assert list(report["obligations"])==["O1"] and links["links"]=={"O1":list(links["candidates"])}
+            if mode=="unlinked_gated":
+                assert {n for _,n in provider.concurrent_holds}=={1}
+        if truncating:
+            # An unusable requirements reply is asked once more; each attempt is in the receipt.
+            stops=[s.get("stop") for s in stages if s["stage"]=="question_requirements"]
+            assert stops=={"requirements_truncated":["max_tokens","max_tokens"],"requirements_retry":["max_tokens","end_turn"],
+                           "requirements_no_time":["max_tokens","not_asked_again_deadline"],"requirements_retry_refused":["max_tokens","DailyBudgetExceeded"]}[mode]
+            assert len(asked)=={"requirements_no_time":1,"requirements_retry_refused":1}.get(mode,2)
+            if mode=="requirements_retry":
+                assert list(report["obligations"])==["O1","O2"]
+            if mode=="requirements_no_time":
+                assert all(s not in text for s in lines) and not report.get("support")
+                assert_settled(provider)
+                return {"mode":mode,"stages":stages}
         if mode in ("proof_deadline","audit_invalid","proof_invalid","unlinked_no_time","unlinked_invalid"):
             assert all(s not in text for s in lines) and not report.get("support")
             assert timed["compact_audit"]["stop"]=="end_turn" and not any(s["stage"]=="compact_ground" for s in stages)
@@ -2928,7 +2954,7 @@ def exercise_paired_proof(journey, ask, mode, model):
             assert skipped==(mode=="direct_no_repair") and ("repair" in observations)==(mode!="direct_no_repair")
         pairs=[n for _,n in provider.concurrent_holds]
         refused=[s["stage"] for s in stages if s.get("stop")=="DailyBudgetExceeded"]
-        if mode in ("gated_budget","tight_budget"):
+        if mode in ("gated_budget","tight_budget","unlinked_gated"):
             # One hold at a time: the pair is not asked together, or the ledger refuses the second hold and it is asked again alone.
             assert set(pairs)=={1} and bool(refused)==(mode=="tight_budget") and set(refused)<={"compact_audit","compact_proof"}
         elif mode in ("audit_first","proof_first"):
@@ -2957,7 +2983,8 @@ def exercise_paired_proof(journey, ask, mode, model):
 
 
 @pytest.mark.parametrize("mode,model",[("narrowed_proof",MODELS[1]),("audit_refused",MODELS[1]),("audit_refused_proof_failed",MODELS[1]),
-    ("requirements_truncated",MODELS[1]),("unlinked_several",MODELS[1]),("unlinked_no_time",MODELS[1]),("unlinked_invalid",MODELS[1]),
+    ("requirements_truncated",MODELS[1]),("requirements_retry",MODELS[1]),("requirements_no_time",MODELS[1]),("requirements_retry_refused",MODELS[1]),
+    ("unlinked_gated",MODELS[1]),("unlinked_several",MODELS[1]),("unlinked_no_time",MODELS[1]),("unlinked_invalid",MODELS[1]),
     ("direct_inessential_condition",MODELS[1]),("direct_comparison",MODELS[1]),("cancelled_audit",MODELS[1]),
     ("direct_failed_condition",MODELS[1]),("audit_first",MODELS[1]),("audit_first",MODELS[-1]),("proof_first",MODELS[1]),("proof_first",MODELS[0]),
     ("slow_proof",MODELS[1]),("proof_deadline",MODELS[1]),("audit_invalid",MODELS[1]),("proof_invalid",MODELS[1]),("gated_budget",MODELS[1]),

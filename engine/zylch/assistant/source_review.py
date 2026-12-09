@@ -95,6 +95,10 @@ class SourceDeadline(Exception):
 # is recorded, so review_calls keeps the order in which concurrent requests were issued.
 RECORD_AFTER = ContextVar("record_after", default=None)
 
+# Review stages whose reply is asked once more when it reaches its cap or is empty. On the reasoning route
+# such a reply spent its cap reasoning and carries no decision.
+ASKED_AGAIN = ("question_requirements", "coverage_plan", "original_selection", "original_selection_confirmation")
+
 
 @dataclass
 class SourceReview:

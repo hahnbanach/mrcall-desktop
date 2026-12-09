@@ -24,7 +24,7 @@ from zylch.qonto.logging import install as install_finance_logging, tool_event
 from .budget import PROMPT_TOKEN_BUDGET, TOOL_RESULT_MAX_CHARS
 from .budget import bound_tool_result, check_prompt_budget
 from .source_coverage import ROUND_LIMIT, object_reply
-from .source_review import READ_POLICY, RECORD_AFTER, REVIEW_POLICY, SourceDeadline, SourceReview
+from .source_review import ASKED_AGAIN, READ_POLICY, RECORD_AFTER, REVIEW_POLICY, SourceDeadline, SourceReview
 from .models import ModelSelector
 from .prompts import get_system_prompt_base
 from .transcript import turn_context, user_turn, with_history_cache
@@ -862,31 +862,48 @@ class ZylchAIAgent(BaseConversationalAgent):
                 from . import unit_recovery
                 format_=unit_recovery.output_format(json.loads(messages[0]["content"]))
             controls.setdefault("output_config", {})["format"] = format_
-        started = time.monotonic()
-        response = await review.dispatch(lambda: self.client.create_message(
-            messages=messages, system=policy, max_tokens=cap, run_clock=clock,
-            **guard, **controls,
-        ), purpose, final=answer or localized or compact or entailment or purpose == "question_requirements", input_bytes=len(messages[0]["content"].encode()))
-        finished = time.monotonic()
-        earlier = RECORD_AFTER.get()
-        if earlier is not None:
-            await earlier()
-        self.last_usage = dict(response.usage)
-        text = "".join(b.text for b in response.content if hasattr(b, "text"))
-        if (localized or compact or entailment) and response.stop_reason != "end_turn":
-            text = ""
-        review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
-        if earlier is not None:
-            review.review_calls[-1]["duration_seconds"] = round(finished - started, 3)
-        if localized or compact or entailment:
-            record = review.review_calls[-1]
-            record.update(getattr(response, "visible_transport_receipt", {}) or {})
-            record.update(effort=("max" if entailment or purpose == "compact_write" else "low") if getattr(self.client, "model", None) == K3 else "provider_default",
-                          settled_micro_usd=getattr(response, "settled_micro_usd", None), output_cap=cap, visible_chars=len(text),
-                          remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
-            reasoning = getattr(response, "reported_reasoning_tokens", None)
-            if reasoning is not None:
-                record["reasoning_tokens"] = reasoning
+        final = answer or localized or compact or entailment or purpose == "question_requirements"
+        # A reply that reaches its cap, or is empty, is not a decision: these stages are asked once more when
+        # the time left before their deadline covers another reply as long as the first.
+        for attempt in (0, 1):
+            started = time.monotonic()
+            try:
+                response = await review.dispatch(lambda: self.client.create_message(
+                    messages=messages, system=policy, max_tokens=cap, run_clock=clock,
+                    **guard, **controls,
+                ), purpose, final=final, input_bytes=len(messages[0]["content"].encode()))
+            except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError):
+                if not attempt:
+                    raise
+                # Asked again and refused or out of time: the stage keeps the fallback of an unusable reply.
+                return ""
+            finished = time.monotonic()
+            earlier = RECORD_AFTER.get()
+            if earlier is not None:
+                await earlier()
+            self.last_usage = dict(response.usage)
+            text = "".join(b.text for b in response.content if hasattr(b, "text"))
+            if (localized or compact or entailment) and response.stop_reason != "end_turn":
+                text = ""
+            review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
+            if earlier is not None:
+                review.review_calls[-1]["duration_seconds"] = round(finished - started, 3)
+            if localized or compact or entailment:
+                record = review.review_calls[-1]
+                record.update(getattr(response, "visible_transport_receipt", {}) or {})
+                record.update(effort=("max" if entailment or purpose == "compact_write" else "low") if getattr(self.client, "model", None) == K3 else "provider_default",
+                              settled_micro_usd=getattr(response, "settled_micro_usd", None), output_cap=cap, visible_chars=len(text),
+                              remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
+                reasoning = getattr(response, "reported_reasoning_tokens", None)
+                if reasoning is not None:
+                    record["reasoning_tokens"] = reasoning
+            if purpose not in ASKED_AGAIN or attempt or (response.stop_reason != "max_tokens" and text.strip()):
+                break
+            limit = review.final_seconds if final else review.discovery_seconds
+            left = min(limit, review.audit_until if review.audit_until is not None else limit) - (time.monotonic() - review.started)
+            if left < finished - started:
+                review.stages.append({"stage": purpose, "stop": "not_asked_again_deadline"})
+                break
         return text if response.stop_reason == "end_turn" else ""
 
     def _source_policy(self, review):
