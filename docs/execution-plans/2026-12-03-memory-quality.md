@@ -1030,7 +1030,11 @@ question and original sources. If no adequate answer is expressible by
 retaining text, the diagnostic fails. Treat structural selections that
 introduce a new assertion as invalid. Use case-independent rules on the
 same qualified low route, full native reservations, shared turn deadline
-and no grade feedback. Verify controlled failures on removal of necessary
+and no grade feedback. The selector has a new instruction and a schema
+that returns only enrolled unit and passage IDs. Qualify this exact shape
+separately in the native diagnostic adapter; record the actual low effort
+on its wire request and reject changed shapes or routes. Keep the existing
+auditor admission. Verify controlled failures on removal of necessary
 conditions and incorrect metadata attribution. Judge both actually delivered
 meeting answers on facts and local citation support before other cases.
 
