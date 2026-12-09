@@ -1407,10 +1407,11 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                 "symbolic":"The handling rate is 3 EUR/kg/day.",
                 "conditional":"The handling rate is 3 EUR/kg subject to a minimum.",
                 "wrap":"The handling rate is 3 EUR/kg",
+                "padding":"The handling rate is 3 EUR/kg",
                 "duplicate":"The handling rate is 3 EUR/kg per cycle. The disposal fee is 3 EUR/kg.",
             }.get(mode,"The handling rate is 3 EUR/kg.")
-            ending="\nfor each shift." if mode=="wrap" else ""
-            journey.documents.update(read_document={"path":"manifest.txt" if mode=="wrap" else "manifest.md","text":core+"\n\n"+condition+ending})
+            ending={"wrap":"\nfor each shift.","padding":" "*2100+"for each shift."}.get(mode,"")
+            journey.documents.update(read_document={"path":"manifest.txt" if mode in ("wrap","padding") else "manifest.md","text":core+"\n\n"+condition+ending})
             result_unit={"mismatch":"hours","prefix":"EUR·kg","symbolic":"EUR/day"}.get(mode,"EUR")
             amount="3 EUR/kg" if mode=="quotient" else "24 "+result_unit
         provider.replies=[calls(["read_document","read_email"] if revoke else ["read_document"]),"I checked the records."]
@@ -1456,7 +1457,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
 @pytest.mark.parametrize("mode,model", [
     ("revoke",MODELS[0]), ("revoke",MODELS[1]), ("revoke",MODELS[-1]),
     ("product",MODELS[1]), ("quotient",MODELS[1]), ("mismatch",MODELS[1]), ("prefix",MODELS[1]),
-    ("symbolic",MODELS[1]), ("conditional",MODELS[1]), ("wrap",MODELS[1]), ("duplicate",MODELS[1]),
+    ("symbolic",MODELS[1]), ("conditional",MODELS[1]), ("wrap",MODELS[1]), ("duplicate",MODELS[1]), ("padding",MODELS[1]),
 ])
 def test_final_compact_dependencies(journey,mode,model):
     exercise_compact_dependencies(journey,journey.ask,mode,model)

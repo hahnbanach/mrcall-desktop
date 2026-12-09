@@ -174,15 +174,18 @@ class Originals:
             if pid not in doc["passages"]:
                 continue
             sequence = list(doc["passages"])
+            nonblank_lines = {
+                part["block"]
+                for part in doc["passages"].values()
+                if part["role"] == "line" and part["text"].strip()
+            }
             start = end = sequence.index(pid)
-
-            def same_paragraph(key):
-                part = self.rows[key]
-                return part["role"] == "line" and bool(part["text"].strip())
-
-            while start and same_paragraph(sequence[start - 1]):
+            while start and self.rows[sequence[start - 1]].get("block") in nonblank_lines:
                 start -= 1
-            while end + 1 < len(sequence) and same_paragraph(sequence[end + 1]):
+            while (
+                end + 1 < len(sequence)
+                and self.rows[sequence[end + 1]].get("block") in nonblank_lines
+            ):
                 end += 1
             return "".join(self.rows[k]["text"] for k in sequence[start : end + 1])
         return ""
