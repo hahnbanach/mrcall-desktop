@@ -170,16 +170,32 @@ and provider usage separately. Preserve the existing automatic goal block.
   abstention, through a fourth mechanism. `question_requirements` stops at
   its 768-token cap with no visible output, 549 of the tokens being
   reasoning, and the turn falls back to the whole question as one
-  requirement without direct evidence. The audit then finds the draft
-  covering that requirement and every unit supported, but returns no
-  requirement link for any unit. No link stage runs, no unit reaches
-  grounding and nothing is published.
-- Four real K3 turns on this question on December 9 lose the answer at
-  four different stages: local certification, the time budget, the
-  requirements reply and the audit links. Each repair so far removes one
-  cause. The chain is about ten sequential model calls, and any one
-  unusable reply ends in abstention.
-
+  requirement without direct evidence. The writer follows the
+  single-document instruction: five of six statements cite one email, two
+  of them the primary alone. The audit accepts every unit and links none to
+  the requirement. The proof reply then fails local validation for all six
+  units: fact witnesses placed outside their anchor, attribution witnesses
+  for names the statement does not display, and witnesses with an uncited
+  anchor. One invalid witness voids a unit, so no unit reaches the link
+  stage or grounding and nothing is published. The proof instruction asks
+  both for the issued passage a witness intersects and for a fact witness
+  at its anchor. An offline replay reproduces the six voided units.
+- Three completed K3 turns on this question on December 9 lose the answer
+  at three different stages: local certification, the time budget, and
+  proof witnesses after a truncated requirements reply. The offline preview
+  adds a fourth, content scope. Each repair so far removes one cause. The
+  chain is about ten sequential model calls, and any one unusable reply ends
+  in abstention.
+- Dev70 (`7e8877d0`, wheel `6e360b70`) contains the review corrections, a
+  1280-token cap for the requirements, selection and link replies, and one
+  repeated request after a cap-exhausted or empty requirements, coverage
+  plan or original selection reply. Its 282 controlled scenarios pass,
+  fingerprints and grammars equal dev69, and CI passes (`48410024637`,
+  `48410025056`, `48410024522`). The sealed folder `detached-7e8877d0` has
+  four passing preflights and an unused original intent. Dev70 has no
+  independent review of its three commits. It does not repeat compact-chain
+  requests and does not change proof-witness validation, so the recorded
+  dev69 replies still publish nothing on it.
 - A measurement over the receipts of all 35 compact-chain K3 turns from
   dev54 to dev69 counts 10 published answers and 25 lost ones. In 24 of the
   25, the first stage that lost the answer has a cause repaired in a later
@@ -213,19 +229,19 @@ Earlier private grades, gate receipts and rollout evidence remain in place.
 
 **Remaining, in order**
 
-1. Build dev70 with class-level handling instead of one more stage repair.
-   A reply that stops at its token cap or is empty is not a decision: ask
-   it again once inside the existing cutoff, then take the stage's
-   conservative fallback. Give `question_requirements` and `compact_select`
-   enough output room for low-effort reasoning. Run the bounded link stage
-   whenever units the audit accepts lack a requirement link, and fail safe
-   when it cannot run. Include the two review corrections. Derive the trial
-   folder from `detached-6c070765`, pay for one original and grade it
-   independently, because the current publication shape has no graded
-   answer. Hold the ordered sequence and the archive: at the measured
-   yield, nine consecutive strict passes are not a realistic outcome of
-   this chain on K3, and the choice between changing the judging model and
-   changing the release criterion belongs to the operator.
+1. Hold paid turns until the operator chooses how R5 reaches release. At
+   the measured yield, nine consecutive strict passes are not a realistic
+   outcome of this chain on K3. One choice moves the judging stages
+   (requirements, audit, proof, grounding, selection) to a model that
+   returns structured output reliably; the other replaces the nine
+   consecutive strict passes with a criterion built on safe abstention,
+   primary-source retrieval and a minimum answer rate over repeated runs.
+   Further K3 hardening is useful only under the second choice: resolve the
+   contradictory proof instruction, repeat a proof whose witnesses void
+   every unit, and extend the repeated request to the compact stages with
+   the observer adapted. Dev70 needs its independent review before any
+   dependent work. The unused original intent in `detached-7e8877d0` stays
+   available for one graded measurement of the current publication shape.
 2. With fresh authorization and a budget, use a fresh, reviewed intent for the
    exact dev67 wheel if the evidence supports holding that candidate. Grade the
    delivered original independently. Only a passing original unlocks the
