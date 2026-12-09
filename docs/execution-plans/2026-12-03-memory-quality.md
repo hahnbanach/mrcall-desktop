@@ -1038,6 +1038,37 @@ auditor admission. Verify controlled failures on removal of necessary
 conditions and incorrect metadata attribution. Judge both actually delivered
 meeting answers on facts and local citation support before other cases.
 
+The two new negative controls pass on the native route. Both meeting
+answers are delivered and receive independent semantic PASS. Neither passes
+local support. All four selected spans resolve, but their line-level
+boundaries omit a governing year heading from a dated entry and split an
+organization's name from a possessive in the same source sentence. Both
+underlying facts can be checked in the authorized source. The file creation
+date is different from the event date. Retain the actual grades and intents.
+
+Test a change to the evidence representation without rewriting either
+answer. Bind each selected passage to a readable original block and its
+actual structural heading ancestry within the same pinned revision. Follow
+the document's real format (including wrapped lines in a paragraph);
+preserve original ranges and hashes for every component and distinguish
+the quoted text, section context and navigation metadata. Attach the
+context to the proposition that uses it. Do not copy support from a
+neighboring assertion by answer proximity. Cap the displayed context and
+mark unresolved boundaries explicitly. For mail, keep distinct speakers
+and quoted messages separate; an outer sender or equal indentation alone
+cannot identify the author of an embedded message. A metadata timestamp
+cannot stand in for the described event. Test repeated headings, wrapped
+text, a different file creation date, and an ambiguous forwarded speaker.
+Use case-independent parsing of documented structure and preserved source
+bytes; no case constants, hand-picked passage IDs or extra grading cues.
+Run the same final auditor on the actual contextualized citation groups
+and deliver the frozen unchanged text only if verified. The independent
+judge must receive the exact readable blocks associated with each claim,
+including their labels and immutable ranges. Record this as a binding-only
+diagnostic, distinct from the original two semantic passes. Once both
+meetings independently pass, run the four other cases with fresh generation
+through this identical representation and the qualified writer/audit route.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
