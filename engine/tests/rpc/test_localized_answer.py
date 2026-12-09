@@ -1243,3 +1243,132 @@ def exercise_preselection_recovery(journey, ask, mode):
 )
 def test_empty_preselection_still_checks_originals(journey, mode):
     exercise_preselection_recovery(journey, journey.ask, mode)
+
+
+def exercise_compact(journey, ask, variant, model):
+    import time
+    from zylch.auth import set_session, clear_session
+    from zylch.assistant import compact_answer as contract
+    from tests.rpc.test_company_memory_candidate import OWNER
+
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    provider = journey.configure(model)
+    question = "Which setting is in use, and what is the inspection interval?"
+    core = "The pumps run at level two."
+    extra = "Inspections take place every ten hours."
+    other = "Level six is for bench tests only."
+    source = "## Current procedure\n\n"+core+"\n\n"+extra+"\n\n## Bench test\n\n"+other
+    if variant in ("quantity", "wrong_quantity"):
+        question = "How much longer is the loaded inspection?"
+        core = "The loaded inspection takes 8 h."
+        extra = "The unloaded inspection takes 3 h."
+        source = "## Inspection duration\n\n"+core+"\n\n"+extra
+    journey.documents["read_document"] = {"path":"manual.md","text":source}
+    provider.replies = [calls(["read_document"]), "I read the procedure."]
+    if variant == "ambiguous":
+        journey.documents["read_email"]={"id":"email-control","headers":{"from_name":"Ada","subject":"Minutes"},
+                                        "body_plain":"On the standby circuit, they requested level six.\n--\nPat and Jean"}
+        provider.replies=[calls(["read_email"]),"I read the minutes."]
+    provider.assess_originals = lambda f: {"requirements":[{"phrase":question,"target":question,
+                                       "families":[],"need":"scoped","direct":{"id":"","quote":""}}]}
+    stages = []
+    def compact(stage,p):
+        stages.append(stage)
+        doc, = p["documents"]
+        passages=doc["passages"]
+        if variant == "ambiguous":
+            pid=next(k for k,r in passages.items() if "standby circuit" in r["text"])
+            if stage=="compact_write":
+                return f"Ada individually authorized level six. [{pid}]"
+            if stage=="compact_repair":
+                return ""
+            return {"language":"en","overall":{**dict.fromkeys(contract.GLOBAL,True),"consistent":False},
+                    "units":{"U1":{**dict.fromkeys(contract.LOCAL,True),"attribution":False,"independent":False,
+                                   "needs":["O1"],"derived":False,"calculations":[]}},
+                    "coverage":{"O1":{"state":"missing","gap":question}}}
+        primary=next(k for k,r in passages.items() if r["text"].strip()==core)
+        interval=next(k for k,r in passages.items() if r["text"].strip()==extra)
+        if stage == "compact_write":
+            if variant in ("quantity","wrong_quantity"):
+                return "The loaded inspection takes "+("5" if variant=="quantity" else "7")+f" h longer. [{primary}][{interval}]"
+            draft = core+f" [{primary}]"
+            if variant == "tail":
+                return draft+" Inspections take place daily."
+            if variant in ("partial","refused_repair"):
+                return draft+" Inspections are quarterly. ["+interval+"]"
+            return draft+" "+extra+f" [{interval}]"
+        if stage=="compact_repair":
+            if variant=="refused_repair":
+                return ""
+            return {"keep":[{"unit":"U1","passages":[primary]}],
+                    "changes":[{"for":"O1","text":extra,"passages":[interval]}]}
+        if variant == "refused_audit":
+            return "{}"
+        assert p["unit_evidence"]["U1"][primary]
+        group=p["unit_evidence"]["U1"][primary]
+        assert any(passages[k]["role"]=="heading" for k in group)
+        if model==MODELS[1]:
+            from copy import deepcopy
+            from zylch.llm.k3_source_audit import matches
+            wire=provider.requests[-1]
+            native={"model":model,"system":wire["messages"][0]["content"],"messages":wire["messages"][1:],
+                    "thinking":{"type":"adaptive"},"output_config":{"effort":"low","format":contract.schema(stage,p)},
+                    "service_tier":"standard_only","max_tokens":contract.CAP}
+            assert matches(native) and not matches({**native,"tools":[{}]})
+            assert not matches({**native,"system":native["system"]+" altered"})
+            wrong=deepcopy(p); wrong["unit_evidence"]["U1"][primary]={"P999":passages[primary]}
+            assert not matches({**native,"messages":[{"role":"user","content":json.dumps(wrong)}]})
+        if variant=="revoked":
+            journey.documents["read_document"]={}
+        flags=dict.fromkeys(contract.LOCAL, True)
+        unit={r["id"]:{**flags,"independent":True,"needs":["O1"],"derived":False,"calculations":[]} for r in p["units"]}
+        missing=bool(p["unbound_remainder"]) or "quarterly" in p["answer"]
+        if "quarterly" in p["answer"]:
+            unit["U2"]["supported"]=False
+        if variant in ("quantity","wrong_quantity"):
+            unit["U1"].update(derived=True,calculations=[{
+                "left":{"passage":primary,"literal":"8","unit":"h","basis":"loaded inspection"},
+                "right":{"passage":interval,"literal":"3","unit":"h","basis":"unloaded inspection"},
+                "op":"subtract","result":"5" if variant=="quantity" else "7","unit":"h"}])
+        return {"language":"en","overall":{**dict.fromkeys(contract.GLOBAL,True),"complete_or_scoped":not missing},
+                "units":unit,"coverage":{"O1":{"state":"partial" if missing else "covered",
+                                              "gap":"what is the inspection interval" if missing else ""}}}
+    provider.compact=compact
+    try:
+        result=asyncio.run(ask(question)); receipt=result["metadata"]["source_review"]
+        text=result["response"]
+        assert stages[:2]==["compact_write","compact_audit"]
+        assert "quarterly" not in text and "daily" not in text
+        if variant=="ambiguous":
+            assert "Ada individually" not in text and not receipt.get("support")
+        elif variant=="revoked":
+            assert core not in text and not receipt.get("support")
+        elif variant=="wrong_quantity":
+            assert "7 h longer" not in text
+        elif variant=="quantity":
+            assert "5 h longer" in text
+        elif variant=="refused_audit":
+            assert core not in text
+        else:
+            assert core in text
+            if variant=="refused_repair":
+                assert extra not in text and "inspection interval" in text
+            else:
+                assert extra in text
+        if variant in ("partial","tail"):
+            assert stages==["compact_write","compact_audit","compact_repair","compact_audit"]
+        if variant not in ("refused_audit","wrong_quantity","ambiguous","revoked"):
+            assert all(c.get("byte_end",0)>c["byte_start"] for u in receipt["support"] for c in u["citations"])
+        assert_settled(provider)
+        return {"scenario":variant,"text":text,"stages":stages,"reviews":receipt["reviews"]}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("variant,model", [
+    ("complete",MODELS[1]), ("complete",MODELS[0]), ("complete",MODELS[-1]), ("tail",MODELS[1]),
+    ("partial",MODELS[1]), ("refused_repair",MODELS[1]), ("refused_audit",MODELS[1]),
+    ("quantity",MODELS[1]), ("wrong_quantity",MODELS[1]), ("ambiguous",MODELS[1]), ("revoked",MODELS[1]),
+])
+def test_authenticated_source_bound_answer(journey,variant,model):
+    exercise_compact(journey,journey.ask,variant,model)

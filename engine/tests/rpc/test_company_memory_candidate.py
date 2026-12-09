@@ -405,6 +405,10 @@ class ScriptedProvider:
         fields = {}
         if not body.get("tools") and isinstance(content, str) and content.startswith("{"):
             fields = json.loads(content)
+        compact = "documents" in fields and "requirements" in fields
+        if compact:
+            from zylch.assistant import compact_answer
+            stage = "compact_repair" if "rejections" in fields else "compact_audit" if "answer" in fields else "compact_write"
         scope = isinstance(fields, dict) and "sources" in fields and "proposals" in fields
         from zylch.assistant import unit_entailment
         from zylch.assistant import unit_recovery
@@ -414,7 +418,7 @@ class ScriptedProvider:
         localized = "passages" in fields and "sources" in fields and not entailment and not recovered
         assessment = localized and "units" in fields
         requirements = set(fields) == {"question", "originals"}
-        assert recovered or narrowed or entailment or localized or scope or requirements or index < len(self.replies), "Unexpected inference/retry"
+        assert compact or recovered or narrowed or entailment or localized or scope or requirements or index < len(self.replies), "Unexpected inference/retry"
         assert body["model"] == self.model
         assert request.url.host in {"openrouter.ai", "api.anthropic.com"}
         expected_path = (
@@ -434,7 +438,7 @@ class ScriptedProvider:
             if body.get("response_format"):
                 from zylch.llm.k3_source_audit import output_format, requirements_format, scope_format, localized_format
                 assert body["reasoning"] == {"effort": "max" if recovered or narrowed or entailment else "low"}
-                assert body["response_format"]["json_schema"]["schema"] == (unit_recovery.output_format(fields) if recovered else unit_entailment.coverage_format(fields["approved_coverage"]) if narrowed else unit_entailment.output_format() if entailment else localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
+                assert body["response_format"]["json_schema"]["schema"] == (unit_recovery.output_format(fields) if recovered else compact_answer.schema(stage,fields) if compact else unit_entailment.coverage_format(fields["approved_coverage"]) if narrowed else unit_entailment.output_format() if entailment else localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
                 assert not body.get("tools")
             else:
                 assert body["reasoning"] == {"effort": "max"}
@@ -444,7 +448,7 @@ class ScriptedProvider:
                 assert body["max_tokens"] == 8192
             else:
                 fields = json.loads(body["messages"][-1]["content"])
-                assert body["max_tokens"] == (3072 if localized and not assessment else 4096 if "draft" in fields else 768 if requirements else 2048)
+                assert body["max_tokens"] == (8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 768 if requirements else 2048)
         with db.get_engine().connect() as connection:
             active = (
                 connection.execute(
@@ -457,7 +461,13 @@ class ScriptedProvider:
         assert active[0]["model"] == self.model and active[0]["reserved_micro_usd"] > 0
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
-        if recovered:
+        if compact:
+            if stage != "compact_write":
+                fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
+                assert fmt["schema"] == compact_answer.schema(stage,fields)["schema"]
+            result = self.compact(stage, fields)
+            response = json.dumps(result) if isinstance(result,dict) else result
+        elif recovered:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
             assert fmt["schema"] == unit_recovery.output_format(fields)["schema"]
             oracle = getattr(self, "verified_selection", self.fixture_verified_selection)

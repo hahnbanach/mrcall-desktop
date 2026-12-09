@@ -562,6 +562,43 @@ class ZylchAIAgent(BaseConversationalAgent):
         review.assessments.clear()
         review.narrowed_gaps.clear()
         review.obligation_links.clear()
+        if review.session and review.has_original():
+            from . import compact_answer
+            from .compact_sources import Originals
+
+            originals = Originals(review)
+            if originals.documents:
+                async def compact_call(fields, policy, purpose):
+                    return await self._review_json(review, fields, policy, clock, purpose)
+
+                checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client)
+                claims = []
+                for claim, links in checked:
+                    if all(review._citation(ref) for ref in claim["support"]):
+                        labels = []
+                        for ref in claim["support"]:
+                            source = review.reads[ref["id"]]
+                            title = source.get("path") or (source.get("headers") or {}).get("subject") or ref["id"]
+                            title = " ".join(str(title).split())[:256]
+                            if source.get("revision") is not None:
+                                title += f" (rev. {source['revision']})"
+                            if title not in labels:
+                                labels.append(title)
+                        claim = {**claim,"text":claim["text"]+"\n"+" · ".join(labels)}
+                        key = claim_scope.identity(claim)
+                        review.approved_claims.add(key)
+                        review.obligation_links[key] = links
+                        claims.append(claim)
+                for oid, result in coverage.items():
+                    state = result["state"]
+                    review.assessments[oid] = {"state":"answered" if state=="covered" else state,
+                                               "reason":"Independent compact answer audit."}
+                    if state == "partial":
+                        gap = result["gap"]
+                        review.narrowed_gaps[oid] = gap if gap and gap in review.obligations[oid]["phrase"] else None
+                review.recheck_partial = bool(claims)
+                audit = {"kind":"company","claims":claims,"language":review.language,"follow_up":"","gaps":[]}
+                return json.dumps(answer_coverage.finish(review, audit, self.tool_map, final), ensure_ascii=False)
         superseded = set()
         excluded_links = {}
         if review.has_source_text():
@@ -739,6 +776,16 @@ class ZylchAIAgent(BaseConversationalAgent):
                 controls["output_config"] = {"format":form}
                 if getattr(self.client,"model",None)==K3:
                     controls["output_config"]["effort"]="low"
+        from . import compact_answer
+        compact = purpose in ("compact_write", "compact_audit", "compact_repair")
+        if compact:
+            cap = compact_answer.CAP
+            if purpose != "compact_write":
+                controls.setdefault("output_config", {})["format"] = compact_answer.schema(
+                    purpose, json.loads(messages[0]["content"])
+                )
+                if getattr(self.client, "model", None) == K3:
+                    controls["output_config"]["effort"] = "low"
         entailment = purpose in ("unit_entailment", "narrowed_coverage","verified_selection")
         if entailment:
             from . import unit_entailment
@@ -753,16 +800,16 @@ class ZylchAIAgent(BaseConversationalAgent):
         response = await review.dispatch(lambda: self.client.create_message(
             messages=messages, system=policy, max_tokens=cap, run_clock=clock,
             **guard, **controls,
-        ), purpose, final=answer or localized or entailment or purpose == "question_requirements", input_bytes=len(messages[0]["content"].encode()))
+        ), purpose, final=answer or localized or compact or entailment or purpose == "question_requirements", input_bytes=len(messages[0]["content"].encode()))
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
-        if (localized or entailment) and response.stop_reason != "end_turn":
+        if (localized or compact or entailment) and response.stop_reason != "end_turn":
             text = ""
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
-        if localized or entailment:
+        if localized or compact or entailment:
             record = review.review_calls[-1]
             record.update(getattr(response, "visible_transport_receipt", {}) or {})
-            record.update(effort=("max" if entailment else "low") if getattr(self.client, "model", None) == K3 else "provider_default",
+            record.update(effort=("max" if entailment or purpose == "compact_write" else "low") if getattr(self.client, "model", None) == K3 else "provider_default",
                           settled_micro_usd=getattr(response, "settled_micro_usd", None), output_cap=cap, visible_chars=len(text),
                           remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
             reasoning = getattr(response, "reported_reasoning_tokens", None)

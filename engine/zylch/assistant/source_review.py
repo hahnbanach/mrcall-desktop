@@ -119,6 +119,8 @@ class SourceReview:
     prior_selections: list = field(default_factory=list)
     localized_approved: dict = field(default_factory=dict)
     localized_hypotheses: dict = field(default_factory=dict)
+    compact_results: dict = field(default_factory=dict)
+    compact_repaired: bool = False
     localized_attempted: set = field(default_factory=set)
     unit_call_count: int = 0
     unit_verdicts: dict = field(default_factory=dict)
@@ -530,6 +532,25 @@ class SourceReview:
         if links and not any(link.get("email_id") in self.email_attempts for link in links):
             return None
         body = read["text"]
+        if "field" in cite:
+            field = cite["field"]
+            if field == "body":
+                value = body
+            elif field in {"from", "from_name", "subject", "date", "to", "cc", "project", "path", "revision", "message_id", "in_reply_to", "references"}:
+                value = (read.get("headers") or read).get(field)
+                value = str(value) if isinstance(value, (str, int)) else ""
+            else:
+                return None
+            a, b = cite.get("start"), cite.get("end")
+            if type(a) is not int or type(b) is not int or not 0 <= a < b <= len(value):
+                return None
+            source_digest = hashlib.sha256(value.encode()).hexdigest()
+            if value[a:b] != quote or cite.get("source_sha256") != source_digest:
+                return None
+            return {"id":cite["id"], "field":field, "start":a, "end":b,
+                    "byte_start":len(value[:a].encode()), "byte_end":len(value[:b].encode()),
+                    "source_sha256":source_digest, "quote_sha256":hashlib.sha256(quote.encode()).hexdigest(),
+                    **{k:read[k] for k in ("email_id", "project_sha256", "revision", "offset") if k in read}}
         start = body.find(quote)
         supplied = hashlib.sha256(quote.encode()).hexdigest()
         receipt = {"id": cite["id"], "quote_sha256": supplied}

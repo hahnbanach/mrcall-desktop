@@ -198,6 +198,9 @@ def localized_packet(packet, assessment):
 
 
 def matches(request):
+    from zylch.assistant.compact_answer import enrolled
+    if enrolled(request):
+        return True
     from zylch.assistant import localized_answer as local
     from zylch.assistant.answer_coverage import PLAN
 

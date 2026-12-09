@@ -34,6 +34,9 @@ pytest_plugins = ["tests.rpc.test_company_memory_candidate"]
 @pytest.fixture
 def coverage_case(journey, monkeypatch):
     async def run(scenario, ask, baseline=False):
+        from zylch.assistant import compact_sources
+        if not scenario.startswith("unopened_"):
+            monkeypatch.setattr(compact_sources, "SOURCE_BYTES", 0)
         owner = OWNER + "@example.test"
         expiry = int(time.time()) + 600
         token = "local-control"
@@ -96,6 +99,18 @@ def coverage_case(journey, monkeypatch):
                                          "need":"practice","direct":direct}]}
             model.assess_originals = assess
             model.direct_passages = {"O1":[statement]}
+            from zylch.assistant import compact_answer
+            def compact(stage, fields):
+                refs = [p for d in fields["documents"] for p,row in d["passages"].items() if row["text"].strip()==statement]
+                if stage == "compact_write":
+                    return statement + f" [{refs[0]}]" if refs else ""
+                assert stage=="compact_audit" and refs
+                row={**dict.fromkeys(compact_answer.LOCAL, True),"independent":True,"needs":["O1"],
+                     "derived":False,"calculations":[]}
+                return {"language":"en","overall":dict.fromkeys(compact_answer.GLOBAL,True),
+                        "units":{"U1":row},"coverage":{"O1":{"state":"covered","gap":""}}}
+            model.compact=compact
+
         material = scenario in {"material_project","material_recovery","material_absent","material_partial","material_final_window","material_final_gap","material_scope_retry","material_scope_exhausted","material_scope_partial","material_scope_invalid","material_scope_late"}
         if material:
             question = "Which berth does the harbour use, and who assigns it?"
