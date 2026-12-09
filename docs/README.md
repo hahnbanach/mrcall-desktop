@@ -23,6 +23,7 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 ## Index
 
 - [Product memory quality](briefs/2026-12-03-memory-quality.md) — [verification and repair plan](execution-plans/2026-12-03-memory-quality.md); generic memory correctness, with Cafe124 as an operational fixture.
+- [R5 release criterion](briefs/2026-12-09-r5-release-criterion.md) — the fleet release gate for the company-answer chain: no unsupported statement, primary-source retrieval and twenty installed answers measured against the installed baseline.
 
 - [Guided outbound calls](../engine/docs/features/outbound-calls.md) — approval, call-specific fields and [two-voice TEST acceptance](execution-plans/2026-12-03-guided-outbound-fixes.md).
 
