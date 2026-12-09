@@ -380,6 +380,13 @@ def memory_search(monkeypatch, tool_id, query, statements=()):
                     }
                 ],
             }
+        if "alternative_families" in fields:
+            return {"kind": "search", "queries": {"mail": query}}
+        if "candidates" in fields:
+            return {"open": [item["id"] for item in fields["candidates"][:1]]}
+        if set(fields) == {"question", "requirements", "documents"}:
+            assert not statements
+            return {"statements": []}
         if "claim" in fields:
             passages = " ".join(row["text"] for row in fields["passages"].values())
             anchors = evidence[fields["claim"]]
