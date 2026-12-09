@@ -429,7 +429,8 @@ class ZylchAIAgent(BaseConversationalAgent):
                 await self._ensure_source_access(review, clock)
                 if review.explicit_scope and not review.source_scope:
                     return review.partial or (review.unresolved() + " " + review.question)
-                stalled = review.coverage.stalled_family(response.content)
+                stalled = ("projects" if review.coverage.neglected_after_projects(review,self.tool_map) else
+                           review.coverage.stalled_family(response.content))
                 if stalled:
                     return await review.coverage.recover(self, review, stalled, clock, turn_id)
             step += 1
@@ -454,6 +455,8 @@ class ZylchAIAgent(BaseConversationalAgent):
 
             if review:
                 review.observe(response.content, tool_results)
+                if review.mail_continuations:
+                    await review.coverage.open_pages(self,review,list(review.mail_continuations.values()),turn_id)
                 await review.coverage.open_project_entries(self, review, turn_id)
                 step = len(review.coverage.rounds)
 
@@ -836,7 +839,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                 if getattr(self.client,"model",None)==K3:
                     controls["output_config"]["effort"]="low"
         from . import compact_answer
-        compact = purpose in ("compact_write", "compact_audit", "compact_repair", "compact_ground", "compact_select", "compact_link")
+        compact = purpose in ("compact_write", "compact_audit", "compact_proof", "compact_repair", "compact_ground", "compact_select", "compact_link")
         if purpose in ("compact_ground", "compact_select", "compact_link"):
             cap, controls = self._compact_decision_controls(purpose, json.loads(messages[0]["content"]))
         elif compact:

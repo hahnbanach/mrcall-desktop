@@ -88,6 +88,30 @@ def sections(body, path):
         i = end
 
 
+class PassageCatalog:
+    def __init__(self, documents):
+        self.aliases = {}
+        for document in documents:
+            for pid in document["passages"]:
+                for key in (pid, f"{document['id']}.{pid}", f"{document['id']}:{pid}"):
+                    self.aliases[key] = pid if key not in self.aliases else "ambiguous passage"
+
+    def normalize(self, value):
+        if isinstance(value, list):
+            return [self.normalize(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        result = {}
+        for key, item in value.items():
+            if key == "passages" and isinstance(item, list):
+                result[key] = [self.aliases.get(ref, ref) if isinstance(ref,str) else ref for ref in item]
+            elif key in ("passage", "anchor", "at") and isinstance(item, str):
+                result[key] = self.aliases.get(item, item)
+            else:
+                result[key] = self.normalize(item)
+        return result
+
+
 class Originals:
     def __init__(self, review):
         self.documents = []

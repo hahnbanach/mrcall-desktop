@@ -1258,6 +1258,9 @@ def exercise_compact(journey, ask, variant, model):
 
     set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
     provider = journey.configure(model)
+    if variant in ("qualified_quantity","qualified_repair"):
+        provider.passage_spelling=lambda stage,owner,pid: f"{owner}{':' if stage in ('compact_write','compact_repair') else '.'}{pid}"
+        variant={"qualified_quantity":"quantity","qualified_repair":"partial"}[variant]
     question = "Which setting is in use, and what is the inspection interval?"
     core = "The pumps run at level two."
     extra = "Inspections take place every ten hours."
@@ -1390,7 +1393,7 @@ def exercise_compact(journey, ask, variant, model):
 @pytest.mark.parametrize("variant,model", [
     ("complete",MODELS[1]), ("complete",MODELS[0]), ("complete",MODELS[-1]), ("tail",MODELS[1]),
     ("partial",MODELS[1]), ("refused_repair",MODELS[1]), ("refused_audit",MODELS[1]),
-    ("unfunded_repair",MODELS[1]), ("late_repair",MODELS[1]), ("quantity",MODELS[1]), ("wrong_quantity",MODELS[1]), ("ambiguous",MODELS[1]), ("revoked",MODELS[1]),
+    ("qualified_quantity",MODELS[1]),("qualified_repair",MODELS[-1]),("unfunded_repair",MODELS[1]), ("late_repair",MODELS[1]), ("quantity",MODELS[1]), ("wrong_quantity",MODELS[1]), ("ambiguous",MODELS[1]), ("revoked",MODELS[1]),
 ])
 def test_authenticated_source_bound_answer(journey,variant,model):
     exercise_compact(journey,journey.ask,variant,model)
@@ -1641,10 +1644,11 @@ def exercise_direct_quantities(journey, ask, mode, model):
         result=asyncio.run(ask(question)); text=result["response"];receipt=result["metadata"]["source_review"]
         if pair:
             from zylch.llm.budget import budget_snapshot
-            stage=next(s for s in receipt["stages"] if s["stage"]=="grounding_admission")
+            stage=next((s for s in receipt["stages"] if s["stage"]=="grounding_admission"),None)
             assert (observation in text)==(written in text)==(mode=="pair_complete")
             if mode=="pair_budget":
-                assert not checked and stage["stop"]=="insufficient_budget"
+                assert not checked and (stage["stop"]=="insufficient_budget" if stage else any(
+                    s["stage"]=="compact_proof" and s["stop"]=="DailyBudgetExceeded" for s in receipt["stages"]))
             elif mode=="pair_insufficient_time":
                 assert not checked and stage["stop"]=="not_admitted"
             else:
@@ -2323,6 +2327,8 @@ def exercise_audit_links(journey, ask, mode, model):
             assert p["candidates"]=={"U1":lines[0],"U2":lines[1],"U3":lines[2]}
             form=(wire.get("response_format") or {}).get("json_schema") or wire["output_config"]["format"]
             spec=form["schema"]["properties"]["links"]["items"]
+            assert spec["properties"]["id"]=={"type":"string"}
+            spec=contract.local_schema("compact_link",p)["schema"]["properties"]["links"]["items"]
             assert spec["properties"]["id"]["enum"]==["O1","O2"] and spec["properties"]["use"]["items"]["enum"]==["U1","U2","U3"]
             assert wire["max_tokens"]==contract.SELECT_CAP
             if model==MODELS[1]:
@@ -2462,6 +2468,14 @@ def exercise_verified_basic(journey,ask,mode,model):
     set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
     try:
         provider=journey.configure(model)
+        if mode.startswith("spelling_"):
+            def spelling(stage,owner,pid):
+                if mode=="spelling_wrong" and pid==prefix_id[0]:
+                    return f"{other_id[0]}.{pid}"
+                return f"{owner}{':' if stage=='compact_write' else '.'}{pid}"
+            prefix_id=[]
+            other_id=[]
+            provider.passage_spelling=spelling
         journey.documents["read_email"]={"id":"locker-notice","headers":{"from_name":"Ada" if mode=="borrow" else "Min","subject":"Depot notice"},
             "body_plain":"\n".join((prefix,action,"",condition,"",*extras))}
         journey.documents["read_document"]={"path":"roster.md","text":"Min"}
@@ -2478,7 +2492,12 @@ def exercise_verified_basic(journey,ask,mode,model):
                 return next(k for k,r in parts.items() if r["text"].strip()==words)
             anchors=[pid(prefix),pid(condition)]+[pid(s) for s in lines[2:]]
             if stage=="compact_write":
+                if mode.startswith("spelling_"):
+                    prefix_id[:]=[pid(prefix)]
+                    other_id[:]=[other["id"]]
                 rows=[contract.written_proposition(s,[a]) for s,a in zip(lines,anchors)]
+                if mode=="part_limit":
+                    rows[0]["parts"].extend({"text":" ","passages":[]} for _ in range(32))
                 return {"statements":[rows[i] for i in (2,0,3,1)] if mode=="permuted" else rows}
             units={}
             for row in p["units"]:
@@ -2535,8 +2554,10 @@ def exercise_verified_basic(journey,ask,mode,model):
                 "content":[],"stop_reason":"max_tokens","stop_sequence":None,"usage":{"input_tokens":100,"output_tokens":cap,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"cost":"0.00002"}})
         provider.choose_certified=cutoff
         result=asyncio.run(ask(question));text=result["response"];report=result["metadata"]["source_review"]
-        assert (condition in text)==(mode!="incidental_condition") and (fact in text)==(mode not in ("borrow","no_voice"))
+        assert (condition in text)==(mode!="incidental_condition") and (fact in text)==(mode not in ("borrow","no_voice","spelling_wrong","part_limit"))
         assert all((s in text)==(mode=="requested") for s in extras)
+        if mode=="spelling_valid":
+            assert text=="\n\n".join(s+"\nDepot notice" for s in [fact,condition])
         if conditional:
             expected=[fact,condition] if mode=="independent_condition" else [fact]
             assert text=="\n\n".join(s+"\nDepot notice" for s in expected)
@@ -2558,7 +2579,7 @@ def exercise_verified_basic(journey,ask,mode,model):
         clear_session()
 
 
-@pytest.mark.parametrize("mode,model",[("independent_condition",MODELS[1]),("incidental_condition",MODELS[-1]),("permuted",MODELS[1]),("visible",MODELS[1]),("base",MODELS[1]),("alternatives",MODELS[1]),("overstated",MODELS[-1]),
+@pytest.mark.parametrize("mode,model",[("part_limit",MODELS[1]),("spelling_wrong",MODELS[1]),("spelling_valid",MODELS[-1]),("independent_condition",MODELS[1]),("incidental_condition",MODELS[-1]),("permuted",MODELS[1]),("visible",MODELS[1]),("base",MODELS[1]),("alternatives",MODELS[1]),("overstated",MODELS[-1]),
     ("requested",MODELS[1]),("borrow",MODELS[-1]),("no_voice",MODELS[0])])
 def test_basic_answer_survives_selection_cutoff(journey,mode,model):
     exercise_verified_basic(journey,journey.ask,mode,model)

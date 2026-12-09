@@ -428,7 +428,7 @@ class ScriptedProvider:
         compact = ("documents" in fields or "certified" in fields or "candidates" in fields) and "requirements" in fields
         if compact:
             from zylch.assistant import compact_answer
-            stage = "compact_link" if "candidates" in fields else "compact_select" if "certified" in fields else "compact_ground" if "propositions" in fields else "compact_repair" if "rejections" in fields else "compact_audit" if "answer" in fields else "compact_write"
+            stage = "compact_link" if "candidates" in fields else "compact_select" if "certified" in fields else "compact_ground" if "propositions" in fields else "compact_proof" if "narrowings" in fields else "compact_repair" if "rejections" in fields else "compact_audit" if "answer" in fields else "compact_write"
         scope = isinstance(fields, dict) and "sources" in fields and "proposals" in fields
         from zylch.assistant import unit_entailment
         from zylch.assistant import unit_recovery
@@ -496,12 +496,15 @@ class ScriptedProvider:
                         if isinstance(row, dict):
                             row.setdefault("exclude", [])
                     result = {"decisions":[{"id":oid,**row} for oid,row in result.items()]}
+            elif stage == "compact_proof":
+                result=self.compact_proof
             elif stage == "compact_ground":
                 assert set(fields) == {"question", "requirements", "documents", "propositions", "basic_answer"}
                 result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
                 if isinstance(result,dict):
                     result={u:{"decision":v,"voices":[{"role":w["role"],"name":w["name"]} for w in fields["propositions"][u]["witnesses"] if w["role"]!="fact"],"essential":list(dict.fromkeys(c["need"] for c in fields["propositions"][u]["contributions"])) if v=="supported" else []}
                             if isinstance(v,str) and u in fields["propositions"] else v for u,v in result.items()}
+                    result={"verdicts":[{"id":uid,**entry} for uid,entry in result.items() if isinstance(entry,dict)]}
             else:
                 result = self.compact(stage, fields)
                 if stage == "compact_write" and isinstance(result,str):
@@ -529,6 +532,24 @@ class ScriptedProvider:
                             result[key]=[{"id":uid,**entry} for uid,entry in result[key].items()]
                     if hasattr(self,"audit_wire"):
                         result=self.audit_wire(result)
+                    self.compact_proof={"proofs":[{"id":row["id"],**{k:row.pop(k) for k in ("witnesses","contributions")}} for row in result["units"]]}
+            if hasattr(self,"passage_spelling") and isinstance(result,dict) and "documents" in fields:
+                owners={p:d["id"] for d in fields["documents"] for p in d["passages"]}
+                def qualify(node):
+                    if isinstance(node,list):
+                        return [qualify(v) for v in node]
+                    if not isinstance(node,dict):
+                        return node
+                    out={}
+                    for key,v in node.items():
+                        if key=="passages" and isinstance(v,list):
+                            out[key]=[self.passage_spelling(stage,owners[p],p) if p in owners else p for p in v]
+                        elif key in ("anchor","at","passage") and v in owners:
+                            out[key]=self.passage_spelling(stage,owners[v],v)
+                        else:
+                            out[key]=qualify(v)
+                    return out
+                result=qualify(result)
             response = json.dumps(result) if isinstance(result,dict) else result
         elif recovered:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")

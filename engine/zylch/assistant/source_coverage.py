@@ -246,6 +246,14 @@ class SourceCoverage:
                 return family
         return None
 
+    def neglected_after_projects(self, review, tools):
+        permitted = {f for f,name in DISCOVERY.items() if name in tools and review.permits_source(name)}
+        searched = {item["tool"] for group in self.rounds for item in group}
+        project_rounds = sum(any(FAMILY.get(row["tool"])=="projects" for row in group) for group in self.rounds)
+        stalled = any(group and all(row["outcome"]!="new" for row in group) for group in self.rounds[-2:])
+        prioritize = project_rounds>=3 and (not review.has_original() or stalled or len(self.rounds)>=ROUND_LIMIT-4)
+        return prioritize and any(DISCOVERY[f] not in searched for f in permitted-{"projects"})
+
     async def open_project_entries(self, agent, review, turn_id, include_history=False):
         if "read_company_project" not in agent.tool_map or (review.source_scope is not None and "projects" not in review.source_scope):
             return
@@ -253,7 +261,7 @@ class SourceCoverage:
         for entry in self.candidates.copy():
             if entry.get("project_role") != "entry_point":
                 continue
-            if len(self.rounds) >= ROUND_LIMIT:
+            if len(self.rounds) >= ROUND_LIMIT or (not include_history and self.neglected_after_projects(review,agent.tool_map)):
                 break
             project, path = entry["params"]["project"], entry["params"]["path"]
             history = []
@@ -299,13 +307,15 @@ class SourceCoverage:
                 ):
                     continue
                 pending.append((candidate["tool"], params))
-            await self.open_pages(agent, review, pending + history, turn_id)
+            await self.open_pages(agent, review, pending + history, turn_id, reserve_discovery=not include_history)
             opened.update(review.pages)
 
-    async def open_pages(self, agent, review, pending, turn_id):
+    async def open_pages(self, agent, review, pending, turn_id, reserve_discovery=False):
         while pending and len(self.rounds) < ROUND_LIMIT:
+            if reserve_discovery and self.neglected_after_projects(review,agent.tool_map):
+                break
             await self._run(agent, review, pending, turn_id)
-            next_pages = []
+            next_pages = list(review.mail_continuations.values())
             for tool, params in pending:
                 if tool == "read_company_project":
                     key = tuple(params[k] for k in PROJECT_LOCATOR)
@@ -383,8 +393,11 @@ class SourceCoverage:
                  self.searches.get(self.search_key(tool,params), 0) < params["limit"]]
         if calls and len(self.rounds) < ROUND_LIMIT:
             await self._run(agent, review, calls, turn_id)
-            await self.open_project_entries(agent, review, turn_id, include_history=True)
+            if family!="projects" or not any(c["family"]=="memory" for c in self.candidates):
+                await self.open_project_entries(agent, review, turn_id, include_history=True)
         await self.select_originals(agent, review, family, clock, turn_id, selected, queries)
+        if calls and family=="projects":
+            await self.open_project_entries(agent,review,turn_id,include_history=True)
         self.decision["stop"] = "final_review"
         audit = await agent._source_verdict(review, "", True, clock, turn_id)
         answer, _ = review.evaluate(audit, "", True)
@@ -519,6 +532,12 @@ class SourceCoverage:
                 alternatives = [c for c in shortlist if c["family"] in selected]
                 chosen.extend(c for c in (alternatives or shortlist) if c not in chosen)
                 chosen = chosen[:3]
+            completing_primary = any(c["tool"]=="read_company_project" and c["params"].get("offset",0)>0 for c in chosen)
+            if (family=="projects" and "memory" in selected and not completing_primary
+                    and not any(c["family"]=="memory" for c in chosen)):
+                primary = next((c for c in shortlist if c["family"]=="memory" and c["params"].get("source_blob_id")),None)
+                if primary:
+                    chosen=[primary,*chosen[:2]]
             self.decision.update(
                 discovered=len(candidates),
                 unique=len(ranked),

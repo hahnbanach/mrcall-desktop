@@ -35,7 +35,8 @@ pytest_plugins = ["tests.rpc.test_company_memory_candidate"]
 def coverage_case(journey, monkeypatch):
     async def run(scenario, ask, baseline=False):
         from zylch.assistant import compact_sources
-        if not scenario.startswith("unopened_"):
+        mixed=scenario in ("mixed_card","mixed_absent","mixed_changed")
+        if not scenario.startswith("unopened_") and not mixed:
             monkeypatch.setattr(compact_sources, "SOURCE_BYTES", 0)
         owner = OWNER + "@example.test"
         expiry = int(time.time()) + 600
@@ -74,6 +75,8 @@ def coverage_case(journey, monkeypatch):
         pending = scenario in {"pending", "direct_pending", "joined_sentence"}
         rediscovery = scenario == "enriched_rediscovery"
         mail_text = "Inspection paint was ordered." if pending else statement
+        if mixed:
+            mail_text=("Manifest closed. " + "x"*730 + "\n")*123 + statement
         if scenario == "wrapped_original":
             mail_text = "Équipe. " + statement.replace(" assigned", "\r\nassigned")
         project_text = "Safety vests are stored in the forepeak."
@@ -95,7 +98,7 @@ def coverage_case(journey, monkeypatch):
             if limited:
                 question+=" "+restricted_scope
             project_text="The file describes an inspection exercise."
-        if unopened:
+        if unopened or mixed:
             if scenario == "unopened_irrelevant":
                 mail_text = "The invoice covers replacement screws."
             if scenario == "unopened_covered":
@@ -282,7 +285,7 @@ def coverage_case(journey, monkeypatch):
                     thread_id="log",
                     owner_id="peer@example.test" if scenario in ("restricted","material_absent","unopened_plan_acl") else owner,
                     date=datetime(2026, 5, 1),
-                    subject="Signed assignment" if scenario == "unopened_locators" else "Buoy log" if rediscovery else "Buoy inspection",
+                    subject="Station filing" if mixed else "Signed assignment" if scenario == "unopened_locators" else "Buoy log" if rediscovery else "Buoy inspection",
                     body_plain=mail_text,
                     from_name="Inspection team" if unopened else "Duty pilot" if material else None,
                 )
@@ -352,6 +355,25 @@ def coverage_case(journey, monkeypatch):
             assert "original" not in [row["id"] for row in chronological.data["matches"]]
             assert "original" in [row["id"] for row in ranked.data["matches"]]
 
+        if mixed:
+            if scenario=="mixed_absent":
+                hits=[]
+            with database.get_session() as session:
+                for n in range(1100):
+                    session.add(Email(id=f"recent-{n}",gmail_id=f"recent-{n}",thread_id=f"recent-{n}",owner_id=owner,
+                                      subject="Buoy inspection update",body_plain="Equipment checked.",date=datetime(2026,6,1),date_timestamp=2000+n))
+            if scenario=="mixed_changed":
+                original_get=Storage.get_email_by_supabase_id
+                count=0
+                def changed(storage,*args,**kwargs):
+                    nonlocal count
+                    row=original_get(storage,*args,**kwargs)
+                    if row and row.get("id")=="original":
+                        count+=1
+                        if count>1:
+                            return {**row,"body_plain":mail_text+"!"}
+                    return row
+                monkeypatch.setattr(Storage,"get_email_by_supabase_id",changed)
         forbidden_invocations = []
         if limited:
             async def forbidden(tool, *args, **kwargs):
@@ -379,6 +401,9 @@ def coverage_case(journey, monkeypatch):
 
         def dispatch(body):
             if "tools" in body:
+                if mixed:
+                    return [*calls(["search_company_projects","search_local_emails"],"missing entry","broad"),
+                            {"type":"tool_use","id":"history","name":"company_project_history","input":{"project":"quay","path":"missing.md"}}]
                 if narrow:
                     if len(model.scripted_requests)==1:
                         if limited:
@@ -518,6 +543,11 @@ def coverage_case(journey, monkeypatch):
                     str(len(model.scripted_requests)),
                 )
             payload = json.loads(body["messages"][-1]["content"])
+            if mixed and "alternative_families" in payload:
+                return json.dumps({"kind":"retrieve","queries":{"memory":"buoy inspection","mail":"subject:buoy"}})
+            if mixed and "candidates" in payload:
+                mail=next((c for c in payload["candidates"] if c["family"]=="mail"),None)
+                return json.dumps({"open":[mail["id"]] if mail else []})
             if narrow and "alternative_families" in payload:
                 assert set(payload["alternative_families"])=={"memory","mail"}
                 return json.dumps({"kind":"retrieve","queries":{"memory":"inspection","mail":"subject:invoice"}})
@@ -739,6 +769,25 @@ def coverage_case(journey, monkeypatch):
             if baseline:
                 assert tools_read == ["search_company_projects"] * 10
                 assert statement not in result["response"]
+            elif mixed:
+                stages=receipt["stages"]
+                access=next(row for row in stages if row["stage"]=="source_access")
+                search=next(row for row in stages if row["stage"]=="source_tools")
+                assert access["end_seconds"]<=search["start_seconds"]
+                plans=[row for row in stages if row["stage"]=="question_requirements"]
+                if plans:
+                    assert plans[0]["start_seconds"]>=search["end_seconds"]
+                rounds=receipt["coverage"]["rounds"]
+                first=next(i for i,group in enumerate(rounds) if any(r["tool"]=="search_local_memory" for r in group))
+                assert first<=3 and len(rounds)<=10
+                pages=[r for r in receipt["reads"] if r["tool"]=="read_email" and r.get("source_linked")]
+                if scenario=="mixed_card":
+                    assert len(pages)>1 and sum(r["complete"] for r in pages)==1 and statement in result["response"]
+                    import hashlib
+                    assert any(ref["source_sha256"]==hashlib.sha256(mail_text.encode()).hexdigest() for claim in receipt["support"] for ref in claim["citations"])
+                else:
+                    assert not any(r["complete"] for r in pages) and statement not in result["response"]
+                    assert bool(pages)==(scenario=="mixed_changed")
             elif scenario == "unopened_plan_malformed":
                 assert not forbidden_invocations and not tools_read
                 assert "could not verify" in result["response"].lower()
@@ -1041,7 +1090,7 @@ def coverage_case(journey, monkeypatch):
         "unopened_early", "unopened_late", "unopened_denied", "unopened_exhausted",
         "unopened_irrelevant", "unopened_covered", "unopened_locators",
         "unopened_plan_linked","unopened_plan_restricted","unopened_plan_malformed","unopened_plan_absent","unopened_plan_denied","unopened_plan_acl",
-        "ranked_original",
+        "mixed_card","mixed_absent","mixed_changed","ranked_original",
         "wrapped_original",
         "late_project",
         "late_unknown",

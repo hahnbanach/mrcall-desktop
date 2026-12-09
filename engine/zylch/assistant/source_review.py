@@ -99,6 +99,8 @@ class SourceReview:
     source_calls: dict = field(default_factory=dict)
     recheck_partial: bool = False
     pages: dict = field(default_factory=dict)
+    mail_continuations: dict = field(default_factory=dict)
+    mail_pages: dict = field(default_factory=dict)
     email_attempts: set = field(default_factory=set)
     checks: int = 0
     company_required: bool = False
@@ -274,6 +276,8 @@ class SourceReview:
             if block.name == "read_email" and isinstance(block.input.get("email_id"), str):
                 self.email_attempts.add(block.input["email_id"])
                 item["source_linked"] = bool(block.input.get("source_blob_id"))
+            if block.name=="read_email":
+                self.mail_continuations.pop((block.input.get("email_id"),block.input.get("source_blob_id")),None)
             try:
                 reply = json.loads(wire)
             except (ValueError, TypeError):
@@ -313,6 +317,8 @@ class SourceReview:
             if block.name == "read_company_project":
                 item["requested_revision"] = block.input.get("revision", "current")
                 self._project_page(handle, item, data)
+            elif block.name=="read_email" and "body_page" in data:
+                self._email_page(handle,item,data,block.input)
             elif block.name == "read_email":
                 body = data.get("body_plain") or data.get("body_html")
                 if body:
@@ -327,6 +333,36 @@ class SourceReview:
                 item.update(complete=True, path=data.get("path"), text=data["text"])
 
         self.coverage.add_round(entries)
+
+    def _email_page(self,handle,item,data,params):
+        key=(params.get("email_id"),params.get("source_blob_id"))
+        offset=params.get("body_offset",0)
+        digest=data.get("body_sha256")
+        piece=data.get("body_page")
+        total=data.get("body_length")
+        scope=(key,digest,data.get("id"),data.get("body_field"))
+        if (not isinstance(digest,str) or len(digest)!=64 or not isinstance(piece,str) or not piece
+                or type(total) is not int or type(offset) is not int or data.get("body_offset")!=offset
+                or not 0 <= offset < offset+len(piece)<=total or (offset and params.get("body_sha256")!=digest)
+                or data.get("body_field") not in ("body_plain","body_html")):
+            return
+        if not offset:
+            self.mail_pages[scope]={}
+        pages=self.mail_pages.get(scope)
+        if pages is None or sum(len(value[1]) for value in pages.values())!=offset:
+            return
+        pages[offset]=(handle,piece)
+        item.update(outcome="new",email_id=data["id"],offset=offset,body_length=total,body_sha256=digest)
+        stop=offset+len(piece)
+        if stop<total:
+            expected={**params,"body_offset":stop,"body_sha256":digest}
+            if data.get("next_read")==expected:
+                self.mail_continuations[key]=("read_email",expected)
+            return
+        body="".join(part for _,part in pages.values())
+        if data.get("next_read") is None and hashlib.sha256(body.encode()).hexdigest()==digest:
+            item.update(complete=True,text=body,offset=0,body_field=data["body_field"],headers=data.get("headers"),
+                        page_handles=[h for h,_ in pages.values()])
 
     def navigation_results(self, blocks, results):
         from zylch.services.source_ranking import passage, ranked_positions, terms
@@ -432,6 +468,7 @@ class SourceReview:
         handles = {ref["id"].split(".")[0] for ref in refs}
         for handle in tuple(handles):
             read = self.reads[handle]
+            handles.update(read.get("page_handles",()))
             if read["tool"] == "read_company_project":
                 handles.update(
                     key
@@ -745,7 +782,7 @@ class SourceReview:
             "offset",
             "requested_revision",
             "revision_created_at",
-            "source_linked",
+            "source_linked", "body_length", "body_sha256", "page_handles",
         )
         receipt = {
             "checks": self.checks,
