@@ -666,6 +666,19 @@ replay of the four observed paid decisions, varied partial and unrelated
 source controls, and the original question as a complete user-facing
 answer. A real original PASS must still precede regression and v2.
 
+On `6439d949` the real original fails 0/4. Eleven calls settle for USD
+0.225421 in 202 seconds. The retry generates four eligible units, but a
+whole-question missing result at preselection dispatches zero individual
+entailment calls despite 352 seconds remaining. This fails the preceding
+requirement to separate selection from support. Treat the preselection result
+as prioritization only. Where eligible proposals, budget and time remain,
+continue with bounded unit-level checks in a deterministic order favoring
+relevant direct evidence. Preserve actual individual refusals and withdrawals,
+permissions, correction limits and the global cap. Decide answer coverage
+after assessing actual supported units. Test the real recorded missing
+preselection, together with a scoped incomplete answer and an exhausted
+budget. A controlled positive preselection cannot prove this fix.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
