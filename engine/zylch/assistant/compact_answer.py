@@ -151,16 +151,17 @@ def number(text):
     return Decimal(text.replace(",", "."))
 
 
-def quantity(text, literal, unit):
+def quantity_ranges(text, literal, unit):
     if not unit.strip():
-        return False
-    amount = re.escape(literal)
-    label = re.escape(unit)
-    end = r"(?!\w|\s*[/·*^²³])"
-    return bool(
-        re.search(r"(?<![\w.,])" + amount + r"\s*" + label + end, text)
-        or re.search(r"(?<![\w/·*^])" + label + r"\s*" + amount + r"(?![.,]\d)" + end, text)
-    )
+        return []
+    amount, label = re.escape(literal), re.escape(unit)
+    return [
+        match.span()
+        for match in re.finditer(
+            rf"(?:(?<![\w.,]){amount}\s*{label}|(?<![\w/·*^]){label}\s*{amount}(?![.,]\d))(?!\w|\s*[/·*^²³])",
+            text,
+        )
+    ]
 
 
 def dimensions(unit):
@@ -187,8 +188,17 @@ def derived_dimensions(left, right, operation, result):
     return {k: v for k, v in first.items() if v} == dimensions(result)
 
 
-def bound_operand(text, operand):
+def bound_operand(text, operand, full_scope):
     basis = operand["basis"].strip()
+    ranges = quantity_ranges(full_scope, operand["literal"], operand["unit"])
+    if len(ranges) != 1 or full_scope.count(text) != 1:
+        return False
+    start, end = ranges[0]
+    offset = full_scope.index(text)
+    if not (offset <= start < end <= offset + len(text)) or not re.fullmatch(
+        r"\s*[.!?]?\s*", full_scope[end:]
+    ):
+        return False
     if not basis or not any(c.isalpha() for c in basis):
         return False
     clauses = re.split(r"[;!?\r\n]|(?<![0-9])\.(?=\s|$)", text)
@@ -196,7 +206,7 @@ def bound_operand(text, operand):
         clause
         for clause in clauses
         if re.search(r"(?<!\w)" + re.escape(basis) + r"(?!\w)", clause)
-        and quantity(clause, operand["literal"], operand["unit"])
+        and quantity_ranges(clause, operand["literal"], operand["unit"])
     ]
     if len(matches) != 1:
         return False
@@ -216,7 +226,9 @@ def computed(row, checks, originals):
                 if o["passage"] not in row["passages"]:
                     return False
                 src = originals.rows[o["passage"]]
-                if src["field"] != "body" or not bound_operand(src["text"], o):
+                if src["field"] != "body" or not bound_operand(
+                    src["text"], o, originals.operand_scope(o["passage"])
+                ):
                     return False
                 args.append(number(o["literal"]))
             a, b = args
@@ -244,7 +256,7 @@ def computed(row, checks, originals):
             result = number(c["result"])
             if value.quantize(
                 Decimal(1).scaleb(result.as_tuple().exponent)
-            ) != result or not quantity(row["text"], c["result"], c["unit"]):
+            ) != result or not quantity_ranges(row["text"], c["result"], c["unit"]):
                 return False
     except (ArithmeticError, InvalidOperation, ValueError):
         return False

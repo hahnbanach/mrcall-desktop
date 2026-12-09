@@ -160,6 +160,33 @@ class Originals:
     def group(self, ids):
         return {p: {i: self.rows[i] for i in self.context[p]} for p in ids if p in self.rows}
 
+    def operand_scope(self, pid):
+        row = self.rows[pid]
+        if row["field"] != "body" or row["role"] in {"navigation", "heading"}:
+            return ""
+        if row["role"] != "line":
+            return "".join(
+                self.rows[k]["text"]
+                for k in self.context[pid]
+                if self.rows[k].get("block") == row["block"]
+            )
+        for doc in self.documents:
+            if pid not in doc["passages"]:
+                continue
+            sequence = list(doc["passages"])
+            start = end = sequence.index(pid)
+
+            def same_paragraph(key):
+                part = self.rows[key]
+                return part["role"] == "line" and bool(part["text"].strip())
+
+            while start and same_paragraph(sequence[start - 1]):
+                start -= 1
+            while end + 1 < len(sequence) and same_paragraph(sequence[end + 1]):
+                end += 1
+            return "".join(self.rows[k]["text"] for k in sequence[start : end + 1])
+        return ""
+
     def resolve(self, review, ids):
         if not ids or any(p not in self.rows or not self.context[p] for p in ids):
             return []

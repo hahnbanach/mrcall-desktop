@@ -1402,8 +1402,17 @@ def exercise_compact_dependencies(journey, ask, mode, model):
         else:
             question="What is the handling charge or the corresponding rate?"
             core="The load weighs 8 kg."
-            condition="The handling rate is 3 EUR/kg." if mode!="quotient" else "The handling charge is 24 EUR."
-            journey.documents.update(read_document={"path":"manifest.md","text":core+"\n\n"+condition})
+            condition={
+                "quotient":"The handling charge is 24 EUR.",
+                "symbolic":"The handling rate is 3 EUR/kg/day.",
+                "conditional":"The handling rate is 3 EUR/kg subject to a minimum.",
+                "wrap":"The handling rate is 3 EUR/kg",
+                "duplicate":"The handling rate is 3 EUR/kg per cycle. The disposal fee is 3 EUR/kg.",
+            }.get(mode,"The handling rate is 3 EUR/kg.")
+            ending="\nfor each shift." if mode=="wrap" else ""
+            journey.documents.update(read_document={"path":"manifest.txt" if mode=="wrap" else "manifest.md","text":core+"\n\n"+condition+ending})
+            result_unit={"mismatch":"hours","prefix":"EUR·kg","symbolic":"EUR/day"}.get(mode,"EUR")
+            amount="3 EUR/kg" if mode=="quotient" else "24 "+result_unit
         provider.replies=[calls(["read_document","read_email"] if revoke else ["read_document"]),"I checked the records."]
         provider.assess_originals=lambda f: {"requirements":[{"phrase":question,"target":question,"families":[],"need":"scoped","direct":{"id":"","quote":""}}]}
         def respond(stage,fields):
@@ -1411,7 +1420,6 @@ def exercise_compact_dependencies(journey, ask, mode, model):
             if stage=="compact_write":
                 if revoke:
                     return " ".join(f"{line} [{ids[line]}]" for line in (core,condition,independent))
-                amount={"product":"24 EUR","quotient":"3 EUR/kg","mismatch":"24 hours","prefix":"24 EUR·kg"}[mode]
                 return f"The result is {amount}. [{ids[core]}][{ids[condition]}]"
             if stage=="compact_repair":
                 return ""
@@ -1422,10 +1430,10 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                 checks={"U1":{**checked,"independent":False},"U2":{**checked,"independent":False},"U3":checked}
             else:
                 mass={"passage":ids[core],"basis":"load","literal":"8","unit":"kg"}
-                rate={"passage":ids[condition],"basis":"handling rate","literal":"3","unit":"EUR" if mode=="prefix" else "EUR/kg"}
+                rate={"passage":ids[condition],"basis":"handling rate","literal":"3","unit":{"prefix":"EUR","symbolic":"EUR/kg/day"}.get(mode,"EUR/kg")}
                 charge={"passage":ids[condition],"basis":"handling charge","literal":"24","unit":"EUR"}
                 calculation=({"op":"divide","left":charge,"right":mass,"unit":"EUR/kg","result":"3"} if mode=="quotient"
-                             else {"op":"multiply","left":mass,"right":rate,"unit":{"product":"EUR","mismatch":"hours","prefix":"EUR·kg"}[mode],"result":"24"})
+                             else {"op":"multiply","left":mass,"right":rate,"unit":result_unit,"result":"24"})
                 checks={"U1":{**checked,"derived":True,"calculations":[calculation]}}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":checks,"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
@@ -1434,8 +1442,8 @@ def exercise_compact_dependencies(journey, ask, mode, model):
         if revoke:
             assert independent in text and core not in text and condition not in text
             assert len(receipt["support"])==1 and receipt["coverage_checks"][-1]["decision"]=="sources_changed_before_disclosure"
-        elif mode in ("product","quotient"):
-            assert ("The result is 24 EUR." if mode=="product" else "The result is 3 EUR/kg.") in text
+        elif mode in ("product","quotient","symbolic"):
+            assert f"The result is {amount}." in text
             assert len(receipt["support"])==1 and len(receipt["support"][0]["citations"])==2
         else:
             assert "The result is" not in text and not receipt.get("support")
@@ -1448,6 +1456,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
 @pytest.mark.parametrize("mode,model", [
     ("revoke",MODELS[0]), ("revoke",MODELS[1]), ("revoke",MODELS[-1]),
     ("product",MODELS[1]), ("quotient",MODELS[1]), ("mismatch",MODELS[1]), ("prefix",MODELS[1]),
+    ("symbolic",MODELS[1]), ("conditional",MODELS[1]), ("wrap",MODELS[1]), ("duplicate",MODELS[1]),
 ])
 def test_final_compact_dependencies(journey,mode,model):
     exercise_compact_dependencies(journey,journey.ask,mode,model)
