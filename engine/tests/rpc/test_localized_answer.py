@@ -2002,6 +2002,12 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
     from tests.rpc.test_company_memory_candidate import OWNER
 
     owner=OWNER+"@example.test"
+    from zylch.rpc import firebase_auth
+    expiry=int(time.time())+600
+    def verify(value):
+        assert value=="local-control"
+        return {"sub":OWNER,"email":owner,"exp":expiry}
+    monkeypatch.setattr(firebase_auth,"verify_firebase_id_token",verify)
     set_session(uid=OWNER,email=owner,id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
     monkeypatch.setenv("MEMORY_KEY","")
     try:
