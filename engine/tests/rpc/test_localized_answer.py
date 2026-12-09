@@ -2048,8 +2048,11 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
             facts=[("Omar transferred 14 tokens for repairs." if mode=="receipt" else faithful),account]
             provider.replies=[calls(["read_email"]), "I checked the record."]
         subjects=["When was this revision created","what update date does the document declare"] if dated else [question]
+        if mode=="technical_repair":
+            subjects=["Who measured the northern and southern pulses", "how long did each last"]
         provider.assess_originals=lambda f: {"requirements":[{"phrase":q,"target":q,"families":[],"need":"scoped","direct":{"id":"","quote":""}} for q in subjects]}
         issued={}
+        audit_evidence=[]
         def statement(*pairs):
             return {"parts":[{"text":t,"passages":[p]} for t,p in pairs]}
         def first(stage,fields):
@@ -2058,6 +2061,9 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
             def pid(quote):
                 return next(k for k,r in parts.items() if r["text"].strip()==quote)
             if stage=="compact_repair":
+                if mode=="technical_repair":
+                    return {"keep":[{"unit":"U1","passages":[pid(north),pid(high)]}],
+                            "changes":[{"for":"U2","text":facts[1],"passages":[pid(south),pid(low)]}]}
                 if mode=="ground_repair":
                     return {"keep":[{"unit":"U2","passages":[pid(account)]}],
                             "changes":[{"for":"U1","text":faithful,"passages":issued["report"]}]}
@@ -2097,6 +2103,11 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
             rows=fields["units"]
             assert all(len(r["parts"])==len(json.loads(fields["answer"])["statements"][i]["parts"]) for i,r in enumerate(rows))
             checked={r["id"]:dict(flags) for r in rows}
+            if mode=="technical_repair":
+                audit_evidence.append([(part["text"],[parts[p]["text"].strip() for p in part["passages"]])
+                                       for part in rows[0]["parts"]])
+                if len(audit_evidence)==2:
+                    checked["U1"]["needs"]=["O1","O2"]
             if dated:
                 for i in range(1,len(rows)):
                     checked[rows[i]["id"]]["needs"]=["O2"]
@@ -2108,6 +2119,7 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
         provider.compact=first
         seen={}
         rounds=[]
+        retained_evidence=[]
         def judge(fields,wire):
             docs={p:r for d in fields["documents"] for p,r in d["passages"].items()}
             response={}
@@ -2116,7 +2128,10 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
                 text=item["statement"]
                 assert text=="".join(part["text"] for part in item["parts"]).strip()
                 assert {p for part in item["parts"] for p in part["passages"]}==set(item["cited"])
-                if technical:
+                if mode=="technical_repair" and uid=="U1":
+                    retained_evidence.append([(part["text"],[docs[p]["text"].strip() for p in part["passages"]])
+                                              for part in item["parts"]])
+                if technical and (uid=="U1" or len(rounds)==1) and mode!="technical_repair":
                     a,b=item["parts"][:2]
                     assert [docs[p]["text"].strip() for p in a["passages"]]==[north if uid=="U1" else south]
                     assert [docs[p]["text"].strip() for p in b["passages"]]==[high if uid=="U1" else low]
@@ -2134,7 +2149,15 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
         assert unsound not in text and "They measured" not in text
         if technical:
             assert text.startswith(facts[0]+"\npulse.md") and len(review["support"][0]["citations"])==2
-            assert (facts[1] in text)==(mode=="technical_complete")
+            assert (facts[1] in text)==(mode in ("technical_complete","technical_repair"))
+        if mode=="technical_repair":
+            assert retained_evidence==[[
+                ("Mara",[north]),(" measured a northern pulse of eight milliseconds",[high]),(".",[])
+            ]]*2, retained_evidence
+            assert audit_evidence==retained_evidence
+            assert rounds==[[facts[0],"They measured a southern pulse of twelve milliseconds."],facts]
+            assert sum(s["stage"]=="compact_repair" for s in review["stages"])==1
+            assert text=="\n\n".join(fact+"\npulse.md" for fact in facts)
         if mode=="report":
             assert seen["U1"]==faithful and seen["U3"]==unsound
             assert len(review["support"][0]["citations"])==2
@@ -2159,12 +2182,12 @@ def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
             else:
                 assert subjects[1] in text
         assert_settled(provider)
-        return {"mode":mode,"text":text,"checked":seen,"review":review}
+        return {"mode":mode,"text":text,"checked":seen,"review":review,"retained_evidence":retained_evidence,"audit_evidence":audit_evidence}
     finally:
         clear_session()
 
 
-@pytest.mark.parametrize("mode,model",[("technical_complete",MODELS[1]),("technical_partial",MODELS[-1]),("report",MODELS[1]),
+@pytest.mark.parametrize("mode,model",[("technical_repair",MODELS[1]),("technical_complete",MODELS[1]),("technical_partial",MODELS[-1]),("report",MODELS[1]),
                                        ("receipt",MODELS[0]),("wrong_binding",MODELS[-1]),("ground_repair",MODELS[1]),("invented_narrow",MODELS[0]),("date_both",MODELS[1]),("date_missing",MODELS[-1])])
 def test_complete_propositions_and_source_dates(journey,mode,model,monkeypatch):
     exercise_complete_propositions(journey,journey.ask,mode,model,monkeypatch)

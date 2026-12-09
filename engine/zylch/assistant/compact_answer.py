@@ -568,16 +568,16 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
 def repair(rows, reply, failed, missing, originals):
     lookup = {r["id"]: r for r in rows}
     previous = -1
-    pieces = []
+    statements = []
     kept = set()
     for item in reply["keep"]:
         uid = item["unit"]
         idx = next(i for i, r in enumerate(rows) if r["id"] == uid)
-        if idx <= previous:
+        if idx <= previous or item["passages"] != lookup[uid]["passages"] or not lookup[uid]["bound"]:
             return ""
         previous = idx
         kept.add(uid)
-        pieces.append((lookup[uid]["text"], item["passages"]))
+        statements.append({"parts":lookup[uid]["parts"]})
     if len(reply["changes"]) > 3:
         return ""
     for item in reply["changes"]:
@@ -592,14 +592,12 @@ def repair(rows, reply, failed, missing, originals):
             or any(c in item["text"] for c in "[]")
         ):
             return ""
+        refs = item["passages"]
+        if not refs or len(refs) > 16 or len(set(refs)) != len(refs) or set(refs) - originals.rows.keys():
+            return ""
         kept.add(target)
-        pieces.append((item["text"], item["passages"]))
-    if any(
-        not ids or len(ids) > 16 or len(set(ids)) != len(ids) or set(ids) - originals.rows.keys()
-        for _, ids in pieces
-    ):
-        return ""
-    return json.dumps({"statements":[written_proposition(words, ids) for words,ids in pieces]}, ensure_ascii=False)
+        statements.append(written_proposition(item["text"], refs))
+    return json.dumps({"statements":statements}, ensure_ascii=False)
 
 
 def funded_repair(client):
