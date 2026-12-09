@@ -763,6 +763,33 @@ effect, invented fact, false conflict resolution or unsupported attribution
 still rules out promotion. If the first case fails, diagnose its first
 remaining causal loss before changing product code or spending on the rest.
 
+The original-order verifier settles one call for USD 0.078753. All seven
+factual sentences pass its four checks and all eight citations resolve.
+The delivered answer satisfies the four central requirements in Italian
+with primary attribution. Its independent verdict is QUALIFIED because a
+sentence joins a necessary technical point to a commercial claim whose
+product and time scope exceeds the source. It also exceeds the question.
+The verifier positively approves both relevance and scope. No other archived
+order or control has been dispatched under this change.
+
+Probe a materiality and scope decision in two native requests. Use the same
+enrolled route, complete sources and candidate pool with two questions:
+one asks about the method; the other explicitly asks for the documented
+commercial property and its conditions. Include atomic propositions, a
+compound supported/overbroad candidate and competing properly scoped and
+overgeneralized versions. Allow only an exactly identified candidate (or
+an independently supported atomic part) to publish. The judge must see
+the delivered text with citations. In the first answer retain the material
+technical claim and omit the commercial detail even when true. In the
+second retain the documented property with the speaker, product, period
+and conditions it needs. Reject the generalization in both. Precommit
+the blinded criteria and use no graded examples in the instructions. This
+controlled discrimination test cannot establish autonomous drafting or
+generalization. Before any product integration, require a fresh matched
+direct generation and verification from ordinary questions and complete
+sources on both orders and the negative controls, without the constructed
+candidate pool. Preserve the frozen release blind cases.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
