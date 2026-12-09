@@ -679,6 +679,32 @@ after assessing actual supported units. Test the real recorded missing
 preselection, together with a scoped incomplete answer and an exhausted
 budget. A controlled positive preselection cannot prove this fix.
 
+On `701e5974` the real original fails 0/4. The 17 calls settle for USD
+0.286203 in 286 seconds. Replaying the captured search results shows that
+the authorized memory result linking to the primary source falls outside
+the ten results shown to the model. The link survives in the engine's
+candidate set. All channels count as attempted, so CHAT skips original
+selection even though both requested parts lack direct evidence. Two
+secondary statements pass individual support checks after narrowing.
+Final relevance selection exhausts its output allowance. The published
+answer contains no facts. Keep the separately sealed blind trial unused.
+
+Before synthesis, give the existing original selector one bounded opportunity
+when requested facts still lack direct evidence and previously discovered,
+authorized originals remain unopened. Channel attempts alone cannot settle
+that condition. Present a materially diverse pool of actionable locators,
+including candidates linked from results outside the navigation display.
+Select for the unanswered question, open through the normal permission and
+revision checks and assess the actual content. Do not select by a fixed
+rank or treat a locator or a related source as evidence. Share the existing
+turn budget, deadline and admission rules. Avoid repeating a completed
+selection over an unchanged candidate pool. Preserve ordinary CHAT and
+the prior answer checks. Exercise the recorded failed discovery state and
+varied rank, irrelevant, exhausted, denied and already-covered controls.
+Measure real source opening and independently grade the delivered answer
+before spending either downstream intent. Keep any later publication
+failure distinct from retrieval.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
