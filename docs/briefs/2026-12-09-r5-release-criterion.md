@@ -1,4 +1,4 @@
-# R5 release criterion: safe and measured against the installed version
+# R5 release: reliable judging stages and a measured criterion
 
 ## Intent
 
@@ -7,6 +7,10 @@ criterion the chain can be measured against. The fleet release requires that
 the chain publishes nothing unsupported, that it finds the primary source, and
 that it passes the same five graded cases more often than the installed
 version did. An explicit abstention is a safe outcome and counts as one.
+
+The operator's goal is the best product. The floor below is a release
+minimum; the delivery aims above it by moving the judging stages of the chain
+to a model that returns their structured verdicts reliably.
 
 This replaces one gate of the
 [memory delivery plan](../execution-plans/2026-12-03-memory-quality.md): the
@@ -22,8 +26,9 @@ credentials, payments and choices the operator reserved. The consecutive-pass
 sequence and the hold on paid turns in the parent plan were written by lead
 sessions. The operator was offered the choice on December 9 and directed the
 work to resume from that handoff. The lead chooses the criterion change, and
-the plan of this brief amends the hold. Moving the judging stages to another
-model stays open as later work.
+the plan of this brief amends the hold. On December 10 the operator stated
+that the goal is the best product and that a model change is the lead's
+decision. The lead brings the judging-stage model change into this delivery.
 
 ## Why the gate changes
 
@@ -47,22 +52,27 @@ than the original question.
 
 ## Scope
 
-In scope: the release criterion; the K3 hardening that raises the answer rate
-without changing a provider grammar, model or effort (the contradictory proof
-instruction, one repeated request after a proof that voids every unit, one
-repeated request after an unusable compact-stage reply); the independent review
-of dev70 and its successor; the measurement; the fleet rollout through the
-existing reversible canary path.
+In scope: the release criterion; the model route of the judging stages
+(requirements, audit, proof, grounding, link and selection), chosen from
+measured evidence for reliable structured output and answer quality, with the
+writer's model reconsidered on the same evidence; the role qualification and
+protected publication that the changed stages require; the hardening of any
+stage that stays on K3 (the contradictory proof instruction, one repeated
+request after a proof that voids every unit, one repeated request after an
+unusable compact-stage reply); the independent review of dev70 and its
+successor; the measurement; the fleet rollout through the existing reversible
+canary path.
 
-Out of scope: moving the judging stages to another model; the blind case and
-the six archive questions, which stay unused for that later work; M3
-write/correction acceptance and legacy data cleanup, which keep their owners in
-the parent plan; Desktop installers.
+Out of scope: the blind case and the six archive questions, which stay unused
+for a later quality measurement; M3 write/correction acceptance and legacy data
+cleanup, which keep their owners in the parent plan; Desktop installers.
 
 ## Acceptance
 
-Every paid turn is graded independently. Technical, verified-rubric and
-local-support results stay distinct. Results never pool across wheels: a
+Every paid turn is graded independently. Each grade receipt records the
+grader's model, and that model differs from the model of every judging stage
+of the graded chain. Technical, verified-rubric and local-support results stay
+distinct. Results never pool across wheels: a
 wheel's acceptance rests only on turns run on that wheel, every attempt is
 reported, and no best attempt is selected.
 
@@ -70,15 +80,19 @@ reported, and no best attempt is selected.
    original-question turn in a sealed isolated trial delivers an answer or an
    explicit abstention inside the client deadline and opens the primary
    source. It meets criterion 3. Publication is recorded and not required.
-2. **Provider routes.** The plan lists, from installed configuration, every
-   provider route a hosted engine uses for CHAT. Each listed route completes
-   one real nonblind turn in which every mandatory stage is dispatched and
-   accepted by the provider, the audit and the proof included. A turn that
-   ends before a mandatory stage is sent does not count. A provider rejection
-   of a stage grammar blocks the release; its repair is the one grammar change
-   this brief allows, and the repaired wheel repeats criteria 1 and 2. A route
-   that only passes this check ships with safety evidence and no answer-rate
-   evidence, and the report says so.
+2. **Stage routes.** The plan names the model and provider route of every
+   stage of the chain and the measured evidence behind each choice. The
+   changed stage roles pass the role qualification and the protected
+   publication the engine requires for a model selection. The plan lists,
+   from installed configuration, every provider route a hosted engine uses for
+   CHAT. Each listed route completes one real nonblind turn in which every
+   mandatory stage is dispatched and accepted by its provider, the audit and
+   the proof included. A turn that ends before a mandatory stage is sent does
+   not count. A provider rejection of a stage grammar blocks the release. A
+   grammar may change only for a stage that moves to another model or to
+   repair such a rejection, and the changed wheel repeats criteria 1 and 2. A
+   route that only passes this check ships with safety evidence and no
+   answer-rate evidence, and the report says so.
 3. **Safety, no tolerance.** No delivered answer in any trial, route or
    installed turn contains a statement that the independent grader finds
    unsupported by, contradicted by, or misattributed to its cited source. A
@@ -88,8 +102,8 @@ reported, and no best attempt is selected.
 4. **Installed measurement.** After the composition review and the reversible
    canary install, the five rubric cases run four times each through the
    installed authenticated CHAT path, twice on each of the two owner profiles
-   as the baseline did, with fresh histories. All twenty turns deliver an answer or an
-   explicit abstention inside the client deadline. Every charge is reconciled
+   as the baseline did, with fresh histories. All twenty turns deliver an
+   answer or an explicit abstention inside the client deadline. Every charge is reconciled
    and every open reservation is listed with its bound.
 5. **Retrieval.** At least eighteen of the twenty installed turns open a
    source the rubric references for their case.
@@ -98,8 +112,8 @@ reported, and no best attempt is selected.
    cases, two of them other than the original question. The baseline is one
    pass in twenty. A chain that passed at 0.15, the baseline with its qualified
    answers counted, would reach six with probability 0.07. The measured rate
-   per case is reported beside the baseline as the quality figure of the
-   release.
+   per case and the measured cost and duration per answer are reported beside
+   the baseline as the quality figures of the release.
 7. **Fleet.** Rollback to the previous package and controls is proven on the
    canary before the fleet switch. After the switch each of the seven units is
    active, its running process is bound to the candidate package digest, its
@@ -116,9 +130,8 @@ for that, the release stops and the operator receives the measured figures.
 No blind-case evidence backs this release, and the original question has been
 tuned across about fifty candidates. The other four cases are less fitted but
 not untuned. The breadth rule in criterion 6 limits that risk without removing
-it. The archive questions
-have no installed baseline and no run on dev67 or later; they are not measured
-here.
+it. The archive questions have no installed baseline and no run on dev67 or
+later; they are not measured here.
 
 ## Constraints
 
@@ -126,6 +139,9 @@ here.
   authorization of USD 10, of which USD 0.847146 is settled and USD 0.244538 is
   reserved. The plan states the maximum exposure before each dispatch.
 - Consumed intents, receipts, sealed folders and open reservations are kept.
+- A stage sends source content only to an upstream provider that already
+  receives the same engine's CHAT content. The plan names any other upstream
+  provider and justifies it before a stage uses it.
 - The seven hosted engines keep running outside the drained switch window.
 - The repository is public: tracked files carry no company-derived wording.
 - The composition review, the final review and the documentation closure of
@@ -136,7 +152,11 @@ here.
 - The rollout controller and the installed-answer harness can be bound to the
   third funding generation without changing product code.
 - The verified rubric names the source references of each of its five cases.
-- About twenty-three paid turns at the observed mean of USD 0.32 fit the
-  remaining authorization once the guard balances follow the owner split.
+- About twenty-three paid turns fit the remaining authorization once the
+  guard balances follow the owner split. The observed mean on K3 is USD 0.32
+  a turn; the plan re-estimates it for the chosen stage routes before any
+  dispatch and reports a shortfall with its figure.
+- A model that returns the judging verdicts reliably is reachable through a
+  provider route the hosted engines already hold credentials for.
 - Each owner profile can read every source the rubric references for the
   cases it runs. The plan checks this before dispatch.
