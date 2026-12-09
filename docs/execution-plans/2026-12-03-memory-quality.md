@@ -705,6 +705,34 @@ Measure real source opening and independently grade the delivered answer
 before spending either downstream intent. Keep any later publication
 failure distinct from retrieval.
 
+On `97b1101d` the real original opens completely and the reader sees the
+relevant passages. Two localized units pass independent native support
+checks. The final relevance decision spends its 2,048 output tokens
+without producing visible text; the preliminary decision supplies no
+coverage. The delivered answer fails 0/4 with 248 seconds still available
+at final selection. All 16 calls settle for USD 0.282057. Preserve the
+retrieval change. Compare synthesis designs before changing the wheel again.
+
+Freeze the actually opened, authorized sources from this turn and the
+ordinary question. Compare the current post-read synthesis with a direct
+source-grounded answer followed by a separate check of each sentence
+for support, attribution and relevance. Both arms receive the same source
+scope, enrolled provider, actor, deadlines and admission. Supply complete
+competing originals and preserve speakers, quoted replies, revisions and
+dates. Resolve citations against actual passages. The alternative may
+publish individually approved sentences and scoped gaps; missing verifier
+output grants no support. Do not feed previous answers, graded units or
+expected facts to either arm. Use the observed dev46 answer as historical
+context; run at least two fresh matched pairs with reversed source order
+and counterbalanced arm order. Include non-blind archive controls for a
+real conflict, an absent detail, and explicitly labeled primary ablation.
+Precommit the inputs, comparison and private grading reference. Report
+customer-visible completeness, fidelity, relevance, attribution, language,
+appropriate uncertainty, wall time, charges and open holds per arm. Reject
+an alternative that needs favorable order, invents facts, falsely resolves
+a conflict or credits a withheld source. A successful diagnostic justifies
+implementation and still requires the separate ordinary live gates.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
