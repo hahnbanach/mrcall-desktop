@@ -148,8 +148,10 @@ def finish(review, verdict, tools, final):
             state = "missing"
         relevant = set(requirement["families"]) | set(info.get("next_families", []))
         untried = relevant & (enabled - tried)
+        uncertain = bool(linked and state != "answered" and oid in review.narrowed_gaps and review.narrowed_gaps[oid] is None)
         if state != "answered":
-            gaps.append(review.narrowed_gaps.get(oid, requirement["phrase"]))
+            if not uncertain:
+                gaps.append(review.narrowed_gaps.get(oid) or requirement["phrase"])
             remaining.update(untried)
         rows.append(
             {
@@ -161,6 +163,7 @@ def finish(review, verdict, tools, final):
                 "source_refs": sorted({r["id"] for i in linked for r in claims[i]["support"]}),
                 "reason": info.get("reason", "No responsive supported claim was verified."),
                 "untried": sorted(untried) if state != "answered" else [],
+                **({"coverage_unknown": True} if uncertain else {}),
                 "disposition": (
                     "supported"
                     if state == "answered"
@@ -180,6 +183,7 @@ def finish(review, verdict, tools, final):
         if remaining
         else "no_untried_relevant_authorized_family"
         if gaps
+        else "coverage_undetermined" if any(row.get("coverage_unknown") for row in rows)
         else "material_requirements_covered"
     )
     review.coverage_checks.append(

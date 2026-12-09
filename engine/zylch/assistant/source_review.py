@@ -77,6 +77,15 @@ UNVERIFIED = {
 }
 
 
+UNCONFIRMED_COVERAGE = {
+    "en": "I could not confirm whether these findings answer every part of your question.",
+    "it": "Non ho potuto confermare se questi riscontri rispondano a ogni parte della domanda.",
+    "de": "Ich konnte nicht bestätigen, ob diese Ergebnisse alle Teile Ihrer Frage beantworten.",
+    "fr": "Je n’ai pas pu confirmer que ces éléments répondent à toutes les parties de votre question.",
+    "es": "No pude confirmar si estos datos responden a todas las partes de la pregunta.",
+}
+
+
 class SourceDeadline(Exception):
     pass
 
@@ -116,6 +125,7 @@ class SourceReview:
     narrowed_gaps: dict = field(default_factory=dict)
     planned_ranges: dict = field(default_factory=dict)
     partial_gaps: list = field(default_factory=list)
+    partial_coverage_unknown: bool = False
     partial: str = ""
     follow_up: str = ""
     language: str = "en"
@@ -435,7 +445,10 @@ class SourceReview:
         published = {hashlib.sha256(text.encode()).hexdigest() for text in lines}
         self.support = [row for row in self.support if row["claim_sha256"] in published]
         gaps = [*self.partial_gaps, *(self.obligations[o]["phrase"] for o in self.obligations if o in lost)]
-        lines.append(self.unresolved()+" "+(" / ".join(dict.fromkeys(gaps)) or self.question))
+        if gaps or not lines:
+            lines.append(self.unresolved()+" "+(" / ".join(dict.fromkeys(gaps)) or self.question))
+        if self.partial_coverage_unknown and retained:
+            lines.append(UNCONFIRMED_COVERAGE.get(self.language, UNCONFIRMED_COVERAGE["en"]))
         if self.coverage_checks:
             check = self.coverage_checks[-1]
             check.update(decision="sources_changed_before_disclosure", unavailable_source_calls=len(unavailable))
@@ -646,7 +659,13 @@ class SourceReview:
                     lines.append(
                         self.unresolved() + " " + (" / ".join(valid_gaps) or self.question)
                     )
+                unknown = bool(supported and self.coverage_checks and any(
+                    row.get("coverage_unknown") for row in self.coverage_checks[-1].get("obligations", [])
+                ))
+                if unknown:
+                    lines.append(UNCONFIRMED_COVERAGE.get(self.language, UNCONFIRMED_COVERAGE["en"]))
                 if lines:
+                    self.partial_coverage_unknown = unknown
                     self.partial = "\n\n".join(lines)
                     self.partial_gaps = valid_gaps if valid else [self.question]
                     self.support = [
@@ -664,7 +683,8 @@ class SourceReview:
                             for claim in self.partial_candidates for ref in claim["support"]
                         ]
                     if self.wanted_families and not final:
-                        self.follow_up = follow or "Resolve the missing requirements: " + " / ".join(valid_gaps)
+                        self.follow_up = follow or ("Resolve the missing requirements: " + " / ".join(valid_gaps)
+                                                    if valid_gaps else "Check the remaining relevant sources for material answers to the question.")
                         return None, self.follow_up[:600]
                     if valid and not follow and (supported or self.reads or self.checks > 1):
                         return self.partial, None

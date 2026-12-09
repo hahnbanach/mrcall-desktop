@@ -422,7 +422,8 @@ class ScriptedProvider:
         if narrowed:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
             assert fmt["schema"] == unit_entailment.coverage_format(fields["approved_coverage"])["schema"]
-            response = json.dumps(self.coverage_verdict(fields))
+            result = self.coverage_verdict(fields)
+            response = json.dumps(result) if isinstance(result, dict) else result
         elif entailment:
             assert fields["sources"].keys() == {"R1"} and all(s["source"] == "R1" for s in fields["passages"].values())
             advertised = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")

@@ -870,8 +870,11 @@ def test_dynamic_wire_options(journey, model, mode):
 def exercise_unit_entailment(journey, ask, variant):
     from zylch.assistant import unit_entailment
 
-    direct = variant in ("direct", "direct_required")
-    narrowed = variant in ("direct", "narrow", "direct_required", "required", "invalid_coverage")
+    direct = variant in ("direct", "direct_required", "direct_invalid", "direct_expired", "direct_refused")
+    uncertain = variant in ("invalid_coverage", "refused_coverage", "expired_coverage", "direct_invalid", "direct_expired", "direct_refused")
+    expired = variant in ("expired_coverage", "direct_expired")
+    refused = variant in ("refused_coverage", "direct_refused")
+    narrowed = uncertain or variant in ("direct", "narrow", "direct_required", "required")
     required = variant in ("direct_required", "required")
     model = MODELS[-1] if direct else MODELS[1]
     provider = journey.configure(model)
@@ -956,6 +959,10 @@ def exercise_unit_entailment(journey, ask, variant):
                 "choices": [{"finish_reason": "length", "message": {"role": "assistant", "content": visible}}],
                 "usage": {"prompt_tokens": 140, "completion_tokens": 2048, "cost": "0.00002"},
             })
+        if expired and claim == original:
+            import time
+            current = provider.current_review
+            current.started = time.monotonic() - current.final_seconds + 6
         if claim == mixed:
             return {"decision": "partially_supported", "narrowed_claim": original}
         if claim == seal or (claim == original and narrowed):
@@ -965,7 +972,18 @@ def exercise_unit_entailment(journey, ask, variant):
     def coverage_verdict(packet):
         assert packet == {"question": question, "approved_coverage": {
             "O1": {"phrase": phrase, "target": phrase, "statements": [original]}}}
-        if variant == "invalid_coverage":
+        if refused:
+            if direct:
+                return httpx.Response(200, json={
+                    "id": "test-refused", "type": "message", "role": "assistant", "model": model,
+                    "stop_reason": "refusal", "stop_sequence": None, "content": [],
+                    "usage": {"input_tokens": 100, "output_tokens": 10, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0},
+                })
+            return httpx.Response(200, json={
+                "model": model, "choices": [{"finish_reason": "content_filter", "message": {"role": "assistant","content": None}}],
+                "usage": {"prompt_tokens": 100,"completion_tokens": 10,"cost": "0.00002"},
+            })
+        if uncertain:
             return {"O1": {"state": "covered", "gap": "injected material"}}
         if required:
             return {"O1": {"state": "partial", "gap": "how is it controlled"}}
@@ -994,7 +1012,7 @@ def exercise_unit_entailment(journey, ask, variant):
         assert len(rows) == unit_entailment.MAX_CALLS
     coverage = review["coverage_checks"][-1]["obligations"]
     cover_calls = [r for r in review["reviews"] if r["purpose"] == "narrowed_coverage"]
-    assert len(cover_calls) == int(narrowed)
+    assert len(cover_calls) == int(narrowed and not expired)
     assert len(seen) + len(cover_calls) <= unit_entailment.MAX_CALLS
     assert coverage[1]["state"] == "answered"
     covered = variant in ("narrow", "direct")
@@ -1010,12 +1028,15 @@ def exercise_unit_entailment(journey, ask, variant):
         assert len(lines) == (2 if covered else 3)
         if required:
             assert lines[-1].endswith("how is it controlled") and "Which crane" not in lines[-1]
-        if variant == "invalid_coverage":
-            assert "injected material" not in text and lines[-1].endswith(phrase)
+        if uncertain:
+            assert lines[-1] == "I could not confirm whether these findings answer every part of your question."
+            assert review["coverage_checks"][-1]["decision"] == "coverage_undetermined"
+            assert coverage[0]["coverage_unknown"] and "could not verify" not in text
+            assert "injected material" not in text and phrase not in text
     assert_settled(provider)
     return {"scenario": variant, "text": text, "reviews": rows, "coverage": coverage, "coverage_calls": cover_calls}
 
 
-@pytest.mark.parametrize("variant", ["narrow", "direct", "required", "direct_required", "invalid_coverage", "reject", "cap", "deadline", "budget", "truncated"])
+@pytest.mark.parametrize("variant", ["narrow", "direct", "required", "direct_required", "invalid_coverage", "expired_coverage", "refused_coverage", "direct_invalid", "direct_expired", "direct_refused", "reject", "cap", "deadline", "budget", "truncated"])
 def test_claim_only_verified_before_publish(journey, variant):
     exercise_unit_entailment(journey, journey.ask, variant)

@@ -125,6 +125,7 @@ async def narrowed_coverage(review, catalog, candidates, selection, verified, ch
                 membership[oid] = list(dict.fromkeys(d["id"] for d in rows))
     if not affected:
         return []
+    review.narrowed_gaps.update(dict.fromkeys(affected))
     latest = min(review.final_seconds, review.audit_until or review.final_seconds)
     elapsed = time.monotonic() - review.started
     if review.unit_call_count >= MAX_CALLS or latest - elapsed < 8:
