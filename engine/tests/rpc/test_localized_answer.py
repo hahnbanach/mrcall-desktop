@@ -855,7 +855,135 @@ def exercise_option_schema(journey, ask, model_name, variant):
 
 
 @pytest.mark.parametrize(
-    "model,mode", [(MODELS[0], "direct"), (MODELS[-1], "router"), (MODELS[1], "truncated"), (MODELS[-1], "sdk_truncated")]
+    "model,mode",
+    [
+        (MODELS[0], "direct"),
+        (MODELS[-1], "router"),
+        (MODELS[1], "truncated"),
+        (MODELS[-1], "sdk_truncated"),
+    ],
 )
 def test_dynamic_wire_options(journey, model, mode):
     exercise_option_schema(journey, journey.ask, model, mode)
+
+
+def exercise_unit_entailment(journey, ask, variant):
+    from zylch.assistant import unit_entailment
+
+    model = MODELS[1] if variant != "direct" else MODELS[-1]
+    provider = journey.configure(model)
+    question = "Which crane opens the vault, and who logs each opening?"
+    seal = "Mira logs each opening."
+    original = "The crane marked Blue opens the vault."
+    mixed = "The crane marked Blue opens the vault with a remote switch."
+    fragments = [
+        "The vault door slides.",
+        "The vault key is brass.",
+        "The vault alarm is local.",
+        "The vault latch is painted.",
+        "The vault has two lights.",
+        "The vault is covered.",
+    ]
+    journey.documents = {
+        "read_document": {"path": "vault.txt", "text": " ".join([original, *fragments])},
+        "read_email": {"id": "ledger", "body_plain": seal, "headers": {"from_name": "Mira"}},
+    }
+    provider.replies = [calls(["read_document", "read_email"]), seal]
+    provider.assess_originals = lambda f: {
+        "requirements": [
+            {
+                "phrase": q,
+                "target": q,
+                "need": "practice",
+                "families": [],
+                "direct": {"id": "", "quote": ""},
+            }
+            for q in ["Which crane opens the vault", "who logs each opening"]
+        ]
+    }
+
+    def select(packet, request):
+        pids = {r["text"]: k for k, r in packet["passages"].items()}
+        if "units" not in packet:
+            units = [
+                {"text": mixed, "spans": [pids[original]]},
+                {"text": seal, "spans": [pids[seal]]},
+            ]
+            if variant == "cap":
+                units += [{"text": f, "spans": [pids[f]]} for f in fragments]
+            return {"language": "en", "units": units}
+
+        def pick(oid, uid):
+            return next(
+                k for k, (u, p) in packet["options"][oid].items() if u == uid and p != "scoped"
+            )
+
+        more = [pick("O1", f"U{i}") for i in range(3, 9)] if variant == "cap" else []
+        return {
+            "O1": {"state": "covered", "first": pick("O1", "U1"), "also": more},
+            "O2": {"state": "covered", "first": pick("O2", "U2"), "also": []},
+        }
+
+    provider.localized = select
+    seen = []
+
+    def evaluate(packet, request):
+        claim = packet["claim"]
+        assert set(packet) == {"claim", "sources", "passages"} and list(packet["sources"]) == ["R1"]
+        assert all(p["source"] == "R1" for p in packet["passages"].values())
+        seen.append(claim)
+        if variant == "budget" and claim == seal:
+            import os
+            from pathlib import Path
+
+            profile = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
+            profile.write_text(
+                profile.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
+            )
+        if variant == "deadline" and claim == seal:
+            import time
+
+            current = provider.current_review
+            current.started = time.monotonic() - current.final_seconds + 6
+        if variant == "truncated" and claim == original:
+            visible = json.dumps({"decision": "supported", "narrowed_claim": ""})
+            return httpx.Response(200, json={
+                "model": provider.model,
+                "choices": [{"finish_reason": "length", "message": {"role": "assistant", "content": visible}}],
+                "usage": {"prompt_tokens": 140, "completion_tokens": 2048, "cost": "0.00002"},
+            })
+        if claim == mixed:
+            return {"decision": "partially_supported", "narrowed_claim": original}
+        if claim == seal or (claim == original and variant in ("narrow", "direct")):
+            return {"decision": "supported", "narrowed_claim": ""}
+        return {"decision": "unsupported", "narrowed_claim": ""}
+
+    provider.entail = evaluate
+    result = asyncio.run(ask(question))
+    text = result["response"]
+    review = result["metadata"]["source_review"]
+    rows = [r for r in review["reviews"] if r["purpose"] == "unit_entailment"]
+    assert seen[:2] == [mixed, seal] and seal in text and mixed not in text
+    assert (original in text) == (variant in ("narrow", "direct"))
+    assert seen.count(original) == (variant not in ("budget", "deadline"))
+    if variant == "truncated":
+        assert rows[-1]["decision"] == "invalid" and rows[-1]["transport_visible_chars"] > 0
+        assert rows[-1]["stop"] == "max_tokens" and rows[-1]["admitted_visible_chars"] == 0
+    if variant == "budget":
+        assert rows[-1]["stop"] == "DailyBudgetExceeded" and rows[-1]["unit"] == "U1"
+        rows = rows[:-1]
+    assert len(rows) == len(seen) <= unit_entailment.MAX_CALLS and all(
+        r["settled_micro_usd"] > 0 for r in rows
+    )
+    assert all(r["effort"] == ("provider_default" if variant == "direct" else "max") for r in rows)
+    if variant == "cap":
+        assert len(rows) == unit_entailment.MAX_CALLS
+    coverage = review["coverage_checks"][-1]["obligations"]
+    assert coverage[1]["state"] == "answered" and coverage[0]["state"] != "answered"
+    assert_settled(provider)
+    return {"scenario": variant, "text": text, "reviews": rows, "coverage": coverage}
+
+
+@pytest.mark.parametrize("variant", ["narrow", "direct", "reject", "cap", "deadline", "budget", "truncated"])
+def test_claim_only_verified_before_publish(journey, variant):
+    exercise_unit_entailment(journey, journey.ask, variant)

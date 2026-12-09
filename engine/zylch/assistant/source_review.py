@@ -111,6 +111,8 @@ class SourceReview:
     localized_approved: dict = field(default_factory=dict)
     localized_hypotheses: dict = field(default_factory=dict)
     localized_attempted: set = field(default_factory=set)
+    unit_call_count: int = 0
+    unit_verdicts: dict = field(default_factory=dict)
     planned_ranges: dict = field(default_factory=dict)
     partial_gaps: list = field(default_factory=list)
     partial: str = ""

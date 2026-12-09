@@ -725,7 +725,7 @@ def coverage_case(journey, monkeypatch):
                     "audit_denied",
                     "audit_refusal",
                 }:
-                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] not in ("localized_assess", "question_requirements")]) == 2
+                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] not in ("localized_assess", "question_requirements", "unit_entailment")]) == 2
                     assert answer_reviews[1]["purpose"] == "localized_generate"
                     if scenario != "audit_twice":
                         assert answer_reviews[1]["reasoning_tokens"] == 3

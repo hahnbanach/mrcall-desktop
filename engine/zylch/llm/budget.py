@@ -277,6 +277,7 @@ def settle(reservation, response_usage, *, receipt=None):
         raise BudgetError(
             "AI paused: provider usage exceeded its reserved estimate; recorded in full."
         )
+    return amount
 
 
 def budget_snapshot(owner_id):

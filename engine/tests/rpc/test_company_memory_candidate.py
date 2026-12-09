@@ -370,10 +370,12 @@ class ScriptedProvider:
         if not body.get("tools") and isinstance(content, str) and content.startswith("{"):
             fields = json.loads(content)
         scope = isinstance(fields, dict) and "sources" in fields and "proposals" in fields
-        localized = "passages" in fields and "sources" in fields
+        from zylch.assistant import unit_entailment
+        entailment = set(fields) == {"claim", "passages", "sources"}
+        localized = "passages" in fields and "sources" in fields and not entailment
         assessment = localized and "units" in fields
         requirements = set(fields) == {"question", "originals"}
-        assert localized or scope or requirements or index < len(self.replies), "Unexpected inference/retry"
+        assert entailment or localized or scope or requirements or index < len(self.replies), "Unexpected inference/retry"
         assert body["model"] == self.model
         assert request.url.host in {"openrouter.ai", "api.anthropic.com"}
         expected_path = (
@@ -392,8 +394,8 @@ class ScriptedProvider:
         if self.model == MODELS[1]:
             if body.get("response_format"):
                 from zylch.llm.k3_source_audit import output_format, requirements_format, scope_format, localized_format
-                assert body["reasoning"] == {"effort": "low"}
-                assert body["response_format"]["json_schema"]["schema"] == (localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
+                assert body["reasoning"] == {"effort": "max" if entailment else "low"}
+                assert body["response_format"]["json_schema"]["schema"] == (unit_entailment.output_format() if entailment else localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
                 assert not body.get("tools")
             else:
                 assert body["reasoning"] == {"effort": "max"}
@@ -416,7 +418,13 @@ class ScriptedProvider:
         assert active[0]["model"] == self.model and active[0]["reserved_micro_usd"] > 0
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
-        if localized:
+        if entailment:
+            assert fields["sources"].keys() == {"R1"} and all(s["source"] == "R1" for s in fields["passages"].values())
+            advertised = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
+            assert advertised["schema"] == unit_entailment.output_format()["schema"]
+            result = self.entail(fields, body) if hasattr(self, "entail") else {"decision": "supported", "narrowed_claim": ""}
+            response = json.dumps(result) if isinstance(result, dict) else result
+        elif localized:
             result = getattr(self,"localized",self.replay_units)(fields,body)
             if assessment:
                 from zylch.llm.k3_source_audit import localized_format
@@ -989,8 +997,8 @@ def exercise_claim_review(journey, variant, ask):
         assert "could not verify" in text
     else:
         assert len(review["support"][1]["citations"]) == 1 and "could not verify" not in text
-    assert review["reviews"][-1]["purpose"] == "localized_assess"
-    assert len(provider.requests) == (6 if variant == "malformed" else 5)
+    assert next(r for r in reversed(review["reviews"]) if r["purpose"] != "unit_entailment")["purpose"] == "localized_assess"
+    assert len(provider.requests) == (6 if variant == "malformed" else 5) + sum(r["purpose"] == "unit_entailment" for r in review["reviews"])
     assert_settled(provider)
     return {
         "scenario": variant,
@@ -1044,7 +1052,7 @@ def exercise_primary_passages(journey, ask):
     assert invention not in text
     review = result["metadata"]["source_review"]
     assert [r["source_refs"] for r in review["coverage_checks"][-1]["obligations"]] == [["R1"],["R2"]]
-    assert [r["purpose"] for r in review["reviews"]] == ["question_requirements","localized_generate","localized_assess"]
+    assert [r["purpose"] for r in review["reviews"] if r["purpose"] != "unit_entailment"] == ["question_requirements","localized_generate","localized_assess"]
     assert_settled(provider)
     return {"scenario":"primary_multilingual","obligations":2,"all_requests_settled":True}
 

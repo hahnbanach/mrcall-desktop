@@ -400,7 +400,7 @@ class LLMClient:
             # a hold for a call that is demonstrably over.
             _settle_from_raw(reservation, raw, receipt, settle)
             raise
-        settle(reservation, raw_usage, receipt=receipt)
+        response.settled_micro_usd = settle(reservation, raw_usage, receipt=receipt)
         finance_history.check_before_disclosure()
         publication_guard.check_before_disclosure()
 

@@ -338,7 +338,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             review.coverage_checks.append({"decision":"deadline","stage":str(error)})
             review.recheck_partial = True
             assistant_message = review.partial or (review.unresolved() + " " + review.question)
-            if error.args not in (("answer",), ("question_requirements",), ("localized_generate",), ("localized_assess",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
+            if error.args not in (("answer",), ("question_requirements",), ("localized_generate",), ("localized_assess",), ("unit_entailment",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
                 try:
                     audit = await self._source_verdict(review, "", True, clock)
                     assistant_message, _ = review.evaluate(audit, "", True)
@@ -607,11 +607,18 @@ class ZylchAIAgent(BaseConversationalAgent):
                                 review, assessment, local.ASSESS + suffix, clock, "localized_assess"
                             )
                             response = object_reply(raw)
+                            from . import unit_entailment
+
+                            async def evaluate(unit):
+                                return await self._review_json(review, unit, unit_entailment.POLICY, clock, "unit_entailment")
+
+                            selected_call = review.review_calls[-1]
+                            checked = await unit_entailment.verify(review, checked_catalog, candidates, assessment, response, evaluate)
                             previous_decisions = len(review.scope_decisions)
                             audited["claims"] = local.publish(
-                                review, checked_catalog, candidates, response, prior, superseded
+                                review, checked_catalog, candidates, response, checked, prior, superseded
                             )
-                            review.review_calls[-1]["accepted_units"] = len(audited["claims"])
+                            selected_call["accepted_units"] = len(audited["claims"])
                             if audited["claims"] or (len(review.scope_decisions)>previous_decisions and review.scope_decisions[-1]["decision_complete"]):
                                 break
                 except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
@@ -698,20 +705,26 @@ class ZylchAIAgent(BaseConversationalAgent):
                 controls["output_config"] = {"format":form}
                 if getattr(self.client,"model",None)==K3:
                     controls["output_config"]["effort"]="low"
+        entailment = purpose == "unit_entailment"
+        if entailment:
+            from . import unit_entailment
+            cap = min(self.max_tokens, unit_entailment.CAP)
+            controls.setdefault("output_config", {})["format"] = unit_entailment.output_format()
         started = time.monotonic()
         response = await review.dispatch(lambda: self.client.create_message(
             messages=messages, system=policy, max_tokens=cap, run_clock=clock,
             **guard, **controls,
-        ), purpose, final=answer or localized or purpose == "question_requirements", input_bytes=len(messages[0]["content"].encode()))
+        ), purpose, final=answer or localized or entailment or purpose == "question_requirements", input_bytes=len(messages[0]["content"].encode()))
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
-        if localized and response.stop_reason != "end_turn":
+        if (localized or entailment) and response.stop_reason != "end_turn":
             text = ""
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
-        if localized:
+        if localized or entailment:
             record = review.review_calls[-1]
             record.update(getattr(response, "visible_transport_receipt", {}) or {})
-            record.update(effort="low" if getattr(self.client, "model", None) == K3 else "provider_default", output_cap=cap, visible_chars=len(text),
+            record.update(effort=("max" if entailment else "low") if getattr(self.client, "model", None) == K3 else "provider_default",
+                          settled_micro_usd=getattr(response, "settled_micro_usd", None), output_cap=cap, visible_chars=len(text),
                           remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
             reasoning = getattr(response, "reported_reasoning_tokens", None)
             if reasoning is not None:
