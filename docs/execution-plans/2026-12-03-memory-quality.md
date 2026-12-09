@@ -974,6 +974,36 @@ original failures and the cost of the original stages. Run the four other
 ordinary archive cases with fresh drafting only after both repaired meeting
 answers independently pass coverage, scope and local citation support.
 
+Neither repair trial delivers text. The expanded writer times out after
+50 s with 263.2 s still available; the narrow audit times out after 130 s
+with 211.9 s still available. Keep the two distinct open reservations
+of USD 0.256688 and USD 0.207709. Neither request produced a provider
+response identifier or usage. Both issued the native 8,192-token K3 max
+policy on the same enrolled endpoint. Unrelated qualified low-effort
+templates have completed quickly; their quality does not transfer.
+
+Qualify a bounded low-effort configuration for the exact compact repair
+and complete local-citation audit request shapes on the same enrolled K3
+provider. Use the existing native template-specific effort admission;
+check the instruction, input/output schema, source count and size and
+reject altered roles, unqualified shapes or other routes. This is a
+diagnostic admission, not a change to protected CHAT role policy. Record
+the actual effort on the outgoing request and native settlement. Test the
+two negative audit controls and the two real meeting requests. Keep exact
+archived inputs, schema, output cap and provider except for the expressly
+qualified reasoning effort. Do not retry a consumed intent. Keep the
+max-effort timeouts as censored observations and the earlier complete
+max-effort trials as separately identified measurements.
+
+Use the remaining monotonic turn clock, including the archived time debit,
+with a measured downstream audit allowance and 20 s protected for delivery.
+Return unused stage time to the turn. Confirm financial headroom for
+repair, audit and open liabilities before starting a repair; reserve each
+dispatch through the native ledger. Compare actual content, references,
+effort, usage and end-to-end time. Do not ascribe a difference to effort
+alone when time allowance differs. The checker must reject a false absence
+and a false consensus before the two meeting outcomes can qualify.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
