@@ -118,8 +118,6 @@ def schema(stage, packet):
                 },
             }
         )
-        if not any(char.isdecimal() for row in packet["units"] for char in row["text"]):
-            operand = record({"passage": S, "literal": S, "unit": S, "basis": S})
         calc = record(
             {
                 "left": operand,
@@ -430,43 +428,65 @@ async def confirm_bases(review, originals, checks, call, latest):
     return True
 
 
-async def confirm_direct_amount(review, originals, row, needs, call, latest):
-    words = row["text"]
-    if not any(char.isdecimal() for char in words):
-        return True
-    ids = row["passages"]
-    if any(
-        not originals.rows[p].get("headings")
-        and originals.operand_scope(p).strip() == words.strip()
-        for p in ids
-    ):
-        return True
-    targets = [review.obligations[o]["target"] for o in needs]
-    base = f"User question: {review.question}\nApplicable question scope: {json.dumps(targets, ensure_ascii=False)}\nStatement: {words}\n"
+def attested_text(originals, row):
+    words = row["text"].strip()
+    for pid in row["passages"]:
+        if originals.operand_scope(pid).strip() == words:
+            headings = originals.rows[pid].get("headings", [])
+            return (
+                "".join(originals.rows[h]["text"] for h in headings).rstrip() + "\n" + words
+                if headings
+                else words
+            )
+    return None
+
+
+async def confirm_direct_statements(review, originals, pending, call, latest):
+    accepted = set()
+    retry = []
     readings = (
         (
             "supported",
-            "The cited original explicitly states this amount on the stated basis and for this scope. Only wording or notation may differ; no computation, assumed condition, or change of economic or physical meaning is necessary.",
+            "The cited passages directly establish every corresponding statement for its requested scope. Rewording and translation preserve the original meaning. No new calculation, attribution, premise or omission of a condition is required.",
         ),
         (
             "unsupported",
-            "The statement would require calculating a new amount, or changing the meaning, unit or applicability of a quantity appearing in the original. It is not a direct observation at the stated scope.",
+            "At least one statement requires a new calculation or another unsupported inference, changes attribution or scope, or omits a condition from its corresponding cited passages. It is not a direct observation at the stated scope.",
         ),
     )
-    for document in originals.documents:
-        selected = [pid for pid in ids if pid in document["passages"]]
-        if selected and await check_readings(
-            review,
-            document,
-            selected,
-            base + f"Cited passages: {', '.join(selected)}\n",
-            readings,
-            call,
-            latest,
-            "direct_quantity",
-        ):
-            return True
-    return False
+
+    async def verify(document, rows):
+        statements = [
+            {
+                "statement": r["text"],
+                "cited": [p for p in r["passages"] if p in document["passages"]],
+                "scope": [review.obligations[o]["target"] for o in needs],
+            }
+            for r, needs in rows
+        ]
+        ids = list(dict.fromkeys(p for statement in statements for p in statement["cited"]))
+        context = f"User question: {review.question}\nStatements and their cited passages: {json.dumps(statements, ensure_ascii=False)}\n"
+        return await check_readings(
+            review, document, ids, context, readings, call, latest, "direct_attestation"
+        )
+
+    for doc in originals.documents:
+        candidates = [
+            (r, n)
+            for r, n in pending
+            if r["id"] not in accepted and any(p in doc["passages"] for p in r["passages"])
+        ]
+        for offset in range(0, len(candidates), 6):
+            group = candidates[offset : offset + 6]
+            if await verify(doc, group):
+                accepted.update(r["id"] for r, _ in group)
+            elif len(group) > 1:
+                retry.extend((doc, item) for item in group)
+    for doc, item in retry:
+        uid = item[0]["id"]
+        if uid not in accepted and await verify(doc, [item]):
+            accepted.add(uid)
+    return accepted
 
 
 def repair(rows, reply, failed, missing, originals):
@@ -568,7 +588,8 @@ async def answer(review, originals, call, client):
                 if policy is None:
                     break
                 review.language = policy["language"]
-                valid = []
+                eligible = []
+                pending = []
                 failed = {}
                 for row in rows:
                     flags = policy["units"][row["id"]]
@@ -578,27 +599,36 @@ async def answer(review, originals, call, client):
                         flags_failed.append("invalid_local_evidence")
                     if not computed(row, flags, originals):
                         flags_failed.append("invalid_calculation")
+                    text = row["text"]
                     if not flags_failed and flags["needs"]:
                         if flags["derived"]:
                             if not await confirm_bases(review, originals, flags, dispatch, latest):
                                 flags_failed.append("unverified_calculation_basis")
-                        elif not await confirm_direct_amount(
-                            review, originals, row, flags["needs"], dispatch, latest
-                        ):
-                            flags_failed.append("unverified_direct_amount")
+                        elif (attested := attested_text(originals, row)) is not None:
+                            text = attested
+                        else:
+                            pending.append((row, flags["needs"]))
                     if flags_failed or not flags["needs"]:
                         failed[row["id"]] = flags_failed or ["irrelevant"]
                     else:
-                        valid.append(
+                        eligible.append(
                             (
+                                row["id"],
                                 {
-                                    "text": row["text"],
+                                    "text": text,
                                     "support": refs,
                                     "independent": flags["independent"],
                                 },
                                 flags,
                             )
                         )
+                approved = await confirm_direct_statements(
+                    review, originals, pending, dispatch, latest
+                )
+                for row, _ in pending:
+                    if row["id"] not in approved:
+                        failed[row["id"]] = ["unverified_direct_statement"]
+                valid = [(claim, flags) for uid, claim, flags in eligible if uid not in failed]
                 whole = [k for k in GLOBAL if not policy["overall"][k]]
                 missing = [o for o, v in policy["coverage"].items() if v["state"] != "covered"]
                 defect = bool(
@@ -637,7 +667,7 @@ async def answer(review, originals, call, client):
                     if not {
                         "invalid_calculation",
                         "unverified_calculation_basis",
-                        "unverified_direct_amount",
+                        "unverified_direct_statement",
                     }.intersection(reasons):
                         continue
                     for oid in policy["units"][uid]["needs"]:

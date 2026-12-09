@@ -1577,8 +1577,20 @@ def exercise_direct_quantities(journey, ask, mode, model):
         question="What was the full charge?"
         observation="The load weighs 8 kg."
         source={"verbatim":"The full charge was 24 EUR.","reworded":"The full charge was twenty-four euros.",
-                "not_stated":"For each shift the storage rate is 3 EUR/kg.","other_role":"The previous tenant paid 24 EUR."}[mode]
-        written="The full charge was 24 EUR."
+                "not_stated":"For each shift the storage rate is 3 EUR/kg.","other_role":"The previous tenant paid 24 EUR.",
+                "words":"The storage rate is three euros per kilogram for each shift.",
+                "ordinary":"The quay gate is blue.","paraphrase":"The quay gate is blue.",
+                "direct_group":"The quay gate is blue.","direct_mixed":"The quay gate is blue."}[mode]
+        if mode in ("ordinary","paraphrase"):
+            question="What color is the quay gate?"
+        written={"words":"The full charge was twenty-four euros.","ordinary":source,"paraphrase":"Blue is the color of the quay gate."}.get(mode,"The full charge was 24 EUR.")
+        grouped=mode in ("direct_group","direct_mixed")
+        sibling=observation
+        if grouped:
+            question="What color is the quay gate and what is the berth status?"
+            written="Blue is the color of the quay gate."
+            observation="The berth is vacant."
+            sibling="The berth is available." if mode=="direct_group" else "The berth closes on Sundays."
         provider=journey.configure(model)
         provider.replies=[calls(["read_document"]),"I checked the statement."]
         journey.documents["read_document"]={"path":"billing.md","text":source+"\n\n"+observation}
@@ -1587,7 +1599,7 @@ def exercise_direct_quantities(journey, ask, mode, model):
             parts=f["documents"][0]["passages"]
             ids={r["text"].strip():k for k,r in parts.items()}
             if stage=="compact_write":
-                return f"{written} [{ids[source]}] {observation} [{ids[observation]}]"
+                return f"{written} [{ids[source]}] {sibling} [{ids[observation]}]"
             if stage=="compact_repair":
                 return ""
             flags={**dict.fromkeys(contract.LOCAL, True),"derived":False,"independent":True,"calculations":[],"needs":["O1"]}
@@ -1595,20 +1607,26 @@ def exercise_direct_quantities(journey, ask, mode, model):
         provider.compact=respond
         checked=[]
         def confirm(fields,body):
-            assert source in [r["text"].strip() for r in fields["passages"].values()] and written in fields["claim"]
+            assert source in [r["text"].strip() for r in fields["passages"].values()] and (written in fields["claim"] or grouped)
             checked.append(fields["claim"])
             counter="It is not a direct observation" in fields["claim"]
-            return {"decision":"supported" if (mode=="reworded")!=counter else "unsupported","narrowed_claim":""}
+            supported=mode in ("reworded","paraphrase","direct_group") or mode=="direct_mixed" and sibling not in fields["claim"]
+            return {"decision":"supported" if supported!=counter else "unsupported","narrowed_claim":""}
         provider.entail=confirm
         result=asyncio.run(ask(question)); text=result["response"]
-        assert observation in text and (written in text)==(mode in ("verbatim","reworded"))
-        assert len(checked)=={"verbatim":0,"reworded":2,"not_stated":1,"other_role":1}[mode]
+        if grouped:
+            assert written in text and (sibling in text)==(mode=="direct_group")
+            assert len(checked)==(2 if mode=="direct_group" else 4)
+            assert_settled(provider)
+            return {"text":text,"checks":len(checked),"review":result["metadata"]["source_review"]}
+        assert observation in text and (written in text)==(mode in ("verbatim","reworded","ordinary","paraphrase"))
+        assert len(checked)=={"verbatim":0,"reworded":2,"not_stated":1,"other_role":1,"words":1,"ordinary":0,"paraphrase":2}[mode]
         assert_settled(provider)
         return {"text":text,"checks":len(checked),"review":result["metadata"]["source_review"]}
     finally:
         clear_session()
 
 
-@pytest.mark.parametrize("mode",["verbatim","reworded","not_stated","other_role"])
+@pytest.mark.parametrize("mode",["verbatim","reworded","not_stated","other_role","words","ordinary","paraphrase","direct_group","direct_mixed"])
 def test_direct_numeric_statements(journey,mode):
     exercise_direct_quantities(journey,journey.ask,mode,MODELS[1])
