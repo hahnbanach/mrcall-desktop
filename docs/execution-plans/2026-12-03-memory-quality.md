@@ -733,6 +733,36 @@ an alternative that needs favorable order, invents facts, falsely resolves
 a conflict or credits a withheld source. A successful diagnostic justifies
 implementation and still requires the separate ordinary live gates.
 
+The sealed comparison delivers all 16 responses. Both arms pass the two
+absent-detail runs. The direct arm also earns one qualified conflict
+answer. Neither arm passes the original or the primary-ablation case in
+either order. The current arm settles 65 calls for USD 0.941185, the
+direct arm 13 for USD 0.703543. Median times are 211.628 and 83.738
+seconds respectively. The blind grades are sealed before unmasking at
+`06e80855c09987070a779fec24396f0d7ac34933e3d530af3c3df46bc4355664`.
+All direct calls return complete JSON, but exact quotation matching admits
+only five of 43 proposed sentences. None of the facts proposed for the
+original question reach the checker. A zero-spend replay maps 56 of 57
+quotes to unique original intervals by accounting for mail wrapping and
+quoted-reply prefixes within a single paragraph and speaker boundary.
+
+Measure that change in isolation on the fixed direct outputs. First
+submit the seven proposals from the first original order to the same
+enrolled verifier with the same full authorized sources. Preserve all
+unmodified sentence text, proposal order, reference identities and
+ordinary publication rules. Resolve each proposed quote uniquely to its
+original bytes; keep raw offsets and digests, including reply prefixes.
+Reject ambiguous occurrences and crossings of paragraph, speaker or
+reply boundaries. Test these cases, headers and Unicode before dispatch.
+An independent judge grades the actual published result. If it passes
+all four original criteria without additional errors, test the remaining
+orders and controls on the archived direct generations without regenerating
+them, reusing verified identical decisions where inputs are identical.
+Disclose the reuse and the limited scope of this paired test. An order
+effect, invented fact, false conflict resolution or unsupported attribution
+still rules out promotion. If the first case fails, diagnose its first
+remaining causal loss before changing product code or spending on the rest.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
