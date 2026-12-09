@@ -152,6 +152,34 @@ and provider usage separately. Preserve the existing automatic goal block.
   primary email as the direct evidence of both requirements. The preview is
   engineering evidence and writes no grade receipt.
 
+- Dev69 (`6c070765`, wheel `b732245a`) asks the proof beside the audit,
+  moves the compact cutoff to 550 seconds, answers each requirement from
+  units bound to its direct evidence, tells the writer to keep a statement
+  on one document and uses invented-domain test fixtures. Its 271
+  controlled scenarios pass, fingerprints and grammars equal dev68, and CI
+  passes (`48399677903`, `48399677595`, `48399677830`). Two independent
+  reviews accept the concurrency, the deadline arithmetic and the fixtures
+  and return REVISE for edge cases: the repair-skip check must share the
+  whole selection logic, and a comparison bound only to other documents
+  must stay a supplement.
+- The paid dev69 original in `detached-6c070765` is a diagnostic and not a
+  qualifying run. It passes technically in 374.9 seconds with 11 charges
+  settled for USD 0.311954 and no open reservation. The audit and the proof
+  start together and the chain ends 180 seconds before the cutoff. The
+  selector opens the primary email. The answer is again a whole-answer
+  abstention, through a fourth mechanism. `question_requirements` stops at
+  its 768-token cap with no visible output, 549 of the tokens being
+  reasoning, and the turn falls back to the whole question as one
+  requirement without direct evidence. The audit then finds the draft
+  covering that requirement and every unit supported, but returns no
+  requirement link for any unit. No link stage runs, no unit reaches
+  grounding and nothing is published.
+- Four real K3 turns on this question on December 9 lose the answer at
+  four different stages: local certification, the time budget, the
+  requirements reply and the audit links. Each repair so far removes one
+  cause. The chain is about ten sequential model calls, and any one
+  unusable reply ends in abstention.
+
 **Private evidence** — use the existing root under
 `~/.local/state/codex-evidence/mq-dec-delivery`. The `detached-f9ca0eb7`
 manifest SHA-256 is `2c530485b1a95c7b47d98834c6d41f412689b50b488f5afecf23e3ede8d0126e`.
@@ -163,21 +191,16 @@ Earlier private grades, gate receipts and rollout evidence remain in place.
 
 **Remaining, in order**
 
-1. Make the certification chain finish inside the client deadline at the
-   observed stage latencies, without changing any provider grammar, model or
-   effort setting and without publishing text that skipped grounding. Issue
-   stages whose inputs are independent concurrently, recover any reserve the
-   compact publication path does not use, and keep the fail-safe abstention
-   when time still runs out. Answer each requirement from the source that
-   directly addresses it: when a certified essential unit is bound to the
-   requirement's own direct evidence, the basic answer uses only such
-   units, and units bound only to other documents need an explicit, valid
-   and complete selection. Keep each statement on one source document and
-   never drop a clause locally, because that can remove a condition.
-   Establish what triggers the bounded repair once the chain runs faster.
-   Replace the test fixtures that echo recorded wording. Then build the
-   successor wheel, derive its trial folder from `detached-81ce0184` and
-   measure the original.
+1. Build dev70 from the two review corrections and the requirements
+   repair: a truncated or empty requirements reply must not degrade the
+   turn silently, and units the audit finds relevant and supported must
+   resolve a missing requirement link through the bounded link stage, never
+   as an exclusion. Measure, from the receipts of every recorded paid turn,
+   how often each K3 stage returns an unusable reply and what whole-turn
+   yield follows. Use that measurement to decide between continuing
+   stage-by-stage repairs and changing the chain's structure before paying
+   for the ordered sequence. Derive the dev70 trial folder from
+   `detached-6c070765`.
 2. With fresh authorization and a budget, use a fresh, reviewed intent for the
    exact dev67 wheel if the evidence supports holding that candidate. Grade the
    delivered original independently. Only a passing original unlocks the
