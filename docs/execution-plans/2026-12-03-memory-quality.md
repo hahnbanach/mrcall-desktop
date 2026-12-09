@@ -639,6 +639,33 @@ separate intents and the unchanged independent reference. Report routing
 and effort differences explicitly. Do not equate abstention with success.
 The installed CHAT gates and v2 remain untouched by the measurement.
 
+Claim-only evaluation with the same sources and K3 adaptive/max classifies
+all four pairings correctly. Both original units are supported as written,
+and both crossed pairings are insufficient. The two supported units jointly
+cover all four original requirements. Cost is USD 0.023124 over four calls.
+The task and reasoning effort both differ from the prior all-missing result.
+
+Integrate the measured claim-only decision on the enrolled provider route
+for localized factual publication. Retain the user question and intended
+obligation for selecting *which* proposed units merit evaluation. Evaluate
+an individual unit's source entailment separately from whole-answer coverage.
+Reuse the exact measured K3 effort and evidence shape where applicable.
+Preserve the measured direct role on other enrolled routes. Use a bounded
+number of separately admitted evaluations of prioritized source-specific
+units, sharing the existing hard deadline and cost admission. Prefer units
+that add a material answer; do not generate one call for every candidate in a
+large pool. A supported unit can be published with its source. A partial
+decision requires narrower wording independently verified on the same source
+before publication. Unsupported, stale and unchecked units are excluded.
+Complete the coverage decision over the approved units, avoiding duplicated
+or irrelevant details and avoiding whole-question negatives when some parts
+are established. Preserve current/prior conflict, plurality of actors,
+source authorization, ordinary conversation and action behavior. Capture
+per-call spend, timer, unit and final coverage separately. Verify native
+replay of the four observed paid decisions, varied partial and unrelated
+source controls, and the original question as a complete user-facing
+answer. A real original PASS must still precede regression and v2.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
