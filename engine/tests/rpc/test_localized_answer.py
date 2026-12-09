@@ -1576,7 +1576,8 @@ def exercise_direct_quantities(journey, ask, mode, model):
     try:
         question="What was the full charge?"
         observation="The load weighs 8 kg."
-        source={"verbatim":"The full charge was 24 EUR.","reworded":"The full charge was twenty-four euros.",
+        pair=mode.startswith("pair_")
+        source="The entire charge was twenty-four euros." if pair else {"verbatim":"The full charge was 24 EUR.","reworded":"The full charge was twenty-four euros.",
                 "not_stated":"For each shift the storage rate is 3 EUR/kg.","other_role":"The previous tenant paid 24 EUR.",
                 "words":"The storage rate is three euros per kilogram for each shift.",
                 "ordinary":"The quay gate is blue.","paraphrase":"The quay gate is blue.",
@@ -1599,21 +1600,59 @@ def exercise_direct_quantities(journey, ask, mode, model):
             parts=f["documents"][0]["passages"]
             ids={r["text"].strip():k for k,r in parts.items()}
             if stage=="compact_write":
+                if pair:
+                    provider.current_review.started=time.monotonic()-(447 if mode=="pair_insufficient_time" else 181)
                 return f"{written} [{ids[source]}] {sibling} [{ids[observation]}]"
             if stage=="compact_repair":
                 return ""
+            if pair:
+                provider.current_review.started-=43
+                if mode=="pair_budget":
+                    from pathlib import Path
+                    import os
+                    profile=Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
+                    profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.095"))
             flags={**dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","derived":False,"independent":True,"calculations":[],"needs":["O1"]}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":dict.fromkeys(("U1","U2"),flags),"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
         checked=[]
+        available=[]
+        holds=[]
         def confirm(fields,body):
             assert source in [r["text"].strip() for r in fields["passages"].values()] and (written in fields["claim"] or grouped)
             checked.append(fields["claim"])
             counter="It is not a direct observation" in fields["claim"]
-            supported=mode in ("reworded","paraphrase","direct_group") or mode=="direct_mixed" and sibling not in fields["claim"]
+            if pair:
+                from zylch.llm.budget import budget_snapshot
+                review=provider.current_review
+                holds.append(round(budget_snapshot(OWNER)["reserved_usd"]*1000000))
+                available.append(review.audit_until-(time.monotonic()-review.started))
+                if mode=="pair_timeout" and counter:
+                    raise TimeoutError("Controlled transport timeout")
+                review.started-=80 if counter else 28
+            supported=pair or mode in ("reworded","paraphrase","direct_group") or mode=="direct_mixed" and sibling not in fields["claim"]
             return {"decision":"supported" if supported!=counter else "unsupported","narrowed_claim":""}
         provider.entail=confirm
         result=asyncio.run(ask(question)); text=result["response"]
+        if pair:
+            from zylch.llm.budget import budget_snapshot
+            assert "source_review" in result["metadata"],result
+            receipt=result["metadata"]["source_review"]
+            stage=next(s for s in receipt["stages"] if s["stage"]=="direct_attestation")
+            assert observation in text and (written in text)==stage["accepted"]==(mode=="pair_complete")
+            if mode=="pair_budget":
+                assert not checked and max(stage["reading_bounds_micro_usd"])<95000<stage["joint_bound_micro_usd"]
+            elif mode=="pair_insufficient_time":
+                assert not checked and stage["stop"]=="not_admitted"
+            else:
+                assert len(checked)==2 and available[1]>80 and holds==stage["reading_bounds_micro_usd"]
+                assert sum(holds)==stage["joint_bound_micro_usd"]
+                assert len(stage["readings"])==(1 if mode=="pair_timeout" else 2)
+            if mode=="pair_timeout":
+                assert budget_snapshot(OWNER)["reserved_usd"]==pytest.approx(holds[1]/1000000)
+            else:
+                assert_settled(provider)
+            return {"text":text,"remaining_seconds":available,"holds":holds,"review":receipt}
         if grouped:
             assert written in text and (sibling in text)==(mode=="direct_group")
             assert len(checked)==(2 if mode=="direct_group" else 4)
@@ -1627,7 +1666,7 @@ def exercise_direct_quantities(journey, ask, mode, model):
         clear_session()
 
 
-@pytest.mark.parametrize("mode",["verbatim","reworded","not_stated","other_role","words","ordinary","paraphrase","direct_group","direct_mixed"])
+@pytest.mark.parametrize("mode",["verbatim","reworded","not_stated","other_role","words","ordinary","paraphrase","direct_group","direct_mixed","pair_complete","pair_budget","pair_timeout","pair_insufficient_time"])
 def test_direct_numeric_statements(journey,mode):
     exercise_direct_quantities(journey,journey.ask,mode,MODELS[1])
 

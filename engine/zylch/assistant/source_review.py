@@ -109,6 +109,10 @@ class SourceReview:
     assessments: dict = field(default_factory=dict)
     scope_decisions: list = field(default_factory=list)
     coverage_checks: list = field(default_factory=list)
+    source_scope: set | None = None
+    explicit_scope: bool = False
+    attestation_timed_out: bool = False
+    attestation_pairs: dict = field(default_factory=dict)
     wanted_families: list = field(default_factory=list)
     audit_until: float | None = None
     partial_candidates: list = field(default_factory=list)
@@ -203,6 +207,11 @@ class SourceReview:
         if time.monotonic() - self.started >= self.discovery_seconds:
             return "discovery_deadline"
         return ""
+
+    def permits_source(self, tool):
+        from .source_coverage import FAMILY
+
+        return not self.explicit_scope or FAMILY.get(tool) in self.source_scope
 
     def check_session(self):
         from zylch.services.preparation import RetrievalDeferred
@@ -528,6 +537,8 @@ class SourceReview:
             return None
         read = self.reads.get(cite["id"], {})
         quote = cite.get("quote")
+        if not self.permits_source(read.get("tool")):
+            return None
         if not read.get("complete") or not isinstance(quote, str) or not quote.strip():
             return None
         links = (read.get("linked_originals") or {}).get("messages") or []

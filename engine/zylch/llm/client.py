@@ -244,22 +244,8 @@ class LLMClient:
         except Exception as exc:  # noqa: BLE001 - never mask the real refusal
             logger.warning(f"[llm] could not release an undispatched reservation: {exc}")
 
-    @observed_sync("generation", "model.request", private=True)
-    def create_message_sync(
-        self,
-        messages: List[Dict[str, Any]],
-        system: Optional[Union[str, List[Dict[str, Any]]]] = None,
-        tools: Optional[List[Dict[str, Any]]] = None,
-        tool_choice: Optional[Dict[str, Any]] = None,
-        max_tokens: int = 4096,
-        model: Optional[str] = None,
-        run_clock: Optional[RunClock] = None,
-        before_source_disclosure: Optional[Callable[[], None]] = None,
-        **kwargs: Any,
-    ) -> LLMResponse:
-        """Send a Messages-API request and return a unified
-        :class:`LLMResponse`. ``run_clock`` fixes the datetime line for every
-        request of one loop (:class:`RunClock`)."""
+    def _prepare_message(self, messages, system=None, tools=None, tool_choice=None, max_tokens=4096,
+                         model=None, run_clock=None, before_source_disclosure=None, **kwargs):
         if getattr(self, "_saved_policy_fingerprint", None) is not None:
             from .model_policy import policy_fingerprint
             from .budget_pricing import BudgetError
@@ -320,10 +306,9 @@ class LLMClient:
             f"llm request: transport={self.transport} model={model_name} "
             f"messages={len(coerced)} tools={num_tools}"
         )
-        from zylch.llm.budget import reserve, settle
         from zylch.llm.sdk_request import sdk_request
-        from zylch.memory.mnemonic.authorization import MnemonicAuthorizationError, assert_no_tools
-        from zylch.services.preparation import RetrievalDeferred, check_dispatch, company_fenced, record_dispatch
+        from zylch.memory.mnemonic.authorization import assert_no_tools
+        from zylch.services.preparation import check_dispatch
 
         # The mnemonic role returns a proposal, never a write. Refusing tools
         # here — at the one boundary every dispatch passes — means no future
@@ -341,6 +326,40 @@ class LLMClient:
         publication_guard.check_before_disclosure()
         if evidence_recheck is not None:
             evidence_recheck()
+        return request_kwargs, quote, evidence_recheck
+
+    def message_cost_bound(self, **kwargs):
+        from zylch.llm.budget import reservation_bound
+
+        request, quote, _ = self._prepare_message(**kwargs)
+        return reservation_bound(request, self.transport, quote=quote)
+
+    @observed_sync("generation", "model.request", private=True)
+    def create_message_sync(
+        self,
+        messages: List[Dict[str, Any]],
+        system: Optional[Union[str, List[Dict[str, Any]]]] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
+        tool_choice: Optional[Dict[str, Any]] = None,
+        max_tokens: int = 4096,
+        model: Optional[str] = None,
+        run_clock: Optional[RunClock] = None,
+        before_source_disclosure: Optional[Callable[[], None]] = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+        """Send a Messages-API request and return a unified
+        :class:`LLMResponse`. ``run_clock`` fixes the datetime line for every
+        request of one loop (:class:`RunClock`)."""
+        from zylch.llm.budget import reserve, settle
+        from zylch.llm.sdk_request import sdk_request
+        from zylch.memory.mnemonic.authorization import MnemonicAuthorizationError
+        from zylch.qonto import history as finance_history
+        from zylch.qonto import publication_guard
+        from zylch.services.preparation import RetrievalDeferred, company_fenced, record_dispatch
+
+        request_kwargs, quote, evidence_recheck = self._prepare_message(
+            messages, system, tools, tool_choice, max_tokens, model, run_clock, before_source_disclosure, **kwargs
+        )
         reservation = reserve(request_kwargs, self.transport, quote=quote)
         try:
             record_dispatch()

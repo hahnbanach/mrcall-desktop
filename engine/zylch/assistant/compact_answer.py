@@ -1,5 +1,6 @@
 """Generate and independently verify a short answer against complete opened originals."""
 
+import asyncio
 import json
 import re
 import time
@@ -328,7 +329,7 @@ def computed(row, checks, originals):
     return True
 
 
-async def check_readings(review, document, ids, context, readings, call, latest, stage):
+async def check_readings(review, document, ids, context, readings, call, latest, stage, admit):
     from . import unit_entailment
 
     rows = document["passages"]
@@ -349,49 +350,71 @@ async def check_readings(review, document, ids, context, readings, call, latest,
         )
         for expected, interpretation in readings
     ]
-    for index, (expected, packet) in enumerate(packets):
-        key = identity(packet)
-        if key not in review.unit_verdicts:
-            pending = sum(identity(p) not in review.unit_verdicts for _, p in packets[index:])
-            remaining = latest - (time.monotonic() - review.started)
-            if (
-                review.unit_call_count + pending > unit_entailment.MAX_CALLS
-                or remaining < pending * 10
-            ):
-                review.stages.append({"stage": stage, "claim_sha256": key, "stop": "not_admitted"})
-                return False
-            deadline = latest - remaining * (pending - 1) / pending
-            review.unit_call_count += 1
-            try:
-                reply = await call("unit_entailment", packet, unit_entailment.POLICY, deadline)
-            except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
-                review.stages.append(
-                    {
-                        "stage": stage,
-                        "claim_sha256": key,
-                        "stop": type(error).__name__,
-                    }
-                )
-                return False
-            review.unit_verdicts[key] = unit_entailment.parse(reply)
-        verdict = review.unit_verdicts[key]
-        agreed = verdict == (expected, "")
-        review.stages.append(
-            {
-                "stage": stage,
-                "claim_sha256": key,
-                "passages": ids,
-                "expected": expected,
-                "decision": verdict[0] if verdict else "unverified",
-                "accepted": agreed,
-            }
-        )
-        if not agreed:
+    pair = identity(packets)
+    if review.attestation_timed_out:
+        return False
+    if pair in review.attestation_pairs:
+        return review.attestation_pairs[pair]
+    review.attestation_pairs[pair] = False
+    elapsed = time.monotonic() - review.started
+    recent = [
+        r["end_seconds"] - r["start_seconds"]
+        for r in review.stages
+        if r.get("stage") in ("unit_entailment", "compact_audit")
+        and r.get("stop") == "end_turn"
+        and "end_seconds" in r
+    ]
+    allowance = max([10, *recent])
+    entry = {
+        "stage": stage,
+        "pair_sha256": pair,
+        "passages": ids,
+        "accepted": False,
+        "readings": [],
+    }
+    review.stages.append(entry)
+    if (
+        review.unit_call_count + len(packets) > unit_entailment.MAX_CALLS
+        or latest - elapsed < len(packets) * allowance
+    ):
+        entry["stop"] = "not_admitted"
+        return False
+    try:
+        async with asyncio.timeout(latest - elapsed):
+            funded, bounds = await admit([packet for _, packet in packets])
+        entry["reading_bounds_micro_usd"] = bounds
+        entry["joint_bound_micro_usd"] = sum(bounds)
+        if not funded:
+            entry["stop"] = "insufficient_pair_budget"
             return False
+        for index, (expected, packet) in enumerate(packets):
+            deadline = latest - (len(packets) - index - 1) * allowance
+            if deadline - (time.monotonic() - review.started) < 1:
+                entry["stop"] = "not_admitted_deadline"
+                return False
+            review.unit_call_count += 1
+            reply = await call("unit_entailment", packet, unit_entailment.POLICY, deadline)
+            verdict = unit_entailment.parse(reply)
+            entry["readings"].append(
+                {
+                    "claim_sha256": identity(packet),
+                    "expected": expected,
+                    "decision": verdict[0] if verdict else "unverified",
+                    "deadline_seconds": round(deadline, 3),
+                }
+            )
+            if verdict != (expected, ""):
+                entry["stop"] = "unconfirmed"
+                return False
+    except (TimeoutError, SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
+        entry["stop"] = type(error).__name__
+        review.attestation_timed_out = isinstance(error, (TimeoutError, SourceDeadline))
+        return False
+    review.attestation_pairs[pair] = entry["accepted"] = True
     return True
 
 
-async def confirm_bases(review, originals, checks, call, latest):
+async def confirm_bases(review, originals, checks, call, latest, admit):
     operands = set()
     for calculation in checks["calculations"]:
         for side in ("left", "right"):
@@ -431,6 +454,7 @@ async def confirm_bases(review, originals, checks, call, latest):
             call,
             latest,
             "calculation_basis",
+            admit,
         ):
             return False
     return True
@@ -449,7 +473,7 @@ def attested_text(originals, row):
     return None
 
 
-async def confirm_direct_statements(review, originals, pending, call, latest):
+async def confirm_direct_statements(review, originals, pending, call, latest, admit):
     accepted = set()
     retry = []
     readings = (
@@ -475,7 +499,7 @@ async def confirm_direct_statements(review, originals, pending, call, latest):
         ids = list(dict.fromkeys(p for statement in statements for p in statement["cited"]))
         context = f"User question: {review.question}\nStatements and their cited passages: {json.dumps(statements, ensure_ascii=False)}\n"
         return await check_readings(
-            review, document, ids, context, readings, call, latest, "direct_attestation"
+            review, document, ids, context, readings, call, latest, "direct_attestation", admit
         )
 
     for doc in originals.documents:
@@ -555,7 +579,7 @@ def funded_repair(client):
     return Decimal(str(remaining)) * 1000000 >= 2 * each
 
 
-async def answer(review, originals, call, client):
+async def answer(review, originals, call, client, pair_bound):
     needs = {o: r["target"] for o, r in review.obligations.items()}
     packet = {"question": review.question, "requirements": needs, "documents": originals.documents}
     latest = min(review.final_seconds, review.audit_until or review.final_seconds) - 20
@@ -565,6 +589,16 @@ async def answer(review, originals, call, client):
     basis = identity(packet)
     if basis in review.compact_results:
         return review.compact_results[basis]
+
+    async def admit(packets):
+        from zylch.llm.budget import budget_snapshot
+
+        bounds = [await pair_bound(item) for item in packets]
+        snapshot = budget_snapshot(os.environ.get("OWNER_ID", ""))
+        remaining = snapshot["remaining_usd"]
+        return not snapshot["exceeded"] and (
+            remaining is None or sum(bounds) <= Decimal(str(remaining)) * 1000000
+        ), bounds
 
     async def dispatch(stage, fields, policy, until):
         if len(json.dumps(fields, ensure_ascii=False).encode()) > MAX_BYTES - 12000:
@@ -614,7 +648,9 @@ async def answer(review, originals, call, client):
                     text = row["text"]
                     if not flags_failed and flags["needs"]:
                         if flags["derived"]:
-                            if not await confirm_bases(review, originals, flags, dispatch, latest):
+                            if not await confirm_bases(
+                                review, originals, flags, dispatch, latest, admit
+                            ):
                                 flags_failed.append("unverified_calculation_basis")
                         elif (
                             flags["comparison"] == "not_applicable"
@@ -638,7 +674,7 @@ async def answer(review, originals, call, client):
                             )
                         )
                 approved = await confirm_direct_statements(
-                    review, originals, pending, dispatch, latest
+                    review, originals, pending, dispatch, latest, admit
                 )
                 for row, _ in pending:
                     if row["id"] not in approved:
@@ -698,6 +734,7 @@ async def answer(review, originals, call, client):
                     not defect
                     or attempt
                     or review.compact_repaired
+                    or review.attestation_timed_out
                     or latest - (time.monotonic() - review.started) < 200
                 ):
                     break

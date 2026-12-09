@@ -87,6 +87,13 @@ def coverage_case(journey, monkeypatch):
             split = statement.index("assigned") + 3
             project_text = "é" * (8192-split-2) + ". " + statement
         unopened = scenario.startswith("unopened_")
+        narrow = scenario.startswith("unopened_plan_")
+        restricted_scope = "Use project files only."
+        if narrow:
+            question="Which berth did the inspection team assign, and who assigned it?"
+            if scenario=="unopened_plan_restricted":
+                question+=" "+restricted_scope
+            project_text="The file describes an inspection exercise."
         if unopened:
             if scenario == "unopened_irrelevant":
                 mail_text = "The invoice covers replacement screws."
@@ -95,6 +102,11 @@ def coverage_case(journey, monkeypatch):
             def assess(fields):
                 direct = next(({"id": h, "quote": statement} for h,r in fields["originals"].items()
                                if statement in r["text"]), {"id":"","quote":""})
+                if narrow:
+                    only=scenario=="unopened_plan_restricted"
+                    return {"source_scope":{"instruction":restricted_scope if only else "","allowed":["projects"] if only else ["projects","memory","mail"]},
+                            "requirements":[{"phrase":phrase,"target":phrase,"families":["projects"],"need":"practice","direct":direct}
+                                            for phrase in ("Which berth did the inspection team assign","who assigned it")]}
                 return {"requirements":[{"phrase":question,"target":question,"families":["projects","memory","mail"],
                                          "need":"practice","direct":direct}]}
             model.assess_originals = assess
@@ -102,11 +114,21 @@ def coverage_case(journey, monkeypatch):
             from zylch.assistant import compact_answer
             def compact(stage, fields):
                 refs = [p for d in fields["documents"] for p,row in d["passages"].items() if row["text"].strip()==statement]
+                if narrow and not refs:
+                    refs=[p for d in fields["documents"] for p,row in d["passages"].items() if row["text"].strip()==project_text]
+                    if stage=="compact_write":
+                        return project_text+f" [{refs[0]}]"
                 if stage == "compact_write":
                     return statement + f" [{refs[0]}]" if refs else ""
                 assert stage=="compact_audit" and refs
                 row={**dict.fromkeys(compact_answer.LOCAL, True),"comparison":"not_applicable","independent":True,"needs":["O1"],
                      "derived":False,"calculations":[]}
+                if narrow:
+                    present=statement in fields["answer"]
+                    row["needs"]=["O1","O2"] if present else ["O1"]
+                    cov={oid:{"state":"covered" if present else "partial","gap":"" if present else phrase}
+                         for oid,phrase in fields["requirements"].items()}
+                    return {"language":"en","overall":dict.fromkeys(compact_answer.GLOBAL,True),"units":{"U1":row},"coverage":cov}
                 return {"language":"en","overall":dict.fromkeys(compact_answer.GLOBAL,True),
                         "units":{"U1":row},"coverage":{"O1":{"state":"covered","gap":""}}}
             model.compact=compact
@@ -255,7 +277,7 @@ def coverage_case(journey, monkeypatch):
                     id="original",
                     gmail_id="original",
                     thread_id="log",
-                    owner_id="peer@example.test" if scenario in ("restricted","material_absent") else owner,
+                    owner_id="peer@example.test" if scenario in ("restricted","material_absent","unopened_plan_acl") else owner,
                     date=datetime(2026, 5, 1),
                     subject="Signed assignment" if scenario == "unopened_locators" else "Buoy log" if rediscovery else "Buoy inspection",
                     body_plain=mail_text,
@@ -328,6 +350,8 @@ def coverage_case(journey, monkeypatch):
             assert "original" in [row["id"] for row in ranked.data["matches"]]
 
         async def tools(*args, **kwargs):
+            if scenario=="unopened_plan_absent":
+                return [],None
             return [
                 SearchLocalMemoryTool(
                     SimpleNamespace(search=lambda **kw: hits[: kw["limit"]]), owner_id=owner
@@ -343,6 +367,10 @@ def coverage_case(journey, monkeypatch):
 
         def dispatch(body):
             if "tools" in body:
+                if narrow:
+                    if len(model.scripted_requests)==1:
+                        return calls(["search_company_projects"],"notice.txt")
+                    return [{"type":"tool_use","id":"project","name":"read_company_project","input":{"project":"quay","path":"notice.txt"}}]
                 if unopened:
                     if len(model.scripted_requests) == 1:
                         return [*calls(["search_local_memory","search_company_projects"],"inspection"), *calls(["search_local_emails"],"subject:assignment" if scenario == "unopened_locators" else "subject:invoice","mail")]
@@ -475,6 +503,15 @@ def coverage_case(journey, monkeypatch):
                     str(len(model.scripted_requests)),
                 )
             payload = json.loads(body["messages"][-1]["content"])
+            if narrow and "alternative_families" in payload:
+                assert set(payload["alternative_families"])=={"memory","mail"}
+                return json.dumps({"kind":"retrieve","queries":{"memory":"inspection","mail":"subject:invoice"}})
+            if narrow and "candidates" in payload:
+                options.extend(payload["candidates"])
+                chosen=[c["id"] for c in options if "Signed assignment" in c["card_excerpt"]]
+                if scenario=="unopened_plan_denied":
+                    monkeypatch.setattr(Storage,"get_email_by_supabase_id",lambda *a,**kw: None)
+                return json.dumps({"open":chosen[:1]})
             if unopened and "candidates" in payload:
                 assert payload["missing_requirements"] == {"O1":question}
                 options.extend(payload["candidates"])
@@ -687,6 +724,23 @@ def coverage_case(journey, monkeypatch):
             if baseline:
                 assert tools_read == ["search_company_projects"] * 10
                 assert statement not in result["response"]
+            elif narrow:
+                opened=[r for r in receipt["reads"] if r["tool"]=="read_email"]
+                allowed=scenario in ("unopened_plan_linked","unopened_plan_denied","unopened_plan_acl")
+                for name in ("search_local_memory","search_local_emails"):
+                    assert tools_read.count(name)==int(allowed)
+                if scenario=="unopened_plan_acl":
+                    assert all(c["params"].get("email_id")!="original" for c in options)
+                    assert not any(r["complete"] and r.get("email_id")=="original" for r in opened)
+                elif allowed:
+                    assert len(opened)==1 and opened[0]["complete"]==(scenario=="unopened_plan_linked")
+                else:
+                    assert not opened
+                if scenario=="unopened_plan_linked":
+                    assert statement in result["response"] and opened[0]["source_linked"]
+                    assert any(ref["id"]==opened[0]["id"] for item in receipt["support"] for ref in item["citations"])
+                else:
+                    assert project_text in result["response"] and statement not in result["response"]
             elif unopened:
                 opened = [r for r in receipt["reads"] if r["tool"] == "read_email"]
                 expected = scenario in ("unopened_early", "unopened_late", "unopened_locators")
@@ -964,6 +1018,7 @@ def coverage_case(journey, monkeypatch):
         "joined_sentence",
         "unopened_early", "unopened_late", "unopened_denied", "unopened_exhausted",
         "unopened_irrelevant", "unopened_covered", "unopened_locators",
+        "unopened_plan_linked","unopened_plan_restricted","unopened_plan_absent","unopened_plan_denied","unopened_plan_acl",
         "ranked_original",
         "wrapped_original",
         "late_project",

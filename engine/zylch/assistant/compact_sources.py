@@ -61,6 +61,8 @@ class Originals:
             if handle in handled or not read.get("complete") or not read.get("text"):
                 continue
             tool = read["tool"]
+            if not review.permits_source(tool):
+                continue
             if tool not in {"read_document", "read_company_project", "read_email"}:
                 continue
             if tool == "read_company_project":

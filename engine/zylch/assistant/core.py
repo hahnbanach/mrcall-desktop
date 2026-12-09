@@ -527,6 +527,10 @@ class ZylchAIAgent(BaseConversationalAgent):
         except SourceDeadline:
             if review.audit_until is None or time.monotonic() - review.started >= review.discovery_seconds:
                 raise
+            if review.source_scope is not None:
+                untried = [f for f in untried if f in review.source_scope]
+                if not untried:
+                    raise
             review.wanted_families = untried
             review.coverage_checks.append({"decision": "time_reserved_for_untried_sources", "untried":untried})
             return json.dumps({"kind":"company","language":review.language,"claims":[],
@@ -548,14 +552,14 @@ class ZylchAIAgent(BaseConversationalAgent):
         can_open_originals = bool(review.coverage.candidates) and not review.recovery_limit()
         if not review.obligations and (review.has_source_text() or can_open_originals):
             await initialize_requirements()
-            if discovery := answer_coverage.preflight(review, self.tool_map):
-                return json.dumps(discovery, ensure_ascii=False)
+        if discovery := answer_coverage.preflight(review, self.tool_map):
+            return json.dumps(discovery, ensure_ascii=False)
         if can_open_originals and not review.coverage.gap_selection_attempted:
             missing = {oid: row["target"] for oid, row in review.obligations.items()
                        if row["need"] in ("practice", "unspecified") and not row["direct"]
-                       and row["families"] and review.assessments.get(oid, {}).get("state") != "answered"}
+                       and answer_coverage.eligible_families(review, row) and review.assessments.get(oid, {}).get("state") != "answered"}
             if missing:
-                families = {f for oid in missing for f in review.obligations[oid]["families"]}
+                families = {f for oid in missing for f in answer_coverage.eligible_families(review, review.obligations[oid])}
                 await review.coverage.select_originals(
                     self, review, None, clock, turn_id, families, missing, missing
                 )
@@ -567,11 +571,23 @@ class ZylchAIAgent(BaseConversationalAgent):
             from .compact_sources import Originals
 
             originals = Originals(review)
+            if not originals.documents and review.explicit_scope:
+                return json.dumps(answer_coverage.finish(review, {"kind":"company","language":review.language,
+                    "claims":[],"gaps":[],"follow_up":""}, self.tool_map, final))
             if originals.documents:
+                review.audit_until = None
                 async def compact_call(fields, policy, purpose):
                     return await self._review_json(review, fields, policy, clock, purpose)
 
-                checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client)
+                async def pair_bound(fields):
+                    from . import unit_entailment
+                    cap, controls = self._entailment_controls()
+                    return await asyncio.to_thread(self.client.message_cost_bound,
+                        messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
+                        system=unit_entailment.POLICY, run_clock=clock, max_tokens=cap,
+                        **controls, **self._source_policy(review))
+
+                checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, pair_bound)
                 claims = []
                 for claim, links in checked:
                     if all(review._citation(ref) for ref in claim["support"]):
@@ -747,6 +763,15 @@ class ZylchAIAgent(BaseConversationalAgent):
             answer_coverage.finish(review, audited, self.tool_map, final), ensure_ascii=False
         )
 
+    def _entailment_controls(self):
+        from ..llm.k3_reasoning import MODEL as K3
+        from . import unit_entailment
+        controls = {"output_config":{"format":unit_entailment.output_format()}}
+        if self.client.model == K3:
+            controls["thinking"] = {"type":"adaptive"}
+            controls["output_config"]["effort"] = "max"
+        return min(self.max_tokens,unit_entailment.CAP), controls
+
     async def _review_json(self, review, fields, instruction, clock, purpose):
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
         return await self._review_message(review, messages, instruction, clock, purpose)
@@ -787,7 +812,9 @@ class ZylchAIAgent(BaseConversationalAgent):
                 if getattr(self.client, "model", None) == K3:
                     controls["output_config"]["effort"] = "low"
         entailment = purpose in ("unit_entailment", "narrowed_coverage","verified_selection")
-        if entailment:
+        if purpose=="unit_entailment":
+            cap, controls = self._entailment_controls()
+        elif entailment:
             from . import unit_entailment
             cap = min(self.max_tokens, unit_entailment.CAP)
             format_ = (unit_entailment.coverage_format(json.loads(messages[0]["content"])["approved_coverage"])

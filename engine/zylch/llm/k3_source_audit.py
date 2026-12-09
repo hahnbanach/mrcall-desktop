@@ -65,7 +65,9 @@ def requirements_format():
             "families": array({"type": "string", "enum": ["projects", "memory", "mail"]}),
         }
     )
-    return {"type": "json_schema", "schema": record({"requirements": array(requirement)})}
+    return {"type":"json_schema","schema":record({"requirements":array(requirement),"source_scope":record({
+        "instruction":string,"allowed":array({"type":"string","enum":["projects","memory","mail","documents"]})
+    })})}
 
 
 def localized_format(purpose, packet=None):

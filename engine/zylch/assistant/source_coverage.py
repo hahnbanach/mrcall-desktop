@@ -247,7 +247,7 @@ class SourceCoverage:
         return None
 
     async def open_project_entries(self, agent, review, turn_id, include_history=False):
-        if "read_company_project" not in agent.tool_map:
+        if "read_company_project" not in agent.tool_map or (review.source_scope is not None and "projects" not in review.source_scope):
             return
         opened = set(review.pages)
         for entry in self.candidates.copy():
@@ -316,8 +316,10 @@ class SourceCoverage:
 
     async def recover(self, agent, review, family, clock, turn_id, guidance=""):
         available = [f for f, name in DISCOVERY.items() if f != family and name in agent.tool_map]
+        if review.source_scope is not None:
+            available = [f for f in available if f in review.source_scope]
         if guidance and review.wanted_families:
-            available = [f for f in available if f in review.wanted_families]
+            available = [f for f in review.wanted_families if f in available]
         self.decision = {
             "trigger": "missing_source" if guidance else "repeated_discovery",
             "family": family,
@@ -399,6 +401,10 @@ class SourceCoverage:
         }
         candidates = []
         for candidate in self.candidates:
+            if review.source_scope is not None and (
+                candidate["family"] not in review.source_scope or FAMILY.get(candidate["tool"]) not in review.source_scope
+            ):
+                continue
             if candidate["tool"] == "read_email" and candidate["params"]["email_id"] in opened:
                 continue
             if missing and candidate["family"] not in selected and not (
