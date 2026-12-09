@@ -847,6 +847,29 @@ against the existing sealed reference. Reusing the twelve real calls is
 explicit. The original 0/6 stands. Any later fresh test must enforce an
 identical contract at generation schema, validation and publication.
 
+The six verifier calls settle for USD 0.322402. Two expanded answers pass;
+none of the three pairs pass in full. Three narrow drafts contain the
+central fact but lose it before verification to an unresolved quotation.
+The surviving material includes an unnecessary commercial detail. On
+another expanded answer all seven facts reach the verifier, which spends
+8,192 output tokens without returning a visible result. Private grade
+`1fa2faa1e9ed44f13b8a6ed1031bed8f75fef92b0dff24b67956e2d2d842de9b`.
+
+Measure ordinary free-form answer quality as a diagnostic reference on
+these six exact questions, scoped complete documents and source orders.
+Use one fresh authenticated request per question with the enrolled K3
+provider, native admission and timing. Give the reader the question and
+document contents with their ordinary provenance and a generic instruction
+to answer from them in the user's language. Require no schema, candidate
+list, source offset, planning payload or post-processing. Deliver the raw
+visible text unaltered. Grade the six answers blind against the same
+material requirements, including substantive attribution, conflict and
+explicitly missing detail. A receipt must not give the plain text credit
+for machine-validated citations. Score semantic quality and actual source
+binding separately. This establishes whether to improve synthesis or
+preserve an already adequate answer while resolving evidence. It cannot
+authorize delivery of unchecked prose to customers.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
