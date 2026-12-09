@@ -366,6 +366,8 @@ def memory_search(monkeypatch, tool_id, query, statements=()):
     evidence = dict(statements)
 
     def review(fields):
+        if set(fields)=={"question"}:
+            return {"instruction":"","allowed":["memory","projects","mail","documents"]}
         if set(fields) == {"question", "originals"}:
             question = fields["question"]
             return {

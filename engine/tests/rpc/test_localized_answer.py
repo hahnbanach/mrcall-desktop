@@ -2439,3 +2439,222 @@ def exercise_unknown_operands(journey, ask, mode, model):
 @pytest.mark.parametrize("mode,model",[("mixed",MODELS[1]),("unissued",MODELS[-1]),("no_refs",MODELS[1]),("bad_repair",MODELS[0])])
 def test_unknown_arithmetic_references(journey,mode,model):
     exercise_unknown_operands(journey,journey.ask,mode,model)
+
+
+def exercise_verified_basic(journey,ask,mode,model):
+    import httpx
+    from zylch.auth import set_session,clear_session
+    from zylch.assistant import compact_answer as contract
+    from tests.rpc.test_company_memory_candidate import OWNER
+    topics=["Who authorized the locker for the maps","when may it open"]
+    if mode=="requested":
+        topics.append("what are the separate linen and brass storage offers")
+    question=", and ".join(topics)+"?"
+    prefix="I relayed the following authorization:"
+    action="Taro approved the glass locker for the maps."
+    fact="Min reported that Taro approved the glass locker for the maps."
+    condition="The locker may open only after the seal is logged."
+    extras=["The linen offer covers storage for ten days.","The brass offer covers storage for two days."]
+    lines=[fact,condition]+([] if mode=="base" else extras)
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        provider=journey.configure(model)
+        journey.documents["read_email"]={"id":"locker-notice","headers":{"from_name":"Ada" if mode=="borrow" else "Min","subject":"Depot notice"},
+            "body_plain":"\n".join((prefix,action,"",condition,"",*extras))}
+        journey.documents["read_document"]={"path":"roster.md","text":"Min"}
+        provider.replies=[calls(["read_email","read_document"]),"I checked the notice."]
+        provider.assess_originals=lambda p:{"requirements":[{"phrase":q,"target":q,"families":[],"need":"scoped",
+            "direct":{"id":"","quote":""}} for q in topics]}
+        observations={}
+        def draft(stage,p):
+            if stage=="compact_repair":
+                return ""
+            mail,other=p["documents"]
+            parts=mail["passages"]
+            def pid(words):
+                return next(k for k,r in parts.items() if r["text"].strip()==words)
+            anchors=[pid(prefix),pid(condition)]+[pid(s) for s in lines[2:]]
+            if stage=="compact_write":
+                rows=[contract.written_proposition(s,[a]) for s,a in zip(lines,anchors)]
+                return {"statements":[rows[i] for i in (2,0,3,1)] if mode=="permuted" else rows}
+            units={}
+            for row in p["units"]:
+                s=row["text"]; i=lines.index(s); a=anchors[i]
+                need="O1" if i==0 else "O2" if i==1 or mode!="requested" else "O3"
+                proof=[{"anchor":a,"at":a,"name":"","role":"fact","quote":prefix+"\n"+action if i==0 else s}]
+                if i==0:
+                    speaker=next(k for k,r in other["passages"].items() if r["text"].strip()=="Min") if mode=="borrow" else pid("Min")
+                    if mode!="no_voice":
+                        proof.append({"anchor":a,"at":speaker,"name":"Min","role":"speaker","quote":"Min"})
+                    proof.append({"anchor":a,"at":pid(action),"name":"Taro","role":"reported_party","quote":action})
+                units[row["id"]]={**dict.fromkeys(contract.LOCAL,True),"needs":[need],"answer_use":"answer","independent":True,
+                    "derived":False,"comparison":"not_applicable","calculations":[],"witnesses":proof,
+                    "contributions":[{"need":need,"fact":s}] if i<2 or mode in ("requested","overstated") else []}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,
+                    "coverage":{o:{"state":"covered","gap":""} for o in p["requirements"]}}
+        provider.compact=draft
+        def judge(p,wire):
+            if model==MODELS[1]:
+                from zylch.llm.k3_source_audit import matches
+                logical={"model":model,"system":wire["messages"][0]["content"],"messages":wire["messages"][1:],
+                         "thinking":{"type":"adaptive"},"output_config":{"effort":"low","format":contract.schema("compact_ground",p)},
+                         "service_tier":"standard_only","max_tokens":wire["max_tokens"]}
+                assert matches(logical)
+                altered=json.loads(json.dumps(p))
+                first=next(iter(altered["propositions"].values()))
+                first["witnesses"][0]["quote"]="These bytes never appeared in the source."
+                assert not matches({**logical,"messages":[{"role":"user","content":json.dumps(altered)}]})
+            decision={}
+            for uid,r in p["propositions"].items():
+                i=lines.index(r["statement"])
+                essential=r["needs"] if i<2 or mode=="requested" else []
+                voices=[{"name":"Min","role":"speaker"},{"name":"Taro","role":"reported_party"}] if i==0 else []
+                if i==0:
+                    assert r["witnesses"][0]["quote"]==prefix+"\n"+action
+                if mode=="overstated":
+                    assert len(p["basic_answer"])==4
+                decision[uid]={"decision":"supported","essential":essential,"voices":voices}
+            return decision
+        provider.ground=judge
+        def cutoff(p,wire):
+            observations["cap"]=cap=wire["max_tokens"]
+            assert cap==contract.decision_cap("compact_select",p)
+            if mode=="visible":
+                return {"O1":{"use":["U1"],"complete":True},"O2":{"use":["U2"],"complete":True}}
+            if model==MODELS[1]:
+                return httpx.Response(200,json={"model":model,"choices":[{"finish_reason":"length","message":{"role":"assistant","content":""}}],
+                    "usage":{"prompt_tokens":100,"completion_tokens":cap,"cost":"0.00002"}})
+            return httpx.Response(200,json={"id":"cutoff","type":"message","role":"assistant","model":model,
+                "content":[],"stop_reason":"max_tokens","stop_sequence":None,"usage":{"input_tokens":100,"output_tokens":cap,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"cost":"0.00002"}})
+        provider.choose_certified=cutoff
+        result=asyncio.run(ask(question));text=result["response"];report=result["metadata"]["source_review"]
+        assert condition in text and (fact in text)==(mode not in ("borrow","no_voice"))
+        assert all((s in text)==(mode=="requested") for s in extras)
+        if mode in ("base","alternatives","overstated","requested","permuted","visible"):
+            wanted=[fact,condition]+(extras if mode=="requested" else [])
+            assert text=="\n\n".join(s+"\nDepot notice" for s in wanted)
+            refs=report["support"][0]["citations"]
+            assert any(r["field"]=="from_name" for r in refs)
+            import hashlib
+            quoted=prefix+"\n"+action
+            original=journey.documents["read_email"]["body_plain"]
+            assert any(r["field"]=="body" and r["start"]==0 and r["end"]==len(quoted)
+                       and r["byte_end"]==len(quoted.encode()) and r["quote_sha256"]==hashlib.sha256(quoted.encode()).hexdigest()
+                       and r["source_sha256"]==hashlib.sha256(original.encode()).hexdigest() for r in refs)
+        assert bool(next(r for r in report["stages"] if r["stage"]=="publication_selection")["assessed"])==(mode=="visible")
+        assert_settled(provider,extra_direct_usage=(100,observations["cap"]) if "/" not in model else None)
+        return {"text":text,"mode":mode,"observations":observations,"review":report}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model",[("permuted",MODELS[1]),("visible",MODELS[1]),("base",MODELS[1]),("alternatives",MODELS[1]),("overstated",MODELS[-1]),
+    ("requested",MODELS[1]),("borrow",MODELS[-1]),("no_voice",MODELS[0])])
+def test_basic_answer_survives_selection_cutoff(journey,mode,model):
+    exercise_verified_basic(journey,journey.ask,mode,model)
+
+
+def exercise_scope_and_project_terms(journey,ask,mode,model,monkeypatch):
+    import base64
+    import httpx
+    from zylch.auth import set_session,clear_session
+    from zylch.rpc import firebase_auth
+    from zylch.assistant import compact_answer as contract
+    from zylch.assistant.answer_coverage import ACCESS_CAP
+    from zylch.services import project_store as store
+    from zylch.services.operator_instructions import PROJECT as hidden
+    from zylch.tools.project_tools import SearchProjects,ReadProject
+    from tests.rpc.test_company_memory_candidate import OWNER
+    owner=OWNER+"@example.test";expiry=int(time.time())+600
+    monkeypatch.setattr(firebase_auth,"verify_firebase_id_token",lambda tok:{"sub":OWNER,"email":owner,"exp":expiry})
+    set_session(uid=OWNER,email=owner,id_token="local-control",expires_at_ms=expiry*1000)
+    monkeypatch.setenv("MEMORY_KEY","")
+    instruction="Use project files only."
+    query="solstice brass lantern"
+    question="Where was the lantern commissioned? "+("Include any qualification of location indicated by the primary record. "*20)+instruction
+    if mode=="exact":
+        question+=" Match the literal phrase exactly."
+    final="The lantern was commissioned at the eastern pier."
+    body="The solstice register was signed. A brass instrument was recorded. "+final
+    encode=lambda text:base64.b64encode(text.encode()).decode()
+    try:
+        provider=journey.configure(model)
+        with store.connection() as (_,space): pass
+        for project,document in (("timeline",body),("near","The solstice register records brass hinges."),("near-word","The solstice lantern uses brassware."),(hidden,query+" is reserved.")):
+            store.write(space,project,"record.md",encode(document),0,owner)
+        store.write(space,"obsolete","record.md",encode(query+" was noted."),0,owner)
+        store.write(space,"obsolete","record.md",encode("An unrelated current record."),1,owner)
+        invoked=[]
+        for cls in (SearchProjects,ReadProject):
+            run=cls.execute
+            async def seen(self,*args,call=run,**kwargs):
+                invoked.append((self.name,kwargs))
+                return await call(self,*args,**kwargs)
+            monkeypatch.setattr(cls,"execute",seen)
+        batch=calls(["search_local_emails","search_company_projects"],query)
+        batch[1]["input"]["exact_phrase"]=mode=="exact"
+        listed=[]
+        restricted=mode not in ("invalid","cutoff")
+        def access(p,wire):
+            assert p=={"question":question} and not invoked and not journey.executed
+            assert wire["max_tokens"]==ACCESS_CAP
+            fmt=(wire.get("response_format") or {}).get("json_schema") or wire["output_config"]["format"]
+            assert set(fmt["schema"]["properties"])=={"instruction","allowed"}
+            if model==MODELS[1]:
+                from zylch.llm.k3_source_audit import access_format,matches
+                logical={"model":model,"system":wire["messages"][0]["content"],"messages":wire["messages"][1:],
+                         "thinking":{"type":"adaptive"},"output_config":{"effort":"low","format":access_format()},
+                         "service_tier":"standard_only","max_tokens":wire["max_tokens"]}
+                assert matches(logical) and not matches({**logical,"max_tokens":ACCESS_CAP+1})
+                assert not matches({**logical,"messages":[{"role":"user","content":json.dumps({**p,"originals":{}})}]})
+            if mode=="cutoff":
+                return httpx.Response(200,json={"model":model,"choices":[{"finish_reason":"length","message":{"role":"assistant",
+                    "content":json.dumps({"instruction":instruction,"allowed":["projects"]})}}],
+                    "usage":{"prompt_tokens":100,"completion_tokens":ACCESS_CAP,"cost":"0.00002"}})
+            if mode=="invalid":
+                return {"instruction":instruction,"allowed":["not-issued"]}
+            return {"instruction":instruction,"allowed":["projects"]}
+        provider.access=access
+        def found(wire):
+            rows=json.loads(provider.results(wire)["read-1"])["data"]["items"]
+            listed.extend(row["project"] for row in rows)
+            if mode=="exact":
+                assert not rows
+                return "I found no literal match."
+            assert listed==["timeline"]
+            hit=rows[0]
+            return [{"type":"tool_use","id":"pinned","name":"read_company_project","input":{
+                "project":hit["project"],"path":hit["path"],"revision":hit["revision"],"sha256":hit["sha256"]}}]
+        provider.replies=[batch,found,"I checked the register."]
+        provider.assess_originals=lambda p:{"requirements":[{"phrase":question,"target":query,"families":[],
+            "need":"scoped","direct":{"id":"","quote":""}}]}
+        def draft(stage,p):
+            if stage=="compact_repair":return ""
+            pid=next(k for d in p["documents"] for k,r in d["passages"].items() if final in r["text"])
+            if stage=="compact_write":return {"statements":[contract.written_proposition(final,[pid])]}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":{"U1":{
+                **dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","independent":True,
+                "derived":False,"calculations":[],"needs":["O1"]}},"coverage":{"O1":{"state":"covered","gap":""}}}
+        provider.compact=draft
+        result=asyncio.run(ask(question));text=result["response"];review=result["metadata"]["source_review"]
+        assert not journey.executed
+        if not restricted:
+            assert not invoked and not listed and [r["purpose"] for r in review["reviews"]]==["source_access"]
+        elif mode=="terms":
+            assert final in text and listed==["timeline"] and any(t=="read_company_project" and p["revision"]==1 for t,p in invoked)
+        else:
+            assert final not in text and not listed and not any(t=="read_company_project" for t,_ in invoked)
+        if mode=="terms":
+            store.write(space,"literal","literal.md",encode(query),0,owner)
+            assert [r["project"] for r in store.search_documents(query,1,0)["items"]]==["literal"]
+            assert not store.search_documents(query,1,1)["items"]
+            assert [r["project"] for r in store.search_documents(query,1,0,exact_phrase=True)["items"]]==["literal"]
+        assert_settled(provider)
+        return {"text":text,"mode":mode,"tools":invoked,"listed":listed,"review":review}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model",[("terms",MODELS[1]),("exact",MODELS[-1]),("invalid",MODELS[0]),("cutoff",MODELS[1])])
+def test_pre_read_scope_and_project_term_recovery(journey,mode,model,monkeypatch):
+    exercise_scope_and_project_terms(journey,journey.ask,mode,model,monkeypatch)

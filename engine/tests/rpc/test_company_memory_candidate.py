@@ -437,8 +437,9 @@ class ScriptedProvider:
         entailment = set(fields) == {"claim", "passages", "sources"}
         localized = "passages" in fields and "sources" in fields and not entailment and not recovered
         assessment = localized and "units" in fields
+        access = set(fields)=={"question"}
         requirements = set(fields) == {"question", "originals"}
-        assert compact or recovered or narrowed or entailment or localized or scope or requirements or index < len(self.replies), "Unexpected inference/retry"
+        assert compact or recovered or narrowed or entailment or localized or scope or access or requirements or index < len(self.replies), "Unexpected inference/retry"
         assert body["model"] == self.model
         assert request.url.host in {"openrouter.ai", "api.anthropic.com"}
         expected_path = (
@@ -456,9 +457,9 @@ class ScriptedProvider:
             assert body["plugins"] == [{"id": "context-compression", "enabled": False}]
         if self.model == MODELS[1]:
             if body.get("response_format"):
-                from zylch.llm.k3_source_audit import output_format, requirements_format, scope_format, localized_format
+                from zylch.llm.k3_source_audit import output_format, access_format, requirements_format, scope_format, localized_format
                 assert body["reasoning"] == {"effort": "max" if recovered or narrowed or entailment or compact and stage=="compact_write" else "low"}
-                assert body["response_format"]["json_schema"]["schema"] == (unit_recovery.output_format(fields) if recovered else compact_answer.schema(stage,fields) if compact else unit_entailment.coverage_format(fields["approved_coverage"]) if narrowed else unit_entailment.output_format() if entailment else localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
+                assert body["response_format"]["json_schema"]["schema"] == (unit_recovery.output_format(fields) if recovered else compact_answer.schema(stage,fields) if compact else unit_entailment.coverage_format(fields["approved_coverage"]) if narrowed else unit_entailment.output_format() if entailment else localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else access_format() if access else requirements_format() if requirements else output_format())["schema"]
                 assert not body.get("tools")
             else:
                 assert body["reasoning"] == {"effort": "max"}
@@ -468,7 +469,7 @@ class ScriptedProvider:
                 assert body["max_tokens"] == 8192
             else:
                 fields = json.loads(body["messages"][-1]["content"])
-                assert body["max_tokens"] == (compact_answer.decision_cap(stage) if compact and stage in ("compact_select","compact_ground","compact_link") else 8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 768 if requirements else 2048)
+                assert body["max_tokens"] == (compact_answer.decision_cap(stage,fields) if compact and stage in ("compact_select","compact_ground","compact_link") else 8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 384 if access else 768 if requirements else 2048)
         with db.get_engine().connect() as connection:
             active = (
                 connection.execute(
@@ -496,8 +497,11 @@ class ScriptedProvider:
                             row.setdefault("exclude", [])
                     result = {"decisions":[{"id":oid,**row} for oid,row in result.items()]}
             elif stage == "compact_ground":
-                assert set(fields) == {"question", "requirements", "documents", "propositions"}
+                assert set(fields) == {"question", "requirements", "documents", "propositions", "basic_answer"}
                 result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
+                if isinstance(result,dict):
+                    result={u:{"decision":v,"voices":[{"role":w["role"],"name":w["name"]} for w in fields["propositions"][u]["witnesses"] if w["role"]!="fact"],"essential":list(dict.fromkeys(c["need"] for c in fields["propositions"][u]["contributions"])) if v=="supported" else []}
+                            if isinstance(v,str) and u in fields["propositions"] else v for u,v in result.items()}
             else:
                 result = self.compact(stage, fields)
                 if stage == "compact_write" and isinstance(result,str):
@@ -505,7 +509,19 @@ class ScriptedProvider:
                 if stage == "compact_audit" and isinstance(result,dict):
                     result.setdefault("narrowings",[])
                     self.compact_flags = result.get("units", {})
-                    for flags in self.compact_flags.values():
+                    docs={p:r for d in fields["documents"] for p,r in d["passages"].items()}
+                    narrowed={r["unit"]:r for r in result["narrowings"]}
+                    self.compact_flags={uid:dict(flags) for uid,flags in self.compact_flags.items()}
+                    result["units"]=self.compact_flags
+                    for row in fields["units"]:
+                        uid=row["id"]
+                        if uid not in self.compact_flags:
+                            continue
+                        flags=self.compact_flags[uid]
+                        words=narrowed.get(uid,{}).get("statement",row["text"])
+                        refs=narrowed.get(uid,{}).get("passages",row["passages"])
+                        flags.setdefault("witnesses",[{"anchor":p,"at":p,"role":"fact","name":"","quote":docs[p]["text"]} for p in refs if p in docs])
+                        flags.setdefault("contributions",[{"need":o,"fact":words} for o in flags.get("needs") or fields["requirements"]] if flags.get("answer_use")!="incidental" else [])
                         flags.setdefault("answer_use", "answer")
                         flags.setdefault("requires_units", [])
                     for key in ("units","coverage"):
@@ -540,6 +556,15 @@ class ScriptedProvider:
                 result = self.option_reply(fields,self.structured_assessment(fields, result))
                 self.selection_fixture = (fields,result) if isinstance(result,dict) else None
             response = json.dumps(result) if isinstance(result,dict) else result
+        elif access:
+            if hasattr(self,"access"):
+                decision=self.access(fields,body)
+            else:
+                plan=self.assess_originals({**fields,"originals":{}}) if hasattr(self,"assess_originals") else {}
+                decision=plan.get("source_scope",{"instruction":"","allowed":["projects","memory","mail","documents"]}) if isinstance(plan,dict) else plan
+                if isinstance(decision,dict) and not decision.get("instruction") and set(decision.get("allowed",[]))=={"projects","memory","mail"}:
+                    decision={**decision,"allowed":[*decision["allowed"],"documents"]}
+            response=json.dumps(decision) if isinstance(decision,dict) else decision
         elif requirements:
             if hasattr(self, "assess_originals"):
                 assessment = self.assess_originals(fields)

@@ -65,9 +65,12 @@ def requirements_format():
             "families": array({"type": "string", "enum": ["projects", "memory", "mail"]}),
         }
     )
-    return {"type":"json_schema","schema":record({"requirements":array(requirement),"source_scope":record({
-        "instruction":string,"allowed":array({"type":"string","enum":["projects","memory","mail","documents"]})
-    })})}
+    return {"type":"json_schema","schema":record({"requirements":array(requirement)})}
+
+
+def access_format():
+    return {"type":"json_schema","schema":record({"instruction":{"type":"string"},
+        "allowed":array({"type":"string","enum":["projects","memory","mail","documents"]})})}
 
 
 def localized_format(purpose, packet=None):
@@ -206,7 +209,7 @@ def matches(request):
     if enrolled(request):
         return True
     from zylch.assistant import localized_answer as local
-    from zylch.assistant.answer_coverage import PLAN
+    from zylch.assistant.answer_coverage import ACCESS, ACCESS_CAP, PLAN
 
     from zylch.assistant.claim_scope import POLICY, RETRY as SCOPE_RETRY
 
@@ -214,7 +217,7 @@ def matches(request):
     messages = request.get("messages")
     if (
         not isinstance(system, str)
-        or not (system.startswith((TASK + "\n", POLICY, PLAN, local.GENERATE, local.ASSESS)))
+        or not (system.startswith((TASK + "\n", POLICY, ACCESS, PLAN, local.GENERATE, local.ASSESS)))
         or request.get("tools")
         or request.get("tool_choice")
         or type(request.get("max_tokens")) is not int
@@ -241,6 +244,9 @@ def matches(request):
         if instruction in (policy,policy+"\n"+local.RETRY):
             return (request["max_tokens"] <= cap and localized_packet(packet,purpose=="localized_assess")
                     and schema==localized_format(purpose,packet))
+    if instruction == ACCESS:
+        return (schema==access_format() and request["max_tokens"]==ACCESS_CAP and isinstance(packet,dict)
+                and set(packet)=={"question"} and isinstance(packet["question"],str) and bool(packet["question"].strip()))
     if instruction == PLAN:
         return (
             schema == requirements_format()

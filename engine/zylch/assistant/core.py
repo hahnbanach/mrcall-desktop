@@ -379,12 +379,13 @@ class ZylchAIAgent(BaseConversationalAgent):
         from . import answer_coverage
 
         plan = await self._review_json(
-            review, {"question": review.question, "originals": {}},
-            answer_coverage.PLAN, clock, "source_access",
+            review, {"question": review.question},
+            answer_coverage.ACCESS, clock, "source_access",
         )
-        answer_coverage.apply_source_scope(review, object_reply(plan).get("source_scope"))
-        if not review.explicit_scope:
-            review.source_scope = None
+        from .compact_answer import conforms, parse
+        from ..llm.k3_source_audit import access_format
+        decision = parse(plan)
+        answer_coverage.apply_source_scope(review, decision if conforms(decision,access_format()["schema"]) else None)
         review.source_access_checked = True
 
     async def _finish_turn(
@@ -796,7 +797,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         if self.client.model == K3:
             controls["thinking"] = {"type":"adaptive"}
             controls["output_config"]["effort"] = "low"
-        return compact_answer.decision_cap(stage), controls
+        return compact_answer.decision_cap(stage,fields), controls
 
     async def _review_json(self, review, fields, instruction, clock, purpose):
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
@@ -812,7 +813,14 @@ class ZylchAIAgent(BaseConversationalAgent):
             controls = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "max"}}
         answer = purpose == "answer"
         cap = min(self.max_tokens, 4096 if answer else 2048)
-        if purpose in ("source_access", "question_requirements") and getattr(self.client, "model", None) == K3:
+        if purpose == "source_access":
+            from .answer_coverage import ACCESS_CAP
+            from ..llm.k3_source_audit import access_format
+            cap = min(cap, ACCESS_CAP)
+            controls.setdefault("output_config", {})["format"] = access_format()
+            if getattr(self.client,"model",None)==K3:
+                controls["output_config"]["effort"]="low"
+        if purpose == "question_requirements" and getattr(self.client, "model", None) == K3:
             from ..llm.k3_source_audit import requirements_format
 
             cap = min(cap, 768)

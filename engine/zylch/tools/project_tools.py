@@ -92,15 +92,15 @@ class ProjectReadTool(Tool):
 class SearchProjects(ProjectReadTool):
     tool_name = "search_company_projects"
     purpose = (
-        "Discover current shared company documents across projects by a literal phrase in their "
+        "Discover current shared company documents across projects by phrase in their "
         "content, path or project name. Use short distinctive terms in the source language or an "
-        "empty query to browse. Follow next_offset. Hits are metadata; open the relevant revisions."
+        "empty query to browse. When the literal phrase has no matches, search all its distinctive terms together. Set exact_phrase=true when the user requests literal matching. Follow next_offset. Hits are metadata; open the relevant revisions."
     )
-    fields: ClassVar[dict] = {"query": TEXT, **PAGING}
+    fields: ClassVar[dict] = {"query": TEXT, "exact_phrase":{"type":"boolean"}, **PAGING}
     required: ClassVar[list] = ["query"]
 
-    def fetch(self, query, limit=10, offset=0):
-        return store.search_documents(query, limit, offset)
+    def fetch(self, query, limit=10, offset=0, exact_phrase=False):
+        return store.search_documents(query, limit, offset, exact_phrase=exact_phrase)
 
 
 class ProjectHistory(ProjectReadTool):

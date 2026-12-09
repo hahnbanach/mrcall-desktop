@@ -15,6 +15,44 @@ def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def names_person(text, name):
+    text,name=text.casefold(),name.casefold()
+    start=text.find(name)
+    while start>=0:
+        end=start+len(name)
+        if (start==0 or not text[start-1].isalnum()) and (end==len(text) or not text[end].isalnum()):
+            return True
+        start=text.find(name,start+1)
+    return False
+
+
+def witness_span(rows,locations,bodies,cited,statement,proof):
+    anchor,pid,quote=proof["anchor"],proof["at"],proof["quote"]
+    role,name=proof["role"],proof["name"]
+    if (anchor not in cited or anchor not in locations or pid not in locations or not isinstance(quote,str)
+            or not quote.strip() or len(quote)>1200 or locations[anchor][0]!=locations[pid][0]):
+        return None
+    if role=="fact":
+        if name or (pid!=anchor and pid not in rows[anchor].get("headings",[])):
+            return None
+    elif (role not in ("speaker","recipient","reported_party") or not isinstance(name,str) or not name.strip()
+            or not names_person(quote,name) or not names_person(statement,name)):
+        return None
+    owner,a,b=locations[pid]
+    field=rows[pid]["field"]
+    if role!="fact" and field!="body" and field not in {"speaker":{"from","from_name"},"recipient":{"to","cc"},"reported_party":set()}[role]:
+        return None
+    body=bodies[owner][0] if field=="body" else rows[pid]["text"]
+    start=max(0,a-len(quote)+1)
+    end=min(len(body),b+len(quote)-1)
+    at=body.find(quote,start,end)
+    if (at<0 or body.find(quote,at+1,end)>=0
+            or (at and body[at-1].isalnum() and quote[0].isalnum())
+            or (at+len(quote)<len(body) and body[at+len(quote)].isalnum() and quote[-1].isalnum())):
+        return None
+    return owner,field,at
+
+
 def sections(body, path):
     lines = body.splitlines(keepends=True)
     offsets = [0]
@@ -56,6 +94,8 @@ class Originals:
         self.rows = {}
         self.refs = {}
         self.context = {}
+        self.locations = {}
+        self.bodies = {}
         handled = set()
         total = 0
         for handle, read in review.reads.items():
@@ -98,6 +138,7 @@ class Originals:
             }
             document = {"id": handle, "tool": tool, "origin": source, "passages": {}}
             self.documents.append(document)
+            self.bodies[handle] = (body,pages)
             for field, value in meta.items():
                 if field == "revision_created_at" and tool != "read_company_project":
                     continue
@@ -146,6 +187,7 @@ class Originals:
                                 }
                             )
                     ids.append(self._add(document, "body", role, quote, governing, refs))
+                    self.locations[ids[-1]] = (handle,start,stop)
                 line_ids[line] = ids
                 for p in ids:
                     self.rows[p]["block"] = ids[0]
@@ -166,6 +208,7 @@ class Originals:
         document["passages"][p] = self.rows[p] = row
         self.refs[p] = refs
         self.context[p] = [p]
+        self.locations[p] = (document["id"],0,len(text))
         return p
 
     def group(self, ids):
@@ -200,6 +243,36 @@ class Originals:
                 end += 1
             return "".join(self.rows[k]["text"] for k in sequence[start : end + 1])
         return ""
+
+    def witnesses(self, review, row, evidence):
+        if not evidence or len(evidence)>24:
+            return []
+        bound = set()
+        receipts = []
+        for proof in evidence:
+            span=witness_span(self.rows,self.locations,self.bodies,row["passages"],row["text"],proof)
+            if span is None:
+                return []
+            owner,field,at=span
+            quote=proof["quote"]
+            body,pages=self.bodies[owner] if field=="body" else (self.rows[proof["at"]]["text"],{0:owner})
+            for offset,h in pages.items():
+                source=review.reads[h]["text"] if field=="body" else body
+                left=max(0,at-offset)
+                right=min(len(source),at+len(quote)-offset)
+                if left>=right:
+                    continue
+                ref={"id":h,"field":field,"start":left,"end":right,"quote":source[left:right],
+                     "source_sha256":digest(source),"byte_start":len(source[:left].encode()),
+                     "byte_end":len(source[:right].encode())}
+                if not review._citation(ref):
+                    return []
+                if ref not in receipts:
+                    receipts.append(ref)
+            bound.add(proof["anchor"])
+        if bound!=set(row["passages"]) or not any(p["role"]=="fact" for p in evidence):
+            return []
+        return receipts
 
     def resolve(self, review, ids):
         if not ids or any(p not in self.rows or not self.context[p] for p in ids):
