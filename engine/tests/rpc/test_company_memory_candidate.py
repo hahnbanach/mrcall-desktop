@@ -489,7 +489,7 @@ class ScriptedProvider:
                 assert body["max_tokens"] == 8192
             else:
                 fields = json.loads(body["messages"][-1]["content"])
-                assert body["max_tokens"] == (compact_answer.decision_cap(stage,fields) if compact and stage in ("compact_select","compact_ground","compact_link") else 8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 384 if access else 768 if requirements else 2048)
+                assert body["max_tokens"] == (compact_answer.decision_cap(stage,fields) if compact and stage in ("compact_select","compact_ground","compact_link") else 8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 384 if access else __import__("zylch.assistant.answer_coverage",fromlist=["PLAN_CAP"]).PLAN_CAP if requirements else 2048)
         with db.get_engine().connect() as connection:
             active = (
                 connection.execute(

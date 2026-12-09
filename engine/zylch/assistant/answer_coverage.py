@@ -106,6 +106,11 @@ def apply_source_scope(review, scope):
         review.explicit_scope = explicit
 
 
+# Output cap of the requirements reply on the reasoning route. Reasoning counts against it: a reply was
+# recorded that spent 549 of 768 tokens reasoning and reached the cap before any visible output.
+PLAN_CAP = 1280
+
+
 def initialize(review, result, originals=None):
     for h, row in (originals or {}).items():
         body = review.reads[h]["text"]

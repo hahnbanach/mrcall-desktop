@@ -2712,6 +2712,7 @@ def exercise_paired_proof(journey, ask, mode, model):
     narrow="It is locked again."
     sourced=mode.startswith(("direct_","indirect"))
     conditional=mode in ("direct_failed_condition","direct_inessential_condition")
+    unlinked=mode in ("requirements_truncated","unlinked_several","unlinked_no_time","unlinked_invalid")
     repairing=mode in ("direct_no_repair","indirect_repair") or conditional
     lines=[unlocked,locked]+([early] if sourced else [])+([keys] if repairing else [])
     need={unlocked:"O1",locked:"O2",early:"O1",keys:"O2",narrow:"O2"}
@@ -2725,7 +2726,15 @@ def exercise_paired_proof(journey, ask, mode, model):
             "body_plain":"\n\n".join((unlocked,locked,keys))}
         journey.documents["read_document"]={"path":"roster.md","text":early}
         provider.replies=[calls(["read_email","read_document"]),"I checked the note."]
+        if mode=="requirements_truncated":
+            # Without requirements every source family stays open, so the review asks the chat for more before it concludes.
+            provider.replies+=["I checked the note."]*3
         def requirements(p):
+            if mode=="requirements_truncated" and p["originals"]:
+                # The reply spends its whole cap before any visible output: the whole question is the one requirement.
+                import httpx
+                return httpx.Response(200,json={"model":model,"choices":[{"finish_reason":"length","message":{"role":"assistant","content":""}}],
+                    "usage":{"prompt_tokens":100,"completion_tokens":1280,"cost":"0.00002"}})
             mail=next((h for h,row in p["originals"].items() if row["tool"]=="read_email"),"")
             return {"requirements":[{"phrase":q,"target":q,"families":[],"need":"practice",
                 "direct":{"id":mail,"quote":line} if mode.startswith("direct_") and mail else {"id":"","quote":""}}
@@ -2764,7 +2773,9 @@ def exercise_paired_proof(journey, ask, mode, model):
                 elapse(45.6)
             flags={**dict.fromkeys(contract.LOCAL,True),"independent":True,"derived":False,"comparison":"not_applicable","calculations":[]}
             uid={row["text"]:row["id"] for row in p["units"]}
-            units={row["id"]:{**flags,"needs":[need[row["text"]]]} for row in p["units"]}
+            units={row["id"]:{**flags,"needs":[] if unlinked else [need[row["text"]]]} for row in p["units"]}
+            if mode=="unlinked_no_time":
+                provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-20)
             if conditional:
                 # The direct answer needs a condition that the grounder then rejects, or supports without
                 # finding it essential for that requirement.
@@ -2789,6 +2800,13 @@ def exercise_paired_proof(journey, ask, mode, model):
                     "witnesses":[{"anchor":k,"at":k,"role":"fact","name":"","quote":docs[k]} for k in row["passages"]]} for row in p["units"]]}
             return result
         provider.prove=prove
+        def link(p,wire):
+            observations["link"]=list(p["candidates"].values())
+            if mode=="unlinked_invalid":
+                return {"links":"none"}
+            only=list(p["requirements"])
+            return {"links":[{"id":o,"use":[u for u,text in p["candidates"].items() if len(only)==1 or need[text]==o]} for o in only]}
+        provider.link_requirements=link
         if mode=="narrowed_proof":
             provider.delays={"compact_audit":0.3}
         failing=["Controlled failure of the advance proof."] if mode=="audit_refused_proof_failed" else []
@@ -2827,7 +2845,7 @@ def exercise_paired_proof(journey, ask, mode, model):
         def choose(p,wire):
             if mode=="slow_proof":
                 elapse(21.9+2.2)
-            if sourced and mode!="direct_complete":
+            if unlinked or sourced and mode!="direct_complete":
                 return ""
             return {o:{"use":[k for k,row in p["certified"].items() if need[row["text"]]==o and row["text"]!=keys],"complete":True}
                     for o in p["requirements"]}
@@ -2860,7 +2878,18 @@ def exercise_paired_proof(journey, ask, mode, model):
         timed={s["stage"]:s for s in stages if "end_seconds" in s}
         purposes=[r["purpose"] for r in report["reviews"]]
         answered=[unlocked] if conditional else [unlocked,narrow] if mode=="narrowed_proof" else [unlocked,locked]
-        if mode in ("proof_deadline","audit_invalid","proof_invalid"):
+        if unlinked:
+            # The audit linked no unit to a requirement: the missing links are asked, never taken as exclusions.
+            links=next(s for s in stages if s["stage"]=="requirement_links")
+            assert purposes.index("compact_audit")<purposes.index("compact_proof") and [s["stage"] for s in stages].index("compact_proof")<stages.index(links)
+            if mode=="unlinked_no_time":
+                assert links.get("stop")=="deadline" and "link" not in observations
+            else:
+                assert observations["link"]==[unlocked,locked] and purposes.index("compact_proof")<purposes.index("compact_link")
+            if mode=="requirements_truncated":
+                asked=next(s for s in stages if s["stage"]=="question_requirements")
+                assert asked["stop"]=="max_tokens" and list(report["obligations"])==["O1"] and links["links"]=={"O1":list(links["candidates"])}
+        if mode in ("proof_deadline","audit_invalid","proof_invalid","unlinked_no_time","unlinked_invalid"):
             assert all(s not in text for s in lines) and not report.get("support")
             assert timed["compact_audit"]["stop"]=="end_turn" and not any(s["stage"]=="compact_ground" for s in stages)
             if mode=="proof_deadline":
@@ -2928,6 +2957,7 @@ def exercise_paired_proof(journey, ask, mode, model):
 
 
 @pytest.mark.parametrize("mode,model",[("narrowed_proof",MODELS[1]),("audit_refused",MODELS[1]),("audit_refused_proof_failed",MODELS[1]),
+    ("requirements_truncated",MODELS[1]),("unlinked_several",MODELS[1]),("unlinked_no_time",MODELS[1]),("unlinked_invalid",MODELS[1]),
     ("direct_inessential_condition",MODELS[1]),("direct_comparison",MODELS[1]),("cancelled_audit",MODELS[1]),
     ("direct_failed_condition",MODELS[1]),("audit_first",MODELS[1]),("audit_first",MODELS[-1]),("proof_first",MODELS[1]),("proof_first",MODELS[0]),
     ("slow_proof",MODELS[1]),("proof_deadline",MODELS[1]),("audit_invalid",MODELS[1]),("proof_invalid",MODELS[1]),("gated_budget",MODELS[1]),

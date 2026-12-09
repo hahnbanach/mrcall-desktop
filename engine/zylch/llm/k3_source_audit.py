@@ -209,7 +209,7 @@ def matches(request):
     if enrolled(request):
         return True
     from zylch.assistant import localized_answer as local
-    from zylch.assistant.answer_coverage import ACCESS, ACCESS_CAP, PLAN
+    from zylch.assistant.answer_coverage import ACCESS, ACCESS_CAP, PLAN, PLAN_CAP
 
     from zylch.assistant.claim_scope import POLICY, RETRY as SCOPE_RETRY
 
@@ -250,7 +250,7 @@ def matches(request):
     if instruction == PLAN:
         return (
             schema == requirements_format()
-            and request["max_tokens"] <= 768
+            and request["max_tokens"] <= PLAN_CAP
             and isinstance(packet, dict)
             and set(packet) == {"question","originals"}
             and isinstance(packet["originals"], dict)

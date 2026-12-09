@@ -825,8 +825,9 @@ class ZylchAIAgent(BaseConversationalAgent):
                 controls["output_config"]["effort"]="low"
         if purpose == "question_requirements" and getattr(self.client, "model", None) == K3:
             from ..llm.k3_source_audit import requirements_format
+            from .answer_coverage import PLAN_CAP
 
-            cap = min(cap, 768)
+            cap = min(cap, PLAN_CAP)
             controls["output_config"] = {"effort":"low","format":requirements_format()}
         localized = purpose in ("localized_generate","localized_assess")
         if localized:
