@@ -272,6 +272,28 @@ Keep intact responsive siblings and exercise normal bounded correction when
 all proposed units lack admissible sources. Cover the actual failure shape
 and a valid calculation beside a rejected one through ordinary CHAT.
 
+On the dev63 archive the independent semantic grade is 1/6, strict local
+support is 0/6 and no pair passes. The receipt is
+`25ae811e46c823ba63f165fac3ae785926386cad0b1c7e7657edd22e8b776f45`.
+The six turns settle 47 charges (USD 1.641065). Two substantive abstentions
+contain pertinent verified units missing their requirement links. A third
+never reaches a document about the requested event, while a fourth performs
+no read: its pre-read source-scope decision spends all 768 output tokens
+on the shared access-and-planning response. Only complete decisions grant
+access. The one substantive answer omits speaker/recipient evidence in
+one unit and cites a fragment ending mid-phrase.
+
+Give the pre-read scope decision its own compact contract containing only
+the permitted native channel families and any explicit restrictions.
+Keep discovery hints and answer requirements in the later planner.
+For long questions with a source restriction, prove that access decisions
+are complete and case-independent, that an invalid or truncated decision
+grants no read, and that accepted restrictions apply before the first tool
+batch. Use the actual protected provider enrollment and native admission.
+Separately locate the first catalog/search divergence for the short event
+question and measure the actual source spans/adjacent headers available
+to the final grounder before choosing changes to those mechanisms.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
