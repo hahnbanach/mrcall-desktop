@@ -870,6 +870,36 @@ binding separately. This establishes whether to improve synthesis or
 preserve an already adequate answer while resolving evidence. It cannot
 authorize delivery of unchecked prose to customers.
 
+The six natural K3 answers settle for USD 0.091658. Independent grading
+finds the primary answer correct in all six; only one meets every semantic
+criterion and none has machine-validated citations. Narrow answers introduce
+details requested only by their expanded counterpart. Two expanded answers
+misstate a conditional or planned action in extra text. An offline editorial
+feasibility check finds a sufficient verbatim subset in every answer. These
+hand-selected subsets are not model outputs or inputs for subsequent trials.
+
+Test editorial selection on the two frozen meeting answers first. They
+require different treatment of a detail within the same paragraph. Bind
+the entire actual raw drafts to their immutable source and response bytes.
+Make the same case-independent sentence/clause and table-row segmentation
+available to all arms. Do not supply human-selected offsets, target spans,
+grades, tags indicating optionality, or synthetic candidate sentences.
+Build source identifiers from the complete authorized text, including
+speaker, date and quoted-reply boundaries. The editor sees the question,
+the whole draft and the source material and chooses existing response
+fragments and supporting source IDs. Preserve wording, attribution,
+conditions, layout dependencies and order. The editor cannot write new
+facts. Test deletion of a qualifier and broken list/table dependencies.
+Have the independent source checker inspect small groups of chosen
+fragments against the selected passages in their original context. Cover
+semantic support, actual dates, conditionality and scoped absence. Require
+checked support before publication. Compare the delivered answer against
+the frozen reference, judging semantic quality and each source binding.
+If both meeting cases pass, apply the identical method to the other four
+raw answers. If all three pairs pass, qualify freshly generated answers
+on the original and the archive controls in both source orders. Reuse
+already paid raw drafts only in the explicitly labeled editorial trial.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
