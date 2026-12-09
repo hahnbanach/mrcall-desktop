@@ -21,6 +21,54 @@ package evidence directory and a fresh independent composition review.
 
 ## Resume R5 from the direct CHAT gate
 
+**Current integration order (December 9).** Build the next non-live
+candidate now on the dev46 product branch at `f2bd7abb`. The real dev46
+retrieval opened the original, but its final answer failed 0/4. The two
+source-bound meeting answers passed substance and local support only in a
+detached synthesis experiment. In the four other fresh trials only the
+narrow quotation passed both checks. The final material-comparison pilot
+rejected a false economic comparison and published nothing for an ambiguous
+individual attribution; its attribution control lacked a valid final verdict.
+None of its four subsequent intents ran. Leave all those receipts intact.
+The experimental scores direct engineering and do not gate construction
+of a testable wheel. Do not copy private runners or case fixtures into
+the application. Perform subsequent quality work on the ordinary product.
+
+Extend the authenticated read-only business-answer path in `process_message`
+and `_source_verdict`. Preserve the dev46 authorized original discovery,
+protected role presets, provider enrollment and native admission. After
+real reads, use the measured concise source-bound generation and complete
+independent audit. Provide case-independent readable source blocks anchored
+to the bytes actually opened, governing headings for supported formats,
+and explicit scope for mailbox speakers, dates, revisions, absence and
+conflict. Present the validating passages for each material assertion,
+including any dependencies or operands needed for derived comparisons.
+Compare the requested scope to the actual authorized sources to catch
+material omissions. Permit one bounded correction, retaining supported
+words when repairing bindings and permitting a source-backed addition if
+a necessary condition is missing. An unbound trailing sentence must be
+correctable. Check the entire resulting text and its source coverage.
+Deliver valid independent partials where coverage is incomplete, preserving
+qualified uncertainty and the original question's language. Do not present
+unsupported or rejected content as verified. Preserve native cost, deadlines,
+partial outcomes, tenant isolation, ordinary conversation and actions.
+Use measured template-specific low effort on the enrolled K3 route only.
+Keep the native enrolled provider contract on other routes and verify it.
+
+Run the selected wheel through the actual authenticated CHAT entry, first
+on the original and the six archive regressions, with their real read tools,
+fresh histories and independent grading. Preserve the earlier six-case
+classification as diagnostic evidence, with the null or unexecuted cases
+explicit. The original, previously consumed regression, and still-sealed
+blind case require technical and semantic passes on the same wheel, in
+that order. Use actual failures to drive the next bounded repair. Do not
+add a separate simulator as another prerequisite to building or testing
+the candidate. Verify the 16 role identities and native finances, then
+follow the existing reversible packaging, three-canary installation,
+twenty ordinary CHAT turns, client/email/clone/legacy work, final review
+and fleet release. Production and Desktop distribution keep their separate
+authorization and evidence requirements.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
