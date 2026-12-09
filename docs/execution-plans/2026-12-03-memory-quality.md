@@ -236,21 +236,16 @@ Earlier private grades, gate receipts and rollout evidence remain in place.
 
 **Remaining, in order**
 
-1. Hold paid turns until the operator chooses how R5 reaches release. At
-   the measured yield, nine consecutive strict passes are not a realistic
-   outcome of this chain on K3. One choice moves the judging stages
-   (requirements, audit, proof, grounding, selection) to a model that
-   returns structured output reliably; the other replaces the nine
-   consecutive strict passes with a criterion built on safe abstention,
-   primary-source retrieval and a minimum answer rate over repeated runs.
-   Further K3 hardening is useful only under the second choice: resolve the
-   contradictory proof instruction, repeat a proof whose witnesses void
-   every unit, and extend the repeated request to the compact stages with
-   the observer adapted. Dev70 needs its independent review before any
-   dependent work. The unused original intent in `detached-7e8877d0` stays
-   available for one graded measurement of the current publication shape.
-2. With fresh authorization and a budget, use a fresh, reviewed intent for the
-   exact dev67 wheel if the evidence supports holding that candidate. Grade the
+1. Follow the [R5 release plan](2026-12-09-r5-release-criterion.md). The lead
+   chose both changes on December 9 and 10: the chain's stages after discovery
+   move to Sonnet 5.5, and the fleet release is judged on the twenty installed
+   answers against the installed baseline in place of the ordered pre-install
+   sequence. Paid turns resume under that plan's dispatch rules. Dev70 has an
+   independent review with one required repair, and the unused original
+   intent in `detached-7e8877d0` stays unused.
+2. The ordered sequence below is retained for a later quality measurement
+   and no longer gates the fleet release. With fresh authorization and a
+   budget, use a fresh, reviewed intent for the candidate under test. Grade the
    delivered original independently. Only a passing original unlocks the
    ordered regression and only a passing regression unlocks the protected
    blind. Confirm Sonnet accepts both audit and proof in a real enrolled turn.
