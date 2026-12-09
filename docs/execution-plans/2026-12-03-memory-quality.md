@@ -893,6 +893,11 @@ facts. Test deletion of a qualifier and broken list/table dependencies.
 Have the independent source checker inspect small groups of chosen
 fragments against the selected passages in their original context. Cover
 semantic support, actual dates, conditionality and scoped absence. Require
+the whole authorized source packet independently of the editor's choices
+for absence, agreement, conflicts, and material contrary evidence. Test an
+omitted decisive passage that establishes the purportedly missing fact or
+contradicts the putative consensus. Both false conclusions must be rejected.
+Require
 checked support before publication. Compare the delivered answer against
 the frozen reference, judging semantic quality and each source binding.
 If both meeting cases pass, apply the identical method to the other four
