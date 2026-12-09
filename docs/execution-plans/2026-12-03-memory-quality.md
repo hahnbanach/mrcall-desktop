@@ -226,6 +226,20 @@ deadline. Any receipt for a provider rejection must distinguish explicit
 zero-charge settlement from a measured inference. Use fresh versioned
 intents for the ordered tests.
 
+On dev63 the installed kernel journey CI reports eight failures and
+42 passes (run `48315195261`); the eight IDs also fail on the live
+predecessor (`47909295400`). The two-response fixture hands the user's
+final answer to the new source-access planner before the tool executes.
+A replay with a valid access decision obtains the authorized card and
+then exhausts the fixture at requirements planning. An ordinary CHAT
+control already publishes a cited current card on this wheel. Extend the
+existing test transport to distinguish actual provider stages and bind the
+tool result to the corresponding invocation ID. Retain the journey's
+original checks on write refusal, visibility, pause, replay, correction
+and cross-account reads. Run all 50 cases with the pinned installed
+kernel and repeat the workflow on the fixture commit. Preserve the
+approved product wheel during this test-only change.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
