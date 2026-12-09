@@ -117,6 +117,41 @@ the safety checks for false comparisons and scoped partials. Measure the
 same-wheel original and six ordinary archive questions; an original
 failure cannot unlock regression or the blind test.
 
+The six ordinary dev55 archive turns deliver six abstentions. In four,
+the original is opened and contains the relevant facts. In the other two,
+a follow-up confirms the minimum quantity but lacks the full quotation.
+Across the six turns the direct-attestation stage issues 17 forward and
+10 inverse requests. Ten forward decisions are supported. No inverse
+returns the unsupported decision demanded by the publisher. Fourteen
+requests spend all 2,048 output tokens on reasoning with no visible text.
+The inverse repeats the supported statements and appends an alternative
+interpretation; the judge's partial-support option applies to that mixed
+input, so the two prompts are not logically complementary. Empty output
+does not establish rejection.
+
+Replace this paired test for direct paraphrases and quantitative bases
+with a separate source-grounding audit on the installed product. Keep the
+first compact answer audit and the substantive protections it exercises.
+For each claim or shared economic basis submit the actual proposition in
+the scope in which the user will read it, its own evidence IDs, context,
+and any competing authorized evidence. Ask about only that proposition.
+Use bounded groups with distinct required decisions. Identify insufficient
+support, contradicted details, missing conditions, or attribution changes;
+never require a manufactured inverse of a true statement. For calculations
+prove the source basis applies to the actual subject, unit, period and
+service in addition to the arithmetic. Keep local evidence for operands.
+Only a fully supported decision on the exact claim can authorize it.
+Preserve independent verified facts if another decision is negative,
+unavailable, or truncated. No empty or partial semantic verdict supplies
+affirmative evidence. Register a precise bounded compact shape and
+measure the real low-effort K3 request; retain provider-specific routing
+and native cost/time admission for remaining groups and final delivery.
+Validate unsupported direct amounts in words and figures, false timing,
+wrong unit, two clauses with only one supported, and with/without an
+authorized source. Measure the ordinary original and the six archive
+regressions on the resulting wheel. Preserve dev57's scope and source
+recovery; its live original is a separate observation.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
