@@ -22,6 +22,17 @@ The old failed support generation stays fenced.
   composed qualification. Public artifact verification passes. The primary
   delivery plan and external closure receipts retain completion/review state.
 
+## 2026-12-09 — Superseded R5 resumption snapshot
+
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md#resume-r5-from-the-direct-chat-gate)
+owns R5 qualification, installed acceptance and rollout. The model table is published and three hosted engines run R5. The canary
+manifest, partial acceptance and continuation procedures are in the delivery
+plan. The first integrated answer misses an accessible original email. The remaining
+four engines await the retrieval repair, installed acceptance, rollback and
+final review. The private credits test needs a
+funded business and the public Mac installer needs an accepted Apple agreement.
+The host retains the prior packages and an allocated 2 GiB rollback reserve.
+
 ## 2026-12-07 — Preinstallation state
 
 Production, Mario and Support run the dev17 canary from `314681c5`.

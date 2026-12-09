@@ -21,6 +21,82 @@ package evidence directory and a fresh independent composition review.
 
 ## Resume R5 from the direct CHAT gate
 
+### Claude handoff — R5 paused after the dev67 live interruption
+
+This checkpoint governs resumption. Earlier funding and dispatch instructions
+below document previous runs. They do not authorize new paid activity. Start
+with read-only reconciliation. Obtain a fresh operator budget and authorization
+before paid calls, delegated model work, or rollout. Account for coding-agent
+and provider usage separately. Preserve the existing automatic goal block.
+
+**Verified state**
+
+- Hosted fleet: three running R5 dev17 engines (`dea41953`) and four dev16
+  engines (`626d303d`). Dev67 is a candidate on
+  `origin/memory/r5-original-ranking`, commit
+  `f9ca0eb7baba6291a3f8ed5ffcf2b1add46ed5e5`. It is not merged into main or
+  deployed. Production, Mario and Support are the existing R5 canaries.
+- Dev60 passed the live original, including all four required facts and local
+  citation support. Its ordered Sonnet regression failed with HTTP 400 on the
+  audit grammar. The dev64 Sonnet diagnostic accepted its smaller audit schema.
+  Dev66 changed that schema and the live diagnostic reproduced HTTP 400.
+  No candidate has passed the full ordered sequence. The six-question archive
+  graded 3/6 on dev58, 1/6 on dev63 and 0/6 on dev64. On dev64, the parser
+  rejected 45 correctly qualified document–passage references from five
+  drafts. The sixth writer timed out.
+- Dev67 binds qualified references to the actual authorized document, restores
+  the smaller audit schema, separates proof collection, reserves early search
+  capacity across authorized source families and paginates large email reads.
+  Controlled authenticated CHAT passes 252 scenarios, including historical
+  email discovery and source binding across pages. All 16 protected role
+  fingerprints match. The exact commit passes CI for memory writes
+  (`48340075764`), kernel journey (`48340075871`) and RPC (`48340075602`).
+- The dev67 original was interrupted at the operator's spending objection.
+  The paid intent is consumed and the request records `request_failed`.
+  The isolated trial process is gone. There is no delivered answer or final
+  accounting receipt. Seven reservation records and a failed cleanup receipt
+  remain in the private trial folder. Neither regression nor blind ran.
+  The last reconciled snapshot, **before** dispatch, contains USD 19.832789
+  settled and eight open reservations capped at USD 2.845550. These are
+  application-provider figures and exclude agent usage. The interrupted
+  dev67 spend and the operator's reported account-level cost are unreconciled.
+
+**Private evidence** — use the existing root under
+`~/.local/state/codex-evidence/mq-dec-delivery`. The `detached-f9ca0eb7`
+manifest SHA-256 is `2c530485b1a95c7b47d98834c6d41f412689b50b488f5afecf23e3ede8d0126e`.
+The adjacent `detached-f9ca0eb7-archive` offline manifest SHA-256 is
+`b7f9b983813f7d913f58ac929c92eae6fcd8ba9eca27e2e694eb0894593cd4c0`.
+The dev67 wheel in `/tmp/mrcall-ai-kit/r5-native-catalog/wheel/` has SHA-256
+`99a9bc024e3246bf6ac7926284608d916d70d988cd30f9a0ada5b43ffc5a0653`.
+Earlier private grades, gate receipts and rollout evidence remain in place.
+
+**Remaining, in order**
+
+1. Reconcile the interrupted original against the native ledger and provider
+   receipts. Verify the isolated unit and temporary resources are gone.
+   Preserve the consumed intent and uncertain liabilities. Check whether
+   surviving traces establish a specific defect. The interruption supplies no
+   semantic result. Estimate the smallest useful next paid step and its maximum
+   exposure before any dispatch.
+2. With fresh authorization and a budget, use a fresh, reviewed intent for the
+   exact dev67 wheel if the evidence supports holding that candidate. Grade the
+   delivered original independently. Only a passing original unlocks the
+   ordered regression and only a passing regression unlocks the protected
+   blind. Confirm Sonnet accepts both audit and proof in a real enrolled turn.
+   Use the separate nonblind diagnostic only if the ordered runs cannot
+   establish this. Finalize the archive preflights and grade all six archived
+   questions on the viable candidate. Keep technical, semantic and local
+   support results distinct. Reuse matching evidence and avoid paid whole
+   batches on candidates with a demonstrated release-blocking defect.
+3. Follow M3, M4 and the legacy/closure sections. Bind the reviewed package to
+   the tested runtime, prove reversible canary and rollback, verify the 20
+   installed answers, ordinary company-memory isolation/correction and both
+   headless clone effects. Run documentation closure and a separate final
+   review before any approved fleet rollout, then verify all seven engines.
+   Legacy data changes require verified prevention and targeted undo. Desktop
+   acceptance, Apple notarization and business-funded credit checks retain
+   their separate prerequisites. Keep the delivery plan open.
+
 **Current integration order (December 9).** Build the next non-live
 candidate now on the dev46 product branch at `f2bd7abb`. The real dev46
 retrieval opened the original, but its final answer failed 0/4. The two

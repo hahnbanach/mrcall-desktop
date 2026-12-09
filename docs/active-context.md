@@ -99,14 +99,13 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md#resume-r5-from-the-direct-chat-gate)
-owns R5 qualification, installed acceptance and rollout. The model table is published and three hosted engines run R5. The canary
-manifest, partial acceptance and continuation procedures are in the delivery
-plan. The first integrated answer misses an accessible original email. The remaining
-four engines await the retrieval repair, installed acceptance, rollback and
-final review. The private credits test needs a
-funded business and the public Mac installer needs an accepted Apple agreement.
-The host retains the prior packages and an allocated 2 GiB rollback reserve.
+The [R5 handoff](execution-plans/2026-12-03-memory-quality.md#claude-handoff--r5-paused-after-the-dev67-live-interruption)
+owns the next qualification and rollout decisions. Dev67 remains unreleased.
+The interrupted live intent and its provider liabilities need reconciliation.
+New paid qualification and rollout await operator authorization. The private
+credits test needs a funded business, and the public Mac installer needs an
+accepted Apple agreement. The host retains the prior packages and the
+allocated rollback reserve.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,
