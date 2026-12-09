@@ -112,6 +112,7 @@ class SourceReview:
     source_scope: set | None = None
     explicit_scope: bool = False
     source_access_checked: bool = False
+    discovery_hints: dict = field(default_factory=dict)
     attestation_timed_out: bool = False
     grounding_decisions: dict = field(default_factory=dict)
     wanted_families: list = field(default_factory=list)

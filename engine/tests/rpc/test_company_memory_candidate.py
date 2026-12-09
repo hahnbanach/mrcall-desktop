@@ -405,10 +405,10 @@ class ScriptedProvider:
         fields = {}
         if not body.get("tools") and isinstance(content, str) and content.startswith("{"):
             fields = json.loads(content)
-        compact = "documents" in fields and "requirements" in fields
+        compact = ("documents" in fields or "certified" in fields) and "requirements" in fields
         if compact:
             from zylch.assistant import compact_answer
-            stage = "compact_ground" if "propositions" in fields else "compact_repair" if "rejections" in fields else "compact_audit" if "answer" in fields else "compact_write"
+            stage = "compact_select" if "certified" in fields else "compact_ground" if "propositions" in fields else "compact_repair" if "rejections" in fields else "compact_audit" if "answer" in fields else "compact_write"
         scope = isinstance(fields, dict) and "sources" in fields and "proposals" in fields
         from zylch.assistant import unit_entailment
         from zylch.assistant import unit_recovery
@@ -448,7 +448,7 @@ class ScriptedProvider:
                 assert body["max_tokens"] == 8192
             else:
                 fields = json.loads(body["messages"][-1]["content"])
-                assert body["max_tokens"] == (compact_answer.GROUND_CAP if compact and stage=="compact_ground" else 8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 768 if requirements else 2048)
+                assert body["max_tokens"] == (compact_answer.decision_cap(stage) if compact and stage in ("compact_select","compact_ground") else 8192 if compact else 3072 if localized and not assessment else 4096 if "draft" in fields else 768 if requirements else 2048)
         with db.get_engine().connect() as connection:
             active = (
                 connection.execute(
@@ -465,11 +465,20 @@ class ScriptedProvider:
             if stage != "compact_write":
                 fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
                 assert fmt["schema"] == compact_answer.schema(stage,fields)["schema"]
-            if stage == "compact_ground":
+            if stage == "compact_select":
+                result = self.choose_certified(fields, body) if hasattr(self, "choose_certified") else {
+                    oid:{"use":[uid for uid in fields["certified"] if oid in self.compact_flags[uid]["needs"]], "complete":True}
+                    for oid in fields["requirements"]}
+            elif stage == "compact_ground":
                 assert set(fields) == {"question", "requirements", "documents", "propositions"}
                 result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
             else:
                 result = self.compact(stage, fields)
+                if stage == "compact_audit" and isinstance(result,dict):
+                    self.compact_flags = result.get("units", {})
+                    for flags in self.compact_flags.values():
+                        flags.setdefault("answer_use", "answer")
+                        flags.setdefault("requires_units", [])
             response = json.dumps(result) if isinstance(result,dict) else result
         elif recovered:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")

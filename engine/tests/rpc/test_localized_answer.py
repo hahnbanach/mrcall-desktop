@@ -1450,7 +1450,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                      "derived":False,"calculations":[]}
             if revoke:
                 journey.documents["read_email"]={}
-                checks={"U1":{**checked,"independent":False},"U2":{**checked,"independent":False},"U3":checked}
+                checks={"U1":{**checked,"independent":False,"requires_units":["U2"]},"U2":{**checked,"independent":False,"requires_units":["U1"]},"U3":checked}
             else:
                 passages=fields["documents"][0]["passages"]
                 def frame(line,relation):
@@ -1842,3 +1842,136 @@ def exercise_grounding_groups(journey, ask, mode, model):
 @pytest.mark.parametrize("mode,model",[("uncertain",MODELS[0]),("uncertain",MODELS[-1]),("empty",MODELS[1]),("truncated",MODELS[1])])
 def test_grounding_requires_complete_individual_support(journey, mode, model):
     exercise_grounding_groups(journey,journey.ask,mode,model)
+
+
+def exercise_minimum_answer(journey, ask, mode, model):
+    from tests.rpc.test_company_memory_candidate import OWNER
+    from zylch.auth import set_session, clear_session
+    from zylch.assistant import compact_answer as contract
+    from zylch.llm.k3_source_audit import matches
+
+    calibration = "How is the survey beacon calibrated"
+    warranty = "what warranty applies at the pilot station"
+    signer = "who signed the inspection report"
+    subjects = [calibration]
+    if mode in ("requested","incomplete","unknown"):
+        subjects.append(warranty)
+    if mode == "partial":
+        subjects.append(signer)
+    question = ", and ".join(subjects)+"?"
+    hint = "replacement economics and warranty of the assembly"
+    logged = "At the observatory, staff calibrate the beacon against a fixed prism."
+    condition = "Calibration requires a closed shutter."
+    special = "The pilot station has a two-year warranty."
+    repeated = "A fixed prism is used."
+    broad = "Every observatory has a two-year warranty."
+    plausible = "The marque can optionally supply a laser under a separate order."
+    guaranteed = "Every station includes a laser."
+    sentences = [logged,condition,special,repeated,broad,guaranteed]
+    answers = [logged,condition] + ([special] if warranty in subjects else [])
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        provider=journey.configure(model)
+        provider.replies=[calls(["read_document"]), "I checked the register."]
+        journey.documents["read_document"]={"path":"instrument.md","text":"\n\n".join([logged,condition,special,plausible])}
+        provider.assess_originals=lambda f: {"requirements":[{"phrase":q,"target":q+"; seek "+hint,
+            "families":[],"need":"scoped","direct":{"id":"","quote":""}} for q in subjects]}
+        def draft(stage,fields):
+            assert list(fields["requirements"].values()) == subjects
+            assert hint not in json.dumps(fields)
+            ids={r["text"].strip():p for d in fields["documents"] for p,r in d["passages"].items()}
+            if stage=="compact_repair":
+                return ""
+            if stage=="compact_write":
+                return " ".join(line+f" [{ids[src]}]" for line,src in zip(sentences,[logged,condition,special,logged,special,plausible],strict=True))
+            flags={**dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","independent":True,
+                   "derived":False,"calculations":[],"needs":["O1"],"requires_units":[]}
+            units={f"U{i+1}":{**flags,"answer_use":"incidental"} for i in range(len(sentences))}
+            units["U1"].update(answer_use="answer",independent=False,requires_units=["U2"])
+            units["U2"].update(answer_use="condition",independent=False)
+            if warranty in subjects:
+                units["U3"].update(answer_use="answer",needs=["O2"])
+            elif mode=="incidental":
+                units["U3"]["answer_use"]="answer"
+            coverage={o:{"state":"missing" if need==signer else "covered","gap":signer if need==signer else ""} for o,need in fields["requirements"].items()}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,"coverage":coverage}
+        provider.compact=draft
+        def ground(fields,wire):
+            assert hint not in json.dumps(fields) and list(fields["requirements"].values())==subjects
+            parts={p:r["text"].strip() for d in fields["documents"] for p,r in d["passages"].items()}
+            items=fields["propositions"]
+            assert items["U5"]["statement"]==broad and parts[items["U5"]["cited"][0]]==special
+            assert items["U6"]["statement"]==guaranteed and parts[items["U6"]["cited"][0]]==plausible
+            if mode=="budget":
+                import os
+                from pathlib import Path
+                profile = Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
+                profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
+            if mode=="late":
+                provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-24)
+            return {u:"insufficient" if u in ("U5","U6") else "supported" for u in items}
+        provider.ground=ground
+        selections=[]
+        def select(fields,wire):
+            assert fields["question"]==question and list(fields["requirements"].values())==subjects
+            assert set(fields)=={"question","requirements","certified"} and hint not in json.dumps(fields)
+            assert set(fields["certified"])=={"U1","U2","U3","U4"}
+            assert fields["certified"]["U1"]=={"text":logged,"requires":["U2"]}
+            if model==MODELS[1]:
+                native={"model":model,"system":wire["messages"][0]["content"],"messages":wire["messages"][1:],
+                        "thinking":{"type":"adaptive"},"output_config":{"effort":"low","format":contract.schema("compact_select",fields)},
+                        "service_tier":"standard_only","max_tokens":wire["max_tokens"]}
+                assert matches(native) and not matches({**native,"tools":[]})
+                wrong=json.loads(json.dumps(fields))
+                wrong["requirements"]["O1"]=hint
+                assert not matches({**native,"messages":[{"role":"user","content":json.dumps(wrong)}]})
+            selections.append(list(fields["certified"]))
+            decision={"O1":{"use":["U1"],"complete":True}}
+            if mode=="timeout":
+                raise TimeoutError("Controlled selection timeout")
+            if mode=="unknown":
+                decision["O2"]={"use":["U999"],"complete":True}
+            if mode=="missing":
+                return {"O1":{"use":[],"complete":False}}
+            if mode=="partial":
+                decision["O2"]={"use":[],"complete":False}
+            elif mode=="requested":
+                decision["O2"]={"use":["U3"],"complete":True}
+            return decision
+        provider.choose_certified=select
+        result=asyncio.run(ask(question)); text=result["response"]; review=result["metadata"]["source_review"]
+        entry=next(s for s in reversed(review["stages"]) if s["stage"]=="publication_selection")
+        assert entry["selected"]==["U1","U2"]+(["U3"] if warranty in subjects else [])
+        assert bool(selections)==(mode not in ("late","budget"))
+        if mode=="budget":
+            assert entry["stop"]=="insufficient_budget"
+        if mode=="timeout":
+            assert entry["stop"]=="TimeoutError"
+        if mode=="late":
+            assert entry["stop"]=="deadline"
+        if mode in ("incomplete","unknown"):
+            assert entry["assessed"]==["O1"]
+        assert all(text.count(stmt)==1 for stmt in answers)
+        assert not any(stmt in text for stmt in set(sentences)-set(answers))
+        assert len(review["support"])==len(answers)
+        assert all(s["citations"] and s["citations"][0]["source_sha256"] for s in review["support"])
+        if mode=="partial":
+            assert signer in text
+        if mode in ("incidental","requested","partial"):
+            expected = "\n\n".join(s+"\ninstrument.md" for s in answers)
+            if mode=="partial":
+                expected += "\n\nI could not verify the following from the records examined. "+signer
+            assert text == expected
+        if mode=="timeout":
+            from zylch.llm.budget import budget_snapshot
+            assert round(budget_snapshot(OWNER)["reserved_usd"]*1000000)==entry["bound_micro_usd"]
+        else:
+            assert_settled(provider)
+        return {"text":text,"mode":mode,"selection":entry,"review":review}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model",[("incidental",MODELS[1]),("requested",MODELS[1]),("partial",MODELS[-1]),("incomplete",MODELS[0]),("late",MODELS[1]),("missing",MODELS[1]),("unknown",MODELS[-1]),("budget",MODELS[1]),("timeout",MODELS[1])])
+def test_select_minimum_certified_answer(journey,mode,model):
+    exercise_minimum_answer(journey,journey.ask,mode,model)

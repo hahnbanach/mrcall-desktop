@@ -572,7 +572,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         if discovery := answer_coverage.preflight(review, self.tool_map):
             return json.dumps(discovery, ensure_ascii=False)
         if can_open_originals and not review.coverage.gap_selection_attempted:
-            missing = {oid: row["target"] for oid, row in review.obligations.items()
+            missing = {oid: review.discovery_hints.get(oid, row["target"]) for oid, row in review.obligations.items()
                        if row["need"] in ("practice", "unspecified") and not row["direct"]
                        and answer_coverage.eligible_families(review, row) and review.assessments.get(oid, {}).get("state") != "answered"}
             if missing:
@@ -596,14 +596,14 @@ class ZylchAIAgent(BaseConversationalAgent):
                 async def compact_call(fields, policy, purpose):
                     return await self._review_json(review, fields, policy, clock, purpose)
 
-                async def ground_bound(fields):
-                    cap, controls = self._grounding_controls(fields)
+                async def decision_bound(stage, fields):
+                    cap, controls = self._compact_decision_controls(stage, fields)
                     return await asyncio.to_thread(self.client.message_cost_bound,
                         messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
-                        system=compact_answer.GROUND, run_clock=clock, max_tokens=cap,
+                        system=compact_answer.SELECT if stage == "compact_select" else compact_answer.GROUND, run_clock=clock, max_tokens=cap,
                         **controls, **self._source_policy(review))
 
-                checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, ground_bound)
+                checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, decision_bound)
                 claims = []
                 for claim, links in checked:
                     if all(review._citation(ref) for ref in claim["support"]):
@@ -788,15 +788,15 @@ class ZylchAIAgent(BaseConversationalAgent):
             controls["output_config"]["effort"] = "max"
         return min(self.max_tokens,unit_entailment.CAP), controls
 
-    def _grounding_controls(self, fields):
+    def _compact_decision_controls(self, stage, fields):
         from ..llm.k3_reasoning import MODEL as K3
         from . import compact_answer
 
-        controls = {"output_config":{"format":compact_answer.schema("compact_ground", fields)}}
+        controls = {"output_config":{"format":compact_answer.schema(stage, fields)}}
         if self.client.model == K3:
             controls["thinking"] = {"type":"adaptive"}
             controls["output_config"]["effort"] = "low"
-        return compact_answer.GROUND_CAP, controls
+        return compact_answer.decision_cap(stage), controls
 
     async def _review_json(self, review, fields, instruction, clock, purpose):
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
@@ -828,9 +828,9 @@ class ZylchAIAgent(BaseConversationalAgent):
                 if getattr(self.client,"model",None)==K3:
                     controls["output_config"]["effort"]="low"
         from . import compact_answer
-        compact = purpose in ("compact_write", "compact_audit", "compact_repair", "compact_ground")
-        if purpose == "compact_ground":
-            cap, controls = self._grounding_controls(json.loads(messages[0]["content"]))
+        compact = purpose in ("compact_write", "compact_audit", "compact_repair", "compact_ground", "compact_select")
+        if purpose in ("compact_ground", "compact_select"):
+            cap, controls = self._compact_decision_controls(purpose, json.loads(messages[0]["content"]))
         elif compact:
             cap = compact_answer.CAP
             if purpose != "compact_write":

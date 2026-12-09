@@ -337,7 +337,7 @@ class SourceCoverage:
             "remaining_rounds": self.decision["remaining"],
             "rounds": self.rounds,
             "alternative_families": available,
-            "requirements": review.obligations,
+            "requirements": {k:{**v,"discovery_hint":review.discovery_hints.get(k,"")} for k,v in review.obligations.items()},
         }
         plan = await agent._review_json(review, fields, PLAN, clock, "coverage_plan")
         verdict = object_reply(plan)
