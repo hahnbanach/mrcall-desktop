@@ -1295,7 +1295,7 @@ def exercise_compact(journey, ask, variant, model):
         interval=next(k for k,r in passages.items() if r["text"].strip()==extra)
         if stage == "compact_write":
             if variant in ("quantity","wrong_quantity"):
-                return "Inspection duration: The loaded inspection takes "+("5" if variant=="quantity" else "7")+f" h longer. [{primary}][{interval}]"
+                return "The loaded inspection takes "+("5" if variant=="quantity" else "7")+f" h longer. [{primary}][{interval}]"
             draft = core+f" [{primary}]"
             if variant == "tail":
                 return draft+" Inspections take place daily."
@@ -1346,6 +1346,12 @@ def exercise_compact(journey, ask, variant, model):
                 "units":unit,"coverage":{"O1":{"state":"partial" if missing else "covered",
                                               "gap":"what is the inspection interval" if missing else ""}}}
     provider.compact=compact
+    if variant in ("quantity","wrong_quantity"):
+        def quantity_verdict(fields, body):
+            assert question in fields["claim"]
+            assert all(any(line in part["text"] for part in fields["passages"].values()) for line in (core,extra,"Inspection duration"))
+            return {"decision":"unsupported" if "At least one proposed operand" in fields["claim"] else "supported","narrowed_claim":""}
+        provider.entail=quantity_verdict
     try:
         result=asyncio.run(ask(question)); receipt=result["metadata"]["source_review"]
         text=result["response"]
@@ -1409,6 +1415,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
             core="The load weighs 8 kg."
             condition={
                 "front":"For each shift the handling rate is 3 EUR/kg.",
+                "absorbed":"For each shift the handling rate is 3 EUR/kg.",
                 "period":"This schedule is charged by the day. The handling rate is 3 EUR/kg.",
                 "quotient":"The handling charge is 24 EUR.",
                 "symbolic":"The handling rate is 3 EUR/kg/day.",
@@ -1432,7 +1439,9 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                 if revoke:
                     return " ".join(f"{line} [{ids[line]}]" for line in (core,condition,independent))
                 draft=f"The result is {amount}. [{ids[core]}][{ids[condition]}]"
-                return draft+f" {core} [{ids[core]}]" if mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate") else draft
+                if mode=="absorbed":
+                    return draft+f" {core} [{ids[core]}] {condition} [{ids[condition]}]"
+                return draft+f" {core} [{ids[core]}]" if mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate","absorbed","late_basis","unfunded_basis") else draft
             if stage=="compact_repair":
                 return ""
             checked={**dict.fromkeys(contract.LOCAL, True),"independent":True,"needs":["O1"],
@@ -1449,13 +1458,30 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                 charge={**frame(condition,"is"),"passage":ids[condition],"basis":"The handling charge","literal":"24","unit":"EUR"}
                 calculation=({"op":"divide","left":charge,"right":mass,"unit":"EUR/kg","result":"3"} if mode=="quotient"
                              else {"op":"multiply","left":mass,"right":rate,"unit":result_unit,"result":"24"})
+                if mode=="late_basis":
+                    provider.current_review.started=time.monotonic()-provider.current_review.final_seconds+25
+                if mode=="unfunded_basis":
+                    import os
+                    from pathlib import Path
+                    profile=Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
+                    profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
+                if mode=="absorbed":
+                    rate["basis"]="For each shift the handling rate"
                 if mode=="incomplete_certificate":
                     del rate["context"]
                 checks={"U1":{**checked,"derived":True,"calculations":[calculation]}}
-                if len(fields["units"])==2:
-                    checks["U2"]=checked
+                for unit in fields["units"][1:]:
+                    checks[unit["id"]]=checked
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":checks,"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
+        if not revoke:
+            def confirm(fields, body):
+                assert mode not in ("late_basis","unfunded_basis")
+                assert question in fields["claim"] and any(core in r["text"] for r in fields["passages"].values())
+                counter="At least one proposed operand" in fields["claim"]
+                valid=mode in ("product","quotient","symbolic")
+                return {"decision":"supported" if valid!=counter else "unsupported","narrowed_claim":""}
+            provider.entail=confirm
         result=asyncio.run(ask(question)); text=result["response"]
         receipt=result["metadata"]["source_review"]
         if revoke:
@@ -1464,8 +1490,10 @@ def exercise_compact_dependencies(journey, ask, mode, model):
         elif mode in ("product","quotient","symbolic"):
             assert f"The result is {amount}." in text
             assert len(receipt["support"])==1 and len(receipt["support"][0]["citations"])==2
-        elif mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate"):
-            assert core in text and "The result is" not in text and len(receipt["support"])==1
+        elif mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate","absorbed","late_basis","unfunded_basis"):
+            assert core in text and "The result is" not in text and len(receipt["support"])==(2 if mode=="absorbed" else 1)
+            if mode=="absorbed":
+                assert condition in text
         else:
             assert "The result is" not in text and not receipt.get("support")
         assert_settled(provider)
@@ -1478,7 +1506,62 @@ def exercise_compact_dependencies(journey, ask, mode, model):
     ("revoke",MODELS[0]), ("revoke",MODELS[1]), ("revoke",MODELS[-1]),
     ("product",MODELS[1]), ("quotient",MODELS[1]), ("mismatch",MODELS[1]), ("prefix",MODELS[1]),
     ("symbolic",MODELS[1]), ("conditional",MODELS[1]), ("wrap",MODELS[1]), ("duplicate",MODELS[1]), ("padding",MODELS[1]),
-    ("front",MODELS[1]), ("period",MODELS[1]), ("paragraph",MODELS[1]), ("heading",MODELS[1]), ("uncertain",MODELS[1]), ("incomplete_certificate",MODELS[1]),
+    ("front",MODELS[1]), ("period",MODELS[1]), ("paragraph",MODELS[1]), ("heading",MODELS[1]), ("uncertain",MODELS[1]), ("incomplete_certificate",MODELS[1]), ("absorbed",MODELS[1]), ("product",MODELS[0]), ("late_basis",MODELS[1]), ("unfunded_basis",MODELS[1]),
 ])
 def test_final_compact_dependencies(journey,mode,model):
     exercise_compact_dependencies(journey,journey.ask,mode,model)
+
+
+def exercise_multiple_calculations(journey, ask, limited=False):
+    from tests.rpc.test_company_memory_candidate import OWNER
+    from zylch.auth import set_session,clear_session
+    from zylch.assistant import compact_answer as contract
+
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        question="What are the combined duration and difference for the first two runs, and the total duration for the first and third runs?"
+        requests=("combined duration and difference for the first two runs","total duration for the first and third runs")
+        source=["The amber run takes 8 h.","The blue run takes 3 h.","The green run takes 5 h."]
+        facts=["The first two runs take 11 h together.","Their difference is 5 h.","The first and third runs take 13 h together."]
+        provider=journey.configure(MODELS[1])
+        provider.replies=[calls(["read_document"]),"I checked the measurements."]
+        journey.documents["read_document"]={"path":"durations.md","text":"\n\n".join(source)}
+        provider.assess_originals=lambda f: {"requirements":[{"phrase":r,"target":r,"families":[],"need":"scoped","direct":{"id":"","quote":""}} for r in requests]}
+        def respond(stage,f):
+            parts=f["documents"][0]["passages"]
+            ids=[next(k for k,r in parts.items() if r["text"].strip()==line) for line in source]
+            pairs=[(0,1),(0,1),(0,2)]
+            if stage=="compact_write":
+                return " ".join(f"{fact} [{ids[a]}][{ids[b]}]" for fact,(a,b) in zip(facts,pairs,strict=True))
+            if stage=="compact_repair":
+                return ""
+            if limited:
+                provider.current_review.unit_call_count=4
+            unit={}
+            for i,(a,b) in enumerate(pairs):
+                def op(n):
+                    return {"passage":ids[n],"basis":["The amber run","The blue run","The green run"][n],"relation":"takes","basis_scope":"unconditional","context":quantity_context(parts,ids[n]),"unit":"h","literal":["8","3","5"][n]}
+                unit[f"U{i+1}"]={**dict.fromkeys(contract.LOCAL,True),"derived":True,"independent":True,"needs":["O2" if i==2 else "O1"],
+                                 "calculations":[{"left":op(a),"right":op(b),"op":"subtract" if i==1 else "add","result":["11","5","13"][i],"unit":"h"}]}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":unit,"coverage":dict.fromkeys(("O1","O2"),{"state":"covered","gap":""})}
+        provider.compact=respond
+        checks=[]
+        def confirm(fields,body):
+            assert all(any(line in p["text"] for p in fields["passages"].values()) for line in source)
+            checks.append(fields["claim"])
+            return {"decision":"unsupported" if "At least one proposed operand" in fields["claim"] else "supported","narrowed_claim":""}
+        provider.entail=confirm
+        result=asyncio.run(ask(question)); text=result["response"]
+        assert all(fact in text for fact in facts[:2]) and (facts[2] in text)==(not limited)
+        assert len(checks)==len(set(checks))==(2 if limited else 4)
+        if limited:
+            assert requests[1] in text and "whether these findings" not in text
+        assert_settled(provider)
+        return {"text":text,"checks":len(checks),"review":result["metadata"]["source_review"]}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("limited",[False,True])
+def test_shared_and_distinct_calculation_bases(journey,limited):
+    exercise_multiple_calculations(journey,journey.ask,limited)
