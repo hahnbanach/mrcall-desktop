@@ -334,6 +334,32 @@ through ordinary CHAT alongside an irrelevant near match and an inaccessible
 document. Then exercise the original, ordered regression and blind as
 eligible, the six archives, and the remaining production release gates.
 
+The dev64 archive independently grades 0/6: all six visible answers
+abstain. Five native writers return complete schema-conforming JSON.
+All 45 passage references in those replies name the correct authorized
+document and passage together (25 dotted and 20 colon-separated), while
+the product accepts only a bare passage ID. Zero of 16 units reach
+grounding. The sixth writer times out and its reservation remains open.
+The grade digest is `ba57146a26cd54941cfd091aef94aa209d809cf830412ef5644d10d0383201ff`.
+
+Unify the issued source catalog and reference decoder in the ordinary
+write, audit, arithmetic, repair, grounding and rendering path. For each
+authorized document and passage issue an unambiguous canonical reference
+and register its exact supported spellings. Accept the existing bare IDs
+where unique and the two observed qualified forms only when both IDs match
+the same actual source. A valid passage paired with the wrong document,
+an unknown ID, an unpublished source or an ambiguous bare ID must fail.
+Canonicalize structured references once and preserve each part's source
+binding and exact byte evidence. Do not recover by discarding a prefix.
+Keep structural limits on statements and citation spans explicit; when
+an over-limit statement cannot be safely certified preserve independent
+valid siblings and allow bounded source-aware repair. Verify qualified
+IDs across multiple sources, wrong-owner pairs, bare IDs, per-part local
+attribution and valid calculations through actual authenticated CHAT.
+Check the archived writer packets offline to locate the first stage
+reached, without counting hypothetical downstream outcomes as passes.
+Re-run original, archive and ordered checks on the installed successor.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
