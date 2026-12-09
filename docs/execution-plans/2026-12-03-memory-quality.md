@@ -1004,6 +1004,36 @@ effort, usage and end-to-end time. Do not ascribe a difference to effort
 alone when time allowance differs. The checker must reject a false absence
 and a false consensus before the two meeting outcomes can qualify.
 
+The low-effort configuration completes all seven requests with normal
+settlement and passes both negative controls. Neither meeting answer is
+delivered. Fresh independent diagnosis of the literal drafts confirms
+the auditor correctly blocks a claim that a prospective exchange already
+happened and a new claim that a proposed date had been agreed. Both
+drafts already contain the necessary substantive answers. Their core
+claims still need more precise local source attribution. The original
+narrow draft remains substantively correct; free rewriting introduced
+the incorrect agreement. Preserve the two empty deliveries and the four
+prior uncertain reservations. The low-effort configuration qualifies
+timely rejection on these observations, not successful delivery.
+
+Change the first repair operation to preserving draft text. Starting
+from the original compact drafts and the failed categories available to
+that operation, permit deletion of complete independently meaningful
+units and rebinding to actual passage IDs. Never let a binding-only repair
+rewrite correct words. Present the full ordered draft and source, without
+grader selections. Preserve dependencies, qualifiers, document origin and
+coverage. Include body and provenance passages as distinct references
+when both establish the stated fact. A file creation date alone cannot
+establish an event date. Dropping every unapproved unit may leave an
+incomplete answer; require a fresh audit of the result against the complete
+question and original sources. If no adequate answer is expressible by
+retaining text, the diagnostic fails. Treat structural selections that
+introduce a new assertion as invalid. Use case-independent rules on the
+same qualified low route, full native reservations, shared turn deadline
+and no grade feedback. Verify controlled failures on removal of necessary
+conditions and incorrect metadata attribution. Judge both actually delivered
+meeting answers on facts and local citation support before other cases.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
