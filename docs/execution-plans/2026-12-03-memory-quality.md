@@ -91,6 +91,32 @@ wheel and exercise direct, comparative, ambiguous and mixed partials via
 the authenticated CHAT entry. Use the already approved archive questions
 on the integrated wheel; do not infer publication quality from the replay.
 
+On dev55 the real audit applies the new comparison result correctly to all
+12 non-comparative units. However the source planner suggests projects
+alone for every requirement, including two with zero direct evidence.
+The selector only sees projects and no mail search runs. The correct
+original email is not opened. A forward attestation completes; its
+reverse request times out with no provider ID. Eight calls settle for
+USD 0.426984 and a separate USD 0.087037 hold stays open. The ordinary
+answer fails 0/4. The sealed regression and blind intents remain unused.
+
+Treat the planner's source families as priorities inside the actor's
+actual authorized channels. When a material need lacks direct support
+and an eligible primary channel remains untried, use bounded targeted
+discovery in that channel before declaring exhaustion. A successful read
+of a related project alone does not close this condition. Preserve explicit
+user source limits, permissions and the ability to answer when other
+channels are absent or yield nothing. Keep selection over genuinely
+discovered locators, including authorized links. Avoid repeated queries
+over an unchanged result set. Exercise the recorded projects-only plan
+with ordinary CHAT, an actually relevant linked original, an unavailable
+source and an explicit restriction. Separately admit required attestation
+pairs against the joint remaining time and money, allow unused time to
+flow to the second check, and retain only complete evidence. Preserve
+the safety checks for false comparisons and scoped partials. Measure the
+same-wheel original and six ordinary archive questions; an original
+failure cannot unlock regression or the blind test.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
