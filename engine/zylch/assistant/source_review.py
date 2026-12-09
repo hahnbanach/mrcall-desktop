@@ -111,6 +111,7 @@ class SourceReview:
     coverage_checks: list = field(default_factory=list)
     source_scope: set | None = None
     explicit_scope: bool = False
+    source_access_checked: bool = False
     attestation_timed_out: bool = False
     attestation_pairs: dict = field(default_factory=dict)
     wanted_families: list = field(default_factory=list)
@@ -248,6 +249,8 @@ class SourceReview:
         calls = {block.id: block for block in blocks if block.type == "tool_use"}
         for row in results:
             block = calls[row["tool_use_id"]]
+            if not self.permits_source(block.name):
+                continue
             self.coverage.record_search(block.name, block.input)
             wire = row["content"]
             handle = f"R{len(self.reads) + 1}"

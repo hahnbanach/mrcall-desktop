@@ -89,9 +89,10 @@ def coverage_case(journey, monkeypatch):
         unopened = scenario.startswith("unopened_")
         narrow = scenario.startswith("unopened_plan_")
         restricted_scope = "Use project files only."
+        limited = scenario in ("unopened_plan_restricted", "unopened_plan_malformed")
         if narrow:
             question="Which berth did the inspection team assign, and who assigned it?"
-            if scenario=="unopened_plan_restricted":
+            if limited:
                 question+=" "+restricted_scope
             project_text="The file describes an inspection exercise."
         if unopened:
@@ -103,7 +104,9 @@ def coverage_case(journey, monkeypatch):
                 direct = next(({"id": h, "quote": statement} for h,r in fields["originals"].items()
                                if statement in r["text"]), {"id":"","quote":""})
                 if narrow:
-                    only=scenario=="unopened_plan_restricted"
+                    if scenario == "unopened_plan_malformed" and not fields["originals"]:
+                        return {"source_scope":{"instruction":"absent source instruction", "allowed":["mail"]}, "requirements":[]}
+                    only=limited and not fields["originals"]
                     return {"source_scope":{"instruction":restricted_scope if only else "","allowed":["projects"] if only else ["projects","memory","mail"]},
                             "requirements":[{"phrase":phrase,"target":phrase,"families":["projects"],"need":"practice","direct":direct}
                                             for phrase in ("Which berth did the inspection team assign","who assigned it")]}
@@ -349,6 +352,15 @@ def coverage_case(journey, monkeypatch):
             assert "original" not in [row["id"] for row in chronological.data["matches"]]
             assert "original" in [row["id"] for row in ranked.data["matches"]]
 
+        forbidden_invocations = []
+        if limited:
+            async def forbidden(tool, *args, **kwargs):
+                forbidden_invocations.append(type(tool).__name__)
+                raise AssertionError("A restricted tool reached its implementation")
+
+            for tool in (SearchLocalMemoryTool, SearchLocalEmailsTool, ReadEmailTool):
+                monkeypatch.setattr(tool, "execute", forbidden)
+
         async def tools(*args, **kwargs):
             if scenario=="unopened_plan_absent":
                 return [],None
@@ -369,6 +381,9 @@ def coverage_case(journey, monkeypatch):
             if "tools" in body:
                 if narrow:
                     if len(model.scripted_requests)==1:
+                        if limited:
+                            return [*calls(["search_company_projects","search_local_emails","search_local_memory"],"notice.txt"),
+                                    {"type":"tool_use","id":"forbidden","name":"read_email","input":{"email_id":"original"}}]
                         return calls(["search_company_projects"],"notice.txt")
                     return [{"type":"tool_use","id":"project","name":"read_company_project","input":{"project":"quay","path":"notice.txt"}}]
                 if unopened:
@@ -724,7 +739,14 @@ def coverage_case(journey, monkeypatch):
             if baseline:
                 assert tools_read == ["search_company_projects"] * 10
                 assert statement not in result["response"]
+            elif scenario == "unopened_plan_malformed":
+                assert not forbidden_invocations and not tools_read
+                assert "could not verify" in result["response"].lower()
+                assert [s["purpose"] for s in receipt["reviews"]] == ["source_access"]
             elif narrow:
+                assert not forbidden_invocations
+                access = [s for s in receipt["stages"] if s["stage"] == "source_access"]
+                assert len(access) == 1 and access[0]["end_seconds"] <= next(s["start_seconds"] for s in receipt["stages"] if s["stage"] == "source_tools")
                 opened=[r for r in receipt["reads"] if r["tool"]=="read_email"]
                 allowed=scenario in ("unopened_plan_linked","unopened_plan_denied","unopened_plan_acl")
                 for name in ("search_local_memory","search_local_emails"):
@@ -868,7 +890,7 @@ def coverage_case(journey, monkeypatch):
                     "audit_denied",
                     "audit_refusal",
                 }:
-                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] not in ("localized_assess", "question_requirements", "unit_entailment")]) == 2
+                    assert len(model.scripted_requests) == 4 and len([r for r in receipt["reviews"] if r["purpose"] not in ("source_access", "localized_assess", "question_requirements", "unit_entailment")]) == 2
                     assert answer_reviews[1]["purpose"] == "localized_generate"
                     if scenario != "audit_twice":
                         assert answer_reviews[1]["reasoning_tokens"] == 3
@@ -1018,7 +1040,7 @@ def coverage_case(journey, monkeypatch):
         "joined_sentence",
         "unopened_early", "unopened_late", "unopened_denied", "unopened_exhausted",
         "unopened_irrelevant", "unopened_covered", "unopened_locators",
-        "unopened_plan_linked","unopened_plan_restricted","unopened_plan_absent","unopened_plan_denied","unopened_plan_acl",
+        "unopened_plan_linked","unopened_plan_restricted","unopened_plan_malformed","unopened_plan_absent","unopened_plan_denied","unopened_plan_acl",
         "ranked_original",
         "wrapped_original",
         "late_project",

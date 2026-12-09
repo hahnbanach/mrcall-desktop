@@ -500,6 +500,8 @@ class ScriptedProvider:
                 assessment = self.requirements(fields["question"])
                 for row in assessment["requirements"]:
                     row.update(need="other", direct={"id":"","quote":""})
+            if isinstance(assessment, dict) and not fields["originals"]:
+                assessment.setdefault("source_scope", {"instruction":"", "allowed":["projects","memory","mail"]})
             response = json.dumps(assessment) if isinstance(assessment, dict) else assessment
         elif scope:
             result = self.adjudicate(fields)
@@ -1059,7 +1061,7 @@ def exercise_claim_review(journey, variant, ask):
     else:
         assert len(review["support"][1]["citations"]) == 1 and "could not verify" not in text
     assert next(r for r in reversed(review["reviews"]) if r["purpose"] not in ("unit_entailment","verified_selection"))["purpose"] == "localized_assess"
-    assert len(provider.requests) == 5 + sum(r["purpose"] in ("unit_entailment","verified_selection") for r in review["reviews"])
+    assert len(provider.requests) == 5 + sum(r["purpose"] in ("source_access","unit_entailment","verified_selection") for r in review["reviews"])
     assert_settled(provider)
     return {
         "scenario": variant,
@@ -1113,7 +1115,7 @@ def exercise_primary_passages(journey, ask):
     assert invention not in text
     review = result["metadata"]["source_review"]
     assert [r["source_refs"] for r in review["coverage_checks"][-1]["obligations"]] == [["R1"],["R2"]]
-    assert [r["purpose"] for r in review["reviews"] if r["purpose"] != "unit_entailment"] == ["question_requirements","localized_generate","localized_assess"]
+    assert [r["purpose"] for r in review["reviews"] if r["purpose"] not in ("unit_entailment","source_access")] == ["question_requirements","localized_generate","localized_assess"]
     assert_settled(provider)
     return {"scenario":"primary_multilingual","obligations":2,"all_requests_settled":True}
 

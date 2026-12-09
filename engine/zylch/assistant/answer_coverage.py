@@ -82,25 +82,34 @@ def preflight(review, tools):
         }
 
 
+def apply_source_scope(review, scope):
+    permitted = set()
+    explicit = True
+    if isinstance(scope, dict):
+        instruction, allowed = scope.get("instruction"), scope.get("allowed")
+        if isinstance(instruction, str) and isinstance(allowed, list) and all(
+            isinstance(f, str) and f in (*DISCOVERY, "documents") for f in allowed
+        ):
+            if instruction.strip() and instruction in review.question:
+                permitted = set(allowed)
+            elif not instruction and set(DISCOVERY) <= set(allowed):
+                permitted = set(DISCOVERY)
+                explicit = False
+    if review.explicit_scope:
+        if explicit:
+            review.source_scope.intersection_update(permitted)
+    else:
+        review.source_scope = permitted
+        review.explicit_scope = explicit
+
+
 def initialize(review, result, originals=None):
     for h, row in (originals or {}).items():
         body = review.reads[h]["text"]
         visible = [s for s in row["text"].split("\n[…]\n") if s and body.count(s)==1]
         review.planned_ranges[h] = [(body.index(s), body.index(s)+len(s)) for s in visible]
-    scope = result.get("source_scope")
     if "source_scope" in result:
-        review.source_scope = set()
-        review.explicit_scope = True
-        if isinstance(scope, dict):
-            instruction, allowed = scope.get("instruction"), scope.get("allowed")
-            if isinstance(instruction, str) and isinstance(allowed, list) and all(
-                isinstance(f, str) and f in (*DISCOVERY, "documents") for f in allowed
-            ):
-                if instruction.strip() and instruction in review.question:
-                    review.source_scope = set(allowed)
-                elif not instruction and set(DISCOVERY) <= set(allowed):
-                    review.source_scope = set(DISCOVERY)
-                    review.explicit_scope = False
+        apply_source_scope(review, result["source_scope"])
     requirements = result.get("requirements")
     if not isinstance(requirements, list) or not 1 <= len(requirements) <= 8:
         requirements = []

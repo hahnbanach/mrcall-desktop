@@ -315,6 +315,8 @@ class SourceCoverage:
             pending = next_pages
 
     async def recover(self, agent, review, family, clock, turn_id, guidance=""):
+        if review.session and not review.source_access_checked:
+            await agent._ensure_source_access(review, clock)
         available = [f for f, name in DISCOVERY.items() if f != family and name in agent.tool_map]
         if review.source_scope is not None:
             available = [f for f in available if f in review.source_scope]
@@ -543,7 +545,7 @@ class SourceCoverage:
             for i, (name, params) in enumerate(calls)
         ]
         results, _ = await review.read_tools(
-            lambda: agent._execute_tools(blocks, turn_id=turn_id, step=step)
+            lambda: agent._execute_tools(blocks, turn_id=turn_id, step=step, source_review=review)
         )
         guard()
         review.observe(blocks, results)

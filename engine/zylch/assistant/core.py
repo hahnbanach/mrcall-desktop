@@ -373,6 +373,20 @@ class ZylchAIAgent(BaseConversationalAgent):
 
         return assistant_message
 
+    async def _ensure_source_access(self, review, clock):
+        if not review.session or review.source_access_checked:
+            return
+        from . import answer_coverage
+
+        plan = await self._review_json(
+            review, {"question": review.question, "originals": {}},
+            answer_coverage.PLAN, clock, "source_access",
+        )
+        answer_coverage.apply_source_scope(review, object_reply(plan).get("source_scope"))
+        if not review.explicit_scope:
+            review.source_scope = None
+        review.source_access_checked = True
+
     async def _finish_turn(
         self, response, review, system_blocks, clock, turn_id, approval_callback, action_failures,
     ):
@@ -411,6 +425,9 @@ class ZylchAIAgent(BaseConversationalAgent):
                     "Chat stopped after 10 tool rounds. Review progress before continuing."
                 )
             if review:
+                await self._ensure_source_access(review, clock)
+                if review.explicit_scope and not review.source_scope:
+                    return review.partial or (review.unresolved() + " " + review.question)
                 stalled = review.coverage.stalled_family(response.content)
                 if stalled:
                     return await review.coverage.recover(self, review, stalled, clock, turn_id)
@@ -429,7 +446,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             def read_tools():
                 return self._execute_tools(
                     response.content, approval_callback, turn_id=turn_id, step=step,
-                    action_failures=action_failures, retain_direct_result=review is not None,
+                    action_failures=action_failures, retain_direct_result=review is not None, source_review=review,
                 )
 
             tool_results, direct_response = await review.read_tools(read_tools) if review else await read_tools()
@@ -786,7 +803,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             controls = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "max"}}
         answer = purpose == "answer"
         cap = min(self.max_tokens, 4096 if answer else 2048)
-        if purpose == "question_requirements" and getattr(self.client, "model", None) == K3:
+        if purpose in ("source_access", "question_requirements") and getattr(self.client, "model", None) == K3:
             from ..llm.k3_source_audit import requirements_format
 
             cap = min(cap, 768)
@@ -876,6 +893,8 @@ class ZylchAIAgent(BaseConversationalAgent):
         finance_history.check_before_disclosure()
         messages = with_history_cache(self.conversation_history)
         tools = self._get_tool_schemas()
+        if review and review.explicit_scope:
+            tools = [tool for tool in tools if review.permits_source(tool["name"])]
         try:
             if self.unlimited_voice:
                 from .budget import estimate_tokens
@@ -921,6 +940,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         *,
         action_failures: Optional[List[Dict[str, str]]] = None,
         retain_direct_result: bool = False,
+        source_review=None,
     ) -> tuple[List[Dict[str, Any]], str | None]:
         """Execute tool calls from response.
 
@@ -941,6 +961,10 @@ class ZylchAIAgent(BaseConversationalAgent):
         for block_index, block in enumerate(content):
             if block.type == "tool_use":
                 tool_name = block.name
+                if source_review is not None and not source_review.permits_source(tool_name):
+                    results.append({"type": "tool_result", "tool_use_id": block.id,
+                                    "content": "This tool is outside the permitted sources for this question."})
+                    continue
                 tool_input = block.input
                 try:
                     input_keys = list((tool_input or {}).keys())
