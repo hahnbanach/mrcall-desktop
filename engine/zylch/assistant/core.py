@@ -24,7 +24,7 @@ from zylch.qonto.logging import install as install_finance_logging, tool_event
 from .budget import PROMPT_TOKEN_BUDGET, TOOL_RESULT_MAX_CHARS
 from .budget import bound_tool_result, check_prompt_budget
 from .source_coverage import ROUND_LIMIT, object_reply
-from .source_review import READ_POLICY, REVIEW_POLICY, SourceDeadline, SourceReview
+from .source_review import READ_POLICY, RECORD_AFTER, REVIEW_POLICY, SourceDeadline, SourceReview
 from .models import ModelSelector
 from .prompts import get_system_prompt_base
 from .transcript import turn_context, user_turn, with_history_cache
@@ -866,11 +866,17 @@ class ZylchAIAgent(BaseConversationalAgent):
             messages=messages, system=policy, max_tokens=cap, run_clock=clock,
             **guard, **controls,
         ), purpose, final=answer or localized or compact or entailment or purpose == "question_requirements", input_bytes=len(messages[0]["content"].encode()))
+        finished = time.monotonic()
+        earlier = RECORD_AFTER.get()
+        if earlier is not None:
+            await earlier()
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
         if (localized or compact or entailment) and response.stop_reason != "end_turn":
             text = ""
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
+        if earlier is not None:
+            review.review_calls[-1]["duration_seconds"] = round(finished - started, 3)
         if localized or compact or entailment:
             record = review.review_calls[-1]
             record.update(getattr(response, "visible_transport_receipt", {}) or {})

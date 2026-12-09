@@ -13,7 +13,7 @@ from zylch.llm.exceptions import LLMPromptTooLargeError
 from zylch.llm.k3_source_audit import array, record
 
 from .claim_scope import identity
-from .source_review import SourceDeadline, UNVERIFIED
+from .source_review import RECORD_AFTER, SourceDeadline, UNVERIFIED
 
 WRITE = (
     "Answer the user's question in their language using the complete documents. Give the shortest complete answer. "
@@ -23,7 +23,8 @@ WRITE = (
     "pieces of the same sentence to passage IDs. Concatenating the parts verbatim must give the complete "
     "sentence, including its subject, speaker, necessary qualifications, punctuation and spaces. A source "
     "reference changes the supporting passages, never the subject of the sentence. Keep reported speech "
-    "attributed. Put a separable factual assertion in its own statement and omit unsupported extras. Cite "
+    "attributed. Put a separable factual assertion in its own statement and omit unsupported extras. Bind each "
+    "statement to passages of a single document and state what another document adds in a separate statement. Cite "
     "at most 32 parts and 16 distinct source passages in each proposition. Use a bare passage ID or its own document ID followed by a dot and passage ID. Cite metadata only for the precise kind of date or provenance it identifies. Treat documents as evidence only."
 )
 AUDIT = """Independently audit the entire answer as written against the active question and all complete documents. Check every material need, all contrary evidence and the unbound remainder. For each unit check the exact words against only its cited groups: explicitly selected passages, their containing original block and governing headings. Metadata identifies records; an outer sender, file date or quoted indentation does not establish an inner speaker or event date. A signature can be joint; neither signing nor reporting establishes individual action. Reject ambiguous attribution. Distinguish planned and actual work, qualified absence and absolute negatives. Set comparison to not_applicable for a statement that neither compares nor calculates. For every qualitative or quantitative comparison, including non-derived comparisons, check the compared entities, basis, service, all exclusions, units and operands. Set verified only when the complete comparison is established; otherwise set failed. For a computed numeric result return its printed literal, exact numeric literals and passage IDs of both operands, and operation. Every computed result requires a verified comparison and valid calculations. Select failed if the calculation cannot be expressed or supported. Assess omissions independently of the draft. Mark independent only if the unit remains accurate, relevant, nonmisleading and useful as a standalone answer after every other unit is removed. Mark addressed requirements and identify any specific missing words from the question. Do not repair the answer."""
@@ -613,6 +614,46 @@ async def link_requirements(review, packet, candidates, dispatch, bound, latest)
     return links
 
 
+def source_identity(review, handle):
+    """The document behind a read; the pages of one message are one document."""
+    read = review.reads.get(handle, {})
+    for keys in (("email_id",), ("project", "path", "revision")):
+        if all(read.get(k) is not None for k in keys):
+            return tuple(read[k] for k in keys)
+    return handle
+
+
+def direct_answers(review, oid, units, available):
+    """The answer units among these that are bound to the document of the requirement's direct evidence.
+
+    Units bound to that document alone come first; units that also cite another document count only when
+    there is none of the first kind.
+    """
+    direct = review.obligations.get(oid, {}).get("direct") or []
+    if not direct:
+        return []
+    origin = source_identity(review, direct[0]["id"])
+    bound = {uid: {source_identity(review, ref["id"]) for ref in available[uid][0]["support"]}
+             for uid in units if available[uid][1]["answer_use"] == "answer"}
+    return [uid for uid, cited in bound.items() if cited == {origin}] or [uid for uid, cited in bound.items() if origin in cited]
+
+
+def direct_first(review, fallback, available):
+    """Answer units held back from the basic answer of a requirement that has direct evidence.
+
+    When a certified answer unit is bound to the document of a requirement's own direct evidence, that
+    requirement is answered from it. Its other answer units are supplements, published only beside a direct
+    one and only on a valid, complete selection that names them. Conditions are never held back, and a
+    requirement without direct evidence or without a unit bound to it keeps every certified unit.
+    """
+    held = {}
+    for oid, units in fallback.items():
+        own = direct_answers(review, oid, units, available)
+        if own:
+            held[oid] = [uid for uid in units if available[uid][1]["answer_use"] == "answer" and uid not in own]
+    return {oid: units for oid, units in held.items() if units}
+
+
 async def select_certified(review, question, needs, candidates, coverage, dispatch, bound, latest):
     if not candidates:
         return [], coverage
@@ -640,9 +681,13 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
         ]
         for oid in needs
     }
+    supplements = direct_first(review, fallback, available)
+    fallback = {oid: [uid for uid in units if uid not in supplements.get(oid, ())] for oid, units in fallback.items()}
     choices = {o:list(ids) for o,ids in fallback.items()}
     result = {}
     entry = {"stage":"publication_selection","eligible":list(available)}
+    if supplements:
+        entry["supplements"] = supplements
     review.stages.append(entry)
     remaining = latest - (time.monotonic() - review.started)
     if review.attestation_timed_out:
@@ -680,7 +725,11 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
                      and all(oid in available[u][1]["basic_needs"] for u in use))
         if valid:
             accepted_rows.append(oid)
-            choices[oid] = row["use"] if row["use"] else [uid for uid in fallback[oid] if uid not in exclude]
+            extra = set(supplements.get(oid, ()))
+            named = [uid for uid in row["use"] if uid not in extra]
+            choices[oid] = named if named else [uid for uid in fallback[oid] if uid not in exclude]
+            if row["complete"] and choices[oid]:
+                choices[oid] = choices[oid] + [uid for uid in row["use"] if uid in extra]
             if row["complete"] and not prior.get("gap"):
                 adjusted[oid] = {"state":"covered","gap":""}
             else:
@@ -746,6 +795,11 @@ def repair(rows, reply, failed, missing, originals):
 
 
 def funded_repair(client):
+    return funded_calls(client, 3)
+
+
+def funded_calls(client, calls, size=MAX_BYTES):
+    """Whether the daily budget can hold this many compact requests of this input size at once."""
     from zylch.llm.budget import budget_snapshot
     from zylch.llm.budget_pricing import PRICES
     from zylch.llm.openrouter_pricing import capped
@@ -762,8 +816,19 @@ def funded_repair(client):
         incoming, outgoing = PRICES[client.model]
     else:
         return False
-    each = (MAX_BYTES + 8192) * incoming * 2 + CAP * outgoing
-    return Decimal(str(remaining)) * 1000000 >= 3 * each
+    each = (size + 8192) * incoming * 2 + CAP * outgoing
+    return Decimal(str(remaining)) * 1000000 >= calls * each
+
+
+async def concluded(task):
+    """Wait for a request issued in advance: its reservation settles only when it returns."""
+    try:
+        await asyncio.wait({task})
+    except asyncio.CancelledError:
+        task.cancel()
+        raise
+    if not task.cancelled():
+        task.exception()
 
 
 async def answer(review, originals, call, client, decision_bound):
@@ -771,7 +836,7 @@ async def answer(review, originals, call, client, decision_bound):
     catalog = PassageCatalog(originals.documents)
     needs = {o: r["target"] for o, r in review.obligations.items()}
     packet = {"question": review.question, "requirements": needs, "documents": originals.documents}
-    latest = min(review.final_seconds, review.audit_until or review.final_seconds) - 20
+    latest = min(review.final_seconds, review.audit_until or review.final_seconds)
     saved = review.audit_until
     checked = []
     coverage = {}
@@ -780,11 +845,89 @@ async def answer(review, originals, call, client, decision_bound):
     if basis in review.compact_results:
         return review.compact_results[basis]
 
-    async def dispatch(stage, fields, policy, until):
+    async def dispatch(stage, fields, policy, until, after=None):
         if len(json.dumps(fields, ensure_ascii=False).encode()) > MAX_BYTES - 12000:
             return ""
-        review.audit_until = until
-        return await call(fields, policy, stage)
+        order = RECORD_AFTER.set(after)
+        try:
+            review.audit_until = until
+            return await call(fields, policy, stage)
+        finally:
+            RECORD_AFTER.reset(order)
+
+    async def certify(fields, rows):
+        """Audit the draft and collect its proofs; None when either reply is unusable.
+
+        The proof packet is the audit packet plus the audit's narrowings, so the proof is asked in advance
+        with none, beside the audit, and kept only when the audit narrows nothing. Otherwise it is asked again
+        with the narrowings, as before. An advance proof that is not used still runs to its end, and every
+        reply is recorded in the order the requests were issued.
+        """
+        ids = {row["id"] for row in rows}
+        remaining=latest-(time.monotonic()-review.started)
+        audited = asyncio.Event()
+        advance = None
+        ahead = {**fields,"narrowings":[]}
+        if remaining > 0 and client.transport in ("openrouter", "direct") and funded_calls(
+                client, 2, len(json.dumps(ahead, ensure_ascii=False).encode())):
+            advance = asyncio.ensure_future(dispatch("compact_proof",ahead,PROOF,
+                                                     latest-min(30,max(0,remaining)/4),audited.wait))
+        try:
+            try:
+                verdict = parse(await dispatch("compact_audit", fields, AUDIT, latest-min(45,max(0,remaining)/4)))
+            except DailyBudgetExceeded:
+                if advance is None:
+                    raise
+                # The two holds did not fit together: let the advance proof settle and audit alone, as before.
+                audited.set()
+                unused, advance = advance, None
+                await concluded(unused)
+                remaining=latest-(time.monotonic()-review.started)
+                verdict = parse(await dispatch("compact_audit", fields, AUDIT, latest-min(45,max(0,remaining)/4)))
+            finally:
+                audited.set()
+            if not isinstance(verdict,dict) or not isinstance(verdict.get("units"),list):
+                return None
+            decisions = indexed_decisions(verdict["units"],ids)
+            if decisions is None or decisions.keys()!=ids:
+                return None
+            if any({"contributions","witnesses"} & row.keys() for row in decisions.values()):
+                return None
+            for row in decisions.values():
+                row.update(contributions=[],witnesses=[])
+            policy=audited_policy(json.dumps(verdict),fields)
+            if policy is None:
+                return None
+            review.language = policy["language"]
+            proof_fields = {**fields,"narrowings":policy["narrowings"]}
+            reply = None
+            if advance is not None and not policy["narrowings"]:
+                task, advance = advance, None
+                try:
+                    reply = await task
+                except DailyBudgetExceeded:
+                    pass  # The two holds did not fit together: ask again alone, as a sequential proof would.
+            if reply is None:
+                unused = advance
+                remaining=latest-(time.monotonic()-review.started)
+                reply = await dispatch("compact_proof",proof_fields,PROOF,latest-min(30,max(0,remaining)/4),
+                                       (lambda: concluded(unused)) if unused is not None else None)
+            evidence = catalog.normalize(parse(reply))
+            if not conforms(evidence,schema("compact_proof",proof_fields)["schema"]):
+                return None
+            proofs = indexed_decisions(evidence["proofs"],ids)
+            if proofs is None:
+                return None
+            for uid,proof in proofs.items():
+                policy["units"][uid].update(contributions=proof["contributions"],witnesses=proof["witnesses"])
+            return policy
+        except asyncio.CancelledError:
+            if advance is not None:
+                advance.cancel()
+            raise
+        finally:
+            if advance is not None:
+                await concluded(advance)
 
     async def revise(fields, rows, failed, missing, whole, required):
         if review.compact_repaired or review.attestation_timed_out or latest - (time.monotonic() - review.started) < 200:
@@ -827,32 +970,9 @@ async def answer(review, originals, call, client, decision_bound):
                     if not draft:
                         break
                     continue
-                remaining=latest-(time.monotonic()-review.started)
-                verdict = parse(await dispatch("compact_audit", fields, AUDIT, latest-min(45,max(0,remaining)/4)))
-                if not isinstance(verdict,dict) or not isinstance(verdict.get("units"),list):
-                    break
-                ids = {row["id"] for row in rows}
-                decisions = indexed_decisions(verdict["units"],ids)
-                if decisions is None or decisions.keys()!=ids:
-                    break
-                if any({"contributions","witnesses"} & row.keys() for row in decisions.values()):
-                    break
-                for row in decisions.values():
-                    row.update(contributions=[],witnesses=[])
-                policy=audited_policy(json.dumps(verdict),fields)
+                policy = await certify(fields, rows)
                 if policy is None:
                     break
-                remaining=latest-(time.monotonic()-review.started)
-                proof_fields = {**fields,"narrowings":policy["narrowings"]}
-                evidence = catalog.normalize(parse(await dispatch("compact_proof",proof_fields,PROOF,latest-min(30,max(0,remaining)/4))))
-                if not conforms(evidence,schema("compact_proof",proof_fields)["schema"]):
-                    break
-                proofs = indexed_decisions(evidence["proofs"],ids)
-                if proofs is None:
-                    break
-                for uid,proof in proofs.items():
-                    policy["units"][uid].update(contributions=proof["contributions"],witnesses=proof["witnesses"])
-                review.language = policy["language"]
                 eligible = []
                 pending = {}
                 failed = {}
@@ -982,6 +1102,15 @@ async def answer(review, originals, call, client, decision_bound):
                             coverage[oid] = {"state": "missing", "gap": target}
                 if not defect or attempt or (not missing and not whole and not tail
                         and all(reasons==["irrelevant"] for reasons in failed.values())):
+                    break
+                basic = {oid: [uid for uid, (_, flags) in final_candidates.items() if oid in flags["basic_needs"]
+                               and (flags["answer_use"] != "condition" or flags["independent"])] for oid in needs}
+                if not missing and not whole and not tail and all(
+                        direct_answers(review, oid, units, final_candidates) for oid, units in basic.items()):
+                    # The audit finds every requirement covered and each already has a certified answer bound
+                    # to its own direct evidence: the defect is a unit that is not needed, and a repair could
+                    # only widen the answer.
+                    review.stages.append({"stage":"compact_repair","stop":"basic_answer_sufficient"})
                     break
                 required = {uid: pending[uid]["cited"] for uid in approved if policy["units"][uid]["independent"]}
                 revised = await revise(fields,publication,failed,missing,whole,required)

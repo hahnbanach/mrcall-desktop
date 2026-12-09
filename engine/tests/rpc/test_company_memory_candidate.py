@@ -4,6 +4,8 @@ import asyncio
 import json
 import sqlite3
 import socket
+import threading
+import time
 from types import SimpleNamespace
 from decimal import Decimal, ROUND_CEILING
 
@@ -203,6 +205,10 @@ class ScriptedProvider:
     def __init__(self, model):
         self.model = model
         self.requests, self.scripted_requests, self.holds, self.replies = [], [], [], []
+        # A proof may be asked beside its audit: it is answered after that audit has been handled here,
+        # and `delays` holds a reply back by stage so a test can decide which of the two returns first.
+        self.audit_turn, self.audits_handled, self.advance_proofs, self.delays, self.concurrent_holds = threading.Condition(), {}, {}, {}, []
+        self.audit_pair = threading.local()
         self.requirements = lambda question: {"requirements":[{"phrase":question,"target":question,"families":[]}]}
         self.coverage = lambda fields, checks: [{"id":oid,"state":"answered" if kept else "missing",
             "claims":kept,"reason":"The cited fixture original answers this material requirement." if kept else "No responsive claim."}
@@ -419,6 +425,20 @@ class ScriptedProvider:
         return output
 
     def handle(self, request):
+        self.audit_pair.key = None
+        try:
+            return self.respond(request)
+        finally:
+            self.audit_done()
+
+    def audit_done(self):
+        key, self.audit_pair.key = self.audit_pair.key, None
+        if key is not None:
+            with self.audit_turn:
+                self.audits_handled[key] = self.audits_handled.get(key, 0) + 1
+                self.audit_turn.notify_all()
+
+    def respond(self, request):
         body = json.loads(request.content)
         index = len(self.scripted_requests)
         content = body["messages"][-1]["content"]
@@ -478,10 +498,23 @@ class ScriptedProvider:
                 .mappings()
                 .all()
             )
-        assert len(active) == 1 and active[0]["owner_id"] == OWNER
-        assert active[0]["model"] == self.model and active[0]["reserved_micro_usd"] > 0
+        paired = compact and stage in ("compact_audit", "compact_proof")
+        assert 1 <= len(active) <= (2 if paired else 1) and all(row["owner_id"] == OWNER for row in active)
+        assert all(row["model"] == self.model and row["reserved_micro_usd"] > 0 for row in active)
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
+        if paired:
+            self.concurrent_holds.append((stage, len(active)))
+            pair = json.dumps({k: v for k, v in fields.items() if k != "narrowings"}, sort_keys=True)
+            if stage == "compact_audit":
+                self.audit_pair.key = pair
+            if stage == "compact_proof" and not fields["narrowings"]:
+                with self.audit_turn:
+                    turn = self.advance_proofs[pair] = self.advance_proofs.get(pair, 0) + 1
+                    if not self.audit_turn.wait_for(lambda: self.audits_handled.get(pair, 0) >= turn, timeout=2):
+                        # Its audit never reached the provider (refused before dispatch): this proof is discarded.
+                        self.advance_proofs[pair] -= 1
+                        self.orphan_proof = True
         if compact:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
             assert fmt["schema"] == compact_answer.schema(stage,fields)["schema"]
@@ -497,7 +530,9 @@ class ScriptedProvider:
                             row.setdefault("exclude", [])
                     result = {"decisions":[{"id":oid,**row} for oid,row in result.items()]}
             elif stage == "compact_proof":
-                result=self.compact_proof
+                result={"proofs":[]} if self.__dict__.pop("orphan_proof",False) else getattr(self,"compact_proof",{"proofs":[]})
+                if hasattr(self,"prove"):
+                    result=self.prove(fields,result)
             elif stage == "compact_ground":
                 assert set(fields) == {"question", "requirements", "documents", "propositions", "basic_answer"}
                 result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
@@ -602,6 +637,9 @@ class ScriptedProvider:
         else:
             self.scripted_requests.append(body)
             response = self.replies[index]
+        self.audit_done()
+        if compact and self.delays.get(stage):
+            time.sleep(self.delays[stage])
         if callable(response):
             response = response(body)
         if isinstance(response, httpx.Response):

@@ -1464,7 +1464,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                 calculation=({"op":"divide","left":charge,"right":mass,"unit":"EUR/kg","result":"3"} if mode=="quotient"
                              else {"op":"multiply","left":mass,"right":rate,"unit":result_unit,"result":"24"})
                 if mode=="late_basis":
-                    provider.current_review.started=time.monotonic()-provider.current_review.final_seconds+25
+                    provider.current_review.started=time.monotonic()-provider.current_review.final_seconds+5
                 if mode=="unfunded_basis":
                     import os
                     from pathlib import Path
@@ -1606,7 +1606,7 @@ def exercise_direct_quantities(journey, ask, mode, model):
             ids={r["text"].strip():k for k,r in parts.items()}
             if stage=="compact_write":
                 if pair:
-                    provider.current_review.started=time.monotonic()-(480 if mode=="pair_insufficient_time" else 181)
+                    provider.current_review.started=time.monotonic()-(500 if mode=="pair_insufficient_time" else 201)
                 return f"{written} [{ids[source]}] {sibling} [{ids[observation]}]"
             if stage=="compact_repair":
                 return ""
@@ -2001,7 +2001,7 @@ def exercise_minimum_answer(journey, ask, mode, model):
                 profile = Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
                 profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
             if mode=="late":
-                provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-24)
+                provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-4)
             return {u:"insufficient" if u in ("U5","U6") else "supported" for u in items}
         provider.ground=ground
         selections=[]
@@ -2317,7 +2317,7 @@ def exercise_audit_links(journey, ask, mode, model):
                     "answer_use":"incidental" if idx==4 else "answer","needs":links,"independent":True,
                     "comparison":"not_applicable","derived":False,"calculations":[]}
             if mode=="late":
-                provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-44)
+                provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-24)
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":flags,
                     "coverage":{o:{"state":"covered","gap":""} for o in p["requirements"]}}
         provider.compact=respond
@@ -2692,3 +2692,164 @@ def exercise_scope_and_project_terms(journey,ask,mode,model,monkeypatch):
 @pytest.mark.parametrize("mode,model",[("terms",MODELS[1]),("exact",MODELS[-1]),("invalid",MODELS[0]),("cutoff",MODELS[1])])
 def test_pre_read_scope_and_project_term_recovery(journey,mode,model,monkeypatch):
     exercise_scope_and_project_terms(journey,journey.ask,mode,model,monkeypatch)
+
+
+def exercise_paired_proof(journey, ask, mode, model):
+    """The proof asked beside the audit, direct-evidence-first publication and the repair trigger."""
+    import os
+    from pathlib import Path
+    from zylch.auth import set_session,clear_session
+    from zylch.assistant import compact_answer as contract
+    from zylch.assistant.source_review import UNVERIFIED
+    from zylch.llm.budget import budget_snapshot
+    from tests.rpc.test_company_memory_candidate import OWNER
+    topics=["When is the tool shed unlocked","when is it locked again"]
+    question=", and ".join(topics)+"?"
+    unlocked="The tool shed is unlocked at seven each morning."
+    locked="It is locked again when the last bench is cleared."
+    keys="Spare keys hang in the office."
+    early="Volunteers may open the shed earlier on market days."
+    sourced=mode.startswith(("direct_","indirect"))
+    repairing=mode in ("direct_no_repair","indirect_repair")
+    lines=[unlocked,locked]+([early] if sourced else [])+([keys] if repairing else [])
+    need={unlocked:"O1",locked:"O2",early:"O1",keys:"O2"}
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    original=contract.funded_calls
+    try:
+        provider=journey.configure(model)
+        journey.documents["read_email"]={"id":"shed-note","headers":{"from_name":"Rhea","subject":"Shed note"},
+            "body_plain":"\n\n".join((unlocked,locked,keys))}
+        journey.documents["read_document"]={"path":"roster.md","text":early}
+        provider.replies=[calls(["read_email","read_document"]),"I checked the note."]
+        def requirements(p):
+            mail=next((h for h,row in p["originals"].items() if row["tool"]=="read_email"),"")
+            return {"requirements":[{"phrase":q,"target":q,"families":[],"need":"practice",
+                "direct":{"id":mail,"quote":line} if mode.startswith("direct_") and mail else {"id":"","quote":""}}
+                for q,line in zip(topics,(unlocked,locked))]}
+        provider.assess_originals=requirements
+        observations={}
+        def profile_budget(usd):
+            profile=Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
+            profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20",f"LLM_DAILY_BUDGET_USD={usd:.6f}"))
+        def elapse(seconds):
+            provider.current_review.started-=seconds
+        def draft(stage,p):
+            ids={r["text"].strip():k for d in p["documents"] for k,r in d["passages"].items()}
+            if stage=="compact_repair":
+                observations["repair"]=True
+                return ""
+            if stage=="compact_write":
+                review=provider.current_review
+                if mode=="slow_proof":
+                    review.started=time.monotonic()-367.6
+                if mode=="proof_deadline":
+                    review.started=time.monotonic()-(review.final_seconds-2)
+                spent=budget_snapshot(OWNER)["spent_usd"]+0.00002
+                if mode=="gated_budget":
+                    from zylch.llm.openrouter_pricing import capped
+                    incoming,outgoing=capped(model)
+                    # Room for one request of this size and a half, where the pair needs room for two.
+                    profile_budget(spent+1.5*float((4096+8192)*incoming*2+contract.CAP*outgoing)/1e6)
+                if mode=="tight_budget":
+                    contract.funded_calls=lambda client,calls,size=0:True
+                    profile_budget(spent+1.5*provider.holds[-1]/1e6)
+                return {"statements":[contract.written_proposition(s,[ids[s]]) for s in lines]}
+            if mode=="audit_invalid":
+                return ""
+            if mode=="slow_proof":
+                elapse(45.6)
+            flags={**dict.fromkeys(contract.LOCAL,True),"independent":True,"derived":False,"comparison":"not_applicable","calculations":[]}
+            return {"language":"it" if mode=="proof_deadline" else "en","overall":dict.fromkeys(contract.GLOBAL,True),
+                    "units":{row["id"]:{**flags,"needs":[need[row["text"]]]} for row in p["units"]},
+                    "coverage":{o:{"state":"covered","gap":""} for o in p["requirements"]}}
+        provider.compact=draft
+        def prove(p,result):
+            if mode=="slow_proof":
+                elapse(87.6-45.6)
+            return {"proofs":"none"} if mode=="proof_invalid" else result
+        provider.prove=prove
+        if mode in ("audit_first","proof_first"):
+            provider.delays={"compact_audit":0.2,"compact_proof":0.6} if mode=="audit_first" else {"compact_audit":0.6}
+        if mode=="proof_deadline":
+            provider.delays={"compact_proof":3}
+        if mode=="tight_budget":
+            # The audit's hold is still open when the ledger is asked for the proof's.
+            provider.delays={"compact_audit":0.6}
+        def judge(p,wire):
+            if mode=="slow_proof":
+                elapse(13.5+2.2)
+            return {uid:{"decision":"insufficient" if r["statement"]==keys else "supported",
+                         "essential":[] if r["statement"]==keys else r["needs"],"voices":[]} for uid,r in p["propositions"].items()}
+        provider.ground=judge
+        def choose(p,wire):
+            if mode=="slow_proof":
+                elapse(21.9+2.2)
+            if sourced and mode!="direct_complete":
+                return ""
+            uid={row["text"]:k for k,row in p["certified"].items()}
+            return {o:{"use":[uid[s] for s in lines if need[s]==o and s in uid and s!=keys],"complete":True} for o in p["requirements"]}
+        provider.choose_certified=choose
+        result=asyncio.run(ask(question));text=result["response"];report=result["metadata"]["source_review"]
+        stages=report["stages"]
+        timed={s["stage"]:s for s in stages if "end_seconds" in s}
+        purposes=[r["purpose"] for r in report["reviews"]]
+        answered=[unlocked,locked]
+        if mode in ("proof_deadline","audit_invalid","proof_invalid"):
+            assert all(s not in text for s in lines) and not report.get("support")
+            assert timed["compact_audit"]["stop"]=="end_turn" and not any(s["stage"]=="compact_ground" for s in stages)
+            if mode=="proof_deadline":
+                # Time ran out after a completed write and audit: nothing unverified is published, in the audit's language.
+                assert timed["compact_proof"]["stop"]=="internal_deadline" and text.startswith(UNVERIFIED["it"])
+                assert {"stage":"compact_admission","stop":"SourceDeadline"} in stages
+                until=time.monotonic()+15
+                while budget_snapshot(OWNER)["reserved_usd"] and time.monotonic()<until:
+                    time.sleep(0.1)
+            else:
+                # The proof asked in advance still ran to its end and settled.
+                assert purposes.index("compact_audit")<purposes.index("compact_proof") and text.startswith(UNVERIFIED["en"])
+        else:
+            assert all(s+"\nShed note" in text for s in answered) and keys not in text
+            assert (early+"\nroster.md" in text)==(mode in ("direct_complete","indirect","indirect_repair"))
+        selection=next((s for s in stages if s["stage"]=="publication_selection"),{})
+        if mode.startswith("direct_"):
+            assert list(selection["supplements"])==["O1"] and len(selection["supplements"]["O1"])==1
+        elif selection:
+            assert "supplements" not in selection
+        if repairing:
+            skipped={"stage":"compact_repair","stop":"basic_answer_sufficient"} in stages
+            assert skipped==(mode=="direct_no_repair") and ("repair" in observations)==(mode=="indirect_repair")
+        pairs=[n for _,n in provider.concurrent_holds]
+        refused=[s["stage"] for s in stages if s.get("stop")=="DailyBudgetExceeded"]
+        if mode in ("gated_budget","tight_budget"):
+            # One hold at a time: the pair is not asked together, or the ledger refuses the second hold and it is asked again alone.
+            assert set(pairs)=={1} and bool(refused)==(mode=="tight_budget") and set(refused)<={"compact_audit","compact_proof"}
+        elif mode in ("audit_first","proof_first"):
+            # Both reservations were open at once when the later of the two requests arrived.
+            assert pairs==[1,2]
+        if mode in ("audit_first","proof_first","slow_proof"):
+            audit,proof=timed["compact_audit"],timed["compact_proof"]
+            assert [s["stage"] for s in stages if s["stage"] in ("compact_audit","compact_proof")]==["compact_audit","compact_proof"]
+            assert purposes.index("compact_audit")<purposes.index("compact_proof") and audit["start_seconds"]<=proof["start_seconds"]<audit["end_seconds"]
+            spans={r["purpose"]:r["duration_seconds"] for r in report["reviews"]}
+            if mode=="proof_first":
+                assert proof["end_seconds"]<audit["end_seconds"] and spans["compact_proof"]<spans["compact_audit"]
+            if mode=="audit_first":
+                assert audit["end_seconds"]<proof["end_seconds"] and spans["compact_audit"]<spans["compact_proof"]
+            if mode=="slow_proof":
+                # The stage latencies of the turn that ran out of time: one after the other they pass its 500 s cut-off.
+                final=timed["compact_select"]["end_seconds"]
+                assert 454<proof["end_seconds"]<458 and audit["end_seconds"]+proof["end_seconds"]-proof["start_seconds"]>500
+                assert 493<final<500 and final<provider.current_review.final_seconds-45
+        assert_settled(provider)
+        return {"text":text,"mode":mode,"stages":stages,"concurrent_holds":provider.concurrent_holds}
+    finally:
+        contract.funded_calls=original
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model",[("audit_first",MODELS[1]),("audit_first",MODELS[-1]),("proof_first",MODELS[1]),("proof_first",MODELS[0]),
+    ("slow_proof",MODELS[1]),("proof_deadline",MODELS[1]),("audit_invalid",MODELS[1]),("proof_invalid",MODELS[1]),("gated_budget",MODELS[1]),
+    ("tight_budget",MODELS[1]),("direct_absent",MODELS[1]),("direct_complete",MODELS[1]),("indirect",MODELS[1]),("direct_no_repair",MODELS[1]),
+    ("indirect_repair",MODELS[1])])
+def test_proof_beside_audit_and_direct_evidence_first(journey,mode,model):
+    exercise_paired_proof(journey,journey.ask,mode,model)

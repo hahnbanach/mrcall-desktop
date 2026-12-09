@@ -2,6 +2,7 @@ import hashlib
 import json
 import asyncio
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from zylch.auth import get_session
@@ -88,6 +89,11 @@ UNCONFIRMED_COVERAGE = {
 
 class SourceDeadline(Exception):
     pass
+
+
+# Set around a review request issued beside an earlier one: awaited after the reply arrives and before it
+# is recorded, so review_calls keeps the order in which concurrent requests were issued.
+RECORD_AFTER = ContextVar("record_after", default=None)
 
 
 @dataclass
