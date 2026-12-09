@@ -51,15 +51,42 @@ and provider usage separately. Preserve the existing automatic goal block.
   email discovery and source binding across pages. All 16 protected role
   fingerprints match. The exact commit passes CI for memory writes
   (`48340075764`), kernel journey (`48340075871`) and RPC (`48340075602`).
-- The dev67 original was interrupted at the operator's spending objection.
-  The paid intent is consumed and the request records `request_failed`.
-  The isolated trial process is gone. There is no delivered answer or final
-  accounting receipt. Seven reservation records and a failed cleanup receipt
-  remain in the private trial folder. Neither regression nor blind ran.
-  The last reconciled snapshot, **before** dispatch, contains USD 19.832789
-  settled and eight open reservations capped at USD 2.845550. These are
-  application-provider figures and exclude agent usage. The interrupted
-  dev67 spend and the operator's reported account-level cost are unreconciled.
+- The dev67 original was stopped from outside 175.7 seconds after its intent.
+  The supervising coding session stopped the trial unit and interrupted the
+  gate; the unit deactivated cleanly with no engine exception. The intent is
+  consumed and the request records `request_failed`. There is no answer, no
+  `accounting.json` and no `post.json`. The gate's own unit stop then found
+  the unit already gone, which is the failed cleanup receipt. Neither
+  regression nor blind ran.
+- The trial unit, its mount namespace, its `/dev/shm` working copies, its
+  sockets and the paid serial lock are gone or free. The seven hosted units
+  kept their 07:01:53 UTC start and have no new drop-in, pause or drain.
+- The payer ledger holds seven reservations for the trial. Six are settled
+  for USD 0.083394, equal to the six provider receipts after per-call
+  rounding up to the micro-dollar. The seventh, `c06c5ab1`, is open with a
+  USD 0.215184 bound and no usage row; the request was in flight for 99.9
+  seconds when the unit stopped and no provider identifier was received.
+  Whether the provider billed it is not established. The eight earlier open
+  reservations are unchanged at USD 2.845550. The qualification journals
+  now account for 710 reservations: 701 settled for USD 19.916183 and nine
+  open with a USD 3.060734 bound. No payer reservation created after the
+  pre-dispatch snapshot is unassigned. Nothing in the engine closes an open
+  OpenRouter reservation after its process dies; it stops gating the payer's
+  daily cap one hour after creation and stays in the harness prior-liability
+  count. These are application-provider figures and exclude coding-agent
+  usage.
+- The surviving trace demonstrates no dev67 defect. The cross-family
+  recovery fired after three project rounds as designed and issued the
+  memory and mail searches. An offline replay without network reproduces all
+  eight read digests. The memory result contains the card of the primary
+  email that dev60 opened on its passing run, at search rank 11; the mail
+  result does not contain that email. The interrupted seventh request is the
+  `original_selection` review over 53 candidates, where the primary sits at
+  position 41. An invalid selection reply falls back to ranked positions 4,
+  1 and 2, which exclude it. The same stage took 13.7 seconds on the
+  `725cb51f` original, and other K3 calls in earlier trials took 64.8 and
+  117.9 seconds, so 99.9 seconds is slow without being a demonstrated hang.
+  Whether the selector picks the primary is the open observation.
 
 **Private evidence** — use the existing root under
 `~/.local/state/codex-evidence/mq-dec-delivery`. The `detached-f9ca0eb7`
@@ -72,12 +99,17 @@ Earlier private grades, gate receipts and rollout evidence remain in place.
 
 **Remaining, in order**
 
-1. Reconcile the interrupted original against the native ledger and provider
-   receipts. Verify the isolated unit and temporary resources are gone.
-   Preserve the consumed intent and uncertain liabilities. Check whether
-   surviving traces establish a specific defect. The interruption supplies no
-   semantic result. Estimate the smallest useful next paid step and its maximum
-   exposure before any dispatch.
+1. Run the exact dev67 wheel once on the original with a fresh intent, once
+   the operator sets its provider budget. The sealed `detached-f9ca0eb7`
+   folder cannot host it: its gate pins that path and refuses an existing
+   intent. The successor folder needs its own gate, checksums and preflight,
+   and its prior-liability check must list `c06c5ab1` as an open liability
+   of `detached-f9ca0eb7`. Keep the consumed intent and every existing
+   receipt. The run must reach its accounting receipt, and its
+   `original_selection` review receipt decides the retrieval question:
+   either the selector lists the primary or the ranked fallback excludes it.
+   Earlier originals on this question settled between USD 0.17 and USD 0.44
+   in 204 to 392 seconds.
 2. With fresh authorization and a budget, use a fresh, reviewed intent for the
    exact dev67 wheel if the evidence supports holding that candidate. Grade the
    delivered original independently. Only a passing original unlocks the
