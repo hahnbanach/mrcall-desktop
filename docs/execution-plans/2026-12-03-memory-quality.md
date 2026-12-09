@@ -1069,6 +1069,43 @@ diagnostic, distinct from the original two semantic passes. Once both
 meetings independently pass, run the four other cases with fresh generation
 through this identical representation and the qualified writer/audit route.
 
+The two frozen meeting answers pass both substantive and local-source
+grading. The four fresh cases produce one complete pass (the narrow
+quotation), one incomplete expanded quotation and two empty technical
+answers. The four real runs settle 12 calls for USD 0.384995. Keep the
+independently graded meeting pair and the four fresh verdicts.
+
+Address the separate failures on the already frozen inputs. For a draft
+with complete cited units followed by uncited prose, preserve the unbound
+text as an explicit defect that can trigger repair. Do not silently drop
+it or credit a verdict on a different text. Permit the existing selector
+to remove the tail while retaining independently supported coverage, then
+audit the exact delivered text. For an attributed statement in mail,
+allow the source checker to request the relevant body signature or
+attribution on the same side of a message boundary; never identify a
+quoted or forwarded speaker solely from the outer sender. Include an
+ambiguous or conflicting signature control. Evaluate both existing
+technical drafts and their originally admitted sources without injecting
+expected facts or the signature's ID into model input.
+
+For quantitative comparisons and offers, assess requested scope and
+material conditions from the ordinary question and complete sources
+independently of what appears in the draft. Distinguish an exclusion or
+charge that affects the comparison from an incidental detail outside the
+question. When coverage is missing and a deletion cannot restore it,
+permit a bounded addition or replacement supported by identified original
+evidence. Preserve correct clauses and audit the new text as a whole.
+For a derived value include the source evidence of every operand and its
+units in the reader-visible group for that value. A dependency on another
+claim must carry its actual sources locally; an opaque cross-reference
+alone is insufficient. Verify against an independently recomputed example
+and challenge an incomplete basis or changed service boundary. Exercise
+both frozen quotation questions to check that the narrow answer remains
+focused. Distinguish unchanged replay inputs from fresh generation. After
+the four diagnostic answers pass substantive and local-source grading,
+exercise all three question pairs as fresh complete turns before returning
+to the original cases and assessing integration.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
