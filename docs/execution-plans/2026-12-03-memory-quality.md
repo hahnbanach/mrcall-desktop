@@ -958,6 +958,16 @@ assertions of its associated text, including pinned metadata where needed.
 Passage identity alone gives no credit for a claim supported elsewhere.
 Guard the shared deadline across repair and reaudit and preserve time for
 response delivery. An incomplete audit cannot authorize the edited text.
+Use the two observed meeting writer/audit latency pairs, 24.21/106.71 s
+and 13.88/87.57 s, as a small planning sample. Require at least 200 s
+remaining in the 480 s inference window before starting a repair: 50 s
+for rewriting, 130 s for the complete audit and 20 s for finalization and
+delivery. Cap each stage by its preallocated deadline and retain the final
+20 s. In the archived diagnostic debit the measured original elapsed time
+(144.674 or 115.228 s) and all actual new stages, including a narrow-answer
+reaudit, against the same turn clock. Measure to delivered client text.
+Two samples do not establish a probability of meeting this deadline;
+report the actual combined elapsed times and any refusal separately.
 Use the frozen actual meeting drafts for the first diagnostic, including
 fresh local-reference verification on the narrow answer. Preserve the
 original failures and the cost of the original stages. Run the four other
