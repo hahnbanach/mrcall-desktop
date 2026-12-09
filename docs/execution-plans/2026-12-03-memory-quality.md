@@ -581,6 +581,35 @@ and grade the complete native response; test mixed sources, missing clauses,
 modality, conflicting witnesses and budget exhaustion. Repeat the original
 and the two conditional checkpoints with unmodified enrolled routing.
 
+The `5bca69f3` original fails in 197 seconds with ten settled calls for
+USD 0.185212. The first assessor accepts eight of ten source alternatives
+but repeats the exact proposed spans on keep and names the source where the
+decoder expects a requirement. The advertised JSON schema allows these
+strings. None reaches publication. A second assessment is truncated at 2,048
+tokens. A controlled normalization of four unambiguous decisions restores
+two sufficient primary units, a scoped secondary unit and an overbroad
+optional one, plus a contradictory whole-question gap. Independent grading
+of the full counterfactual remains FAIL. A concurrent live service restart
+was recorded by systemd and the reconciler. The staged process completed and
+its final publication remains independently attributable.
+
+Align the assessor's *wire* contract with the publication decisions the
+application can accept. Present locally assigned opaque options that bind a
+specific candidate, its own exact source spans and an eligible obligation.
+Use bounded enumerated selection/coverage choices to avoid asking the model
+to reconstruct slash-delimited source/requirement identifiers or repeat span
+lists on unchanged units. A selection affirms full entailment including
+authority, condition and temporal scope; allow a checked, narrowed replacement
+where necessary. Distinguish units needed jointly to answer an obligation
+from redundant or tangential commentary. Base gaps on missing material
+requirements after valid selections, not on rejected optional alternatives.
+Do not silently reassign ambiguous old choices. Preserve unsupported and
+conflicting cases, working admission and authorized rereads. For truncated
+provider output, witness the raw transport and the separately discarded native
+result with the actual finish reason. Retain the distinct concurrent-live
+activity receipt. Replay the paid failures plus negative and minimal-sufficiency
+controls, then grade the actual delivered answers on the original release gates.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
