@@ -705,6 +705,8 @@ class ZylchAIAgent(BaseConversationalAgent):
         ), purpose, final=answer or localized or purpose == "question_requirements", input_bytes=len(messages[0]["content"].encode()))
         self.last_usage = dict(response.usage)
         text = "".join(b.text for b in response.content if hasattr(b, "text"))
+        if localized and response.stop_reason != "end_turn":
+            text = ""
         review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
         if localized:
             record = review.review_calls[-1]

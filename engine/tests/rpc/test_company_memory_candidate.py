@@ -626,7 +626,7 @@ def journey(tmp_path, monkeypatch):
     db.dispose_engine()
 
 
-def assert_settled(provider):
+def assert_settled(provider, *, extra_direct_usage=None):
     state = budget_snapshot(OWNER)
     assert state["reserved_usd"] == 0 and state["spent_usd"] > 0
     with db.get_engine().connect() as connection:
@@ -634,16 +634,21 @@ def assert_settled(provider):
         usage = connection.execute(select(LlmUsage.__table__)).mappings().all()
     assert len(reservations) == len(usage) == len(provider.requests)
     if "/" in provider.model:
-        expected_cost = Decimal("0.00002")
+        expected_costs = [Decimal("0.00002")] * len(provider.requests)
     else:
         from zylch.llm.roles.prices import price
 
         input_rate, output_rate = price(provider.model, "direct")
-        expected_cost = (100 * input_rate + 10 * output_rate).to_integral_value(
-            rounding=ROUND_CEILING
-        ) / 1_000_000
-    assert state["spent_usd"] == pytest.approx(float(expected_cost * len(provider.requests)))
-    assert all(row["est_cost_usd"] == pytest.approx(float(expected_cost)) for row in usage)
+        pairs = [(100, 10)] * len(provider.requests)
+        if extra_direct_usage is not None:
+            pairs[-1] = extra_direct_usage
+        assert sorted((row["input_tokens"], row["output_tokens"]) for row in usage) == sorted(pairs)
+        expected_costs = [
+            (inputs * input_rate + outputs * output_rate).to_integral_value(rounding=ROUND_CEILING) / 1_000_000
+            for inputs, outputs in pairs
+        ]
+    assert state["spent_usd"] == pytest.approx(float(sum(expected_costs)))
+    assert sorted(row["est_cost_usd"] for row in usage) == pytest.approx(sorted(map(float, expected_costs)))
     assert all(row["settled_at"] is not None for row in reservations)
     assert all(row["model"] == provider.model for row in usage)
     assert all(

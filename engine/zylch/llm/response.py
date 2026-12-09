@@ -19,6 +19,7 @@ signature on every ``thinking`` block in history (protocol v2), so
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Union
 
@@ -141,18 +142,31 @@ class LLMResponse:
 
     @property
     def visible_transport_receipt(self):
-        import hashlib
-        wire = getattr(self._raw,"raw_content",None)
-        reason = getattr(self._raw,"original_stop_reason",None)
-        if not isinstance(wire,dict) or not isinstance(reason,str):
+        wire = getattr(self._raw, "raw_content", None)
+        if isinstance(wire, dict):
+            reason = getattr(self._raw, "original_stop_reason", None)
+            text = wire.get("content")
+            if text is None:
+                text = ""
+        else:
+            reason = self.original_stop_reason
+            blocks = getattr(self._raw, "content", None)
+            if not isinstance(blocks, list):
+                return {}
+            parts = [block.text for block in self.content if isinstance(block, TextBlock)]
+            if not all(isinstance(part, str) for part in parts):
+                return {}
+            text = "".join(parts)
+        if not isinstance(reason, str) or not isinstance(text, str):
             return {}
-        text = wire.get("content")
-        if text is not None and not isinstance(text,str):
-            return {}
-        admitted = "".join(b.text for b in self.content if isinstance(b, TextBlock)) if self.stop_reason=="end_turn" else ""
-        return {"transport_finish_reason":reason,
-                "transport_visible_sha256":hashlib.sha256((text or "").encode()).hexdigest(),
-                "admitted_visible_sha256":hashlib.sha256(admitted.encode()).hexdigest()}
+        admitted = "".join(b.text for b in self.content if isinstance(b, TextBlock)) if self.stop_reason == "end_turn" else ""
+        return {
+            "transport_finish_reason": reason,
+            "transport_visible_chars": len(text),
+            "transport_visible_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "admitted_visible_chars": len(admitted),
+            "admitted_visible_sha256": hashlib.sha256(admitted.encode()).hexdigest(),
+        }
 
     @property
     def reported_reasoning_tokens(self) -> Optional[int]:

@@ -746,7 +746,7 @@ def exercise_option_schema(journey, ask, model_name, variant):
         ]
     }
     seen = 0
-    truncated = '{"incomplete":'
+    truncated = '{"partial":'
 
     def localized(packet, request):
         nonlocal seen
@@ -786,6 +786,13 @@ def exercise_option_schema(journey, ask, model_name, variant):
         ]:
             with pytest.raises(jsonschema.ValidationError):
                 jsonschema.validate(bad, schema)
+        if variant == "sdk_truncated" and seen == 1:
+            return httpx.Response(200, json={
+                "id": "test-incomplete", "type": "message", "role": "assistant", "model": provider.model,
+                "content": [{"type": "text", "text": truncated[:4]}, {"type": "text", "text": truncated[4:]}],
+                "stop_reason": "max_tokens", "stop_sequence": None,
+                "usage": {"input_tokens": 140, "output_tokens": 2048, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0},
+            })
         if variant == "truncated" and seen == 1:
             return httpx.Response(
                 200,
@@ -803,7 +810,24 @@ def exercise_option_schema(journey, ask, model_name, variant):
         return output
 
     provider.localized = localized
-    result = asyncio.run(ask(question))
+    if variant == "sdk_truncated":
+        from anthropic.types import Message
+        from zylch.llm.response import LLMResponse
+
+        original = LLMResponse.visible_transport_receipt.fget
+        sdk_messages = []
+
+        def observe(response):
+            if response.original_stop_reason == "max_tokens":
+                sdk_messages.append(isinstance(response._raw, Message))
+            return original(response)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(LLMResponse, "visible_transport_receipt", property(observe))
+            result = asyncio.run(ask(question))
+        assert sdk_messages == [True]
+    else:
+        result = asyncio.run(ask(question))
     text = result["response"]
     assert text == one + "\nMessage de Ari · Propos de l’expéditeur\n\n" + two + "\nledger"
     reviews = [
@@ -811,10 +835,12 @@ def exercise_option_schema(journey, ask, model_name, variant):
         for r in result["metadata"]["source_review"]["reviews"]
         if r["purpose"] == "localized_assess"
     ]
-    if variant == "truncated":
-        assert (
-            reviews[0]["transport_finish_reason"] == "length" and reviews[0]["stop"] == "max_tokens"
-        )
+    incomplete = variant in ("truncated", "sdk_truncated")
+    if incomplete:
+        assert reviews[0]["transport_finish_reason"] == ("length" if variant == "truncated" else "max_tokens")
+        assert reviews[0]["stop"] == "max_tokens"
+        assert reviews[0]["transport_visible_chars"] == 11
+        assert reviews[0]["admitted_visible_chars"] == reviews[0]["visible_chars"] == 0
         assert (
             reviews[0]["transport_visible_sha256"] == hashlib.sha256(truncated.encode()).hexdigest()
         )
@@ -823,13 +849,13 @@ def exercise_option_schema(journey, ask, model_name, variant):
             == reviews[0]["output_sha256"]
             == hashlib.sha256(b"").hexdigest()
         )
-    assert len(reviews) == (2 if variant == "truncated" else 1)
-    assert_settled(provider)
-    return {"scenario": variant, "text": text, "settled": True}
+    assert len(reviews) == (2 if incomplete else 1)
+    assert_settled(provider, extra_direct_usage=(140, 2048) if variant == "sdk_truncated" else None)
+    return {"scenario": variant, "text": text, "settled": True, "reviews": reviews}
 
 
 @pytest.mark.parametrize(
-    "model,mode", [(MODELS[0], "direct"), (MODELS[-1], "router"), (MODELS[1], "truncated")]
+    "model,mode", [(MODELS[0], "direct"), (MODELS[-1], "router"), (MODELS[1], "truncated"), (MODELS[-1], "sdk_truncated")]
 )
 def test_dynamic_wire_options(journey, model, mode):
     exercise_option_schema(journey, journey.ask, model, mode)
