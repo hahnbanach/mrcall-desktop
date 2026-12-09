@@ -28,7 +28,8 @@ def sections(body, path):
                 (i + 1 for i, line in enumerate(lines[1:], 1) if line.strip() in {"---", "..."}),
                 len(lines),
             )
-            blocks[0] = (front, "navigation", ())
+            role = "front_matter" if front > 1 and lines[front-1].strip() in {"---", "..."} else "navigation"
+            blocks[0] = (front, role, ())
         headings = []
         for token in MarkdownIt("commonmark").parse("".join(lines[front:])):
             if not token.map or token.level or token.type not in {"heading_open", "paragraph_open"}:
@@ -72,6 +73,8 @@ class Originals:
                     continue
             else:
                 pages = {0: handle}
+            handle = pages[0]
+            read = review.reads[handle]
             handled.update(pages.values())
             body = "".join(review.reads[h]["text"] for _, h in sorted(pages.items()))
             total += len(body.encode())
@@ -80,9 +83,13 @@ class Originals:
                 return
             source = {
                 k: read[k]
-                for k in ("project", "path", "revision", "project_sha256", "date", "email_id")
+                for k in ("project", "path", "revision", "project_sha256", "revision_created_at", "date", "email_id")
                 if k in read
             }
+            if tool == "read_company_project":
+                source.pop("date", None)
+                if len({review.reads[h].get("revision_created_at") for h in pages.values()}) != 1:
+                    source.pop("revision_created_at", None)
             fields = (read.get("headers") or {}) if tool == "read_email" else source
             meta = {
                 k: v
@@ -92,6 +99,8 @@ class Originals:
             document = {"id": handle, "tool": tool, "origin": source, "passages": {}}
             self.documents.append(document)
             for field, value in meta.items():
+                if field == "revision_created_at" and tool != "read_company_project":
+                    continue
                 if field in {"email_id", "project_sha256"}:
                     continue
                 text = str(value)
@@ -164,7 +173,7 @@ class Originals:
 
     def operand_scope(self, pid):
         row = self.rows[pid]
-        if row["field"] != "body" or row["role"] in {"navigation", "heading"}:
+        if row["field"] != "body" or row["role"] in {"navigation", "heading", "front_matter"}:
             return ""
         if row["role"] != "line":
             return "".join(
@@ -196,7 +205,7 @@ class Originals:
         if not ids or any(p not in self.rows or not self.context[p] for p in ids):
             return []
         if not any(
-            self.rows[p]["role"] not in {"metadata", "navigation"} and self.rows[p]["text"].strip()
+            (self.rows[p]["role"] not in {"metadata", "navigation"} or self.rows[p]["field"] == "revision_created_at") and self.rows[p]["text"].strip()
             for p in ids
         ):
             return []

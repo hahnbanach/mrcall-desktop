@@ -284,7 +284,7 @@ def catalog(review):
         if source_id not in sources and any(s["source"] == source_id for s in spans.values()):
             sources[source_id] = {
                 k: summary[k]
-                for k in ("tool", "project", "revision", "date", "path", "source_kind")
+                for k in ("tool", "project", "revision", "revision_created_at", "date", "path", "source_kind")
                 if k in summary
                 and (isinstance(summary[k], str) or k == "revision" and type(summary[k]) is int)
             }

@@ -179,6 +179,26 @@ def selection(fields, bindings, states=None):
     return {"decisions":rows}
 
 
+def fixture_propositions(draft):
+    import re
+    from zylch.assistant.compact_answer import written_proposition
+
+    statements = []
+    end = 0
+    markers = r"\[(P[1-9][0-9]*(?:\s*,\s*P[1-9][0-9]*)*)\]"
+    for marker in re.finditer(markers, draft):
+        words = draft[end:marker.start()].strip()
+        ids = [p.strip() for p in marker[1].split(",")]
+        if not words and statements:
+            statements[-1]["parts"][-1]["passages"].extend(ids)
+        else:
+            statements.append(written_proposition(words, ids))
+        end = marker.end()
+    if tail := draft[end:].strip():
+        statements.append(written_proposition(tail, []))
+    return {"statements":statements}
+
+
 class ScriptedProvider:
     def __init__(self, model):
         self.model = model
@@ -437,7 +457,7 @@ class ScriptedProvider:
         if self.model == MODELS[1]:
             if body.get("response_format"):
                 from zylch.llm.k3_source_audit import output_format, requirements_format, scope_format, localized_format
-                assert body["reasoning"] == {"effort": "max" if recovered or narrowed or entailment else "low"}
+                assert body["reasoning"] == {"effort": "max" if recovered or narrowed or entailment or compact and stage=="compact_write" else "low"}
                 assert body["response_format"]["json_schema"]["schema"] == (unit_recovery.output_format(fields) if recovered else compact_answer.schema(stage,fields) if compact else unit_entailment.coverage_format(fields["approved_coverage"]) if narrowed else unit_entailment.output_format() if entailment else localized_format("localized_assess" if assessment else "localized_generate",fields) if localized else scope_format() if scope else requirements_format() if requirements else output_format())["schema"]
                 assert not body.get("tools")
             else:
@@ -462,9 +482,8 @@ class ScriptedProvider:
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
         if compact:
-            if stage != "compact_write":
-                fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
-                assert fmt["schema"] == compact_answer.schema(stage,fields)["schema"]
+            fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
+            assert fmt["schema"] == compact_answer.schema(stage,fields)["schema"]
             if stage == "compact_select":
                 result = self.choose_certified(fields, body) if hasattr(self, "choose_certified") else {
                     oid:{"use":[uid for uid in fields["certified"] if oid in self.compact_flags[uid]["needs"]], "complete":True}
@@ -478,7 +497,10 @@ class ScriptedProvider:
                 result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
             else:
                 result = self.compact(stage, fields)
+                if stage == "compact_write" and isinstance(result,str):
+                    result = fixture_propositions(result)
                 if stage == "compact_audit" and isinstance(result,dict):
+                    result.setdefault("narrowings",[])
                     self.compact_flags = result.get("units", {})
                     for flags in self.compact_flags.values():
                         flags.setdefault("answer_use", "answer")

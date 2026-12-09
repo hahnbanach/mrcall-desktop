@@ -236,7 +236,7 @@ def request(review, verdict):
             continue
         metadata = {
             k: row[k]
-            for k in ("tool", "project", "revision", "offset", "date", "path", "source_kind")
+            for k in ("tool", "project", "revision", "offset", "revision_created_at", "date", "path", "source_kind")
             if k in row
         }
         headers = row.get("headers") or {}

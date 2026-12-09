@@ -116,6 +116,7 @@ def localized_packet(packet, assessment):
         "tool",
         "project",
         "revision",
+        "revision_created_at",
         "date",
         "path",
         "source_kind",
@@ -126,6 +127,7 @@ def localized_packet(packet, assessment):
     if not bounded_map(sources, 17) or not all(
         isinstance(s, dict)
         and set(s) <= allowed
+        and ("revision_created_at" not in s or s.get("tool")=="read_company_project")
         and s.get("tool")
         in ("read_email", "read_document", "read_company_project", "search_local_memory")
         and all(

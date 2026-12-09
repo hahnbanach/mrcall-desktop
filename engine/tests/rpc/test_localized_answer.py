@@ -1992,3 +1992,173 @@ def exercise_minimum_answer(journey, ask, mode, model):
 @pytest.mark.parametrize("mode,model",[("incidental",MODELS[1]),("requested",MODELS[1]),("partial",MODELS[-1]),("incomplete",MODELS[0]),("late",MODELS[1]),("missing",MODELS[1]),("unknown",MODELS[-1]),("budget",MODELS[1]),("timeout",MODELS[1]),("sole_exclude",MODELS[1]),("sole_relevant",MODELS[-1])])
 def test_select_minimum_certified_answer(journey,mode,model):
     exercise_minimum_answer(journey,journey.ask,mode,model)
+
+
+def exercise_complete_propositions(journey, ask, mode, model, monkeypatch):
+    import base64
+    from zylch.auth import set_session, clear_session
+    from zylch.assistant import compact_answer as contract
+    from zylch.services import project_store
+    from tests.rpc.test_company_memory_candidate import OWNER
+
+    owner=OWNER+"@example.test"
+    set_session(uid=OWNER,email=owner,id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    monkeypatch.setenv("MEMORY_KEY","")
+    try:
+        provider=journey.configure(model)
+        technical=mode.startswith("technical")
+        dated=mode.startswith("date")
+        body=""
+        edited="2018-06-11"
+        north="Mara recorded the north survey."
+        south="Oren recorded the south survey."
+        high="The northern pulse lasted eight milliseconds."
+        low="The southern pulse lasted twelve milliseconds."
+        report="Priya relayed Omar's statement to the trust."
+        amount="Omar said he had transferred 14 tokens."
+        confirmed="The clearing receipt confirms Omar transferred 14 tokens for repairs."
+        account="The account reference is W-6."
+        unsound="Omar transferred exactly 14 tokens as the sole payment for repairs."
+        faithful="Priya relayed that Omar reported transferring 14 tokens."
+        revision_date=""
+        if dated:
+            question="When was this revision created and what update date does the document declare?"
+            body=("---\nupdated: "+edited+"\n---\n\n" if mode=="date_both" else "")+"The survey manual covers pulse measurements."
+            with project_store.connection() as (_,space):
+                pass
+            written=project_store.create(space,"observatory",{"manual.md":base64.b64encode(body.encode()).decode()},owner)
+            revision_date=written["files"][0]["created_at"]
+            provider.replies=[[{"type":"tool_use","id":"manual","name":"read_company_project","input":{"project":"observatory","path":"manual.md"}}], "I checked the manual."]
+            facts=["This stored revision was created on "+revision_date[:10]+".","The document declares an update on "+edited+"."]
+        elif technical:
+            question="Who measured the northern and southern pulses, and how long did each last?"
+            journey.documents["read_document"]={"path":"pulse.md","text":"\n\n".join((north,high,south,low))}
+            facts=["Mara measured a northern pulse of eight milliseconds.","Oren measured a southern pulse of twelve milliseconds."]
+            provider.replies=[calls(["read_document"]), "I checked the readings."]
+        else:
+            question="What does the record establish about Omar's transfer and the account reference?"
+            journey.documents["read_email"]={"id":"trust-mail","headers":{"from_name":"Devon","subject":"Trust record"},
+                "body_plain":"\n\n".join(([confirmed] if mode=="receipt" else [report,amount])+[account])}
+            facts=[("Omar transferred 14 tokens for repairs." if mode=="receipt" else faithful),account]
+            provider.replies=[calls(["read_email"]), "I checked the record."]
+        subjects=["When was this revision created","what update date does the document declare"] if dated else [question]
+        provider.assess_originals=lambda f: {"requirements":[{"phrase":q,"target":q,"families":[],"need":"scoped","direct":{"id":"","quote":""}} for q in subjects]}
+        issued={}
+        def statement(*pairs):
+            return {"parts":[{"text":t,"passages":[p]} for t,p in pairs]}
+        def first(stage,fields):
+            doc,=fields["documents"]
+            parts=doc["passages"]
+            def pid(quote):
+                return next(k for k,r in parts.items() if r["text"].strip()==quote)
+            if stage=="compact_repair":
+                if mode=="ground_repair":
+                    return {"keep":[{"unit":"U2","passages":[pid(account)]}],
+                            "changes":[{"for":"U1","text":faithful,"passages":issued["report"]}]}
+                return ""
+            if stage=="compact_write":
+                body_wire=provider.requests[-1]
+                advertised=(body_wire.get("response_format") or {}).get("json_schema") or body_wire["output_config"]["format"]
+                assert advertised["schema"]==contract.schema(stage,fields)["schema"]
+                if dated:
+                    assert "date" not in doc["origin"] and doc["origin"]["revision_created_at"]==revision_date
+                    assert "document_updated_at" not in doc["origin"]
+                    date_id=pid(revision_date)
+                    assert parts[date_id]["field"]=="revision_created_at"
+                    front=next((k for k,r in parts.items() if r["role"]=="front_matter"),None)
+                    assert bool(front)==(mode=="date_both")
+                    issued.update(stamp=date_id,front=front)
+                    rows=[statement((facts[0],date_id))]
+                    if front:
+                        rows.append(statement((facts[1],front)))
+                    rows.append(statement(("The document itself declares an update on "+revision_date[:10]+".",date_id)))
+                elif technical:
+                    rows=[
+                        statement(("Mara",pid(north)),(" measured a northern pulse of eight milliseconds",pid(high))),
+                        statement(("Oren" if mode=="technical_complete" else "They",pid(south)),
+                                  (" measured a southern pulse of twelve milliseconds.",pid(low))),
+                    ]
+                    rows[0]["parts"].append({"text":".","passages":[]})
+                elif mode=="receipt":
+                    rows=[statement((facts[0],pid(confirmed))),statement((account,pid(account)))]
+                else:
+                    issued["report"]=[pid(report),pid(amount)]
+                    rows=[statement(("According to Priya, ",pid(report)),(unsound,pid(amount))),statement((account,pid(account))),
+                          statement((unsound,pid(amount)))]
+                return {"statements":rows}
+            flags={**dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","independent":True,
+                   "derived":False,"calculations":[],"needs":["O1"],"requires_units":[],"answer_use":"answer"}
+            rows=fields["units"]
+            assert all(len(r["parts"])==len(json.loads(fields["answer"])["statements"][i]["parts"]) for i,r in enumerate(rows))
+            checked={r["id"]:dict(flags) for r in rows}
+            if dated:
+                for i in range(1,len(rows)):
+                    checked[rows[i]["id"]]["needs"]=["O2"]
+            narrower=([{"unit":"U1","statement":unsound if mode=="invented_narrow" else faithful,"passages":issued["report"] if mode in ("report","invented_narrow") else ["P999"]}]
+                      if mode in ("report","wrong_binding","invented_narrow") else [])
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":checked,"narrowings":narrower,
+                    "coverage":{o:{"state":"missing" if mode=="date_missing" and o=="O2" else "covered",
+                                   "gap":q if mode=="date_missing" and o=="O2" else ""} for o,q in fields["requirements"].items()}}
+        provider.compact=first
+        seen={}
+        rounds=[]
+        def judge(fields,wire):
+            docs={p:r for d in fields["documents"] for p,r in d["passages"].items()}
+            response={}
+            rounds.append([item["statement"] for item in fields["propositions"].values()])
+            for uid,item in fields["propositions"].items():
+                text=item["statement"]
+                assert text=="".join(part["text"] for part in item["parts"]).strip()
+                assert {p for part in item["parts"] for p in part["passages"]}==set(item["cited"])
+                if technical:
+                    a,b=item["parts"][:2]
+                    assert [docs[p]["text"].strip() for p in a["passages"]]==[north if uid=="U1" else south]
+                    assert [docs[p]["text"].strip() for p in b["passages"]]==[high if uid=="U1" else low]
+                if text==faithful:
+                    assert [docs[p]["text"].strip() for p in item["cited"]]==[report,amount]
+                if dated and text==facts[0]:
+                    assert [docs[p]["field"] for p in item["cited"]]==["revision_created_at"]
+                seen[uid]=text
+                response[uid]="supported" if text in facts else "insufficient"
+            return response
+        provider.ground=judge
+        result=asyncio.run(ask(question));review=result["metadata"]["source_review"];text=result["response"]
+        expected=(facts[:1] if mode in ("technical_partial","date_missing") else [account] if mode in ("wrong_binding","invented_narrow") else facts)
+        assert all(fact in text for fact in expected) and len(review["support"])==len(expected)
+        assert unsound not in text and "They measured" not in text
+        if technical:
+            assert text.startswith(facts[0]+"\npulse.md") and len(review["support"][0]["citations"])==2
+            assert (facts[1] in text)==(mode=="technical_complete")
+        if mode=="report":
+            assert seen["U1"]==faithful and seen["U3"]==unsound
+            assert len(review["support"][0]["citations"])==2
+        if mode=="ground_repair":
+            assert len(rounds)==2 and faithful not in rounds[0] and faithful in rounds[1]
+            assert sum(s["stage"]=="compact_repair" for s in review["stages"])==1
+        if mode=="invented_narrow":
+            assert seen["U1"]==unsound and faithful not in text
+        if mode=="receipt":
+            assert faithful not in text and text.startswith(facts[0]+"\nTrust record")
+        if mode=="wrong_binding":
+            assert "U1" not in seen and faithful not in text
+        if dated:
+            assert "The document itself declares an update on "+revision_date[:10] not in text
+            read=next(r for r in review["reads"] if r["tool"]=="read_company_project" and r["complete"])
+            assert read["revision_created_at"]==revision_date
+            stamp_ref=review["support"][0]["citations"][0]
+            assert stamp_ref["id"]==read["id"] and stamp_ref["field"]=="revision_created_at" and stamp_ref["source_sha256"]
+            if mode=="date_both":
+                cited=review["support"][1]["citations"][0]
+                assert cited["field"]=="body" and "updated: "+edited in body[cited["start"]:cited["end"]]
+            else:
+                assert subjects[1] in text
+        assert_settled(provider)
+        return {"mode":mode,"text":text,"checked":seen,"review":review}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model",[("technical_complete",MODELS[1]),("technical_partial",MODELS[-1]),("report",MODELS[1]),
+                                       ("receipt",MODELS[0]),("wrong_binding",MODELS[-1]),("ground_repair",MODELS[1]),("invented_narrow",MODELS[0]),("date_both",MODELS[1]),("date_missing",MODELS[-1])])
+def test_complete_propositions_and_source_dates(journey,mode,model,monkeypatch):
+    exercise_complete_propositions(journey,journey.ask,mode,model,monkeypatch)

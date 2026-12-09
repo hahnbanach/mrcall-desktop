@@ -486,7 +486,7 @@ class SourceReview:
             path=key[1],
             revision=key[2],
             project_sha256=key[3],
-            date=data.get("created_at"),
+            **({"revision_created_at":data["created_at"]} if isinstance(data.get("created_at"),str) else {}),
             offset=data["offset"],
             text=data["text"],
         )
@@ -551,9 +551,11 @@ class SourceReview:
         body = read["text"]
         if "field" in cite:
             field = cite["field"]
+            if field == "revision_created_at" and read["tool"] != "read_company_project":
+                return None
             if field == "body":
                 value = body
-            elif field in {"from", "from_name", "subject", "date", "to", "cc", "project", "path", "revision", "message_id", "in_reply_to", "references"}:
+            elif field in {"revision_created_at", "from", "from_name", "subject", "date", "to", "cc", "project", "path", "revision", "message_id", "in_reply_to", "references"}:
                 value = (read.get("headers") or read).get(field)
                 value = str(value) if isinstance(value, (str, int)) else ""
             else:
@@ -596,6 +598,7 @@ class SourceReview:
         else:
             fields = [
                 read.get("date"),
+                read.get("revision_created_at"),
                 read.get("path"),
                 read.get("project"),
                 *(read.get("headers") or {}).values(),
@@ -741,6 +744,7 @@ class SourceReview:
             "revision",
             "offset",
             "requested_revision",
+            "revision_created_at",
             "source_linked",
         )
         receipt = {

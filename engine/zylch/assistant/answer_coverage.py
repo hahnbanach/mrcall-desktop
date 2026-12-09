@@ -31,7 +31,7 @@ def inputs(review):
         h: {
             **{
                 k: row[k]
-                for k in ("tool", "date", "headers", "project", "path", "revision")
+                for k in ("tool", "date", "revision_created_at", "headers", "project", "path", "revision")
                 if k in row
             },
             "text": excerpt(row["text"], review.question, 1200),

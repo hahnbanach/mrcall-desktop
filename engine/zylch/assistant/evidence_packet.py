@@ -42,6 +42,7 @@ def packet(reads, question):
                 "offset",
                 "revision",
                 "requested_revision",
+                "revision_created_at",
                 "email_id",
                 "blob_id",
                 "source_kind",

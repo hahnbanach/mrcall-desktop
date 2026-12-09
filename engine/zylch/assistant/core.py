@@ -833,12 +833,11 @@ class ZylchAIAgent(BaseConversationalAgent):
             cap, controls = self._compact_decision_controls(purpose, json.loads(messages[0]["content"]))
         elif compact:
             cap = compact_answer.CAP
-            if purpose != "compact_write":
-                controls.setdefault("output_config", {})["format"] = compact_answer.schema(
-                    purpose, json.loads(messages[0]["content"])
-                )
-                if getattr(self.client, "model", None) == K3:
-                    controls["output_config"]["effort"] = "low"
+            controls.setdefault("output_config", {})["format"] = compact_answer.schema(
+                purpose, json.loads(messages[0]["content"])
+            )
+            if purpose != "compact_write" and getattr(self.client, "model", None) == K3:
+                controls["output_config"]["effort"] = "low"
         entailment = purpose in ("unit_entailment", "narrowed_coverage","verified_selection")
         if purpose=="unit_entailment":
             cap, controls = self._entailment_controls()
