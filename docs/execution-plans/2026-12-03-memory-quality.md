@@ -360,6 +360,52 @@ Check the archived writer packets offline to locate the first stage
 reached, without counting hypothetical downstream outcomes as passes.
 Re-run original, archive and ordered checks on the installed successor.
 
+The dev64 diagnostic proves the enrolled direct Sonnet accepts that
+version of `compact_audit` (HTTP 200, normal usage and settlement).
+Dev66 adds nested contribution and source-witness decisions to the
+provider grammar. Its nonblind diagnostic reproduces HTTP 400 for an
+oversized compiled grammar. Five metered calls total USD 0.114723, and
+the rejected sixth reservation settles at zero. The acceptance of dev64
+cannot transfer across the changed grammar. Preserve the reconciled
+record of both trials.
+
+Use a bounded, stable native wire contract independent of the growing
+local validation model. Separate a small proof stage if necessary so the
+provider can express all required witnesses and material contributions
+without compiling a cross-product of nested alternatives. Reuse an
+actually accepted native grammar wherever it matches the stage. Preserve
+strict complete local checking, exact source spans, the independently
+grounded basic answer, model selection, budget and overall deadline.
+Prove compiler acceptance on the real enrolled Sonnet for every changed
+mandatory stage on a fresh nonblind installed CHAT turn. Treat that
+provider check independently of the ordered release grades; do not unlock
+a blind slot with a compiler result. Consolidate the six paid archive turns
+on the successor that also fixes the 45 authorized reference spellings.
+
+The dev66 original fails 0/4. It spends six rounds on projects, then
+reads only one recent email; its 17 read receipts contain no search
+of company memory. Both requirements suggest all three authorized
+families. The historical email is 1,113th in chronological order among
+1,477 broad matches, and still below rank 480 under simple question
+scoring. Dev60 and dev64 found that same primary through expansion of
+a genuinely matched company memory card. The normal tool-round cap
+terminates dev66 long before the overall time limit.
+
+Reserve early retrieval capacity to search distinct relevant permitted
+families when planning or failed reads indicate evidence from several
+channels. Use real memory matches and bounded expansion of their verified
+source links before repeatedly searching an unproductive family. Reuse
+normal native tools, principal authorization and existing source ranking;
+never inject known IDs or add a source family outside explicit scope.
+Retain an honest result when memory has no eligible match. Exercise a
+large archive with many newer keyword matches, a verified card linked
+to the historical primary, mixed tool batches, exact restrictions and
+an absent or inaccessible link. Verify which actual source was opened
+before the normal tool cap. Preserve parseable, honestly bounded results
+for an oversized source read and verify its continuation before allowing
+claims about unseen bytes. Repair the independent observer's ordering
+check for a pre-read scope decision before later requirements planning.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
