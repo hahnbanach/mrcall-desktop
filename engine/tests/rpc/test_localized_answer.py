@@ -1294,7 +1294,7 @@ def exercise_compact(journey, ask, variant, model):
             draft = core+f" [{primary}]"
             if variant == "tail":
                 return draft+" Inspections take place daily."
-            if variant in ("partial","refused_repair"):
+            if variant in ("partial","refused_repair","late_repair","unfunded_repair"):
                 return draft+" Inspections are quarterly. ["+interval+"]"
             return draft+" "+extra+f" [{interval}]"
         if stage=="compact_repair":
@@ -1318,6 +1318,13 @@ def exercise_compact(journey, ask, variant, model):
             assert not matches({**native,"system":native["system"]+" altered"})
             wrong=deepcopy(p); wrong["unit_evidence"]["U1"][primary]={"P999":passages[primary]}
             assert not matches({**native,"messages":[{"role":"user","content":json.dumps(wrong)}]})
+        if variant=="late_repair":
+            provider.current_review.started = time.monotonic()-420
+        if variant=="unfunded_repair":
+            import os
+            from pathlib import Path
+            profile = Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
+            profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
         if variant=="revoked":
             journey.documents["read_document"]={}
         flags=dict.fromkeys(contract.LOCAL, True)
@@ -1351,10 +1358,12 @@ def exercise_compact(journey, ask, variant, model):
             assert core not in text
         else:
             assert core in text
-            if variant=="refused_repair":
+            if variant in ("refused_repair","unfunded_repair","late_repair"):
                 assert extra not in text and "inspection interval" in text
             else:
                 assert extra in text
+        if variant in ("unfunded_repair","late_repair"):
+            assert stages == ["compact_write","compact_audit"]
         if variant in ("partial","tail"):
             assert stages==["compact_write","compact_audit","compact_repair","compact_audit"]
         if variant not in ("refused_audit","wrong_quantity","ambiguous","revoked"):
@@ -1368,7 +1377,7 @@ def exercise_compact(journey, ask, variant, model):
 @pytest.mark.parametrize("variant,model", [
     ("complete",MODELS[1]), ("complete",MODELS[0]), ("complete",MODELS[-1]), ("tail",MODELS[1]),
     ("partial",MODELS[1]), ("refused_repair",MODELS[1]), ("refused_audit",MODELS[1]),
-    ("quantity",MODELS[1]), ("wrong_quantity",MODELS[1]), ("ambiguous",MODELS[1]), ("revoked",MODELS[1]),
+    ("unfunded_repair",MODELS[1]), ("late_repair",MODELS[1]), ("quantity",MODELS[1]), ("wrong_quantity",MODELS[1]), ("ambiguous",MODELS[1]), ("revoked",MODELS[1]),
 ])
 def test_authenticated_source_bound_answer(journey,variant,model):
     exercise_compact(journey,journey.ask,variant,model)
