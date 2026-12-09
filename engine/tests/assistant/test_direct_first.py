@@ -155,3 +155,21 @@ def test_pages_of_one_message_are_one_document():
     assert compact_answer.source_identity(review, "R1") != compact_answer.source_identity(review, "R2")
     assert compact_answer.source_identity(review, "R3") == ("shop", "hours.md", 4)
     assert compact_answer.source_identity(review, "R7") == "R7"
+
+
+def test_comparison_across_documents_is_ranked_as_before(monkeypatch):
+    review = review_with({"O1": "R1"})
+    compared = unit(MIXED, "R1", "R2")
+    compared[1]["comparison"] = "verified"
+    elsewhere = unit(SECOND, "R2", "R3")
+    elsewhere[1]["derived"] = True
+    candidates = {"U1": unit(OWN, "R1"), "U2": compared, "U3": elsewhere, "U4": unit(OTHER, "R2")}
+    published, _, entry = select(monkeypatch, review, candidates, ABSENT)
+    assert published == {OWN: ["O1"], MIXED: ["O1"], SECOND: ["O1"]} and entry["supplements"] == {"O1": ["U4"]}
+
+
+def test_unit_whose_required_unit_is_missing_cannot_be_published():
+    candidates = {"U1": unit(OWN, "R1", requires=["U3"]), "U2": unit(OTHER, "R2")}
+    assert list(compact_answer.complete_units(candidates)) == ["U2"]
+    candidates["U3"] = unit(CONDITION, "R2", use="condition", independent=False)
+    assert list(compact_answer.complete_units(candidates)) == ["U1", "U2", "U3"]

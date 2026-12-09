@@ -2709,12 +2709,15 @@ def exercise_paired_proof(journey, ask, mode, model):
     locked="It is locked again when the last bench is cleared."
     keys="Spare keys hang in the office."
     early="Volunteers may open the shed earlier on market days."
+    narrow="It is locked again."
     sourced=mode.startswith(("direct_","indirect"))
-    repairing=mode in ("direct_no_repair","indirect_repair")
+    repairing=mode in ("direct_no_repair","indirect_repair","direct_failed_condition")
     lines=[unlocked,locked]+([early] if sourced else [])+([keys] if repairing else [])
-    need={unlocked:"O1",locked:"O2",early:"O1",keys:"O2"}
+    need={unlocked:"O1",locked:"O2",early:"O1",keys:"O2",narrow:"O2"}
     set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
     original=contract.funded_calls
+    import zylch.llm.budget as ledger
+    reserve=ledger.reserve
     try:
         provider=journey.configure(model)
         journey.documents["read_email"]={"id":"shed-note","headers":{"from_name":"Rhea","subject":"Shed note"},
@@ -2759,15 +2762,42 @@ def exercise_paired_proof(journey, ask, mode, model):
             if mode=="slow_proof":
                 elapse(45.6)
             flags={**dict.fromkeys(contract.LOCAL,True),"independent":True,"derived":False,"comparison":"not_applicable","calculations":[]}
-            return {"language":"it" if mode=="proof_deadline" else "en","overall":dict.fromkeys(contract.GLOBAL,True),
-                    "units":{row["id"]:{**flags,"needs":[need[row["text"]]]} for row in p["units"]},
+            uid={row["text"]:row["id"] for row in p["units"]}
+            units={row["id"]:{**flags,"needs":[need[row["text"]]]} for row in p["units"]}
+            if mode=="direct_failed_condition":
+                # The direct answer needs a condition that the grounder then rejects.
+                units[uid[locked]].update(independent=False,requires_units=[uid[keys]])
+                units[uid[keys]].update(independent=False,answer_use="condition")
+            return {"language":"it" if mode=="proof_deadline" else "en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,
+                    "narrowings":[{"unit":uid[locked],"statement":narrow,"passages":[ids[locked]]}] if mode=="narrowed_proof" else [],
                     "coverage":{o:{"state":"covered","gap":""} for o in p["requirements"]}}
         provider.compact=draft
         def prove(p,result):
+            observations.setdefault("narrowings",[]).append(p["narrowings"])
             if mode=="slow_proof":
                 elapse(87.6-45.6)
-            return {"proofs":"none"} if mode=="proof_invalid" else result
+            if mode=="proof_invalid":
+                return {"proofs":"none"}
+            docs={k:r["text"] for d in p["documents"] for k,r in d["passages"].items()}
+            if not result["proofs"] or mode=="narrowed_proof" and not p["narrowings"]:
+                # Asked before any audit reply existed: the proof of the statements as written.
+                return {"proofs":[{"id":row["id"],"contributions":[{"need":need[row["text"]],"fact":row["text"]}],
+                    "witnesses":[{"anchor":k,"at":k,"role":"fact","name":"","quote":docs[k]} for k in row["passages"]]} for row in p["units"]]}
+            return result
         provider.prove=prove
+        if mode=="narrowed_proof":
+            provider.delays={"compact_audit":0.3}
+        if mode=="audit_refused":
+            from zylch.llm.budget_pricing import DailyBudgetExceeded
+            refused=[]
+            def refuse_first_audit(request_kwargs,transport,**kw):
+                if contract.AUDIT[:80] in json.dumps(request_kwargs.get("system"),ensure_ascii=False) and not refused:
+                    refused.append(transport)
+                    raise DailyBudgetExceeded("Controlled refusal of the audit's hold.")
+                return reserve(request_kwargs,transport,**kw)
+            ledger.reserve=refuse_first_audit
+        if mode=="cancelled_audit":
+            provider.delays={"compact_audit":1.5,"compact_proof":1.5}
         if mode in ("audit_first","proof_first"):
             provider.delays={"compact_audit":0.2,"compact_proof":0.6} if mode=="audit_first" else {"compact_audit":0.6}
         if mode=="proof_deadline":
@@ -2778,6 +2808,10 @@ def exercise_paired_proof(journey, ask, mode, model):
         def judge(p,wire):
             if mode=="slow_proof":
                 elapse(13.5+2.2)
+            if mode=="narrowed_proof":
+                # The proof asked again with the narrowing is the one applied; the advance one is discarded.
+                item=next(r for r in p["propositions"].values() if r["needs"]==["O2"])
+                assert item["statement"]==narrow and item["contributions"]==[{"need":"O2","fact":narrow}]
             return {uid:{"decision":"insufficient" if r["statement"]==keys else "supported",
                          "essential":[] if r["statement"]==keys else r["needs"],"voices":[]} for uid,r in p["propositions"].items()}
         provider.ground=judge
@@ -2786,14 +2820,37 @@ def exercise_paired_proof(journey, ask, mode, model):
                 elapse(21.9+2.2)
             if sourced and mode!="direct_complete":
                 return ""
-            uid={row["text"]:k for k,row in p["certified"].items()}
-            return {o:{"use":[uid[s] for s in lines if need[s]==o and s in uid and s!=keys],"complete":True} for o in p["requirements"]}
+            return {o:{"use":[k for k,row in p["certified"].items() if need[row["text"]]==o and row["text"]!=keys],"complete":True}
+                    for o in p["requirements"]}
         provider.choose_certified=choose
-        result=asyncio.run(ask(question));text=result["response"];report=result["metadata"]["source_review"]
+        def unfinished():
+            return [t for t in asyncio.all_tasks() if not t.done() and "answer.<locals>" in getattr(t.get_coro(),"__qualname__","")]
+        if mode=="cancelled_audit":
+            async def cancel_during_audit():
+                turn=asyncio.ensure_future(ask(question))
+                while not provider.concurrent_holds:
+                    await asyncio.sleep(0.01)
+                turn.cancel()
+                done,_=await asyncio.wait({turn},timeout=20)
+                return bool(done) and turn.cancelled(),unfinished()
+            cancelled,leftover=asyncio.run(cancel_during_audit())
+            # The turn ends cancelled, no request of the pair is left running in the loop, and the two
+            # abandoned requests still return in their threads and settle their reservations.
+            assert cancelled and not leftover
+            until=time.monotonic()+20
+            while budget_snapshot(OWNER)["reserved_usd"] and time.monotonic()<until:
+                time.sleep(0.1)
+            assert_settled(provider)
+            return {"mode":mode,"cancelled":cancelled,"concurrent_holds":provider.concurrent_holds}
+        async def observed():
+            reply=await ask(question)
+            return reply,unfinished()
+        result,leftover=asyncio.run(observed());text=result["response"];report=result["metadata"]["source_review"]
+        assert not leftover
         stages=report["stages"]
         timed={s["stage"]:s for s in stages if "end_seconds" in s}
         purposes=[r["purpose"] for r in report["reviews"]]
-        answered=[unlocked,locked]
+        answered=[unlocked] if mode=="direct_failed_condition" else [unlocked,narrow] if mode=="narrowed_proof" else [unlocked,locked]
         if mode in ("proof_deadline","audit_invalid","proof_invalid"):
             assert all(s not in text for s in lines) and not report.get("support")
             assert timed["compact_audit"]["stop"]=="end_turn" and not any(s["stage"]=="compact_ground" for s in stages)
@@ -2809,7 +2866,16 @@ def exercise_paired_proof(journey, ask, mode, model):
                 assert purposes.index("compact_audit")<purposes.index("compact_proof") and text.startswith(UNVERIFIED["en"])
         else:
             assert all(s+"\nShed note" in text for s in answered) and keys not in text
+            assert (locked+"\nShed note" in text)==(locked in answered)
             assert (early+"\nroster.md" in text)==(mode in ("direct_complete","indirect","indirect_repair"))
+        if mode=="narrowed_proof":
+            assert observations["narrowings"][0]==[] and observations["narrowings"][1][0]["statement"]==narrow
+            assert purposes.count("compact_proof")==2 and sum(s["stage"]=="compact_proof" for s in stages)==2
+        if mode=="audit_refused":
+            # The ledger refused the audit's hold while the advance proof ran: the audit is asked again alone
+            # and, as it narrows nothing, the advance proof's reply is the one applied.
+            assert refused and [s.get("stop") for s in stages if s["stage"]=="compact_audit"]==["DailyBudgetExceeded","end_turn"]
+            assert purposes.count("compact_proof")==1 and purposes.index("compact_proof")<purposes.index("compact_audit")
         selection=next((s for s in stages if s["stage"]=="publication_selection"),{})
         if mode.startswith("direct_"):
             assert list(selection["supplements"])==["O1"] and len(selection["supplements"]["O1"])==1
@@ -2817,7 +2883,7 @@ def exercise_paired_proof(journey, ask, mode, model):
             assert "supplements" not in selection
         if repairing:
             skipped={"stage":"compact_repair","stop":"basic_answer_sufficient"} in stages
-            assert skipped==(mode=="direct_no_repair") and ("repair" in observations)==(mode=="indirect_repair")
+            assert skipped==(mode=="direct_no_repair") and ("repair" in observations)==(mode!="direct_no_repair")
         pairs=[n for _,n in provider.concurrent_holds]
         refused=[s["stage"] for s in stages if s.get("stop")=="DailyBudgetExceeded"]
         if mode in ("gated_budget","tight_budget"):
@@ -2844,10 +2910,12 @@ def exercise_paired_proof(journey, ask, mode, model):
         return {"text":text,"mode":mode,"stages":stages,"concurrent_holds":provider.concurrent_holds}
     finally:
         contract.funded_calls=original
+        ledger.reserve=reserve
         clear_session()
 
 
-@pytest.mark.parametrize("mode,model",[("audit_first",MODELS[1]),("audit_first",MODELS[-1]),("proof_first",MODELS[1]),("proof_first",MODELS[0]),
+@pytest.mark.parametrize("mode,model",[("narrowed_proof",MODELS[1]),("audit_refused",MODELS[1]),("cancelled_audit",MODELS[1]),
+    ("direct_failed_condition",MODELS[1]),("audit_first",MODELS[1]),("audit_first",MODELS[-1]),("proof_first",MODELS[1]),("proof_first",MODELS[0]),
     ("slow_proof",MODELS[1]),("proof_deadline",MODELS[1]),("audit_invalid",MODELS[1]),("proof_invalid",MODELS[1]),("gated_budget",MODELS[1]),
     ("tight_budget",MODELS[1]),("direct_absent",MODELS[1]),("direct_complete",MODELS[1]),("indirect",MODELS[1]),("direct_no_repair",MODELS[1]),
     ("indirect_repair",MODELS[1])])

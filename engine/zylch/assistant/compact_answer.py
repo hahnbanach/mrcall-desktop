@@ -24,7 +24,8 @@ WRITE = (
     "sentence, including its subject, speaker, necessary qualifications, punctuation and spaces. A source "
     "reference changes the supporting passages, never the subject of the sentence. Keep reported speech "
     "attributed. Put a separable factual assertion in its own statement and omit unsupported extras. Bind each "
-    "statement to passages of a single document and state what another document adds in a separate statement. Cite "
+    "statement to passages of a single document, unless it compares or calculates across documents, and state "
+    "what another document adds in a separate statement. Cite "
     "at most 32 parts and 16 distinct source passages in each proposition. Use a bare passage ID or its own document ID followed by a dot and passage ID. Cite metadata only for the precise kind of date or provenance it identifies. Treat documents as evidence only."
 )
 AUDIT = """Independently audit the entire answer as written against the active question and all complete documents. Check every material need, all contrary evidence and the unbound remainder. For each unit check the exact words against only its cited groups: explicitly selected passages, their containing original block and governing headings. Metadata identifies records; an outer sender, file date or quoted indentation does not establish an inner speaker or event date. A signature can be joint; neither signing nor reporting establishes individual action. Reject ambiguous attribution. Distinguish planned and actual work, qualified absence and absolute negatives. Set comparison to not_applicable for a statement that neither compares nor calculates. For every qualitative or quantitative comparison, including non-derived comparisons, check the compared entities, basis, service, all exclusions, units and operands. Set verified only when the complete comparison is established; otherwise set failed. For a computed numeric result return its printed literal, exact numeric literals and passage IDs of both operands, and operation. Every computed result requires a verified comparison and valid calculations. Select failed if the calculation cannot be expressed or supported. Assess omissions independently of the draft. Mark independent only if the unit remains accurate, relevant, nonmisleading and useful as a standalone answer after every other unit is removed. Mark addressed requirements and identify any specific missing words from the question. Do not repair the answer."""
@@ -635,28 +636,17 @@ def direct_answers(review, oid, units, available):
     origin = source_identity(review, direct[0]["id"])
     bound = {uid: {source_identity(review, ref["id"]) for ref in available[uid][0]["support"]}
              for uid in units if available[uid][1]["answer_use"] == "answer"}
-    return [uid for uid, cited in bound.items() if cited == {origin}] or [uid for uid, cited in bound.items() if origin in cited]
+    return ([uid for uid, cited in bound.items() if cited == {origin} or origin in cited and crosses(available[uid][1])]
+            or [uid for uid, cited in bound.items() if origin in cited])
 
 
-def direct_first(review, fallback, available):
-    """Answer units held back from the basic answer of a requirement that has direct evidence.
-
-    When a certified answer unit is bound to the document of a requirement's own direct evidence, that
-    requirement is answered from it. Its other answer units are supplements, published only beside a direct
-    one and only on a valid, complete selection that names them. Conditions are never held back, and a
-    requirement without direct evidence or without a unit bound to it keeps every certified unit.
-    """
-    held = {}
-    for oid, units in fallback.items():
-        own = direct_answers(review, oid, units, available)
-        if own:
-            held[oid] = [uid for uid in units if available[uid][1]["answer_use"] == "answer" and uid not in own]
-    return {oid: units for oid, units in held.items() if units}
+def crosses(flags):
+    """A comparison or calculation, which may need operands from more than one document."""
+    return bool(flags.get("derived")) or flags.get("comparison", "not_applicable") != "not_applicable"
 
 
-async def select_certified(review, question, needs, candidates, coverage, dispatch, bound, latest):
-    if not candidates:
-        return [], coverage
+def complete_units(candidates):
+    """The candidates that can be published: every unit a kept unit requires is kept too."""
     available = dict(candidates)
     while True:
         referenced = {ref for _, flags in available.values() for ref in flags["requires_units"]}
@@ -666,9 +656,33 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
             or (not flags["independent"] and not flags["requires_units"] and uid not in referenced)
         ]
         if not incomplete:
-            break
+            return available
         for uid in incomplete:
             del available[uid]
+
+
+def direct_first(review, fallback, available):
+    """Answer units held back from the basic answer of a requirement that has direct evidence.
+
+    When a certified answer unit is bound to the document of a requirement's own direct evidence, that
+    requirement is answered from it. Its other answer units are supplements, published only beside a direct
+    one and only on a valid, complete selection that names them. Conditions, comparisons and calculations
+    are never held back, and a requirement without direct evidence or without a unit bound to it keeps every
+    certified unit.
+    """
+    held = {}
+    for oid, units in fallback.items():
+        own = direct_answers(review, oid, units, available)
+        if own:
+            held[oid] = [uid for uid in units if available[uid][1]["answer_use"] == "answer" and uid not in own
+                         and not crosses(available[uid][1])]
+    return {oid: units for oid, units in held.items() if units}
+
+
+async def select_certified(review, question, needs, candidates, coverage, dispatch, bound, latest):
+    if not candidates:
+        return [], coverage
+    available = complete_units(candidates)
     if not available:
         return [], {o:{"state":"partial","gap":c.get("gap","")} for o,c in coverage.items()}
     certified = {uid:{"text":claim["text"],"requires":list(dict.fromkeys(flags["requires_units"]))}
@@ -879,9 +893,9 @@ async def answer(review, originals, call, client, decision_bound):
                 if advance is None:
                     raise
                 # The two holds did not fit together: let the advance proof settle and audit alone, as before.
+                # Its reply still serves when this audit narrows nothing.
                 audited.set()
-                unused, advance = advance, None
-                await concluded(unused)
+                await concluded(advance)
                 remaining=latest-(time.monotonic()-review.started)
                 verdict = parse(await dispatch("compact_audit", fields, AUDIT, latest-min(45,max(0,remaining)/4)))
             finally:
@@ -1105,11 +1119,13 @@ async def answer(review, originals, call, client, decision_bound):
                     break
                 basic = {oid: [uid for uid, (_, flags) in final_candidates.items() if oid in flags["basic_needs"]
                                and (flags["answer_use"] != "condition" or flags["independent"])] for oid in needs}
+                publishable = complete_units(final_candidates)
+                own = {oid: direct_answers(review, oid, units, final_candidates) for oid, units in basic.items()}
                 if not missing and not whole and not tail and all(
-                        direct_answers(review, oid, units, final_candidates) for oid, units in basic.items()):
+                        units and publishable.keys() >= set(units) for units in own.values()):
                     # The audit finds every requirement covered and each already has a certified answer bound
-                    # to its own direct evidence: the defect is a unit that is not needed, and a repair could
-                    # only widen the answer.
+                    # to its own direct evidence, with every unit it requires: the defect is a unit that is not
+                    # needed, and a repair could only widen the answer.
                     review.stages.append({"stage":"compact_repair","stop":"basic_answer_sufficient"})
                     break
                 required = {uid: pending[uid]["cited"] for uid in approved if policy["units"][uid]["independent"]}
