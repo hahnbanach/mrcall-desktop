@@ -152,16 +152,39 @@ def number(text):
 
 
 def quantity(text, literal, unit):
+    if not unit.strip():
+        return False
+    amount = re.escape(literal)
+    label = re.escape(unit)
+    end = r"(?!\w|\s*[/·*^²³])"
     return bool(
-        unit.strip()
-        and re.search(
-            r"(?<![\w.,])" + re.escape(literal) + r"\s*" + re.escape(unit) + r"(?!\w)", text
-        )
-        or unit.strip()
-        and re.search(
-            r"(?<!\w)" + re.escape(unit) + r"\s*" + re.escape(literal) + r"(?![\w.,]\d|\w)", text
-        )
+        re.search(r"(?<![\w.,])" + amount + r"\s*" + label + end, text)
+        or re.search(r"(?<![\w/·*^])" + label + r"\s*" + amount + r"(?![.,]\d)" + end, text)
     )
+
+
+def dimensions(unit):
+    if not unit or len(unit) > 80:
+        raise ValueError("Unresolved unit")
+    parts = re.split(r"\s*([*/·])\s*", unit.strip())
+    if not 1 <= len(parts) <= 11:
+        raise ValueError("Unresolved unit expression")
+    powers = {}
+    for i in range(0, len(parts), 2):
+        token = parts[i]
+        if not (token.isalpha() or token in {"€", "$", "£", "¥", "%"}):
+            raise ValueError("Unresolved unit factor")
+        sign = -1 if i and parts[i - 1] == "/" else 1
+        powers[token] = powers.get(token, 0) + sign
+    return {k: v for k, v in powers.items() if v}
+
+
+def derived_dimensions(left, right, operation, result):
+    first, second = dimensions(left), dimensions(right)
+    sign = -1 if operation == "divide" else 1
+    for k, v in second.items():
+        first[k] = first.get(k, 0) + sign * v
+    return {k: v for k, v in first.items() if v} == dimensions(result)
 
 
 def bound_operand(text, operand):
@@ -205,6 +228,10 @@ def computed(row, checks, originals):
                 and c["unit"] != c["left"]["unit"]
                 or op == "percent_of"
                 and c["unit"] != "%"
+            ):
+                return False
+            if op in ("multiply", "divide") and not derived_dimensions(
+                c["left"]["unit"], c["right"]["unit"], op, c["unit"]
             ):
                 return False
             value = {
@@ -333,7 +360,16 @@ async def answer(review, originals, call, client):
                     if flags_failed or not flags["needs"]:
                         failed[row["id"]] = flags_failed or ["irrelevant"]
                     else:
-                        valid.append(({"text": row["text"], "support": refs}, flags))
+                        valid.append(
+                            (
+                                {
+                                    "text": row["text"],
+                                    "support": refs,
+                                    "independent": flags["independent"],
+                                },
+                                flags,
+                            )
+                        )
                 whole = [k for k in GLOBAL if not policy["overall"][k]]
                 missing = [o for o, v in policy["coverage"].items() if v["state"] != "covered"]
                 defect = bool(

@@ -438,7 +438,9 @@ class SourceReview:
         retained = []
         lost = set()
         for claim, links in self.prior_selections:
-            if any(identity(call) in unavailable for call in self.supporting_calls(claim["support"])):
+            if claim.get("independent") is False or any(
+                identity(call) in unavailable for call in self.supporting_calls(claim["support"])
+            ):
                 lost.update(links)
             else:
                 retained.append((claim, links))

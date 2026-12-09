@@ -1381,3 +1381,73 @@ def exercise_compact(journey, ask, variant, model):
 ])
 def test_authenticated_source_bound_answer(journey,variant,model):
     exercise_compact(journey,journey.ask,variant,model)
+
+
+def exercise_compact_dependencies(journey, ask, mode, model):
+    from tests.rpc.test_company_memory_candidate import OWNER
+    from zylch.auth import set_session,clear_session
+    from zylch.assistant import compact_answer as contract
+
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        provider=journey.configure(model)
+        revoke=mode=="revoke"
+        core="The ferry may depart."
+        condition="Only after clearance from the duty officer."
+        independent="The reserve ferry is moored at Brighton."
+        if revoke:
+            question="When may the ferry depart and where is the reserve ferry?"
+            journey.documents.update(read_document={"path":"schedule.md","text":core+"\n\n"+independent},
+                                     read_email={"id":"harbor","headers":{"subject":"Restrictions"},"body_plain":condition})
+        else:
+            question="What is the handling charge or the corresponding rate?"
+            core="The load weighs 8 kg."
+            condition="The handling rate is 3 EUR/kg." if mode!="quotient" else "The handling charge is 24 EUR."
+            journey.documents.update(read_document={"path":"manifest.md","text":core+"\n\n"+condition})
+        provider.replies=[calls(["read_document","read_email"] if revoke else ["read_document"]),"I checked the records."]
+        provider.assess_originals=lambda f: {"requirements":[{"phrase":question,"target":question,"families":[],"need":"scoped","direct":{"id":"","quote":""}}]}
+        def respond(stage,fields):
+            ids={r["text"].strip():k for doc in fields["documents"] for k,r in doc["passages"].items()}
+            if stage=="compact_write":
+                if revoke:
+                    return " ".join(f"{line} [{ids[line]}]" for line in (core,condition,independent))
+                amount={"product":"24 EUR","quotient":"3 EUR/kg","mismatch":"24 hours","prefix":"24 EUR·kg"}[mode]
+                return f"The result is {amount}. [{ids[core]}][{ids[condition]}]"
+            if stage=="compact_repair":
+                return ""
+            checked={**dict.fromkeys(contract.LOCAL, True),"independent":True,"needs":["O1"],
+                     "derived":False,"calculations":[]}
+            if revoke:
+                journey.documents["read_email"]={}
+                checks={"U1":{**checked,"independent":False},"U2":{**checked,"independent":False},"U3":checked}
+            else:
+                mass={"passage":ids[core],"basis":"load","literal":"8","unit":"kg"}
+                rate={"passage":ids[condition],"basis":"handling rate","literal":"3","unit":"EUR" if mode=="prefix" else "EUR/kg"}
+                charge={"passage":ids[condition],"basis":"handling charge","literal":"24","unit":"EUR"}
+                calculation=({"op":"divide","left":charge,"right":mass,"unit":"EUR/kg","result":"3"} if mode=="quotient"
+                             else {"op":"multiply","left":mass,"right":rate,"unit":{"product":"EUR","mismatch":"hours","prefix":"EUR·kg"}[mode],"result":"24"})
+                checks={"U1":{**checked,"derived":True,"calculations":[calculation]}}
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":checks,"coverage":{"O1":{"state":"covered","gap":""}}}
+        provider.compact=respond
+        result=asyncio.run(ask(question)); text=result["response"]
+        receipt=result["metadata"]["source_review"]
+        if revoke:
+            assert independent in text and core not in text and condition not in text
+            assert len(receipt["support"])==1 and receipt["coverage_checks"][-1]["decision"]=="sources_changed_before_disclosure"
+        elif mode in ("product","quotient"):
+            assert ("The result is 24 EUR." if mode=="product" else "The result is 3 EUR/kg.") in text
+            assert len(receipt["support"])==1 and len(receipt["support"][0]["citations"])==2
+        else:
+            assert "The result is" not in text and not receipt.get("support")
+        assert_settled(provider)
+        return {"mode":mode,"text":text,"review":receipt}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode,model", [
+    ("revoke",MODELS[0]), ("revoke",MODELS[1]), ("revoke",MODELS[-1]),
+    ("product",MODELS[1]), ("quotient",MODELS[1]), ("mismatch",MODELS[1]), ("prefix",MODELS[1]),
+])
+def test_final_compact_dependencies(journey,mode,model):
+    exercise_compact_dependencies(journey,journey.ask,mode,model)
