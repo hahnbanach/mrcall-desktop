@@ -823,6 +823,30 @@ original and the precommitted archive controls in both source orders with
 fresh autonomous drafting. This evidence does not substitute for the live
 original, regression, blind and installed release criteria.
 
+All six answers in the question-led trial fail with zero citations. Twelve
+native requests settle for USD 0.253577. All six question-only plans and
+six complete draft payloads are present; no verification request was made.
+The advertised schema permits checked document identities for facts, but
+the local admission code rejects a fact whenever that list is nonempty.
+All 21 proposed facts repeat their actual source identities there. The sole
+gap has a context citation, rejected by another local condition. This trial
+demonstrates a contract mismatch before semantic verification.
+
+Continue the six consumed cases from their exact recorded plans and drafts
+as a separate verifier-only diagnostic. Admit redundant checked identities
+on facts only when they match the cited actual sources. Preserve all prior
+authority, revision, proposition and quote checks. Resolve unique original
+intervals across presentation whitespace within one document segment; reject
+ambiguous, altered and cross-boundary quotes. On replay this admits 18 facts
+and excludes three. For a scoped gap, retain an exact context citation
+separately from the absence decision and require the verifier to assess
+the full authorized documents actually checked. Preserve any established
+partial facts. Preflight all six without reservations. Submit every case to
+the same planned verifier, deliver and independently grade all six results
+against the existing sealed reference. Reusing the twelve real calls is
+explicit. The original 0/6 stands. Any later fresh test must enforce an
+identical contract at generation schema, validation and publication.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
