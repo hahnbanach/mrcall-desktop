@@ -89,7 +89,37 @@ def schema(stage, packet):
             ),
         }
     else:
-        operand = record({"passage": S, "literal": S, "unit": S, "basis": S})
+        context = record(
+            {
+                "passage": S,
+                "effect": enum(["separate_observation", "topic_only", "condition", "unknown"]),
+            }
+        )
+        operand = record(
+            {
+                "passage": S,
+                "literal": S,
+                "unit": S,
+                "basis": {
+                    **S,
+                    "description": "Exact complete subject of this single measurement, including any article. Never absorb a condition, denominator, date, restriction or another premise into the subject.",
+                },
+                "relation": {
+                    **S,
+                    "description": "Exact measurement predicate between the subject and value, or a structured field separator. Do not absorb qualifiers.",
+                },
+                "basis_scope": {
+                    **enum(["unconditional", "conditional", "unknown"]),
+                    "description": "Independently interpret the complete measurement and its economic or physical role in the requested result. Select unconditional only if its full unit and all governing conditions are accounted for. A rate with an omitted basis, period or applicability condition is conditional.",
+                },
+                "context": {
+                    **array(context),
+                    "description": "Classify every other nonempty body passage of this original, including governing headings and surrounding terms. Separate observations do not modify this measurement. A topic names the subject only. Mark restrictions, exceptions, denominators, applicability, and external premises as condition. Use unknown when uncertain.",
+                },
+            }
+        )
+        if not any(char.isdecimal() for row in packet["units"] for char in row["text"]):
+            operand = record({"passage": S, "literal": S, "unit": S, "basis": S})
         calc = record(
             {
                 "left": operand,
@@ -145,6 +175,20 @@ def conforms(value, spec):
     )
 
 
+def audited_policy(raw, spec):
+    policy = parse(raw)
+    if conforms(policy, spec):
+        return policy
+    if not isinstance(policy, dict) or not isinstance(policy.get("units"), dict):
+        return None
+    for uid, unit_spec in spec["properties"]["units"]["properties"].items():
+        unit = policy["units"].get(uid)
+        if isinstance(unit, dict) and unit.get("derived") is True and "calculations" in unit:
+            if not conforms(unit["calculations"], unit_spec["properties"]["calculations"]):
+                unit["calculations"] = []
+    return policy if conforms(policy, spec) else None
+
+
 def number(text):
     if not re.fullmatch(r"[+-]?[0-9]{1,14}(?:[.,][0-9]{1,8})?", text):
         raise ValueError("Unbound quantity")
@@ -188,30 +232,52 @@ def derived_dimensions(left, right, operation, result):
     return {k: v for k, v in first.items() if v} == dimensions(result)
 
 
-def bound_operand(text, operand, full_scope):
-    basis = operand["basis"].strip()
-    ranges = quantity_ranges(full_scope, operand["literal"], operand["unit"])
-    if len(ranges) != 1 or full_scope.count(text) != 1:
+def bound_operand(originals, operand, selected, wording):
+    pid = operand["passage"]
+    doc = next(d for d in originals.documents if pid in d["passages"])
+    parts = doc["passages"]
+    src = parts[pid]
+    if src["field"] != "body" or operand.get("basis_scope") != "unconditional":
+        return False
+    scope = originals.operand_scope(pid)
+    ranges = quantity_ranges(scope, operand["literal"], operand["unit"])
+    if len(ranges) != 1 or scope.count(src["text"]) != 1:
         return False
     start, end = ranges[0]
-    offset = full_scope.index(text)
-    if not (offset <= start < end <= offset + len(text)) or not re.fullmatch(
-        r"\s*[.!?]?\s*", full_scope[end:]
-    ):
+    offset = scope.index(src["text"])
+    if not offset <= start < end <= offset + len(src["text"]):
         return False
-    if not basis or not any(c.isalpha() for c in basis):
+    basis = operand["basis"].strip()
+    relation = operand["relation"].strip()
+    if not basis or not any(c.isalpha() for c in basis) or len(relation.split()) > 1:
         return False
-    clauses = re.split(r"[;!?\r\n]|(?<![0-9])\.(?=\s|$)", text)
-    matches = [
-        clause
-        for clause in clauses
-        if re.search(r"(?<!\w)" + re.escape(basis) + r"(?!\w)", clause)
-        and quantity_ranges(clause, operand["literal"], operand["unit"])
-    ]
-    if len(matches) != 1:
+    prefix = scope[:start].strip()
+    if prefix not in {basis + relation, basis + " " + relation} or scope[end:].strip() not in {
+        "",
+        ".",
+        "!",
+        "?",
+    }:
         return False
-    numbers = re.findall(r"(?<!\w)[+-]?[0-9]+(?:[.,][0-9]+)?(?!\w)", matches[0])
-    return numbers == [operand["literal"]]
+    if not relation and not prefix.endswith((":", "=")):
+        return False
+    surrounding = {
+        key
+        for key, part in parts.items()
+        if key != pid and part["field"] == "body" and part["text"].strip()
+    }
+    context = {item["passage"]: item["effect"] for item in operand["context"]}
+    if context.keys() != surrounding or len(context) != len(operand["context"]):
+        return False
+    headings = set(src.get("headings", ()))
+    for key, effect in context.items():
+        if effect == "topic_only" and key in headings:
+            heading = parts[key]["text"].strip().strip("#").strip()
+            if heading and heading.casefold() in wording.casefold():
+                continue
+        if effect != "separate_observation" or key in headings or key not in selected:
+            return False
+    return True
 
 
 def computed(row, checks, originals):
@@ -225,9 +291,8 @@ def computed(row, checks, originals):
                 o = c[side]
                 if o["passage"] not in row["passages"]:
                     return False
-                src = originals.rows[o["passage"]]
-                if src["field"] != "body" or not bound_operand(
-                    src["text"], o, originals.operand_scope(o["passage"])
+                if not bound_operand(
+                    originals, o, {c["left"]["passage"], c["right"]["passage"]}, row["text"]
                 ):
                     return False
                 args.append(number(o["literal"]))
@@ -355,8 +420,11 @@ async def answer(review, originals, call, client):
                     "unbound_remainder": tail,
                     "unit_evidence": {r["id"]: originals.group(r["passages"]) for r in rows},
                 }
-                policy = parse(await dispatch("compact_audit", fields, AUDIT, latest))
-                if not conforms(policy, schema("compact_audit", fields)["schema"]):
+                policy = audited_policy(
+                    await dispatch("compact_audit", fields, AUDIT, latest),
+                    schema("compact_audit", fields)["schema"],
+                )
+                if policy is None:
                     break
                 review.language = policy["language"]
                 valid = []

@@ -1245,6 +1245,11 @@ def test_empty_preselection_still_checks_originals(journey, mode):
     exercise_preselection_recovery(journey, journey.ask, mode)
 
 
+def quantity_context(passages, selected):
+    return [{"passage":pid,"effect":"topic_only" if r["role"]=="heading" else "separate_observation"}
+            for pid,r in passages.items() if pid!=selected and r["field"]=="body" and r["text"].strip()]
+
+
 def exercise_compact(journey, ask, variant, model):
     import time
     from zylch.auth import set_session, clear_session
@@ -1290,7 +1295,7 @@ def exercise_compact(journey, ask, variant, model):
         interval=next(k for k,r in passages.items() if r["text"].strip()==extra)
         if stage == "compact_write":
             if variant in ("quantity","wrong_quantity"):
-                return "The loaded inspection takes "+("5" if variant=="quantity" else "7")+f" h longer. [{primary}][{interval}]"
+                return "Inspection duration: The loaded inspection takes "+("5" if variant=="quantity" else "7")+f" h longer. [{primary}][{interval}]"
             draft = core+f" [{primary}]"
             if variant == "tail":
                 return draft+" Inspections take place daily."
@@ -1334,8 +1339,8 @@ def exercise_compact(journey, ask, variant, model):
             unit["U2"]["supported"]=False
         if variant in ("quantity","wrong_quantity"):
             unit["U1"].update(derived=True,calculations=[{
-                "left":{"passage":primary,"literal":"8","unit":"h","basis":"loaded inspection"},
-                "right":{"passage":interval,"literal":"3","unit":"h","basis":"unloaded inspection"},
+                "left":{"passage":primary,"literal":"8","unit":"h","basis":"The loaded inspection", "relation":"takes", "basis_scope":"unconditional", "context":quantity_context(passages,primary)},
+                "right":{"passage":interval,"literal":"3","unit":"h","basis":"The unloaded inspection", "relation":"takes", "basis_scope":"unconditional", "context":quantity_context(passages,interval)},
                 "op":"subtract","result":"5" if variant=="quantity" else "7","unit":"h"}])
         return {"language":"en","overall":{**dict.fromkeys(contract.GLOBAL,True),"complete_or_scoped":not missing},
                 "units":unit,"coverage":{"O1":{"state":"partial" if missing else "covered",
@@ -1403,6 +1408,8 @@ def exercise_compact_dependencies(journey, ask, mode, model):
             question="What is the handling charge or the corresponding rate?"
             core="The load weighs 8 kg."
             condition={
+                "front":"For each shift the handling rate is 3 EUR/kg.",
+                "period":"This schedule is charged by the day. The handling rate is 3 EUR/kg.",
                 "quotient":"The handling charge is 24 EUR.",
                 "symbolic":"The handling rate is 3 EUR/kg/day.",
                 "conditional":"The handling rate is 3 EUR/kg subject to a minimum.",
@@ -1411,7 +1418,10 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                 "duplicate":"The handling rate is 3 EUR/kg per cycle. The disposal fee is 3 EUR/kg.",
             }.get(mode,"The handling rate is 3 EUR/kg.")
             ending={"wrap":"\nfor each shift.","padding":" "*2100+"for each shift."}.get(mode,"")
-            journey.documents.update(read_document={"path":"manifest.txt" if mode in ("wrap","padding") else "manifest.md","text":core+"\n\n"+condition+ending})
+            if mode=="paragraph":
+                ending="\n\nAll charges apply to one shift only."
+            heading="## Per operating shift\n\n" if mode=="heading" else ""
+            journey.documents.update(read_document={"path":"manifest.txt" if mode in ("wrap","padding") else "manifest.md","text":core+"\n\n"+heading+condition+ending})
             result_unit={"mismatch":"hours","prefix":"EUR·kg","symbolic":"EUR/day"}.get(mode,"EUR")
             amount="3 EUR/kg" if mode=="quotient" else "24 "+result_unit
         provider.replies=[calls(["read_document","read_email"] if revoke else ["read_document"]),"I checked the records."]
@@ -1421,7 +1431,8 @@ def exercise_compact_dependencies(journey, ask, mode, model):
             if stage=="compact_write":
                 if revoke:
                     return " ".join(f"{line} [{ids[line]}]" for line in (core,condition,independent))
-                return f"The result is {amount}. [{ids[core]}][{ids[condition]}]"
+                draft=f"The result is {amount}. [{ids[core]}][{ids[condition]}]"
+                return draft+f" {core} [{ids[core]}]" if mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate") else draft
             if stage=="compact_repair":
                 return ""
             checked={**dict.fromkeys(contract.LOCAL, True),"independent":True,"needs":["O1"],
@@ -1430,12 +1441,19 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                 journey.documents["read_email"]={}
                 checks={"U1":{**checked,"independent":False},"U2":{**checked,"independent":False},"U3":checked}
             else:
-                mass={"passage":ids[core],"basis":"load","literal":"8","unit":"kg"}
-                rate={"passage":ids[condition],"basis":"handling rate","literal":"3","unit":{"prefix":"EUR","symbolic":"EUR/kg/day"}.get(mode,"EUR/kg")}
-                charge={"passage":ids[condition],"basis":"handling charge","literal":"24","unit":"EUR"}
+                passages=fields["documents"][0]["passages"]
+                def frame(line,relation):
+                    return {"relation":relation,"basis_scope":"conditional" if mode=="uncertain" and line==condition else "unconditional","context":quantity_context(passages,ids[line])}
+                mass={**frame(core,"weighs"),"passage":ids[core],"basis":"The load","literal":"8","unit":"kg"}
+                rate={**frame(condition,"is"),"passage":ids[condition],"basis":"The handling rate","literal":"3","unit":{"prefix":"EUR","symbolic":"EUR/kg/day"}.get(mode,"EUR/kg")}
+                charge={**frame(condition,"is"),"passage":ids[condition],"basis":"The handling charge","literal":"24","unit":"EUR"}
                 calculation=({"op":"divide","left":charge,"right":mass,"unit":"EUR/kg","result":"3"} if mode=="quotient"
                              else {"op":"multiply","left":mass,"right":rate,"unit":result_unit,"result":"24"})
+                if mode=="incomplete_certificate":
+                    del rate["context"]
                 checks={"U1":{**checked,"derived":True,"calculations":[calculation]}}
+                if len(fields["units"])==2:
+                    checks["U2"]=checked
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":checks,"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
         result=asyncio.run(ask(question)); text=result["response"]
@@ -1446,6 +1464,8 @@ def exercise_compact_dependencies(journey, ask, mode, model):
         elif mode in ("product","quotient","symbolic"):
             assert f"The result is {amount}." in text
             assert len(receipt["support"])==1 and len(receipt["support"][0]["citations"])==2
+        elif mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate"):
+            assert core in text and "The result is" not in text and len(receipt["support"])==1
         else:
             assert "The result is" not in text and not receipt.get("support")
         assert_settled(provider)
@@ -1458,6 +1478,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
     ("revoke",MODELS[0]), ("revoke",MODELS[1]), ("revoke",MODELS[-1]),
     ("product",MODELS[1]), ("quotient",MODELS[1]), ("mismatch",MODELS[1]), ("prefix",MODELS[1]),
     ("symbolic",MODELS[1]), ("conditional",MODELS[1]), ("wrap",MODELS[1]), ("duplicate",MODELS[1]), ("padding",MODELS[1]),
+    ("front",MODELS[1]), ("period",MODELS[1]), ("paragraph",MODELS[1]), ("heading",MODELS[1]), ("uncertain",MODELS[1]), ("incomplete_certificate",MODELS[1]),
 ])
 def test_final_compact_dependencies(journey,mode,model):
     exercise_compact_dependencies(journey,journey.ask,mode,model)
