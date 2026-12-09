@@ -1066,7 +1066,10 @@ def exercise_preselection_recovery(journey, ask, mode):
     import os
 
     provider = journey.configure(MODELS[-1] if mode == "direct_partial" else MODELS[1])
-    question = "Which crane opens the vault and who logs each opening?"
+    primary = "Which crane opens the vault and who logs each opening?"
+    sibling = mode in ("mixed_sibling", "missing_sibling")
+    mixed = sibling or mode in ("mixed_partial", "mixed_missing")
+    question = primary + (" What kind of lock does it have?" if sibling else "")
     first = "The vault uses the blue crane."
     second = "Rina logs each opening."
     extra = "The vault has a brass lock."
@@ -1078,12 +1081,13 @@ def exercise_preselection_recovery(journey, ask, mode):
     provider.assess_originals = lambda f: {
         "requirements": [
             {
-                "phrase": question,
-                "target": question,
+                "phrase": phrase,
+                "target": phrase,
                 "families": [],
                 "need": "practice",
                 "direct": {"id": "", "quote": ""},
             }
+            for phrase in ([primary, "What kind of lock does it have?"] if sibling else [primary])
         ]
     }
 
@@ -1102,6 +1106,18 @@ def exercise_preselection_recovery(journey, ask, mode):
             env.write_text(
                 env.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
             )
+        if mixed:
+            options = {}
+            for oid in p["requirements"]:
+                lock = next(
+                    k for k, (u, pid) in p["options"][oid].items() if u == "U3" and pid != "scoped"
+                )
+                options[oid] = {
+                    "state": "partial" if oid == "O1" else "covered",
+                    "first": lock,
+                    "also": [],
+                }
+            return options
         if mode == "malformed":
             return {"O1": {"state": "covered", "first": "A9999", "also": []}}
         return {"O1": {"state": "missing"}}
@@ -1113,7 +1129,9 @@ def exercise_preselection_recovery(journey, ask, mode):
         seen.append(p["claim"])
         decision = (
             "unsupported"
-            if p["claim"] == wrong or mode in ("partial", "direct_partial") and p["claim"] == second
+            if p["claim"] == wrong
+            or (mode in ("partial", "direct_partial") or mixed)
+            and p["claim"] == second
             else "supported"
         )
         return {"decision": decision, "narrowed_claim": ""}
@@ -1122,7 +1140,7 @@ def exercise_preselection_recovery(journey, ask, mode):
 
     def select(p):
         assert wrong not in [u["text"] for u in p["units"].values()]
-        if mode == "unrelated":
+        if mode in ("unrelated", "mixed_missing", "missing_sibling"):
             return {"O1": {"state": "missing"}}
         if mode == "unsafe":
             return {"O1": {"state": "covered", "first": "A9999", "also": []}}
@@ -1158,6 +1176,21 @@ def exercise_preselection_recovery(journey, ask, mode):
             assert any(r["stop"] == "DailyBudgetExceeded" for r in review["reviews"])
         else:
             assert any(s.get("stop") == "not_admitted_deadline" for s in review["stages"])
+    elif mixed:
+        gap = "I could not verify the following from the records examined. "
+        paragraphs = [extra + "\nledger"] if sibling else []
+        if mode in ("mixed_missing", "missing_sibling"):
+            paragraphs.append(gap + primary)
+        else:
+            paragraphs += [first + "\nledger", gap + "who logs each opening"]
+        assert text == "\n\n".join(paragraphs)
+        rows = review["coverage_checks"][-1]["obligations"]
+        assert rows[0]["state"] == (
+            "missing" if mode in ("mixed_missing", "missing_sibling") else "partial"
+        )
+        if sibling:
+            assert rows[1]["state"] == "answered" and len(rows[1]["claims"]) == 1
+            assert set(rows[1]["claims"]).isdisjoint(rows[0]["claims"])
     elif mode in ("unrelated", "unsafe"):
         assert len(seen) == len(set(seen)) == 4
         assert not review.get("support") and all(
@@ -1200,6 +1233,10 @@ def exercise_preselection_recovery(journey, ask, mode):
         "deadline",
         "unrelated",
         "unsafe",
+        "mixed_partial",
+        "mixed_missing",
+        "mixed_sibling",
+        "missing_sibling",
     ],
 )
 def test_empty_preselection_still_checks_originals(journey, mode):

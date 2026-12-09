@@ -362,6 +362,42 @@ class ScriptedProvider:
             final[oid]={"state":state,"first":picks[0],"also":picks[1:]}
         return final
 
+    def fixture_verified_selection(self, packet):
+        from zylch.assistant.assessment_choices import decode, can_cover
+
+        missing = {oid: {"state": "missing"} for oid in packet["requirements"]}
+        previous = getattr(self, "selection_fixture", None)
+        if previous is None:
+            return missing
+        original, raw = previous
+        units = {uid: {"text": u.get("text") or original["units"][u["same_text_as"]]["text"], "spans": u["spans"]}
+                 for uid,u in original["units"].items()}
+        checked = decode(original, raw, units)
+        if checked is None:
+            return missing
+        decisions, complete, _, _ = checked
+        required = {r["id"]:set(r["units"]) for r in complete}
+        output = dict(missing)
+        for oid in output:
+            picks = {}
+            for d in decisions:
+                uid=d["id"]
+                if oid not in d["requirements"] or uid not in packet["units"]:
+                    continue
+                text=d["text"] or units[uid]["text"]
+                spans=d["spans"] or units[uid]["spans"]
+                if packet["units"][uid]!={"text":text,"spans":spans}:
+                    continue
+                anchor=next((p for o,p,role in d["basis"] if o==oid and role=="direct"),"scoped")
+                picks[uid]=next(k for k, binding in packet["options"][oid].items() if binding==[uid,anchor])
+            if picks:
+                first,*also=picks.values()
+                covered=required.get(oid)==set(picks) and all(can_cover(packet,oid,k) for k in picks.values())
+                output[oid]={"state":"covered" if covered else "partial","first":first,"also":also}
+                if not covered:
+                    output[oid]["gap"]=self.current_review.obligations[oid]["phrase"]
+        return output
+
     def handle(self, request):
         body = json.loads(request.content)
         index = len(self.scripted_requests)
@@ -424,8 +460,8 @@ class ScriptedProvider:
         if recovered:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
             assert fmt["schema"] == unit_recovery.output_format(fields)["schema"]
-            default = {o: {"state": "missing"} for o in fields["requirements"]}
-            result = self.verified_selection(fields) if hasattr(self, "verified_selection") else default
+            oracle = getattr(self, "verified_selection", self.fixture_verified_selection)
+            result = oracle(fields)
             response = json.dumps(result) if isinstance(result, dict) else result
         elif narrowed:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
@@ -445,6 +481,7 @@ class ScriptedProvider:
                 advertised = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
                 assert advertised["schema"] == localized_format("localized_assess",fields)["schema"]
                 result = self.option_reply(fields,self.structured_assessment(fields, result))
+                self.selection_fixture = (fields,result) if isinstance(result,dict) else None
             response = json.dumps(result) if isinstance(result,dict) else result
         elif requirements:
             if hasattr(self, "assess_originals"):
@@ -1012,7 +1049,7 @@ def exercise_claim_review(journey, variant, ask):
     else:
         assert len(review["support"][1]["citations"]) == 1 and "could not verify" not in text
     assert next(r for r in reversed(review["reviews"]) if r["purpose"] not in ("unit_entailment","verified_selection"))["purpose"] == "localized_assess"
-    assert len(provider.requests) == (6 if variant == "malformed" else 5) + sum(r["purpose"] in ("unit_entailment","verified_selection") for r in review["reviews"])
+    assert len(provider.requests) == 5 + sum(r["purpose"] in ("unit_entailment","verified_selection") for r in review["reviews"])
     assert_settled(provider)
     return {
         "scenario": variant,

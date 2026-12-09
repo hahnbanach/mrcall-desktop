@@ -159,8 +159,38 @@ async def narrowed_coverage(review, catalog, candidates, selection, verified, ch
     return covered
 
 
+def retain_other_requirements(decisions, reassessed):
+    retained = []
+    for decision in decisions:
+        bindings = [
+            (oid, choice)
+            for oid, choice in zip(decision["requirements"], decision["choices"], strict=True)
+            if oid not in reassessed
+        ]
+        if bindings:
+            retained.append(
+                {
+                    **decision,
+                    "requirements": [oid for oid, _ in bindings],
+                    "choices": [choice for _, choice in bindings],
+                    "basis": [b for b in decision["basis"] if b[0] not in reassessed],
+                }
+            )
+    return retained
+
+
 async def verify(
-    review, catalog, candidates, selection, raw, call, check_coverage, select_verified
+    review,
+    catalog,
+    candidates,
+    selection,
+    raw,
+    call,
+    check_coverage,
+    select_verified,
+    *,
+    prior,
+    excluded_links,
 ):
     from . import unit_recovery
     from ..llm.exceptions import LLMPromptTooLargeError
@@ -311,9 +341,12 @@ async def verify(
         extra, covered, usable = await unit_recovery.select(
             review, catalog, candidates, recovered, unassigned, select_verified, MAX_CALLS
         )
-        verified.extend(extra)
-        complete.extend(covered)
-        valid = usable and (valid or bool(extra))
+        if usable:
+            verified = retain_other_requirements(verified, unassigned) + extra
+            complete = [row for row in complete if row["id"] not in unassigned] + covered
+            for uid in recovered.keys() & prior.keys():
+                excluded_links.setdefault(prior[uid], set()).update(unassigned)
+        valid = usable
     if not verified and not valid and not withdrawals:
         return None
     return verified, complete, withdrawals, valid

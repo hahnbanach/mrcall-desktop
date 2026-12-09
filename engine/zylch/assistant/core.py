@@ -553,6 +553,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         review.narrowed_gaps.clear()
         review.obligation_links.clear()
         superseded = set()
+        excluded_links = {}
         if review.has_source_text():
             from . import localized_answer as local
 
@@ -633,7 +634,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                                 return await self._review_json(review, fields, unit_recovery.POLICY, clock, "verified_selection")
 
                             selected_call = review.review_calls[-1]
-                            checked = await unit_entailment.verify(review, checked_catalog, candidates, assessment, response, evaluate, check_coverage, select_verified)
+                            checked = await unit_entailment.verify(review, checked_catalog, candidates, assessment, response, evaluate, check_coverage, select_verified, prior=prior, excluded_links=excluded_links)
                             previous_decisions = len(review.scope_decisions)
                             audited["claims"] = local.publish(
                                 review, checked_catalog, candidates, response, checked, prior, superseded
@@ -657,10 +658,13 @@ class ZylchAIAgent(BaseConversationalAgent):
                 await initialize_requirements()
             audited = {**verdict, "claims": []}
         for previous, links in review.prior_selections:
-            if claim_scope.identity(previous) in superseded:
+            previous_key = claim_scope.identity(previous)
+            if previous_key in superseded:
                 continue
             unresolved = []
             for oid in links:
+                if oid in excluded_links.get(previous_key, ()):
+                    continue
                 assessment = review.assessments.get(oid, {})
                 if not assessment.get("withdrawn") and (
                     assessment.get("state") in (None, "missing")

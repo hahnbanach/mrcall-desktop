@@ -143,5 +143,7 @@ async def select(review, catalog, candidates, units, targets, call, limit):
         uid = d["id"]
         if units[uid] != candidates[uid]:
             d.update(action="replace", text=units[uid]["text"], spans=units[uid]["spans"])
+    for oid in targets:
+        review.narrowed_gaps.pop(oid, None)
     review.narrowed_gaps.update(gaps)
     return decisions, complete, True
