@@ -85,6 +85,8 @@ def coverage_case(journey, monkeypatch):
             project_text = "é" * (8192-split-2) + ". " + statement
         unopened = scenario.startswith("unopened_")
         if unopened:
+            if scenario == "unopened_irrelevant":
+                mail_text = "The invoice covers replacement screws."
             if scenario == "unopened_covered":
                 project_text = statement
             def assess(fields):
@@ -261,7 +263,8 @@ def coverage_case(journey, monkeypatch):
                                       body_plain="Equipment was invoiced.", date=datetime(2026, 6, 1)))
                     session.flush()
                     session.add(EmailBlob(blob_id=name, email_id=name, owner_id=owner))
-                hit.content = "Signed assignment from the duty inspector for the receiving wharf."
+                hit.content = ("Invoice for replacement mooring screws." if scenario == "unopened_irrelevant"
+                               else "Signed assignment from the duty inspector for the receiving wharf.")
                 session.query(Blob).filter(Blob.id==hit.blob_id).update({Blob.content:hit.content})
                 hits.insert(2 if scenario == "unopened_early" else 19, hit)
             if scenario == "unopened_locators":
@@ -461,10 +464,11 @@ def coverage_case(journey, monkeypatch):
                 assert payload["missing_requirements"] == {"O1":question}
                 options.extend(payload["candidates"])
                 chosen = [c["id"] for c in options if "Signed assignment" in c["card_excerpt"] or "Signed assignment" in c["title"]]
-                assert len(chosen) == 1 and (scenario == "unopened_locators" or len(options) >= 14)
+                assert len(chosen) == (0 if scenario == "unopened_irrelevant" else 1)
+                assert scenario == "unopened_locators" or len(options) >= 14
                 if scenario == "unopened_denied":
                     monkeypatch.setattr(Storage,"get_email_by_supabase_id",lambda *a,**kw: None)
-                return json.dumps({"open":[] if scenario == "unopened_irrelevant" else chosen})
+                return json.dumps({"open":chosen})
             if material:
                 if "alternative_families" in payload:
                     assert set(payload["alternative_families"])=={"memory","mail"}
