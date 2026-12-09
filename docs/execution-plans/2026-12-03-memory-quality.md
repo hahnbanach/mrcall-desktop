@@ -152,6 +152,38 @@ authorized source. Measure the ordinary original and the six archive
 regressions on the resulting wheel. Preserve dev57's scope and source
 recovery; its live original is a separate observation.
 
+On the real dev58 original all four required elements are delivered with
+the primary source attribution. The technical outcome passes at 308.484 s;
+18 calls settle for USD 0.437534. The overall semantic verdict is FAIL.
+The source-planning obligations added packaging and commercial shelf life
+to a question about how the product is made and stabilized. Both the first
+audit and `compact_ground` approved a statement that generalized a shelf
+life attainable for a specific offer, and another that generalized the
+capabilities of particular production lines. The publication included all
+five approved independent units. Two of those actual units already cover
+the four core requirements with the primary source. The repaired draft
+was not used. Preserve the actual failed grade and full accounting.
+
+In the normal CHAT path distinguish information explicitly requested
+from contextual discovery hints, using the user's question as the sole
+authority for expanding answer scope. Suggested search terms can lead
+to originals but must not become extra delivery requirements. After
+grounding, select a minimum sufficient set of independently verified units
+against the actual question. Use only unit IDs; preserve their wording,
+provenance and dependencies. Keep a condition whenever removing it would
+make the retained answer incorrect. Require evidence for the scope of
+the asserted proposition (who or what, modality, conditions, period and
+whether it is a particular case or a general rule). Do not attest an
+overgeneralization even if later selection might omit it. Assess local
+support separately from whether the fact belongs in the answer. Preserve
+valid independent facts and a specific scoped gap when time or support
+is insufficient. Apply the selection to partial delivery as well as a
+fully verified draft. Exercise unrelated paired questions with additional
+terms requested vs incidental, and a necessary qualification that cannot
+be removed. Reuse protected routing, hard deadlines, ACL and native
+admission. Verify through the ordinary installed `chat.send` and the real
+original before any release decision.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
