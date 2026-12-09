@@ -790,6 +790,39 @@ direct generation and verification from ordinary questions and complete
 sources on both orders and the negative controls, without the constructed
 candidate pool. Preserve the frozen release blind cases.
 
+The controlled selection settles twice for USD 0.101094. The expanded
+question passes. On the method-only question the selector chooses a
+compound sentence with an unsupported generalization even though two other
+available candidates completely answer the question with primary evidence.
+Both calls finish normally. Independent grade `3e4a20947cc73addb8dad9700899f5a1930dd1c31b80f67d526220917bb4d895`.
+Do not integrate this selector as tested.
+
+Test a different synthesis sequence on three independent, non-release archive
+topics before returning to the original. For each topic prepare two natural
+questions about the same sources; a material property in the extended
+question is incidental to the narrow question. Include genuine conflict,
+an unavailable detail, temporal or product scope, and attribution across the
+set. Precommit the six questions, source packets, checks and independent
+private grading criteria. No constructed answer candidates or gold facts
+enter inference. First derive a small set of explicit information needs
+from the question alone. Then draft from the complete authorized originals
+one independently checkable proposition at a time for a named need.
+Preserve qualifiers essential to each proposition's truth. Separate every
+additional factual assertion. For unresolved conflicts, keep the separately
+attributed positions. For gaps, limit the uncertainty to the unanswered
+need. Have a separate decision test each proposition's source support and
+whether removing it leaves that requested need satisfied. Use only checked
+propositions with exact source intervals or justified scoped gaps in the
+delivered answer. Reuse scoped access, span resolution, billing and timing.
+
+Judge the six actual answers before examining the arm's traces. All pairs
+must preserve the requested distinction, exact qualifications, attribution,
+conflicts and gaps without introducing new unsupported claims. A failure
+identifies an unqualified design. A pass permits testing the ordinary
+original and the precommitted archive controls in both source orders with
+fresh autonomous drafting. This evidence does not substitute for the live
+original, regression, blind and installed release criteria.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
