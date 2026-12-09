@@ -69,6 +69,28 @@ twenty ordinary CHAT turns, client/email/clone/legacy work, final review
 and fleet release. Production and Desktop distribution keep their separate
 authorization and evidence requirements.
 
+The integrated dev54 wheel actually entered compact synthesis on the
+ordinary original. The final draft included one primary-source unit
+covering all four requirements. All its citation intervals resolved and
+the native audit approved its support, binding, attribution, timing,
+relevance and independence. However the common filter treated the audit's
+false comparison flag as a veto even for a non-comparative statement.
+All 20 proposed units across two passes were classified non-derived with
+this flag false. None reached the separate attestation. The delivered answer
+failed 0/4 in 391.637 seconds, with ten settled calls for USD 0.376345.
+
+On the candidate branch explicitly distinguish an inapplicable comparison
+check, a verified comparison and a failed comparison. Make applicability
+and its meaning unambiguous in the actual native audit schema and all
+consumers. Preserve independent attestation of direct paraphrases and
+the source, units, conditions and economic-basis checks for genuine
+qualitative or quantitative comparisons. A non-derived comparative claim
+still requires verification. A malformed or contradictory verdict grants
+no exception. Verify the recorded product-stage failure on the installed
+wheel and exercise direct, comparative, ambiguous and mixed partials via
+the authenticated CHAT entry. Use the already approved archive questions
+on the integrated wheel; do not infer publication quality from the replay.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
