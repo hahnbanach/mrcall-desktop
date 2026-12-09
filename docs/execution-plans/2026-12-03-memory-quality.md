@@ -938,6 +938,32 @@ editorial evidence already graded. No hand-picked fragments or known
 answers can enter inference. Subsequent original, controls and release
 gates remain independent.
 
+The compact live controls reject both false conclusions. The narrow meeting
+answer passes on substance. All seven IDs resolve, but two local references
+need additional source context to establish the speaker and the year. On
+the expanded answer the writer changes a planned activity to a completed
+one. The auditor rejects that unit's timing and the global preservation
+of qualifiers, while approving the eight other units locally. The parser
+and audit schema succeed. The all-or-nothing publisher emits nothing at
+144.7 seconds, leaving at least 335 seconds of the inference window.
+
+Allow one bounded repair after a valid actionable audit rejection. Supply
+the unchanged question, complete authorized sources, actual draft and
+the audit's rejected IDs and generic defect categories; do not supply a
+corrected sentence, human-selected keep set or answer key. The writer may
+remove an unnecessary unit or correct necessary prose and its references.
+Audit the entire new text independently using the original source pool.
+Each local citation group must establish speaker, time, scope and material
+assertions of its associated text, including pinned metadata where needed.
+Passage identity alone gives no credit for a claim supported elsewhere.
+Guard the shared deadline across repair and reaudit and preserve time for
+response delivery. An incomplete audit cannot authorize the edited text.
+Use the frozen actual meeting drafts for the first diagnostic, including
+fresh local-reference verification on the narrow answer. Preserve the
+original failures and the cost of the original stages. Run the four other
+ordinary archive cases with fresh drafting only after both repaired meeting
+answers independently pass coverage, scope and local citation support.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
