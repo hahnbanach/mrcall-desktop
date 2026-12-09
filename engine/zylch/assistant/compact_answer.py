@@ -492,12 +492,23 @@ def grounding_item(row, flags, text):
             calculation[side] = {k: c[side][k] for k in ("passage", "basis", "unit", "literal")}
         calculations.append(calculation)
     parts = row["parts"] if text == row["text"] else written_proposition(text,row["passages"])["parts"]
-    contributions = [c for c in flags["contributions"] if c["need"] in flags["needs"] and c["fact"].strip() and c["fact"] in text]
+    contributions = []
+    for c in flags["contributions"]:
+        if c["need"] not in flags["needs"] or not c["fact"].strip():
+            continue
+        if c["fact"] in text:
+            contributions.append(c)
+            continue
+        # The same words in the same order in another letter case: the item carries the statement's spelling.
+        shown = re.search(re.escape(c["fact"]), text, re.IGNORECASE)
+        if shown:
+            contributions.append({**c, "fact": shown.group(0)})
     return {"statement":text,"parts":parts,"cited":row["passages"],"needs":flags["needs"],"calculations":calculations,
             "contributions":contributions,"witnesses":flags["witnesses"]}
 
 
 async def confirm_propositions(review, packet, items, dispatch, latest, bound):
+    from .compact_sources import displays_person
     from .unit_entailment import MAX_CALLS
     from zylch.llm.budget import budget_snapshot
 
@@ -549,7 +560,10 @@ async def confirm_propositions(review, packet, items, dispatch, latest, bound):
                 verdict=reply[uid]
                 attested={(w["role"],w["name"].casefold()) for w in item["witnesses"] if w["role"]!="fact"}
                 voiced={(v["role"],v["name"].casefold()) for v in verdict["voices"]}
-                if voiced!=attested or len(voiced)!=len(verdict["voices"]):
+                # A voice the statement never names is not a claim of the statement; a displayed one needs its witness.
+                unwitnessed=any(not any(c.isalpha() for c in name) or displays_person(item["statement"],name)
+                                for _,name in voiced-attested)
+                if attested-voiced or unwitnessed or len(voiced)!=len(verdict["voices"]):
                     verdict={**verdict,"decision":"insufficient","essential":[]}
                 proposed={c["need"] for c in item["contributions"]}
                 essential=verdict["essential"]

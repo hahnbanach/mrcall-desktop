@@ -1,6 +1,7 @@
 """Numbered, complete originals and locally reproducible citation groups."""
 
 import hashlib
+import re
 from pathlib import PurePosixPath
 
 from markdown_it import MarkdownIt
@@ -24,6 +25,21 @@ def names_person(text, name):
             return True
         start=text.find(name,start+1)
     return False
+
+
+def displays_person(statement, name):
+    """Whether the displayed statement names this person.
+
+    The whole name counts wherever it stands. A single word of the name counts only where the
+    statement writes it as a name: a whole word of at least three letters with a leading capital.
+    A lower-case prose word and a two-letter particle (di, de, la) therefore name nobody, while a
+    first name or a family name standing alone still does. A capitalised word that opens a
+    sentence stays a name, so the doubt resolves towards requiring the witness.
+    """
+    if names_person(statement, name):
+        return True
+    shown = {w.casefold() for w in re.findall(r"\w+", statement) if len(w) > 2 and w[0].isupper()}
+    return any(w.casefold() in shown for w in re.findall(r"\w+", name))
 
 
 def witness_span(rows,locations,bodies,cited,statement,proof):

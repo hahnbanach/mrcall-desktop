@@ -2508,12 +2508,12 @@ def exercise_verified_basic(journey,ask,mode,model):
                 proof=[{"anchor":a,"at":a,"name":"","role":"fact","quote":prefix+"\n"+action if i==0 else s}]
                 if i==0:
                     speaker=next(k for k,r in other["passages"].items() if r["text"].strip()=="Min") if mode=="borrow" else pid("Min")
-                    if mode!="no_voice":
+                    if mode not in ("no_voice","partial_voice"):
                         proof.append({"anchor":a,"at":speaker,"name":"Min","role":"speaker","quote":"Min"})
                     proof.append({"anchor":a,"at":pid(action),"name":"Taro","role":"reported_party","quote":action})
                 units[row["id"]]={**dict.fromkeys(contract.LOCAL,True),"needs":[need],"answer_use":"condition" if conditional and i==1 else "answer","independent":True,
                     "derived":False,"comparison":"not_applicable","calculations":[],"witnesses":proof,
-                    "contributions":[{"need":need,"fact":s}] if i<2 or mode in ("requested","overstated") else []}
+                    "contributions":[{"need":need,"fact":s.upper() if mode=="case_fact" and i==0 else s}] if i<2 or mode in ("requested","overstated") else []}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,
                     "coverage":{o:{"state":"covered","gap":""} for o in p["requirements"]}}
         provider.compact=draft
@@ -2534,9 +2534,12 @@ def exercise_verified_basic(journey,ask,mode,model):
                 essential=r["needs"] if i<2 or mode=="requested" else []
                 if mode=="incidental_condition" and i==1:
                     essential=[]
-                voices=[{"name":"Min","role":"speaker"},{"name":"Taro","role":"reported_party"}] if i==0 else []
+                voices=[{"name":"Min Okafor" if mode=="partial_voice" else "Min","role":"speaker"},{"name":"Taro","role":"reported_party"}] if i==0 else []
+                if mode=="sender_voice":
+                    voices=voices+[{"name":"Ada Quill","role":"recipient"}] if i==0 else [{"name":"Min Okafor","role":"speaker"}]
                 if i==0:
                     assert r["witnesses"][0]["quote"]==prefix+"\n"+action
+                    assert r["contributions"]==[{"need":"O1","fact":fact}] and p["basic_answer"][uid]["contributions"]==r["contributions"]
                 if mode=="overstated":
                     assert len(p["basic_answer"])==4
                 decision[uid]={"decision":"supported","essential":essential,"voices":voices}
@@ -2554,14 +2557,14 @@ def exercise_verified_basic(journey,ask,mode,model):
                 "content":[],"stop_reason":"max_tokens","stop_sequence":None,"usage":{"input_tokens":100,"output_tokens":cap,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"cost":"0.00002"}})
         provider.choose_certified=cutoff
         result=asyncio.run(ask(question));text=result["response"];report=result["metadata"]["source_review"]
-        assert (condition in text)==(mode!="incidental_condition") and (fact in text)==(mode not in ("borrow","no_voice","spelling_wrong","part_limit"))
+        assert (condition in text)==(mode!="incidental_condition") and (fact in text)==(mode not in ("borrow","no_voice","partial_voice","spelling_wrong","part_limit"))
         assert all((s in text)==(mode=="requested") for s in extras)
         if mode=="spelling_valid":
             assert text=="\n\n".join(s+"\nDepot notice" for s in [fact,condition])
         if conditional:
             expected=[fact,condition] if mode=="independent_condition" else [fact]
             assert text=="\n\n".join(s+"\nDepot notice" for s in expected)
-        if mode in ("base","alternatives","overstated","requested","permuted","visible"):
+        if mode in ("base","alternatives","overstated","requested","permuted","visible","sender_voice","case_fact"):
             wanted=[fact,condition]+(extras if mode=="requested" else [])
             assert text=="\n\n".join(s+"\nDepot notice" for s in wanted)
             refs=report["support"][0]["citations"]
@@ -2580,7 +2583,7 @@ def exercise_verified_basic(journey,ask,mode,model):
 
 
 @pytest.mark.parametrize("mode,model",[("part_limit",MODELS[1]),("spelling_wrong",MODELS[1]),("spelling_valid",MODELS[-1]),("independent_condition",MODELS[1]),("incidental_condition",MODELS[-1]),("permuted",MODELS[1]),("visible",MODELS[1]),("base",MODELS[1]),("alternatives",MODELS[1]),("overstated",MODELS[-1]),
-    ("requested",MODELS[1]),("borrow",MODELS[-1]),("no_voice",MODELS[0])])
+    ("requested",MODELS[1]),("borrow",MODELS[-1]),("no_voice",MODELS[0]),("sender_voice",MODELS[1]),("partial_voice",MODELS[1]),("case_fact",MODELS[1])])
 def test_basic_answer_survives_selection_cutoff(journey,mode,model):
     exercise_verified_basic(journey,journey.ask,mode,model)
 
