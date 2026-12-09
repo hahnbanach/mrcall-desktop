@@ -2447,6 +2447,9 @@ def exercise_verified_basic(journey,ask,mode,model):
     from zylch.assistant import compact_answer as contract
     from tests.rpc.test_company_memory_candidate import OWNER
     topics=["Who authorized the locker for the maps","when may it open"]
+    conditional=mode in ("independent_condition","incidental_condition")
+    if conditional:
+        topics=["What rules govern opening the map locker"] if mode=="independent_condition" else ["Who authorized the locker for the maps"]
     if mode=="requested":
         topics.append("what are the separate linen and brass storage offers")
     question=", and ".join(topics)+"?"
@@ -2481,13 +2484,15 @@ def exercise_verified_basic(journey,ask,mode,model):
             for row in p["units"]:
                 s=row["text"]; i=lines.index(s); a=anchors[i]
                 need="O1" if i==0 else "O2" if i==1 or mode!="requested" else "O3"
+                if conditional:
+                    need="O1"
                 proof=[{"anchor":a,"at":a,"name":"","role":"fact","quote":prefix+"\n"+action if i==0 else s}]
                 if i==0:
                     speaker=next(k for k,r in other["passages"].items() if r["text"].strip()=="Min") if mode=="borrow" else pid("Min")
                     if mode!="no_voice":
                         proof.append({"anchor":a,"at":speaker,"name":"Min","role":"speaker","quote":"Min"})
                     proof.append({"anchor":a,"at":pid(action),"name":"Taro","role":"reported_party","quote":action})
-                units[row["id"]]={**dict.fromkeys(contract.LOCAL,True),"needs":[need],"answer_use":"answer","independent":True,
+                units[row["id"]]={**dict.fromkeys(contract.LOCAL,True),"needs":[need],"answer_use":"condition" if conditional and i==1 else "answer","independent":True,
                     "derived":False,"comparison":"not_applicable","calculations":[],"witnesses":proof,
                     "contributions":[{"need":need,"fact":s}] if i<2 or mode in ("requested","overstated") else []}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,
@@ -2508,6 +2513,8 @@ def exercise_verified_basic(journey,ask,mode,model):
             for uid,r in p["propositions"].items():
                 i=lines.index(r["statement"])
                 essential=r["needs"] if i<2 or mode=="requested" else []
+                if mode=="incidental_condition" and i==1:
+                    essential=[]
                 voices=[{"name":"Min","role":"speaker"},{"name":"Taro","role":"reported_party"}] if i==0 else []
                 if i==0:
                     assert r["witnesses"][0]["quote"]==prefix+"\n"+action
@@ -2528,8 +2535,11 @@ def exercise_verified_basic(journey,ask,mode,model):
                 "content":[],"stop_reason":"max_tokens","stop_sequence":None,"usage":{"input_tokens":100,"output_tokens":cap,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"cost":"0.00002"}})
         provider.choose_certified=cutoff
         result=asyncio.run(ask(question));text=result["response"];report=result["metadata"]["source_review"]
-        assert condition in text and (fact in text)==(mode not in ("borrow","no_voice"))
+        assert (condition in text)==(mode!="incidental_condition") and (fact in text)==(mode not in ("borrow","no_voice"))
         assert all((s in text)==(mode=="requested") for s in extras)
+        if conditional:
+            expected=[fact,condition] if mode=="independent_condition" else [fact]
+            assert text=="\n\n".join(s+"\nDepot notice" for s in expected)
         if mode in ("base","alternatives","overstated","requested","permuted","visible"):
             wanted=[fact,condition]+(extras if mode=="requested" else [])
             assert text=="\n\n".join(s+"\nDepot notice" for s in wanted)
@@ -2548,7 +2558,7 @@ def exercise_verified_basic(journey,ask,mode,model):
         clear_session()
 
 
-@pytest.mark.parametrize("mode,model",[("permuted",MODELS[1]),("visible",MODELS[1]),("base",MODELS[1]),("alternatives",MODELS[1]),("overstated",MODELS[-1]),
+@pytest.mark.parametrize("mode,model",[("independent_condition",MODELS[1]),("incidental_condition",MODELS[-1]),("permuted",MODELS[1]),("visible",MODELS[1]),("base",MODELS[1]),("alternatives",MODELS[1]),("overstated",MODELS[-1]),
     ("requested",MODELS[1]),("borrow",MODELS[-1]),("no_voice",MODELS[0])])
 def test_basic_answer_survives_selection_cutoff(journey,mode,model):
     exercise_verified_basic(journey,journey.ask,mode,model)

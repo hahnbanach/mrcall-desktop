@@ -585,7 +585,13 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
     certified = {uid:{"text":claim["text"],"requires":list(dict.fromkeys(flags["requires_units"]))}
                  for uid, (claim, flags) in available.items()}
     fields = {"question":question,"requirements":needs,"certified":certified}
-    fallback = {o:[u for u, (_, f) in available.items() if o in f["basic_needs"] and f["answer_use"] != "condition"] for o in needs}
+    fallback = {
+        oid: [
+            uid for uid, (_, flags) in available.items()
+            if oid in flags["basic_needs"] and (flags["answer_use"] != "condition" or flags["independent"])
+        ]
+        for oid in needs
+    }
     choices = {o:list(ids) for o,ids in fallback.items()}
     result = {}
     entry = {"stage":"publication_selection","eligible":list(available)}
