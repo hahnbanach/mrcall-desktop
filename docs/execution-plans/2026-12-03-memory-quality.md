@@ -88,6 +88,36 @@ and provider usage separately. Preserve the existing automatic goal block.
   117.9 seconds, so 99.9 seconds is slow without being a demonstrated hang.
   Whether the selector picks the primary is the open observation.
 
+- The production acceptance guard is on its third generation. The second
+  generation had USD 1.092446 left, and single reservations reach about
+  USD 1.0, so a turn would have been refused after consuming its intent.
+  The operator authorized USD 10 of further provider spend on December 9.
+  One transaction on the live production ledger closed the second guard and
+  opened `_dev67_funding_` with the remaining allowance plus USD 6.5, an
+  allocation of USD 7.592446. The engine kept running and the other three
+  guards are unchanged. The mechanism, rehearsal, backup and receipts are in
+  `funding-gen3-dea41953` under the private evidence root. Every reader
+  still bound to the two-generation module now refuses production: the
+  archive harness, `paid-dea41953`, and the `rollout-dea41953` controller,
+  hooks and balances. Bind the controller to the generation chain before any
+  baseline, closure or recovery window, because its recovery closure would
+  otherwise record all guards closed while the third still admits.
+- The fresh dev67 original ran in `detached-f9ca0eb7-r2`, a sealed successor
+  that carries the interrupted trial's seven reservations as prior
+  liabilities. It passes technically in 398.3 seconds with 13 charges
+  settled for USD 0.314989 and no open reservation. The selector opened the
+  primary email, so the dev67 retrieval repair holds on a real turn. The
+  delivered answer is a whole-answer abstention and fails the rubric 0/4.
+  The writer produced six units and the audit accepted all six. The grounder
+  marked U1, U2 and U3 supported and essential for the two requirements.
+  `confirm_propositions` then rewrote all three to insufficient because the
+  grounder listed the senders of the cited emails as speaker voices while
+  the proof attested none; none of the three statements names a person. U5
+  lost its only contribution to a case-sensitive containment test in
+  `grounding_item`, so it was essential for nothing. Only U5 reached the
+  final selection and nothing was published. An offline replay of the
+  recorded replies reproduces the certified set and the empty publication.
+
 **Private evidence** — use the existing root under
 `~/.local/state/codex-evidence/mq-dec-delivery`. The `detached-f9ca0eb7`
 manifest SHA-256 is `2c530485b1a95c7b47d98834c6d41f412689b50b488f5afecf23e3ede8d0126e`.
@@ -99,17 +129,18 @@ Earlier private grades, gate receipts and rollout evidence remain in place.
 
 **Remaining, in order**
 
-1. Run the exact dev67 wheel once on the original with a fresh intent, once
-   the operator sets its provider budget. The sealed `detached-f9ca0eb7`
-   folder cannot host it: its gate pins that path and refuses an existing
-   intent. The successor folder needs its own gate, checksums and preflight,
-   and its prior-liability check must list `c06c5ab1` as an open liability
-   of `detached-f9ca0eb7`. Keep the consumed intent and every existing
-   receipt. The run must reach its accounting receipt, and its
-   `original_selection` review receipt decides the retrieval question:
-   either the selector lists the primary or the ranked fallback excludes it.
-   Earlier originals on this question settled between USD 0.17 and USD 0.44
-   in 204 to 392 seconds.
+1. Repair the two certification defects on the candidate branch and measure
+   the successor wheel on the original. A grounder voice that the displayed
+   statement never names must not turn a supported statement into an
+   insufficient one. A named person without a local witness, a proof witness
+   the grounder does not confirm and a role mismatch must still be rejected.
+   The contribution containment test must not depend on letter case. Use the
+   recorded dev67 replies as the zero-cost regression for both. Derive the
+   successor trial folder from `detached-f9ca0eb7-r2` and bind it to the
+   third funding generation. The repaired replay publishes U1 and U2 for the
+   first requirement and U3 for the second; whether the independent grade
+   accepts the co-attributed source labels and the extra unit is the open
+   observation.
 2. With fresh authorization and a budget, use a fresh, reviewed intent for the
    exact dev67 wheel if the evidence supports holding that candidate. Grade the
    delivered original independently. Only a passing original unlocks the

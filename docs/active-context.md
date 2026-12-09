@@ -102,7 +102,8 @@ installed gateway and ordinary clone receipts.
 The [R5 handoff](execution-plans/2026-12-03-memory-quality.md#claude-handoff--r5-paused-after-the-dev67-live-interruption)
 owns the next qualification and rollout decisions. Dev67 remains unreleased.
 The interrupted live intent is reconciled: one USD 0.215184 reservation stays
-open and the trace shows no dev67 defect.
+open. The fresh dev67 original retrieves the primary source and abstains; its
+certification defects are the next repair.
 New paid qualification and rollout await operator authorization. The private
 credits test needs a funded business, and the public Mac installer needs an
 accepted Apple agreement. The host retains the prior packages and the
