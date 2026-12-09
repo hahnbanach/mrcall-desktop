@@ -133,6 +133,8 @@ def coverage_case(journey, monkeypatch):
                         for k in fields["obligations"]]
             model.coverage = coverage
             if scenario.startswith("material_scope_"):
+                if scenario == "material_scope_partial":
+                    model.verified_selection = lambda packet: {}
                 def choose(fields):
                     calls = [r for r in model.requests if '"sources":' in r["messages"][-1]["content"]]
                     if scenario=="material_scope_invalid":

@@ -330,6 +330,8 @@ def exercise_retained(journey, ask, monkeypatch, variant):
             },
         )
 
+    if variant in ("retained", "unknown", "retry", "gap"):
+        provider.verified_selection = lambda packet: {}
     provider.localized = localized
     r = asyncio.run(ask(question))
     review = r["metadata"]["source_review"]
