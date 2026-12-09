@@ -628,6 +628,17 @@ into any request. Preserve scoped independent evidence and the ability
 to reject a near miss. Compare effective choices and clause support against
 the separately sealed reference; these are capability measurements only.
 
+All four native low-effort probes return missing. The precommitted comparison
+records two false negatives, two true negatives and no positives, with USD
+0.025714 settled over four calls. Reducing the input to one unit alone does
+not improve discrimination. This assesses full-question coverage and span
+selection together. It does not isolate whether the passage entails the
+unit as written. Measure the latter with the same four blinded pairings and
+an explicit claim-only support question. Use the same enrolled provider,
+separate intents and the unchanged independent reference. Report routing
+and effort differences explicitly. Do not equate abstention with success.
+The installed CHAT gates and v2 remain untouched by the measurement.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
