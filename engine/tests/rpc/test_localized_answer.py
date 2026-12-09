@@ -1288,7 +1288,7 @@ def exercise_compact(journey, ask, variant, model):
             if stage=="compact_repair":
                 return ""
             return {"language":"en","overall":{**dict.fromkeys(contract.GLOBAL,True),"consistent":False},
-                    "units":{"U1":{**dict.fromkeys(contract.LOCAL,True),"attribution":False,"independent":False,
+                    "units":{"U1":{**dict.fromkeys(contract.LOCAL,True),"comparison":"not_applicable","attribution":False,"independent":False,
                                    "needs":["O1"],"derived":False,"calculations":[]}},
                     "coverage":{"O1":{"state":"missing","gap":question}}}
         primary=next(k for k,r in passages.items() if r["text"].strip()==core)
@@ -1332,13 +1332,13 @@ def exercise_compact(journey, ask, variant, model):
             profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
         if variant=="revoked":
             journey.documents["read_document"]={}
-        flags=dict.fromkeys(contract.LOCAL, True)
+        flags={**dict.fromkeys(contract.LOCAL,True),"comparison":"not_applicable"}
         unit={r["id"]:{**flags,"independent":True,"needs":["O1"],"derived":False,"calculations":[]} for r in p["units"]}
         missing=bool(p["unbound_remainder"]) or "quarterly" in p["answer"]
         if "quarterly" in p["answer"]:
             unit["U2"]["supported"]=False
         if variant in ("quantity","wrong_quantity"):
-            unit["U1"].update(derived=True,calculations=[{
+            unit["U1"].update(comparison="verified",derived=True,calculations=[{
                 "left":{"passage":primary,"literal":"8","unit":"h","basis":"The loaded inspection", "relation":"takes", "basis_scope":"unconditional", "context":quantity_context(passages,primary)},
                 "right":{"passage":interval,"literal":"3","unit":"h","basis":"The unloaded inspection", "relation":"takes", "basis_scope":"unconditional", "context":quantity_context(passages,interval)},
                 "op":"subtract","result":"5" if variant=="quantity" else "7","unit":"h"}])
@@ -1444,7 +1444,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                 return draft+f" {core} [{ids[core]}]" if mode in ("front","period","heading","paragraph","uncertain","conditional","incomplete_certificate","absorbed","late_basis","unfunded_basis") else draft
             if stage=="compact_repair":
                 return ""
-            checked={**dict.fromkeys(contract.LOCAL, True),"independent":True,"needs":["O1"],
+            checked={**dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","independent":True,"needs":["O1"],
                      "derived":False,"calculations":[]}
             if revoke:
                 journey.documents["read_email"]={}
@@ -1469,14 +1469,14 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                     rate["basis"]="For each shift the handling rate"
                 if mode=="incomplete_certificate":
                     del rate["context"]
-                checks={"U1":{**checked,"derived":True,"calculations":[calculation]}}
+                checks={"U1":{**checked,"comparison":"not_applicable" if mode=="calculation_not_applicable" else "verified","derived":True,"calculations":[calculation]}}
                 for unit in fields["units"][1:]:
                     checks[unit["id"]]=checked
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":checks,"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
         if not revoke:
             def confirm(fields, body):
-                assert mode not in ("late_basis","unfunded_basis")
+                assert mode not in ("late_basis","unfunded_basis","calculation_not_applicable")
                 assert question in fields["claim"] and any(core in r["text"] for r in fields["passages"].values())
                 counter="At least one proposed operand" in fields["claim"]
                 valid=mode in ("product","quotient","symbolic")
@@ -1506,7 +1506,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
     ("revoke",MODELS[0]), ("revoke",MODELS[1]), ("revoke",MODELS[-1]),
     ("product",MODELS[1]), ("quotient",MODELS[1]), ("mismatch",MODELS[1]), ("prefix",MODELS[1]),
     ("symbolic",MODELS[1]), ("conditional",MODELS[1]), ("wrap",MODELS[1]), ("duplicate",MODELS[1]), ("padding",MODELS[1]),
-    ("front",MODELS[1]), ("period",MODELS[1]), ("paragraph",MODELS[1]), ("heading",MODELS[1]), ("uncertain",MODELS[1]), ("incomplete_certificate",MODELS[1]), ("absorbed",MODELS[1]), ("product",MODELS[0]), ("late_basis",MODELS[1]), ("unfunded_basis",MODELS[1]),
+    ("front",MODELS[1]), ("period",MODELS[1]), ("paragraph",MODELS[1]), ("heading",MODELS[1]), ("uncertain",MODELS[1]), ("incomplete_certificate",MODELS[1]), ("absorbed",MODELS[1]), ("product",MODELS[0]), ("late_basis",MODELS[1]), ("unfunded_basis",MODELS[1]), ("calculation_not_applicable",MODELS[1]),
 ])
 def test_final_compact_dependencies(journey,mode,model):
     exercise_compact_dependencies(journey,journey.ask,mode,model)
@@ -1541,7 +1541,7 @@ def exercise_multiple_calculations(journey, ask, limited=False):
             for i,(a,b) in enumerate(pairs):
                 def op(n):
                     return {"passage":ids[n],"basis":["The amber run","The blue run","The green run"][n],"relation":"takes","basis_scope":"unconditional","context":quantity_context(parts,ids[n]),"unit":"h","literal":["8","3","5"][n]}
-                unit[f"U{i+1}"]={**dict.fromkeys(contract.LOCAL,True),"derived":True,"independent":True,"needs":["O2" if i==2 else "O1"],
+                unit[f"U{i+1}"]={**dict.fromkeys(contract.LOCAL,True),"comparison":"verified","derived":True,"independent":True,"needs":["O2" if i==2 else "O1"],
                                  "calculations":[{"left":op(a),"right":op(b),"op":"subtract" if i==1 else "add","result":["11","5","13"][i],"unit":"h"}]}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":unit,"coverage":dict.fromkeys(("O1","O2"),{"state":"covered","gap":""})}
         provider.compact=respond
@@ -1602,7 +1602,7 @@ def exercise_direct_quantities(journey, ask, mode, model):
                 return f"{written} [{ids[source]}] {sibling} [{ids[observation]}]"
             if stage=="compact_repair":
                 return ""
-            flags={**dict.fromkeys(contract.LOCAL, True),"derived":False,"independent":True,"calculations":[],"needs":["O1"]}
+            flags={**dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","derived":False,"independent":True,"calculations":[],"needs":["O1"]}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":dict.fromkeys(("U1","U2"),flags),"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
         checked=[]
@@ -1630,3 +1630,94 @@ def exercise_direct_quantities(journey, ask, mode, model):
 @pytest.mark.parametrize("mode",["verbatim","reworded","not_stated","other_role","words","ordinary","paraphrase","direct_group","direct_mixed"])
 def test_direct_numeric_statements(journey,mode):
     exercise_direct_quantities(journey,journey.ask,mode,MODELS[1])
+
+
+def exercise_comparison_status(journey, ask, mode, model):
+    from tests.rpc.test_company_memory_candidate import OWNER
+    from zylch.auth import set_session,clear_session
+    from zylch.assistant import compact_answer as contract
+
+    set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
+    try:
+        replay=mode in ("seven","thirteen")
+        question="What work did the signed register assign, who assigned it, to whom, and where?"
+        original="In the signed register, Director Imani assigned the dock crew to inspect the west quay."
+        direct="Director Imani assigned the west quay inspection to the dock crew."
+        source=[original,"For the same delivery service, Cedar offers a shorter lead time than Ash.",
+                "The two carriers did not disclose their prices."]
+        claims=[direct,"Cedar quotes a shorter lead time than Ash for the same delivery service.","Cedar is less expensive than Ash."]
+        if replay:
+            count=7 if mode=="seven" else 13
+            source=[f"Register entry {i+1} assigns inspection of berth Sigma-{i+1} to the river crew." for i in range(count)]
+            claims=[f"According to entry {i+1}, the river crew was assigned to inspect berth Sigma-{i+1}." for i in range(count)]
+            source[5],claims[5]=original,direct
+        else:
+            question+=" How do the carriers compare?"
+        provider=journey.configure(model)
+        provider.replies=[calls(["read_document"]),"I checked the records."]
+        journey.documents["read_document"]={"path":"approved-register.md","text":"\n\n".join(source)}
+        provider.assess_originals=lambda f: {"requirements":[{"phrase":question,"target":question,"families":[],"need":"scoped","direct":{"id":"","quote":""}}]}
+        checked=[]
+        proof={}
+        def respond(stage,f):
+            ids={r["text"].strip():k for doc in f["documents"] for k,r in doc["passages"].items()}
+            if stage=="compact_write":
+                draft=" ".join(f"{line} [{ids[record]}]" for line,record in zip(claims,source,strict=True))
+                return draft+("?" if mode=="seven" else "x"*116 if mode=="thirteen" else "")
+            if stage=="compact_repair":
+                return ""
+            wire=provider.requests[-1]
+            form=(wire.get("response_format") or {}).get("json_schema") or wire["output_config"]["format"]
+            spec=form["schema"]["properties"]["units"]["properties"]["U1"]
+            assert spec["properties"]["comparison"]["type"]=="string"
+            assert spec["properties"]["comparison"]["enum"]==["not_applicable","verified","failed"]
+            assert "comparison" in spec["required"]
+            entries={}
+            for i,line in enumerate(claims):
+                state="not_applicable" if replay or i==0 else "verified" if i==1 else "failed"
+                flags={**dict.fromkeys(contract.LOCAL, True),"comparison":state,"derived":False,
+                       "calculations":[],"independent":True,"needs":["O1"]}
+                if mode=="thirteen" and i==1:
+                    flags.update(supported=False,bindings=False)
+                if mode=="thirteen" and i==12:
+                    flags["independent"]=False
+                if i==2 and mode=="malformed":
+                    flags["comparison"]=True
+                if i==2 and mode=="unknown":
+                    flags["comparison"]="unknown"
+                if i==2 and mode=="missing":
+                    del flags["comparison"]
+                entries[f"U{i+1}"]=flags
+            proof["ids"]=[ids[line] for line in source]
+            return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":entries,"coverage":{"O1":{"state":"covered","gap":""}}}
+        provider.compact=respond
+        def confirm(fields,body):
+            items=json.loads(fields["claim"].split("Statements and their cited passages: ",1)[1].split("\n",1)[0])
+            for item in items:
+                i=claims.index(item["statement"])
+                assert item["cited"]==[proof["ids"][i]]
+                assert fields["passages"][item["cited"][0]]["text"].strip()==source[i]
+                if not replay:
+                    assert i!=2
+            checked.extend(item["statement"] for item in items)
+            return {"decision":"unsupported" if "It is not a direct observation" in fields["claim"] else "supported","narrowed_claim":""}
+        provider.entail=confirm
+        result=asyncio.run(ask(question)); text=result["response"]; receipt=result["metadata"]["source_review"]
+        expected=set(range(len(claims)))
+        if mode=="thirteen":
+            expected-={1,12}
+        if not replay:
+            expected.remove(2)
+        assert all((line in text)==(i in expected) for i,line in enumerate(claims))
+        assert direct in checked and len(set(checked))==(12 if mode=="thirteen" else len(expected))
+        assert len(receipt["support"])==len(expected)
+        assert all(c["source_sha256"] and c["byte_end"]>c["byte_start"] for u in receipt["support"] for c in u["citations"])
+        assert_settled(provider)
+        return {"text":text,"attested_units":len(set(checked)),"published":len(receipt["support"]),"review":receipt}
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode",["seven","thirteen","mixed","malformed","unknown","missing"])
+def test_source_comparison_status(journey,mode):
+    exercise_comparison_status(journey,journey.ask,mode,MODELS[1])

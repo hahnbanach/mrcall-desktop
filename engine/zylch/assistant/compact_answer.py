@@ -22,11 +22,11 @@ WRITE = (
     "as evidence only. Explicitly cite any passage or metadata field needed to establish the speaker, year, scope "
     "and status of each statement. A message sender or timestamp need not be the speaker or event date inside a quotation."
 )
-AUDIT = """Independently audit the entire answer as written against the active question and all complete documents. Check every material need, all contrary evidence and the unbound remainder. For each unit check the exact words against only its cited groups: explicitly selected passages, their containing original block and governing headings. Metadata identifies records; an outer sender, file date or quoted indentation does not establish an inner speaker or event date. A signature can be joint; neither signing nor reporting establishes individual action. Reject ambiguous attribution. Distinguish planned and actual work, qualified absence and absolute negatives. For comparisons check same basis and service, all exclusions, units, and every operand. For a computed numeric result return its printed literal, exact numeric literals and passage IDs of both operands, and operation. Mark comparison false if the calculation cannot be expressed or supported. Assess omissions independently of the draft. Mark independent only if the unit remains accurate, relevant, nonmisleading and useful as a standalone answer after every other unit is removed. Mark addressed requirements and identify any specific missing words from the question. Do not repair the answer."""
+AUDIT = """Independently audit the entire answer as written against the active question and all complete documents. Check every material need, all contrary evidence and the unbound remainder. For each unit check the exact words against only its cited groups: explicitly selected passages, their containing original block and governing headings. Metadata identifies records; an outer sender, file date or quoted indentation does not establish an inner speaker or event date. A signature can be joint; neither signing nor reporting establishes individual action. Reject ambiguous attribution. Distinguish planned and actual work, qualified absence and absolute negatives. Set comparison to not_applicable for a statement that neither compares nor calculates. For every qualitative or quantitative comparison, including non-derived comparisons, check the compared entities, basis, service, all exclusions, units and operands. Set verified only when the complete comparison is established; otherwise set failed. For a computed numeric result return its printed literal, exact numeric literals and passage IDs of both operands, and operation. Every computed result requires a verified comparison and valid calculations. Select failed if the calculation cannot be expressed or supported. Assess omissions independently of the draft. Mark independent only if the unit remains accurate, relevant, nonmisleading and useful as a standalone answer after every other unit is removed. Mark addressed requirements and identify any specific missing words from the question. Do not repair the answer."""
 REPAIR = """Repair this draft once. Return IDs to retain whole unchanged units in original order with their correct local passage IDs. Preserve correct words. Rebind or remove defective units; replace words only for a locally rejected factual unit. Add a short supported unit only for a reported missing requirement. The uncited remainder is not publishable; recover necessary content from it only if supported. Preserve dependencies, qualifications, speaker, timing and comparison basis. Cite the source operands of computed quantities. All resulting words will be independently audited."""
 CAP = 8192
 MAX_BYTES = 196608
-LOCAL = ("supported", "bindings", "attribution", "timing_and_conditions", "relevant", "comparison")
+LOCAL = ("supported", "bindings", "attribution", "timing_and_conditions", "relevant")
 GLOBAL = ("complete_or_scoped", "material_only", "consistent", "dependencies", "all_bound")
 REF = re.compile(r"\[(P[1-9][0-9]*(?:\s*,\s*P[1-9][0-9]*)*)\]")
 S = {"type": "string"}
@@ -130,6 +130,10 @@ def schema(stage, packet):
         unit = record(
             {
                 **dict.fromkeys(LOCAL, B),
+                "comparison": {
+                    **enum(["not_applicable", "verified", "failed"]),
+                    "description": "not_applicable: neither a comparison nor a calculation. verified: the complete qualitative comparison, quantitative comparison or calculation is supported on matching bases. failed: comparative support is incomplete, ambiguous or contradicted. A comparison can be non-derived.",
+                },
                 "independent": B,
                 "needs": array(need),
                 "derived": B,
@@ -181,7 +185,11 @@ def audited_policy(raw, spec):
         return None
     for uid, unit_spec in spec["properties"]["units"]["properties"].items():
         unit = policy["units"].get(uid)
-        if isinstance(unit, dict) and unit.get("derived") is True and "calculations" in unit:
+        if not isinstance(unit, dict):
+            continue
+        if not conforms(unit.get("comparison"), unit_spec["properties"]["comparison"]):
+            unit["comparison"] = "failed"
+        if unit.get("derived") is True and "calculations" in unit:
             if not conforms(unit["calculations"], unit_spec["properties"]["calculations"]):
                 unit["calculations"] = []
     return policy if conforms(policy, spec) else None
@@ -447,7 +455,7 @@ async def confirm_direct_statements(review, originals, pending, call, latest):
     readings = (
         (
             "supported",
-            "The cited passages directly establish every corresponding statement for its requested scope. Rewording and translation preserve the original meaning. No new calculation, attribution, premise or omission of a condition is required.",
+            "The cited passages directly establish every corresponding statement for its requested scope. Rewording and translation preserve the original meaning. Any qualitative comparison is supported for the named alternatives, criterion and conditions on the same basis. No new calculation, attribution, premise or omission of a condition is required.",
         ),
         (
             "unsupported",
@@ -595,6 +603,10 @@ async def answer(review, originals, call, client):
                     flags = policy["units"][row["id"]]
                     refs = originals.resolve(review, row["passages"]) if row["bound"] else []
                     flags_failed = [k for k in LOCAL if not flags[k]]
+                    if flags["comparison"] == "failed" or (
+                        flags["derived"] and flags["comparison"] != "verified"
+                    ):
+                        flags_failed.append("comparison")
                     if not refs:
                         flags_failed.append("invalid_local_evidence")
                     if not computed(row, flags, originals):
@@ -604,7 +616,10 @@ async def answer(review, originals, call, client):
                         if flags["derived"]:
                             if not await confirm_bases(review, originals, flags, dispatch, latest):
                                 flags_failed.append("unverified_calculation_basis")
-                        elif (attested := attested_text(originals, row)) is not None:
+                        elif (
+                            flags["comparison"] == "not_applicable"
+                            and (attested := attested_text(originals, row)) is not None
+                        ):
                             text = attested
                         else:
                             pending.append((row, flags["needs"]))
@@ -665,6 +680,7 @@ async def answer(review, originals, call, client):
                         coverage[oid] = policy["coverage"][oid]
                 for uid, reasons in failed.items():
                     if not {
+                        "comparison",
                         "invalid_calculation",
                         "unverified_calculation_basis",
                         "unverified_direct_statement",

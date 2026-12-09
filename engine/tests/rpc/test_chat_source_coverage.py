@@ -105,7 +105,7 @@ def coverage_case(journey, monkeypatch):
                 if stage == "compact_write":
                     return statement + f" [{refs[0]}]" if refs else ""
                 assert stage=="compact_audit" and refs
-                row={**dict.fromkeys(compact_answer.LOCAL, True),"independent":True,"needs":["O1"],
+                row={**dict.fromkeys(compact_answer.LOCAL, True),"comparison":"not_applicable","independent":True,"needs":["O1"],
                      "derived":False,"calculations":[]}
                 return {"language":"en","overall":dict.fromkeys(compact_answer.GLOBAL,True),
                         "units":{"U1":row},"coverage":{"O1":{"state":"covered","gap":""}}}
