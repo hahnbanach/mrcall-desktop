@@ -610,6 +610,24 @@ result with the actual finish reason. Retain the distinct concurrent-live
 activity receipt. Replay the paid failures plus negative and minimal-sufficiency
 controls, then grade the actual delivered answers on the original release gates.
 
+On `4be9b6e9` the real assessor explicitly selects missing for both
+requirements. All eight calls settle for USD 0.173623 in 157 seconds. The
+wire and accepted response match; no decoder, funding, deadline or access
+failure explains that result. The request included six proposals, 48 spans
+and 14 options per requirement. Forcing two actual options on the unchanged
+publisher produces a counterfactual independently graded 4/4 in Italian
+with complete attribution. It is not the answer the customer received.
+
+Measure the same enrolled assessor on four blinded source-specific
+claim/evidence pairings from this real turn before changing product code.
+Include the observed pairings and crossed controls. Use the existing native
+low-effort schema, actual pricing and one relevant candidate at a time,
+without hints about expected eligibility. Prevent labels, ordering and
+other candidate material from leaking the held-out independent reference
+into any request. Preserve scoped independent evidence and the ability
+to reject a near miss. Compare effective choices and clause support against
+the separately sealed reference; these are capability measurements only.
+
 For the next ordinary clone exercise use the CLI's supported 32,768-token
 output setting. The offline reproduction with the same CLI admits the expanded
 skill request under this setting. Verify the actual configured limit and
