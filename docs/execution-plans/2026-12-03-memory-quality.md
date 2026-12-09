@@ -184,6 +184,29 @@ be removed. Reuse protected routing, hard deadlines, ACL and native
 admission. Verify through the ordinary installed `chat.send` and the real
 original before any release decision.
 
+The six real dev58 archive turns deliver the core in all six answers.
+Independent grading passes three answers and zero complete short/extended
+pairs. All 90 cited spans match the source bytes. Only one answer passes
+strict local support; two qualify and three fail. The private blind grade
+digest is `99d5f9196d07132cb9df24a69259e8f8f50e0ea426529f89398d4f6b868b104f`.
+All 72 native charges settle for USD 3.171040. Dev60 (`2c420d4c`)
+implements minimum publication against the question. Its controlled
+milestone passes; measure it independently on the original.
+
+Preserve complete propositions through citation parsing and publication.
+The extended technical answer lost both subjects when citation positions
+separated each introduction from its continuation. Evaluate the actual
+text that can be delivered with its source spans. Preserve attributed
+speakers, antecedents and necessary qualifications through partial delivery.
+Carry typed source dates from the tool receipt into the evidence, including
+the distinction between revision creation and document update. A reported
+payment requires its speaker; an inferred purpose, exclusive amount or
+exclusive document entry requires its own local support. Keep the requested
+supported facts if an attached claim fails. Use the existing compact
+pipeline, preserve provider contracts and exercise paired, unrelated native
+CHAT controls for these mechanisms followed by the installed original and
+six archive questions. All existing release gates still apply.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
