@@ -118,6 +118,27 @@ and provider usage separately. Preserve the existing automatic goal block.
   final selection and nothing was published. An offline replay of the
   recorded replies reproduces the certified set and the empty publication.
 
+- Dev68 (`81ce0184`, wheel `348503d6`) carries both certification repairs.
+  The recorded dev67 replies replayed through it certify U1, U2, U3 and U5
+  and publish three units with valid citations. Its 255 controlled CHAT
+  scenarios pass, the 16 protected role fingerprints and the compact
+  grammars equal dev67, and CI passes for memory writes (`48381273893`),
+  kernel journey (`48381273475`) and RPC (`48381274063`). An independent
+  review accepts the repair logic and returns REVISE for test fixtures that
+  echo recorded company wording; the repository is public, so the fixtures
+  move to an unrelated invented domain.
+- The paid dev68 original in `detached-81ce0184` fails technically. It opens
+  the primary email, completes the write and the audit, and reaches the
+  500-second internal deadline inside `compact_proof`. Ten charges settle
+  for USD 0.220203 and the proof reservation `034c163c` stays open with a
+  USD 0.244538 bound. The published text is a whole-answer abstention. The
+  stage times are 92.6 seconds of discovery, 74.8 of original selection,
+  143.1 of writing, 45.6 of audit and 87.6 of interrupted proof. The
+  completed dev67 turn needed 392.9 seconds for the same chain, and dev60
+  needed 198.9 before the proof stage existed and with a 42.9-second write.
+  The worst observed stage times sum to about 540 seconds, so ordinary K3
+  latency variance alone exhausts the deadline.
+
 **Private evidence** — use the existing root under
 `~/.local/state/codex-evidence/mq-dec-delivery`. The `detached-f9ca0eb7`
 manifest SHA-256 is `2c530485b1a95c7b47d98834c6d41f412689b50b488f5afecf23e3ede8d0126e`.
@@ -129,18 +150,16 @@ Earlier private grades, gate receipts and rollout evidence remain in place.
 
 **Remaining, in order**
 
-1. Repair the two certification defects on the candidate branch and measure
-   the successor wheel on the original. A grounder voice that the displayed
-   statement never names must not turn a supported statement into an
-   insufficient one. A named person without a local witness, a proof witness
-   the grounder does not confirm and a role mismatch must still be rejected.
-   The contribution containment test must not depend on letter case. Use the
-   recorded dev67 replies as the zero-cost regression for both. Derive the
-   successor trial folder from `detached-f9ca0eb7-r2` and bind it to the
-   third funding generation. The repaired replay publishes U1 and U2 for the
-   first requirement and U3 for the second; whether the independent grade
-   accepts the co-attributed source labels and the extra unit is the open
-   observation.
+1. Make the certification chain finish inside the client deadline at the
+   observed stage latencies, without changing any provider request and
+   without publishing text that skipped grounding. Issue stages whose
+   inputs are independent concurrently, recover any reserve the compact
+   publication path does not use, and keep the fail-safe abstention when
+   time still runs out. Replace the test fixtures that echo recorded
+   wording. Grade the repaired dev68 publication offline against the
+   independent rubric before the next build, and fold any content defect it
+   shows into the same successor. Then build the successor wheel, derive its
+   trial folder from `detached-81ce0184` and measure the original.
 2. With fresh authorization and a budget, use a fresh, reviewed intent for the
    exact dev67 wheel if the evidence supports holding that candidate. Grade the
    delivered original independently. Only a passing original unlocks the
