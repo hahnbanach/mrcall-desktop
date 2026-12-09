@@ -207,6 +207,25 @@ pipeline, preserve provider contracts and exercise paired, unrelated native
 CHAT controls for these mechanisms followed by the installed original and
 six archive questions. All existing release gates still apply.
 
+The dev60 original passes the independent four-part rubric and local
+support in 203.764 s with ten settled charges (USD 0.168830). The
+ordered regression reaches the enrolled Sonnet native endpoint. Its
+`compact_write` succeeds; its `compact_audit` returns HTTP 400 because
+the compiled response grammar is too large. The rejected reservation
+settles at zero with no usage receipt; the seven earlier calls cost
+USD 0.169726. The regression intent is consumed and the blind slot is
+unused. Preserve the failing wire digest and the positive original grade.
+
+Bound the native compact audit schema to a form accepted by the enrolled
+provider for representative full-size inputs. Keep exact local validation
+of claim IDs, all mandatory decisions, dependencies and grounding, and
+exercise the ordinary provider request with real enrollment. Check other
+compact stages for the same proven failure mechanism. Preserve model
+choice, irreversible spend records, native admission and the existing
+deadline. Any receipt for a provider rejection must distinguish explicit
+zero-charge settlement from a measured inference. Use fresh versioned
+intents for the ordered tests.
+
 **Current hosted state (December 7, 20:42 UTC).** Production, Mario
 and Support run the integrated R5 canary `dea41953`. Its sealed manifest
 digest is `57c078f1381b1e10d1e8c961292afa647bb559c66d16da9b852f489a51fdacd6`.
