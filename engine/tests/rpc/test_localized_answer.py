@@ -2711,7 +2711,8 @@ def exercise_paired_proof(journey, ask, mode, model):
     early="Volunteers may open the shed earlier on market days."
     narrow="It is locked again."
     sourced=mode.startswith(("direct_","indirect"))
-    repairing=mode in ("direct_no_repair","indirect_repair","direct_failed_condition")
+    conditional=mode in ("direct_failed_condition","direct_inessential_condition")
+    repairing=mode in ("direct_no_repair","indirect_repair") or conditional
     lines=[unlocked,locked]+([early] if sourced else [])+([keys] if repairing else [])
     need={unlocked:"O1",locked:"O2",early:"O1",keys:"O2",narrow:"O2"}
     set_session(uid=OWNER,email=OWNER+"@example.test",id_token="local-control",expires_at_ms=int(time.time()*1000)+600000)
@@ -2764,10 +2765,13 @@ def exercise_paired_proof(journey, ask, mode, model):
             flags={**dict.fromkeys(contract.LOCAL,True),"independent":True,"derived":False,"comparison":"not_applicable","calculations":[]}
             uid={row["text"]:row["id"] for row in p["units"]}
             units={row["id"]:{**flags,"needs":[need[row["text"]]]} for row in p["units"]}
-            if mode=="direct_failed_condition":
-                # The direct answer needs a condition that the grounder then rejects.
+            if conditional:
+                # The direct answer needs a condition that the grounder then rejects, or supports without
+                # finding it essential for that requirement.
                 units[uid[locked]].update(independent=False,requires_units=[uid[keys]])
                 units[uid[keys]].update(independent=False,answer_use="condition")
+            if mode=="direct_comparison":
+                units[uid[early]].update(comparison="verified")
             return {"language":"it" if mode=="proof_deadline" else "en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,
                     "narrowings":[{"unit":uid[locked],"statement":narrow,"passages":[ids[locked]]}] if mode=="narrowed_proof" else [],
                     "coverage":{o:{"state":"covered","gap":""} for o in p["requirements"]}}
@@ -2787,13 +2791,17 @@ def exercise_paired_proof(journey, ask, mode, model):
         provider.prove=prove
         if mode=="narrowed_proof":
             provider.delays={"compact_audit":0.3}
-        if mode=="audit_refused":
+        failing=["Controlled failure of the advance proof."] if mode=="audit_refused_proof_failed" else []
+        if mode.startswith("audit_refused"):
             from zylch.llm.budget_pricing import DailyBudgetExceeded
             refused=[]
             def refuse_first_audit(request_kwargs,transport,**kw):
-                if contract.AUDIT[:80] in json.dumps(request_kwargs.get("system"),ensure_ascii=False) and not refused:
+                system=json.dumps(request_kwargs.get("system"),ensure_ascii=False)
+                if contract.AUDIT[:80] in system and not refused:
                     refused.append(transport)
                     raise DailyBudgetExceeded("Controlled refusal of the audit's hold.")
+                if failing and contract.PROOF[:80] in system:
+                    raise ledger.BudgetError(failing.pop())
                 return reserve(request_kwargs,transport,**kw)
             ledger.reserve=refuse_first_audit
         if mode=="cancelled_audit":
@@ -2812,8 +2820,9 @@ def exercise_paired_proof(journey, ask, mode, model):
                 # The proof asked again with the narrowing is the one applied; the advance one is discarded.
                 item=next(r for r in p["propositions"].values() if r["needs"]==["O2"])
                 assert item["statement"]==narrow and item["contributions"]==[{"need":"O2","fact":narrow}]
-            return {uid:{"decision":"insufficient" if r["statement"]==keys else "supported",
-                         "essential":[] if r["statement"]==keys else r["needs"],"voices":[]} for uid,r in p["propositions"].items()}
+            rejected={"direct_inessential_condition":early}.get(mode,keys)
+            return {uid:{"decision":"insufficient" if r["statement"]==rejected else "supported",
+                         "essential":[] if r["statement"] in (rejected,keys) else r["needs"],"voices":[]} for uid,r in p["propositions"].items()}
         provider.ground=judge
         def choose(p,wire):
             if mode=="slow_proof":
@@ -2850,7 +2859,7 @@ def exercise_paired_proof(journey, ask, mode, model):
         stages=report["stages"]
         timed={s["stage"]:s for s in stages if "end_seconds" in s}
         purposes=[r["purpose"] for r in report["reviews"]]
-        answered=[unlocked] if mode=="direct_failed_condition" else [unlocked,narrow] if mode=="narrowed_proof" else [unlocked,locked]
+        answered=[unlocked] if conditional else [unlocked,narrow] if mode=="narrowed_proof" else [unlocked,locked]
         if mode in ("proof_deadline","audit_invalid","proof_invalid"):
             assert all(s not in text for s in lines) and not report.get("support")
             assert timed["compact_audit"]["stop"]=="end_turn" and not any(s["stage"]=="compact_ground" for s in stages)
@@ -2876,8 +2885,12 @@ def exercise_paired_proof(journey, ask, mode, model):
             # and, as it narrows nothing, the advance proof's reply is the one applied.
             assert refused and [s.get("stop") for s in stages if s["stage"]=="compact_audit"]==["DailyBudgetExceeded","end_turn"]
             assert purposes.count("compact_proof")==1 and purposes.index("compact_proof")<purposes.index("compact_audit")
+        if mode=="audit_refused_proof_failed":
+            # The advance proof failed for another reason while the audit was asked again: the proof is asked alone too.
+            assert refused and not failing and [s.get("stop") for s in stages if s["stage"]=="compact_proof"]==["BudgetError","end_turn"]
+            assert purposes.count("compact_proof")==1 and purposes.index("compact_audit")<purposes.index("compact_proof")
         selection=next((s for s in stages if s["stage"]=="publication_selection"),{})
-        if mode.startswith("direct_"):
+        if mode.startswith("direct_") and mode!="direct_inessential_condition":
             assert list(selection["supplements"])==["O1"] and len(selection["supplements"]["O1"])==1
         elif selection:
             assert "supplements" not in selection
@@ -2914,7 +2927,8 @@ def exercise_paired_proof(journey, ask, mode, model):
         clear_session()
 
 
-@pytest.mark.parametrize("mode,model",[("narrowed_proof",MODELS[1]),("audit_refused",MODELS[1]),("cancelled_audit",MODELS[1]),
+@pytest.mark.parametrize("mode,model",[("narrowed_proof",MODELS[1]),("audit_refused",MODELS[1]),("audit_refused_proof_failed",MODELS[1]),
+    ("direct_inessential_condition",MODELS[1]),("direct_comparison",MODELS[1]),("cancelled_audit",MODELS[1]),
     ("direct_failed_condition",MODELS[1]),("audit_first",MODELS[1]),("audit_first",MODELS[-1]),("proof_first",MODELS[1]),("proof_first",MODELS[0]),
     ("slow_proof",MODELS[1]),("proof_deadline",MODELS[1]),("audit_invalid",MODELS[1]),("proof_invalid",MODELS[1]),("gated_budget",MODELS[1]),
     ("tight_budget",MODELS[1]),("direct_absent",MODELS[1]),("direct_complete",MODELS[1]),("indirect",MODELS[1]),("direct_no_repair",MODELS[1]),

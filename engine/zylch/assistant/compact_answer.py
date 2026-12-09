@@ -666,28 +666,22 @@ def direct_first(review, fallback, available):
 
     When a certified answer unit is bound to the document of a requirement's own direct evidence, that
     requirement is answered from it. Its other answer units are supplements, published only beside a direct
-    one and only on a valid, complete selection that names them. Conditions, comparisons and calculations
-    are never held back, and a requirement without direct evidence or without a unit bound to it keeps every
-    certified unit.
+    one and only on a valid, complete selection that names them: that includes a comparison or calculation
+    over other documents alone. Conditions are never held back, and a requirement without direct evidence or
+    without a unit bound to it keeps every certified unit.
     """
     held = {}
     for oid, units in fallback.items():
         own = direct_answers(review, oid, units, available)
         if own:
-            held[oid] = [uid for uid in units if available[uid][1]["answer_use"] == "answer" and uid not in own
-                         and not crosses(available[uid][1])]
+            held[oid] = [uid for uid in units if available[uid][1]["answer_use"] == "answer" and uid not in own]
     return {oid: units for oid, units in held.items() if units}
 
 
-async def select_certified(review, question, needs, candidates, coverage, dispatch, bound, latest):
-    if not candidates:
-        return [], coverage
+def basic_selection(review, needs, candidates):
+    """What may be published without a selection: the publishable units, the basic answer of each
+    requirement, and the supplements held back from it."""
     available = complete_units(candidates)
-    if not available:
-        return [], {o:{"state":"partial","gap":c.get("gap","")} for o,c in coverage.items()}
-    certified = {uid:{"text":claim["text"],"requires":list(dict.fromkeys(flags["requires_units"]))}
-                 for uid, (claim, flags) in available.items()}
-    fields = {"question":question,"requirements":needs,"certified":certified}
     fallback = {
         oid: [
             uid for uid, (_, flags) in available.items()
@@ -697,6 +691,47 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
     }
     supplements = direct_first(review, fallback, available)
     fallback = {oid: [uid for uid in units if uid not in supplements.get(oid, ())] for oid, units in fallback.items()}
+    return available, fallback, supplements
+
+
+def kept_units(oid, chosen, available):
+    """The chosen units that are published for this requirement, with the units they require.
+
+    A unit stays only when the grounder found it essential for the requirement, and a unit whose required
+    unit does not stay is removed with it.
+    """
+    requires = {uid: set(flags["requires_units"]) for uid, (_, flags) in available.items()}
+    linked = set(chosen)
+    while True:
+        dependencies = {r for uid in linked for r in requires[uid]}
+        if dependencies <= linked:
+            break
+        linked.update(dependencies)
+    attached = {dep for uid in linked for dep in requires[uid]}
+    linked = {uid for uid in linked if available[uid][1]["independent"] or requires[uid] or uid in attached}
+    linked = {uid for uid in linked if oid in available[uid][1]["basic_needs"]}
+    while any(requires[uid] - linked for uid in linked):
+        linked = {uid for uid in linked if not requires[uid] - linked}
+    return linked
+
+
+def directly_answered(review, needs, candidates):
+    """Whether the basic answer of every requirement keeps a unit bound to its own direct evidence."""
+    available, fallback, _ = basic_selection(review, needs, candidates)
+    return bool(needs) and all(
+        kept_units(oid, fallback[oid], available) & set(direct_answers(review, oid, fallback[oid], available))
+        for oid in needs)
+
+
+async def select_certified(review, question, needs, candidates, coverage, dispatch, bound, latest):
+    if not candidates:
+        return [], coverage
+    available, fallback, supplements = basic_selection(review, needs, candidates)
+    if not available:
+        return [], {o:{"state":"partial","gap":c.get("gap","")} for o,c in coverage.items()}
+    certified = {uid:{"text":claim["text"],"requires":list(dict.fromkeys(flags["requires_units"]))}
+                 for uid, (claim, flags) in available.items()}
+    fields = {"question":question,"requirements":needs,"certified":certified}
     choices = {o:list(ids) for o,ids in fallback.items()}
     result = {}
     entry = {"stage":"publication_selection","eligible":list(available)}
@@ -754,17 +789,7 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
             adjusted[oid] = dict(prior)
             if (not choices[oid] or oid in result) and prior["state"] == "covered":
                 adjusted[oid] = {"state":"partial","gap":""}
-        linked = set(choices[oid])
-        while True:
-            dependencies = {r for uid in linked for r in certified[uid]["requires"]}
-            if dependencies <= linked:
-                break
-            linked.update(dependencies)
-        attached = {dep for uid in linked for dep in certified[uid]["requires"]}
-        linked = {uid for uid in linked if available[uid][1]["independent"] or certified[uid]["requires"] or uid in attached}
-        linked={uid for uid in linked if oid in available[uid][1]["basic_needs"]}
-        while any(set(certified[u]["requires"])-linked for u in linked):
-            linked={u for u in linked if not set(certified[u]["requires"])-linked}
+        linked = kept_units(oid, choices[oid], available)
         if not linked and adjusted[oid]["state"]=="covered":
             adjusted[oid]={"state":"partial","gap":""}
         choices[oid] = linked
@@ -881,6 +906,7 @@ async def answer(review, originals, call, client, decision_bound):
         remaining=latest-(time.monotonic()-review.started)
         audited = asyncio.Event()
         advance = None
+        alone = False
         ahead = {**fields,"narrowings":[]}
         if remaining > 0 and client.transport in ("openrouter", "direct") and funded_calls(
                 client, 2, len(json.dumps(ahead, ensure_ascii=False).encode())):
@@ -895,6 +921,7 @@ async def answer(review, originals, call, client, decision_bound):
                 # The two holds did not fit together: let the advance proof settle and audit alone, as before.
                 # Its reply still serves when this audit narrows nothing.
                 audited.set()
+                alone = True
                 await concluded(advance)
                 remaining=latest-(time.monotonic()-review.started)
                 verdict = parse(await dispatch("compact_audit", fields, AUDIT, latest-min(45,max(0,remaining)/4)))
@@ -921,6 +948,10 @@ async def answer(review, originals, call, client, decision_bound):
                     reply = await task
                 except DailyBudgetExceeded:
                     pass  # The two holds did not fit together: ask again alone, as a sequential proof would.
+                except Exception:
+                    if not alone:
+                        raise
+                    # It failed while the audit was being asked again: the proof is asked alone like the audit.
             if reply is None:
                 unused = advance
                 remaining=latest-(time.monotonic()-review.started)
@@ -1117,15 +1148,10 @@ async def answer(review, originals, call, client, decision_bound):
                 if not defect or attempt or (not missing and not whole and not tail
                         and all(reasons==["irrelevant"] for reasons in failed.values())):
                     break
-                basic = {oid: [uid for uid, (_, flags) in final_candidates.items() if oid in flags["basic_needs"]
-                               and (flags["answer_use"] != "condition" or flags["independent"])] for oid in needs}
-                publishable = complete_units(final_candidates)
-                own = {oid: direct_answers(review, oid, units, final_candidates) for oid, units in basic.items()}
-                if not missing and not whole and not tail and all(
-                        units and publishable.keys() >= set(units) for units in own.values()):
-                    # The audit finds every requirement covered and each already has a certified answer bound
-                    # to its own direct evidence, with every unit it requires: the defect is a unit that is not
-                    # needed, and a repair could only widen the answer.
+                if not missing and not whole and not tail and directly_answered(review, needs, final_candidates):
+                    # The audit finds every requirement covered, and the basic answer that selection would
+                    # publish without a decision keeps, for each, a unit bound to its own direct evidence: the
+                    # defect is a unit that is not needed, and a repair could only widen the answer.
                     review.stages.append({"stage":"compact_repair","stop":"basic_answer_sufficient"})
                     break
                 required = {uid: pending[uid]["cited"] for uid in approved if policy["units"][uid]["independent"]}

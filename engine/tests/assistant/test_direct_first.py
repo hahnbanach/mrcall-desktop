@@ -157,7 +157,7 @@ def test_pages_of_one_message_are_one_document():
     assert compact_answer.source_identity(review, "R7") == "R7"
 
 
-def test_comparison_across_documents_is_ranked_as_before(monkeypatch):
+def test_comparison_is_a_direct_answer_only_when_it_cites_the_direct_document(monkeypatch):
     review = review_with({"O1": "R1"})
     compared = unit(MIXED, "R1", "R2")
     compared[1]["comparison"] = "verified"
@@ -165,7 +165,11 @@ def test_comparison_across_documents_is_ranked_as_before(monkeypatch):
     elsewhere[1]["derived"] = True
     candidates = {"U1": unit(OWN, "R1"), "U2": compared, "U3": elsewhere, "U4": unit(OTHER, "R2")}
     published, _, entry = select(monkeypatch, review, candidates, ABSENT)
-    assert published == {OWN: ["O1"], MIXED: ["O1"], SECOND: ["O1"]} and entry["supplements"] == {"O1": ["U4"]}
+    # A comparison over other documents alone is a supplement like any other unit bound only to them.
+    assert published == {OWN: ["O1"], MIXED: ["O1"]} and entry["supplements"] == {"O1": ["U3", "U4"]}
+    reply = {"O1": {"use": ["U1", "U3"], "exclude": [], "complete": True}}
+    published, _, _ = select(monkeypatch, review_with({"O1": "R1"}), candidates, reply)
+    assert published == {OWN: ["O1"], SECOND: ["O1"]}
 
 
 def test_unit_whose_required_unit_is_missing_cannot_be_published():
@@ -173,3 +177,25 @@ def test_unit_whose_required_unit_is_missing_cannot_be_published():
     assert list(compact_answer.complete_units(candidates)) == ["U2"]
     candidates["U3"] = unit(CONDITION, "R2", use="condition", independent=False)
     assert list(compact_answer.complete_units(candidates)) == ["U1", "U2", "U3"]
+
+
+def test_repair_check_sees_exactly_what_selection_keeps(monkeypatch):
+    review = review_with({"O1": "R1"})
+    needs = {"O1": "O1"}
+    alone = {"U1": unit(OWN, "R1")}
+    assert compact_answer.directly_answered(review, needs, alone)
+    # The direct answer requires a condition that failed certification and is absent.
+    absent = {"U1": unit(OWN, "R1", requires=["U3"], independent=False)}
+    # The condition is certified but the grounder did not find it essential for this requirement.
+    inessential = {**absent, "U3": unit(CONDITION, "R1", use="condition", independent=False, needs=())}
+    # Only a unit bound to another document answers the requirement.
+    elsewhere = {"U2": unit(OTHER, "R2")}
+    for candidates in (absent, inessential, elsewhere, {}):
+        assert not compact_answer.directly_answered(review, needs, candidates)
+    for candidates in (absent, inessential):
+        available, fallback, _ = compact_answer.basic_selection(review, needs, candidates)
+        assert not compact_answer.kept_units("O1", fallback["O1"], available)
+    published, _, _ = select(monkeypatch, review_with({"O1": "R1"}), inessential, ABSENT)
+    assert published == {}
+    essential = {**absent, "U3": unit(CONDITION, "R2", use="condition", independent=False)}
+    assert compact_answer.directly_answered(review, needs, essential)
