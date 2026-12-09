@@ -180,6 +180,28 @@ and provider usage separately. Preserve the existing automatic goal block.
   cause. The chain is about ten sequential model calls, and any one
   unusable reply ends in abstention.
 
+- A measurement over the receipts of all 35 compact-chain K3 turns from
+  dev54 to dev69 counts 10 published answers and 25 lost ones. In 24 of the
+  25, the first stage that lost the answer has a cause repaired in a later
+  candidate, and each repair exposed a different stage. Every `max_tokens`
+  stop on K3 spends nearly the whole cap on reasoning and returns no usable
+  text: 8 of 45 `question_requirements` calls at the 768 cap, 1 of 4
+  `compact_select` calls, 5 of 29 `coverage_plan` calls and 1 of 39
+  `original_selection` calls. Eleven of 14 list-form audits link no unit to
+  any requirement. The write, audit, ground and proof stages never return
+  an unusable reply. After crediting every recorded repair, one K3 turn
+  publishes an answer with probability between 0.61 and 0.76, and seven
+  consecutive turns with probability between 0.03 and 0.15. Five of the ten
+  published answers pass the independent grade, all from dev58 to dev64;
+  the failures are extra or over-generalised content, attribution and
+  support. The current chain shape has no graded published answer, and no
+  archive question has run on dev67 or later. On the direct Sonnet route
+  two of three audit requests returned HTTP 400 and the current proof
+  grammar has never been sent. Modelled elapsed time for the current chain
+  is 396 seconds at the median and 540 at the 99th percentile. The
+  analysis scripts and outputs are in the session scratch directory and are
+  not durable evidence.
+
 **Private evidence** — use the existing root under
 `~/.local/state/codex-evidence/mq-dec-delivery`. The `detached-f9ca0eb7`
 manifest SHA-256 is `2c530485b1a95c7b47d98834c6d41f412689b50b488f5afecf23e3ede8d0126e`.
@@ -191,16 +213,19 @@ Earlier private grades, gate receipts and rollout evidence remain in place.
 
 **Remaining, in order**
 
-1. Build dev70 from the two review corrections and the requirements
-   repair: a truncated or empty requirements reply must not degrade the
-   turn silently, and units the audit finds relevant and supported must
-   resolve a missing requirement link through the bounded link stage, never
-   as an exclusion. Measure, from the receipts of every recorded paid turn,
-   how often each K3 stage returns an unusable reply and what whole-turn
-   yield follows. Use that measurement to decide between continuing
-   stage-by-stage repairs and changing the chain's structure before paying
-   for the ordered sequence. Derive the dev70 trial folder from
-   `detached-6c070765`.
+1. Build dev70 with class-level handling instead of one more stage repair.
+   A reply that stops at its token cap or is empty is not a decision: ask
+   it again once inside the existing cutoff, then take the stage's
+   conservative fallback. Give `question_requirements` and `compact_select`
+   enough output room for low-effort reasoning. Run the bounded link stage
+   whenever units the audit accepts lack a requirement link, and fail safe
+   when it cannot run. Include the two review corrections. Derive the trial
+   folder from `detached-6c070765`, pay for one original and grade it
+   independently, because the current publication shape has no graded
+   answer. Hold the ordered sequence and the archive: at the measured
+   yield, nine consecutive strict passes are not a realistic outcome of
+   this chain on K3, and the choice between changing the judging model and
+   changing the release criterion belongs to the operator.
 2. With fresh authorization and a budget, use a fresh, reviewed intent for the
    exact dev67 wheel if the evidence supports holding that candidate. Grade the
    delivered original independently. Only a passing original unlocks the
