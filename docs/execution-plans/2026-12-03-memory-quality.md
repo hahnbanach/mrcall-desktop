@@ -139,6 +139,19 @@ and provider usage separately. Preserve the existing automatic goal block.
   The worst observed stage times sum to about 540 seconds, so ordinary K3
   latency variance alone exhausts the deadline.
 
+- An offline preview drives the dev68 code from the recorded dev67 replies
+  to the final response and grades it as the release grader would. The
+  rendered answer meets 4/4 core criteria and all 11 citations recompute. It
+  would still most likely fail. U2 turns correspondence about one offer into
+  a general statement and is not needed, because the primary email already
+  answers that requirement. U1 and U3 each splice a clause from another
+  email into a sentence bound to the primary, so the visible label lists two
+  sources. The grounder marked U1 and U2 essential for the same requirement,
+  the selector returned an empty choice, and the fallback published every
+  certified essential unit. The requirements stage had already recorded the
+  primary email as the direct evidence of both requirements. The preview is
+  engineering evidence and writes no grade receipt.
+
 **Private evidence** — use the existing root under
 `~/.local/state/codex-evidence/mq-dec-delivery`. The `detached-f9ca0eb7`
 manifest SHA-256 is `2c530485b1a95c7b47d98834c6d41f412689b50b488f5afecf23e3ede8d0126e`.
@@ -151,15 +164,20 @@ Earlier private grades, gate receipts and rollout evidence remain in place.
 **Remaining, in order**
 
 1. Make the certification chain finish inside the client deadline at the
-   observed stage latencies, without changing any provider request and
-   without publishing text that skipped grounding. Issue stages whose
-   inputs are independent concurrently, recover any reserve the compact
-   publication path does not use, and keep the fail-safe abstention when
-   time still runs out. Replace the test fixtures that echo recorded
-   wording. Grade the repaired dev68 publication offline against the
-   independent rubric before the next build, and fold any content defect it
-   shows into the same successor. Then build the successor wheel, derive its
-   trial folder from `detached-81ce0184` and measure the original.
+   observed stage latencies, without changing any provider grammar, model or
+   effort setting and without publishing text that skipped grounding. Issue
+   stages whose inputs are independent concurrently, recover any reserve the
+   compact publication path does not use, and keep the fail-safe abstention
+   when time still runs out. Answer each requirement from the source that
+   directly addresses it: when a certified essential unit is bound to the
+   requirement's own direct evidence, the basic answer uses only such
+   units, and units bound only to other documents need an explicit, valid
+   and complete selection. Keep each statement on one source document and
+   never drop a clause locally, because that can remove a condition.
+   Establish what triggers the bounded repair once the chain runs faster.
+   Replace the test fixtures that echo recorded wording. Then build the
+   successor wheel, derive its trial folder from `detached-81ce0184` and
+   measure the original.
 2. With fresh authorization and a budget, use a fresh, reviewed intent for the
    exact dev67 wheel if the evidence supports holding that candidate. Grade the
    delivered original independently. Only a passing original unlocks the
