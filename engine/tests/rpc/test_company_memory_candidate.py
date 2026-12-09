@@ -469,6 +469,10 @@ class ScriptedProvider:
                 result = self.choose_certified(fields, body) if hasattr(self, "choose_certified") else {
                     oid:{"use":[uid for uid in fields["certified"] if oid in self.compact_flags[uid]["needs"]], "complete":True}
                     for oid in fields["requirements"]}
+                if isinstance(result,dict):
+                    for row in result.values():
+                        if isinstance(row, dict):
+                            row.setdefault("exclude", [])
             elif stage == "compact_ground":
                 assert set(fields) == {"question", "requirements", "documents", "propositions"}
                 result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")

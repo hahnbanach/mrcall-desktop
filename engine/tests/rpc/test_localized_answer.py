@@ -1858,6 +1858,8 @@ def exercise_minimum_answer(journey, ask, mode, model):
         subjects.append(warranty)
     if mode == "partial":
         subjects.append(signer)
+    if mode=="sole_relevant":
+        subjects=[warranty]
     question = ", and ".join(subjects)+"?"
     hint = "replacement economics and warranty of the assembly"
     logged = "At the observatory, staff calibrate the beacon against a fixed prism."
@@ -1893,6 +1895,9 @@ def exercise_minimum_answer(journey, ask, mode, model):
                 units["U3"].update(answer_use="answer",needs=["O2"])
             elif mode=="incidental":
                 units["U3"]["answer_use"]="answer"
+            if mode.startswith("sole_"):
+                for uid,flags in units.items():
+                    flags.update(supported=(uid=="U3"), needs=["O1"], answer_use="answer")
             coverage={o:{"state":"missing" if need==signer else "covered","gap":signer if need==signer else ""} for o,need in fields["requirements"].items()}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,"coverage":coverage}
         provider.compact=draft
@@ -1900,6 +1905,9 @@ def exercise_minimum_answer(journey, ask, mode, model):
             assert hint not in json.dumps(fields) and list(fields["requirements"].values())==subjects
             parts={p:r["text"].strip() for d in fields["documents"] for p,r in d["passages"].items()}
             items=fields["propositions"]
+            if mode.startswith("sole_"):
+                assert list(items)==["U3"] and parts[items["U3"]["cited"][0]]==special
+                return {"U3":"supported"}
             assert items["U5"]["statement"]==broad and parts[items["U5"]["cited"][0]]==special
             assert items["U6"]["statement"]==guaranteed and parts[items["U6"]["cited"][0]]==plausible
             if mode=="budget":
@@ -1915,6 +1923,10 @@ def exercise_minimum_answer(journey, ask, mode, model):
         def select(fields,wire):
             assert fields["question"]==question and list(fields["requirements"].values())==subjects
             assert set(fields)=={"question","requirements","certified"} and hint not in json.dumps(fields)
+            if mode.startswith("sole_"):
+                assert list(fields["certified"])==["U3"]
+                selections.append(["U3"])
+                return {"O1":{"use":[],"exclude":["U3"] if mode=="sole_exclude" else [],"complete":False}}
             assert set(fields["certified"])=={"U1","U2","U3","U4"}
             assert fields["certified"]["U1"]=={"text":logged,"requires":["U2"]}
             if model==MODELS[1]:
@@ -1941,6 +1953,11 @@ def exercise_minimum_answer(journey, ask, mode, model):
         provider.choose_certified=select
         result=asyncio.run(ask(question)); text=result["response"]; review=result["metadata"]["source_review"]
         entry=next(s for s in reversed(review["stages"]) if s["stage"]=="publication_selection")
+        if mode.startswith("sole_"):
+            assert (special in text)==(mode=="sole_relevant"), text
+            assert len(selections)==1 and entry["selected"]==(["U3"] if mode=="sole_relevant" else [])
+            assert_settled(provider)
+            return {"text":text,"mode":mode,"selection":entry,"review":review}
         assert entry["selected"]==["U1","U2"]+(["U3"] if warranty in subjects else [])
         assert bool(selections)==(mode not in ("late","budget"))
         if mode=="budget":
@@ -1972,6 +1989,6 @@ def exercise_minimum_answer(journey, ask, mode, model):
         clear_session()
 
 
-@pytest.mark.parametrize("mode,model",[("incidental",MODELS[1]),("requested",MODELS[1]),("partial",MODELS[-1]),("incomplete",MODELS[0]),("late",MODELS[1]),("missing",MODELS[1]),("unknown",MODELS[-1]),("budget",MODELS[1]),("timeout",MODELS[1])])
+@pytest.mark.parametrize("mode,model",[("incidental",MODELS[1]),("requested",MODELS[1]),("partial",MODELS[-1]),("incomplete",MODELS[0]),("late",MODELS[1]),("missing",MODELS[1]),("unknown",MODELS[-1]),("budget",MODELS[1]),("timeout",MODELS[1]),("sole_exclude",MODELS[1]),("sole_relevant",MODELS[-1])])
 def test_select_minimum_certified_answer(journey,mode,model):
     exercise_minimum_answer(journey,journey.ask,mode,model)
