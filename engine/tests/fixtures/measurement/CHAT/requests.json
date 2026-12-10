@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "role": "CHAT",
- "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+ "prompt_sha256": "59ad870e3372dadd9c05c3d37ecf2b61906a0fda22b4eb8b786ca851ce8900a6",
  "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
  "requests": [
   {
@@ -628,6 +628,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -1406,6 +1414,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -2184,6 +2200,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -2985,6 +3009,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -3763,6 +3795,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -4541,6 +4581,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -5342,6 +5390,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -6143,6 +6199,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -6929,6 +6993,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -7707,6 +7779,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
@@ -8508,6 +8588,14 @@
       "input_schema": {
        "type": "object",
        "properties": {
+        "body_offset": {
+         "type": "integer",
+         "description": "Character offset issued in next_read."
+        },
+        "body_sha256": {
+         "type": "string",
+         "description": "Exact email body digest issued with the continuation."
+        },
         "source_blob_id": {
          "type": "string",
          "description": "For a memory card's linked original, pass its blob_id with the email_id."
