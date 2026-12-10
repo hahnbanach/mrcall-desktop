@@ -129,6 +129,8 @@ class SourceReview:
     grounding_decisions: dict = field(default_factory=dict)
     wanted_families: list = field(default_factory=list)
     audit_until: float | None = None
+    # The model of this turn's review stages after the discovery tool loop, resolved once (core `_chain_model`).
+    chain_model: str | None = None
     partial_candidates: list = field(default_factory=list)
     review_calls: list = field(default_factory=list)
     synthesis_failed: bool = False

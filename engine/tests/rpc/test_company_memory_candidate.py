@@ -201,9 +201,18 @@ def fixture_propositions(draft):
     return {"statements":statements}
 
 
+# The catalogue id and the direct id of the model the published table picks for CHAT, which the answer
+# chain runs after the discovery tool loop (`model_policy.chain_model`).
+CHAIN = ("anthropic/claude-sonnet-5.5", "claude-sonnet-5-5")
+
+
 class ScriptedProvider:
-    def __init__(self, model):
+    def __init__(self, model, chain_model=None):
         self.model = model
+        # The review stages after the tool loop run this model; by default the profile's own.
+        self.chain_model = chain_model or model
+        # (stage, model, request body) of every request, in arrival order.
+        self.stage_log = []
         self.requests, self.scripted_requests, self.holds, self.replies = [], [], [], []
         # A proof may be asked beside its audit: it is answered after that audit has been handled here,
         # and `delays` holds a reply back by stage so a test can decide which of the two returns first.
@@ -460,11 +469,13 @@ class ScriptedProvider:
         access = set(fields)=={"question"}
         requirements = set(fields) == {"question", "originals"}
         assert compact or recovered or narrowed or entailment or localized or scope or access or requirements or index < len(self.replies), "Unexpected inference/retry"
-        assert body["model"] == self.model
+        # The tool loop runs the profile's model and every later stage the chain's.
+        model = body["model"]
+        assert model == (self.model if body.get("tools") else self.chain_model)
         assert request.url.host in {"openrouter.ai", "api.anthropic.com"}
         expected_path = (
             "/api/v1/chat/completions"
-            if self.model == MODELS[1]
+            if model == MODELS[1]
             else "/api/v1/messages" if "/" in self.model else "/v1/messages"
         )
         assert request.url.path == expected_path
@@ -475,7 +486,7 @@ class ScriptedProvider:
             assert "authorization" not in request.headers
         if "/" in self.model:
             assert body["plugins"] == [{"id": "context-compression", "enabled": False}]
-        if self.model == MODELS[1]:
+        if model == MODELS[1]:
             if body.get("response_format"):
                 from zylch.llm.k3_source_audit import output_format, access_format, requirements_format, scope_format, localized_format
                 assert body["reasoning"] == {"effort": "max" if recovered or narrowed or entailment or compact and stage=="compact_write" else "low"}
@@ -500,7 +511,11 @@ class ScriptedProvider:
             )
         paired = compact and stage in ("compact_audit", "compact_proof")
         assert 1 <= len(active) <= (2 if paired else 1) and all(row["owner_id"] == OWNER for row in active)
-        assert all(row["model"] == self.model and row["reserved_micro_usd"] > 0 for row in active)
+        assert all(row["model"] in (self.model, self.chain_model) and row["reserved_micro_usd"] > 0 for row in active)
+        kind = (stage if compact else "source_access" if access else "question_requirements" if requirements
+                else "discovery" if body.get("tools") else "coverage_plan" if "alternative_families" in fields
+                else "original_selection" if "previously_searched_family" in fields else "other")
+        self.stage_log.append((kind, model, body))
         self.holds.append(active[0]["reserved_micro_usd"])
         self.requests.append(body)
         if paired:
@@ -645,7 +660,7 @@ class ScriptedProvider:
         if isinstance(response, httpx.Response):
             return response
         tool_blocks = response if isinstance(response, list) else []
-        if self.model == MODELS[1]:
+        if model == MODELS[1]:
             message = {"role": "assistant", "content": None if tool_blocks else response}
             if tool_blocks:
                 message["tool_calls"] = [
@@ -662,7 +677,7 @@ class ScriptedProvider:
             return httpx.Response(
                 200,
                 json={
-                    "model": self.model,
+                    "model": model,
                     "usage": {"prompt_tokens": 100, "completion_tokens": 10, "cost": "0.00002",
                               "completion_tokens_details": {"reasoning_tokens": 3}},
                     "choices": [
@@ -679,7 +694,7 @@ class ScriptedProvider:
                 "id": f"fixture-{index}",
                 "type": "message",
                 "role": "assistant",
-                "model": self.model,
+                "model": model,
                 "content": tool_blocks or [{"type": "text", "text": response}],
                 "stop_reason": "tool_use" if tool_blocks else "end_turn",
                 "stop_sequence": None,
@@ -740,7 +755,7 @@ def journey(tmp_path, monkeypatch):
     monkeypatch.setattr(profiles, "_active_profile", OWNER)
     monkeypatch.setattr(profiles, "_active_profile_dir", str(directory))
     monkeypatch.setattr(ToolFactory, "_session_state", None)
-    state = SimpleNamespace(executed=[], documents={}, provider=None, notifications=[])
+    state = SimpleNamespace(executed=[], documents={}, provider=None, notifications=[], chain="profile")
     from zylch.assistant.core import ZylchAIAgent
     source_verdict=ZylchAIAgent._source_verdict
     async def current(agent, review, *args, **kwargs):
@@ -782,12 +797,28 @@ def journey(tmp_path, monkeypatch):
         ChatService, "_get_command_matcher", lambda self: SimpleNamespace(match=lambda text: None)
     )
 
-    def configure(model):
+    def configure(model, chain=None):
+        """A profile whose CHAT model is `model`. With chain="published" (by default `state.chain`) the
+        table in force is the build copy, which picks the chain model for CHAT; otherwise the table in force
+        ranks it nowhere for CHAT, so the chain keeps `model`."""
+        import copy
+        from zylch.llm.roles import table
+
+        chain = chain or state.chain
+
+        document = copy.deepcopy(table._build())
+        if chain != "published":
+            for preset in document["presets"].values():
+                for column in table.COLUMNS:
+                    ranked = preset["roles"]["CHAT"][column]
+                    preset["roles"]["CHAT"][column] = [e for e in ranked if e["id"] != CHAIN[0]]
+        table.set_table(document)
+        chain_model = (CHAIN[0] if "/" in model else CHAIN[1]) if chain == "published" else model
         provider = "openrouter" if "/" in model else "anthropic"
         (directory / ".env").write_text(
             f"OWNER_ID={OWNER}\nEMAIL_ADDRESS={OWNER}@example.test\nLLM_PROVIDER={provider}\nLLM_MODEL_PRESET=custom\nOPENROUTER_MODEL={model}\nANTHROPIC_MODEL={model}\nOPENROUTER_API_KEY=synthetic-router-key\nANTHROPIC_API_KEY=synthetic-anthropic-key\nLLM_DAILY_BUDGET_USD=20\n"
         )
-        state.provider = ScriptedProvider(model)
+        state.provider = ScriptedProvider(model, chain_model)
         db.init_db()
         with db.get_session() as session:
             session.add(Draft(owner_id=OWNER, subject="Protected fixture", body="Unchanged"))
@@ -823,6 +854,9 @@ def journey(tmp_path, monkeypatch):
 
     state.configure, state.ask = configure, ask
     yield state
+    from zylch.llm.roles import table
+
+    table.set_table(None)
     for client in clients:
         client.close()
     Storage._instance = None
@@ -841,19 +875,21 @@ def assert_settled(provider, *, extra_direct_usage=None):
     else:
         from zylch.llm.roles.prices import price
 
-        input_rate, output_rate = price(provider.model, "direct")
         pairs = [(100, 10)] * len(provider.requests)
         if extra_direct_usage is not None:
             pairs[-1] = extra_direct_usage
         assert sorted((row["input_tokens"], row["output_tokens"]) for row in usage) == sorted(pairs)
+        # Each charge is priced for the model its own request named.
+        rates = {name: price(name, "direct") for name in {row["model"] for row in usage}}
         expected_costs = [
-            (inputs * input_rate + outputs * output_rate).to_integral_value(rounding=ROUND_CEILING) / 1_000_000
-            for inputs, outputs in pairs
+            (row["input_tokens"] * rates[row["model"]][0] + row["output_tokens"] * rates[row["model"]][1])
+            .to_integral_value(rounding=ROUND_CEILING) / 1_000_000
+            for row in usage
         ]
     assert state["spent_usd"] == pytest.approx(float(sum(expected_costs)))
     assert sorted(row["est_cost_usd"] for row in usage) == pytest.approx(sorted(map(float, expected_costs)))
     assert all(row["settled_at"] is not None for row in reservations)
-    assert all(row["model"] == provider.model for row in usage)
+    assert all(row["model"] in (provider.model, provider.chain_model) for row in usage)
     assert all(
         0 < row["est_cost_usd"] * 1_000_000 <= reservation["reserved_micro_usd"]
         for row, reservation in zip(

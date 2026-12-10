@@ -2832,7 +2832,7 @@ def exercise_paired_proof(journey, ask, mode, model):
                     # Room for one request of this size and a half, where the pair needs room for two.
                     profile_budget(spent+1.5*float((4096+8192)*incoming*2+contract.CAP*outgoing)/1e6)
                 if mode=="tight_budget":
-                    contract.funded_calls=lambda client,calls,size=0:True
+                    contract.funded_calls=lambda client,calls,size=0,*,model:True
                     profile_budget(spent+1.5*provider.holds[-1]/1e6)
                 return {"statements":[contract.written_proposition(s,[ids[s]]) for s in lines]}
             if mode=="audit_invalid":

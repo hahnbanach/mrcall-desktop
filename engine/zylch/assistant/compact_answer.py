@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 
 from zylch.llm.budget_pricing import DailyBudgetExceeded
 from zylch.llm.exceptions import LLMPromptTooLargeError
+from zylch.llm.k3_reasoning import MODEL as K3
 from zylch.llm.k3_source_audit import array, record
 
 from .claim_scope import identity
@@ -834,12 +835,13 @@ def repair(rows, reply, failed, missing, originals):
     return json.dumps({"statements":statements}, ensure_ascii=False)
 
 
-def funded_repair(client):
-    return funded_calls(client, 3)
+def funded_repair(client, model):
+    return funded_calls(client, 3, model=model)
 
 
-def funded_calls(client, calls, size=MAX_BYTES):
-    """Whether the daily budget can hold this many compact requests of this input size at once."""
+def funded_calls(client, calls, size=MAX_BYTES, *, model):
+    """Whether the daily budget can hold this many compact requests of this input size at once, each priced
+    for `model`, the model the compact stages run (the turn's chain model), on the client's transport."""
     from zylch.llm.budget import budget_snapshot
     from zylch.llm.budget_pricing import PRICES
     from zylch.llm.openrouter_pricing import capped
@@ -851,9 +853,9 @@ def funded_calls(client, calls, size=MAX_BYTES):
     if remaining is None:
         return True
     if client.transport == "openrouter":
-        incoming, outgoing = capped(client.model)
+        incoming, outgoing = capped(model)
     elif client.transport == "direct":
-        incoming, outgoing = PRICES[client.model]
+        incoming, outgoing = PRICES[model]
     else:
         return False
     each = (size + 8192) * incoming * 2 + CAP * outgoing
@@ -878,6 +880,8 @@ async def answer(review, originals, call, client, decision_bound):
     packet = {"question": review.question, "requirements": needs, "documents": originals.documents}
     latest = min(review.final_seconds, review.audit_until or review.final_seconds)
     saved = review.audit_until
+    # Every compact stage runs the turn's chain model, resolved before this chain began (core `_chain_model`).
+    model = review.chain_model or client.model
     checked = []
     coverage = {}
     final_candidates = {}
@@ -915,7 +919,7 @@ async def answer(review, originals, call, client, decision_bound):
         advance = None
         ahead = {**fields,"narrowings":[]}
         if remaining > 0 and client.transport in ("openrouter", "direct") and funded_calls(
-                client, 2, len(json.dumps(ahead, ensure_ascii=False).encode())):
+                client, 2, len(json.dumps(ahead, ensure_ascii=False).encode()), model=model):
             advance = asyncio.ensure_future(dispatch("compact_proof",ahead,PROOF,
                                                      latest-min(30,max(0,remaining)/4),audited.wait))
         try:
@@ -980,7 +984,7 @@ async def answer(review, originals, call, client, decision_bound):
     async def revise(fields, rows, failed, missing, whole, required):
         if review.compact_repaired or review.attestation_timed_out or latest - (time.monotonic() - review.started) < 200:
             return ""
-        if not funded_repair(client):
+        if not funded_repair(client, model):
             review.stages.append({"stage":"compact_repair","stop":"insufficient_repair_and_audit_budget"})
             return ""
         review.compact_repaired = True
@@ -1186,7 +1190,7 @@ def enrolled(request):
             "service_tier",
             "max_tokens",
         }
-        or request["model"] != "moonshotai/kimi-k3"
+        or request["model"] != K3
         or request["service_tier"] != "standard_only"
         or request["thinking"] != {"type": "adaptive"}
         or type(request["max_tokens"]) is not int or not SELECT_CAP<=request["max_tokens"]<=CAP

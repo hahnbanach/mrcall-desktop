@@ -600,12 +600,14 @@ class ZylchAIAgent(BaseConversationalAgent):
                 async def compact_call(fields, policy, purpose):
                     return await self._review_json(review, fields, policy, clock, purpose)
 
+                chain = await self._chain_model(review)
+
                 async def decision_bound(stage, fields):
-                    cap, controls = self._compact_decision_controls(stage, fields)
+                    cap, controls = self._compact_decision_controls(stage, fields, chain)
                     return await asyncio.to_thread(self.client.message_cost_bound,
                         messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
                         system={"compact_select":compact_answer.SELECT,"compact_link":compact_answer.LINK,"compact_ground":compact_answer.GROUND}[stage], run_clock=clock, max_tokens=cap,
-                        **controls, **self._source_policy(review))
+                        model=chain, **controls, **self._source_policy(review))
 
                 checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, decision_bound)
                 claims = []
@@ -783,24 +785,41 @@ class ZylchAIAgent(BaseConversationalAgent):
             answer_coverage.finish(review, audited, self.tool_map, final), ensure_ascii=False
         )
 
-    def _entailment_controls(self):
+    def _entailment_controls(self, model):
         from ..llm.k3_reasoning import MODEL as K3
         from . import unit_entailment
         controls = {"output_config":{"format":unit_entailment.output_format()}}
-        if self.client.model == K3:
+        if model == K3:
             controls["thinking"] = {"type":"adaptive"}
             controls["output_config"]["effort"] = "max"
         return min(self.max_tokens,unit_entailment.CAP), controls
 
-    def _compact_decision_controls(self, stage, fields):
+    def _compact_decision_controls(self, stage, fields, model):
         from ..llm.k3_reasoning import MODEL as K3
         from . import compact_answer
 
         controls = {"output_config":{"format":compact_answer.schema(stage, fields)}}
-        if self.client.model == K3:
+        if model == K3:
             controls["thinking"] = {"type":"adaptive"}
             controls["output_config"]["effort"] = "low"
         return compact_answer.decision_cap(stage,fields), controls
+
+    async def _chain_model(self, review):
+        """The model of every review stage of this turn after the discovery tool loop, resolved once per turn.
+
+        The tool loop runs the client's model, the profile's CHAT model. The later stages run the model
+        `model_policy.chain_model` names on the client's own provider: Sonnet 5.5 where the table in force
+        picks it for CHAT there, else the client's model. Each request names its model, so its shape, its
+        reservation and its settlement follow it."""
+        if review.chain_model is None:
+            from ..llm.model_policy import TRANSPORT_PROVIDERS, chain_model
+
+            chat = self.client.model
+            provider = TRANSPORT_PROVIDERS.get(self.client.transport)
+            review.chain_model = await asyncio.to_thread(chain_model, chat, provider) if provider else chat
+            if review.chain_model != chat:
+                logger.info(f"[chat] answer chain model={review.chain_model} tool-loop model={chat}")
+        return review.chain_model
 
     async def _review_json(self, review, fields, instruction, clock, purpose):
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
@@ -811,8 +830,10 @@ class ZylchAIAgent(BaseConversationalAgent):
         guard = self._source_policy(review)
         from ..llm.k3_reasoning import MODEL as K3
 
+        # The stage's own model: K3's reasoning controls and enrolled formats apply only when it is K3.
+        model = await self._chain_model(review)
         controls = {}
-        if getattr(self.client, "model", None) == K3:
+        if model == K3:
             controls = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "max"}}
         answer = purpose == "answer"
         cap = min(self.max_tokens, 4096 if answer else 2048)
@@ -821,9 +842,9 @@ class ZylchAIAgent(BaseConversationalAgent):
             from ..llm.k3_source_audit import access_format
             cap = min(cap, ACCESS_CAP)
             controls.setdefault("output_config", {})["format"] = access_format()
-            if getattr(self.client,"model",None)==K3:
+            if model == K3:
                 controls["output_config"]["effort"]="low"
-        if purpose == "question_requirements" and getattr(self.client, "model", None) == K3:
+        if purpose == "question_requirements" and model == K3:
             from ..llm.k3_source_audit import requirements_format
             from .answer_coverage import PLAN_CAP
 
@@ -834,25 +855,25 @@ class ZylchAIAgent(BaseConversationalAgent):
             from . import localized_answer as local
             from ..llm.k3_source_audit import localized_format
             cap = min(self.max_tokens, local.GEN_CAP if purpose=="localized_generate" else local.CHECK_CAP)
-            if purpose=="localized_assess" or getattr(self.client, "model", None) == K3:
+            if purpose=="localized_assess" or model == K3:
                 form=localized_format(purpose, json.loads(messages[0]["content"]))
                 controls["output_config"] = {"format":form}
-                if getattr(self.client,"model",None)==K3:
+                if model == K3:
                     controls["output_config"]["effort"]="low"
         from . import compact_answer
         compact = purpose in ("compact_write", "compact_audit", "compact_proof", "compact_repair", "compact_ground", "compact_select", "compact_link")
         if purpose in ("compact_ground", "compact_select", "compact_link"):
-            cap, controls = self._compact_decision_controls(purpose, json.loads(messages[0]["content"]))
+            cap, controls = self._compact_decision_controls(purpose, json.loads(messages[0]["content"]), model)
         elif compact:
             cap = compact_answer.CAP
             controls.setdefault("output_config", {})["format"] = compact_answer.schema(
                 purpose, json.loads(messages[0]["content"])
             )
-            if purpose != "compact_write" and getattr(self.client, "model", None) == K3:
+            if purpose != "compact_write" and model == K3:
                 controls["output_config"]["effort"] = "low"
         entailment = purpose in ("unit_entailment", "narrowed_coverage","verified_selection")
         if purpose=="unit_entailment":
-            cap, controls = self._entailment_controls()
+            cap, controls = self._entailment_controls(model)
         elif entailment:
             from . import unit_entailment
             cap = min(self.max_tokens, unit_entailment.CAP)
@@ -870,7 +891,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             try:
                 response = await review.dispatch(lambda: self.client.create_message(
                     messages=messages, system=policy, max_tokens=cap, run_clock=clock,
-                    **guard, **controls,
+                    model=model, **guard, **controls,
                 ), purpose, final=final, input_bytes=len(messages[0]["content"].encode()))
             except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError):
                 if not attempt:
@@ -886,12 +907,13 @@ class ZylchAIAgent(BaseConversationalAgent):
             if (localized or compact or entailment) and response.stop_reason != "end_turn":
                 text = ""
             review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
+            review.review_calls[-1]["model"] = model
             if earlier is not None:
                 review.review_calls[-1]["duration_seconds"] = round(finished - started, 3)
             if localized or compact or entailment:
                 record = review.review_calls[-1]
                 record.update(getattr(response, "visible_transport_receipt", {}) or {})
-                record.update(effort=("max" if entailment or purpose == "compact_write" else "low") if getattr(self.client, "model", None) == K3 else "provider_default",
+                record.update(effort=("max" if entailment or purpose == "compact_write" else "low") if model == K3 else "provider_default",
                               settled_micro_usd=getattr(response, "settled_micro_usd", None), output_cap=cap, visible_chars=len(text),
                               remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
                 reasoning = getattr(response, "reported_reasoning_tokens", None)
