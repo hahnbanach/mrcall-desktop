@@ -200,6 +200,19 @@ def test_other_enrolled_chat_transport(journey, monkeypatch, model):
 def exercise_retained(journey, ask, monkeypatch, variant):
     from tests.rpc.test_company_memory_candidate import FixtureTool
 
+    # A plan, selection or confirmation reply that reaches its cap is asked once more, and the turn then runs
+    # as "retained" does. With no time left before the discovery deadline it is not asked again, and the turn
+    # keeps what it had verified.
+    scenario = variant
+    again = {
+        "plan_again": "coverage_plan",
+        "plan_no_time": "coverage_plan",
+        "selection_again": "original_selection",
+        "confirmation_again": "original_selection_confirmation",
+    }.get(variant)
+    if again:
+        variant = "retained"
+    asked = []
     original = FixtureTool.execute
 
     def exhaust():
@@ -246,6 +259,25 @@ def exercise_retained(journey, ask, monkeypatch, variant):
         ]
     }
 
+    def cut(stage):
+        asked.append(stage)
+        if stage == again and asked.count(stage) == 1:
+            if scenario == "plan_no_time":
+                # Less time is left before the discovery deadline than this reply took.
+                current = provider.current_review
+                current.started = time.monotonic() - current.discovery_seconds + 0.001
+            # The reply spends its whole cap before any visible output.
+            return httpx.Response(
+                200,
+                json={
+                    "model": provider.model,
+                    "choices": [
+                        {"finish_reason": "length", "message": {"role": "assistant", "content": ""}}
+                    ],
+                    "usage": {"prompt_tokens": 100, "completion_tokens": 2048, "cost": "0.00002"},
+                },
+            )
+
     def route(body):
         if body.get("tools"):
             return (
@@ -255,8 +287,16 @@ def exercise_retained(journey, ask, monkeypatch, variant):
             )
         packet = json.loads(body["messages"][-1]["content"])
         if "alternative_families" in packet:
-            return json.dumps({"kind": "retrieve", "queries": {"mail": "Assignment"}})
-        return json.dumps({"open": [packet["candidates"][0]["id"]]})
+            return cut("coverage_plan") or json.dumps(
+                {"kind": "retrieve", "queries": {"mail": "Assignment"}}
+            )
+        chosen = json.dumps({"open": [packet["candidates"][0]["id"]]})
+        if "Make an independent selection" in json.dumps(body["messages"][:-1]):
+            return cut("original_selection_confirmation") or chosen
+        if scenario == "confirmation_again":
+            # Prose around the selection: it is confirmed by an independent selection.
+            chosen = "I selected this one. " + chosen
+        return cut("original_selection") or chosen
 
     provider.replies = [route] * 8
     seen = 0
@@ -335,7 +375,7 @@ def exercise_retained(journey, ask, monkeypatch, variant):
     provider.localized = localized
     r = asyncio.run(ask(question))
     review = r["metadata"]["source_review"]
-    assert seen == (1 if variant.startswith("budget_") else 2)
+    assert seen == (1 if variant.startswith("budget_") or scenario == "plan_no_time" else 2)
     retained = variant in ("retained", "unknown", "retry", "gap", "budget_failure", "budget_empty")
     assert (checked in r["response"]) == retained
     assert ("Ada authorized berth J." in r["response"]) == (variant in ("mixed_revoked", "retry"))
@@ -349,12 +389,32 @@ def exercise_retained(journey, ask, monkeypatch, variant):
         assert [r["purpose"] for r in review["reviews"]].count("localized_generate") == 1
     elif variant.startswith("budget_"):
         assert any(row["stop"] == "DailyBudgetExceeded" for row in review["reviews"])
+    if scenario == "plan_no_time":
+        stops = [s.get("stop") for s in review["stages"] if s["stage"] == again]
+        assert stops == ["max_tokens", "not_asked_again_deadline"] and asked == [again]
+        assert [r["stop"] for r in review["reviews"] if r["purpose"] == again] == ["max_tokens"]
+        last = review["stages"][-1]
+        assert (last["stage"], last["stop"]) == ("source_tools", "not_admitted_deadline")
+    elif again:
+        # Each attempt is a stage entry and a recorded reply; the second one is the decision that is used.
+        attempts = ["max_tokens", "end_turn"]
+        assert [s.get("stop") for s in review["stages"] if s["stage"] == again] == attempts
+        assert [r["stop"] for r in review["reviews"] if r["purpose"] == again] == attempts
+        assert asked.count(again) == 2 and all(asked.count(stage) == 1 for stage in set(asked) - {again})
+        assert review["coverage"]["selection"] == "valid"
     assert_settled(provider)
-    return {"scenario": variant, "assessments": seen, "settled": True}
+    return {"scenario": scenario, "assessments": seen, "settled": True}
 
 
 @pytest.mark.parametrize("variant", ["retained", "withdrawn", "revoked"])
 def test_previous_checked_unit_is_revalidated(journey, monkeypatch, variant):
+    exercise_retained(journey, journey.ask, monkeypatch, variant)
+
+
+@pytest.mark.parametrize(
+    "variant", ["plan_again", "plan_no_time", "selection_again", "confirmation_again"]
+)
+def test_unusable_plan_or_selection_reply_is_asked_again_only_in_time(journey, monkeypatch, variant):
     exercise_retained(journey, journey.ask, monkeypatch, variant)
 
 
@@ -2763,6 +2823,8 @@ def exercise_paired_proof(journey, ask, mode, model):
                     review.started=time.monotonic()-367.6
                 if mode=="proof_deadline":
                     review.started=time.monotonic()-(review.final_seconds-2)
+                if mode=="audit_refused_proof_deadline":
+                    review.started=time.monotonic()-(review.final_seconds-6)
                 spent=budget_snapshot(OWNER)["spent_usd"]+0.00002
                 if mode in ("gated_budget","unlinked_gated"):
                     from zylch.llm.openrouter_pricing import capped
@@ -2789,12 +2851,22 @@ def exercise_paired_proof(journey, ask, mode, model):
                 units[uid[keys]].update(independent=False,answer_use="condition")
             if mode=="direct_comparison":
                 units[uid[early]].update(comparison="verified")
-            return {"language":"it" if mode=="proof_deadline" else "en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,
+            return {"language":"it" if mode.endswith("proof_deadline") else "en","overall":dict.fromkeys(contract.GLOBAL,True),"units":units,
                     "narrowings":[{"unit":uid[locked],"statement":narrow,"passages":[ids[locked]]}] if mode=="narrowed_proof" else [],
                     "coverage":{o:{"state":"covered","gap":""} for o in p["requirements"]}}
         provider.compact=draft
         def prove(p,result):
             observations.setdefault("narrowings",[]).append(p["narrowings"])
+            if mode=="audit_refused_proof_failed":
+                # The provider answers for a model that was not asked: a fail-safe stop of the route, not a
+                # refusal for the day.
+                import httpx
+                if model==MODELS[1]:
+                    return httpx.Response(200,json={"model":"other/model","choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{}"}}],
+                        "usage":{"prompt_tokens":100,"completion_tokens":10,"cost":"0.00002"}})
+                return httpx.Response(200,json={"id":"fixture-other-model","type":"message","role":"assistant","model":"other-model",
+                    "content":[{"type":"text","text":"{}"}],"stop_reason":"end_turn","stop_sequence":None,
+                    "usage":{"input_tokens":100,"output_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cost":"0.00002"}})
             if mode=="slow_proof":
                 elapse(87.6-45.6)
             if mode=="proof_invalid":
@@ -2815,10 +2887,10 @@ def exercise_paired_proof(journey, ask, mode, model):
         provider.link_requirements=link
         if mode=="narrowed_proof":
             provider.delays={"compact_audit":0.3}
-        failing=["Controlled failure of the advance proof."] if mode=="audit_refused_proof_failed" else []
-        if mode.startswith("audit_refused") or mode=="requirements_retry_refused":
+        if mode.startswith("audit_refused") or mode in ("proof_refused","requirements_retry_refused"):
             from zylch.llm.budget_pricing import DailyBudgetExceeded
             refused=[]
+            unproved=[]
             def refuse_first_audit(request_kwargs,transport,**kw):
                 system=json.dumps(request_kwargs.get("system"),ensure_ascii=False)
                 if mode=="requirements_retry_refused":
@@ -2828,11 +2900,12 @@ def exercise_paired_proof(journey, ask, mode, model):
                         if len(refused)==2:
                             raise DailyBudgetExceeded("Controlled refusal of the second requirements hold.")
                     return reserve(request_kwargs,transport,**kw)
-                if contract.AUDIT[:80] in system and not refused:
+                if contract.AUDIT[:80] in system and not refused and mode!="proof_refused":
                     refused.append(transport)
                     raise DailyBudgetExceeded("Controlled refusal of the audit's hold.")
-                if failing and contract.PROOF[:80] in system:
-                    raise ledger.BudgetError(failing.pop())
+                if contract.PROOF[:80] in system and not unproved and mode in ("proof_refused","audit_refused_proof_refused"):
+                    unproved.append(transport)
+                    raise DailyBudgetExceeded("Controlled refusal of the advance proof's hold.")
                 return reserve(request_kwargs,transport,**kw)
             ledger.reserve=refuse_first_audit
         if mode=="cancelled_audit":
@@ -2841,6 +2914,9 @@ def exercise_paired_proof(journey, ask, mode, model):
             provider.delays={"compact_audit":0.2,"compact_proof":0.6} if mode=="audit_first" else {"compact_audit":0.6}
         if mode=="proof_deadline":
             provider.delays={"compact_proof":3}
+        if mode=="audit_refused_proof_deadline":
+            # The advance proof waits two seconds here for an audit that was refused, then is held back past its deadline.
+            provider.delays={"compact_proof":3.5}
         if mode=="tight_budget":
             # The audit's hold is still open when the ledger is asked for the proof's.
             provider.delays={"compact_audit":0.6}
@@ -2885,8 +2961,30 @@ def exercise_paired_proof(journey, ask, mode, model):
         async def observed():
             reply=await ask(question)
             return reply,unfinished()
-        result,leftover=asyncio.run(observed());text=result["response"];report=result["metadata"]["source_review"]
+        result,leftover=asyncio.run(observed());text=result["response"]
         assert not leftover
+        if mode=="audit_refused_proof_failed":
+            # The audit's hold was refused and the audit asked again alone, and the advance proof ended in a
+            # fail-safe stop of the route. The turn stops there: the proof is not asked a second time, no
+            # hold is taken after the one it left, and nothing is published.
+            from sqlalchemy import select
+            from zylch.storage import database
+            from zylch.storage.models import LlmReservation,LlmUsage
+            stages=provider.current_review.stages
+            assert refused and [s.get("stop") for s in stages if s["stage"]=="compact_audit"]==["DailyBudgetExceeded","end_turn"]
+            assert [s.get("stop") for s in stages if s["stage"]=="compact_proof"]==["BudgetError"]
+            assert [stage for stage,_ in provider.concurrent_holds]==["compact_proof","compact_audit"] and observations["narrowings"]==[[]]
+            assert not any(s["stage"] in ("compact_ground","compact_select","publication_selection") for s in stages)
+            assert result["metadata"]["error"] and "source_review" not in result["metadata"] and all(s not in text for s in lines)
+            with database.get_engine().connect() as conn:
+                charges=conn.execute(select(LlmUsage.__table__)).mappings().all()
+                holds=conn.execute(select(LlmReservation.__table__)).mappings().all()
+            open_holds=[h for h in holds if h["settled_at"] is None]
+            # On the router the reservation of the failed proof stays open; the direct route records what
+            # the answer it received cost. Either way the last hold of the turn is not a second proof's.
+            assert len(open_holds)==int("/" in model) and len(holds)==len(provider.requests)==len(charges)+len(open_holds)
+            return {"mode":mode,"stages":stages,"concurrent_holds":provider.concurrent_holds,"open_holds":len(open_holds)}
+        report=result["metadata"]["source_review"]
         stages=report["stages"]
         timed={s["stage"]:s for s in stages if "end_seconds" in s}
         purposes=[r["purpose"] for r in report["reviews"]]
@@ -2915,10 +3013,16 @@ def exercise_paired_proof(journey, ask, mode, model):
                 assert all(s not in text for s in lines) and not report.get("support")
                 assert_settled(provider)
                 return {"mode":mode,"stages":stages}
-        if mode in ("proof_deadline","audit_invalid","proof_invalid","unlinked_no_time","unlinked_invalid"):
+        if mode in ("proof_deadline","audit_refused_proof_deadline","audit_invalid","proof_invalid","unlinked_no_time","unlinked_invalid"):
             assert all(s not in text for s in lines) and not report.get("support")
             assert timed["compact_audit"]["stop"]=="end_turn" and not any(s["stage"]=="compact_ground" for s in stages)
-            if mode=="proof_deadline":
+            if mode=="audit_refused_proof_deadline":
+                # The audit's hold was refused and the advance proof passed its deadline while its request was
+                # still running: after the audit asked again alone, the proof is not asked a second time.
+                assert refused and [s.get("stop") for s in stages if s["stage"]=="compact_audit"]==["DailyBudgetExceeded","end_turn"]
+                assert [s.get("stop") for s in stages if s["stage"]=="compact_proof"]==["internal_deadline"]
+                assert [stage for stage,_ in provider.concurrent_holds]==["compact_proof","compact_audit"]
+            if mode.endswith("proof_deadline"):
                 # Time ran out after a completed write and audit: nothing unverified is published, in the audit's language.
                 assert timed["compact_proof"]["stop"]=="internal_deadline" and text.startswith(UNVERIFIED["it"])
                 assert {"stage":"compact_admission","stop":"SourceDeadline"} in stages
@@ -2940,9 +3044,13 @@ def exercise_paired_proof(journey, ask, mode, model):
             # and, as it narrows nothing, the advance proof's reply is the one applied.
             assert refused and [s.get("stop") for s in stages if s["stage"]=="compact_audit"]==["DailyBudgetExceeded","end_turn"]
             assert purposes.count("compact_proof")==1 and purposes.index("compact_proof")<purposes.index("compact_audit")
-        if mode=="audit_refused_proof_failed":
-            # The advance proof failed for another reason while the audit was asked again: the proof is asked alone too.
-            assert refused and not failing and [s.get("stop") for s in stages if s["stage"]=="compact_proof"]==["BudgetError","end_turn"]
+        if mode in ("proof_refused","audit_refused_proof_refused"):
+            # The ledger refused the advance proof's hold for the day, before any reservation: the one failure
+            # after which the proof is asked again alone, whether or not the audit was asked again too.
+            assert unproved and [s.get("stop") for s in stages if s["stage"]=="compact_proof"]==["DailyBudgetExceeded","end_turn"]
+            assert [s.get("stop") for s in stages if s["stage"]=="compact_audit"]==(["end_turn"] if mode=="proof_refused" else ["DailyBudgetExceeded","end_turn"])
+            assert bool(refused)==(mode!="proof_refused") and observations["narrowings"]==[[]]
+            assert provider.concurrent_holds==[("compact_audit",1),("compact_proof",1)]
             assert purposes.count("compact_proof")==1 and purposes.index("compact_audit")<purposes.index("compact_proof")
         selection=next((s for s in stages if s["stage"]=="publication_selection"),{})
         if mode.startswith("direct_") and mode!="direct_inessential_condition":
@@ -2982,7 +3090,8 @@ def exercise_paired_proof(journey, ask, mode, model):
         clear_session()
 
 
-@pytest.mark.parametrize("mode,model",[("narrowed_proof",MODELS[1]),("audit_refused",MODELS[1]),("audit_refused_proof_failed",MODELS[1]),
+@pytest.mark.parametrize("mode,model",[("narrowed_proof",MODELS[1]),("audit_refused",MODELS[1]),("audit_refused_proof_refused",MODELS[1]),("proof_refused",MODELS[1]),
+    ("audit_refused_proof_deadline",MODELS[1]),
     ("requirements_truncated",MODELS[1]),("requirements_retry",MODELS[1]),("requirements_no_time",MODELS[1]),("requirements_retry_refused",MODELS[1]),
     ("unlinked_gated",MODELS[1]),("unlinked_several",MODELS[1]),("unlinked_no_time",MODELS[1]),("unlinked_invalid",MODELS[1]),
     ("direct_inessential_condition",MODELS[1]),("direct_comparison",MODELS[1]),("cancelled_audit",MODELS[1]),
@@ -2992,3 +3101,8 @@ def exercise_paired_proof(journey, ask, mode, model):
     ("indirect_repair",MODELS[1])])
 def test_proof_beside_audit_and_direct_evidence_first(journey,mode,model):
     exercise_paired_proof(journey,journey.ask,mode,model)
+
+
+@pytest.mark.parametrize("model",[MODELS[1],MODELS[0],MODELS[-1]])
+def test_failed_advance_proof_is_not_asked_again(journey,model):
+    exercise_paired_proof(journey,lambda question:journey.ask(question,allow_error=True),"audit_refused_proof_failed",model)

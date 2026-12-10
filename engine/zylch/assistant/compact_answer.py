@@ -902,12 +902,17 @@ async def answer(review, originals, call, client, decision_bound):
         with none, beside the audit, and kept only when the audit narrows nothing. Otherwise it is asked again
         with the narrowings, as before. An advance proof that is not used still runs to its end, and every
         reply is recorded in the order the requests were issued.
+
+        A kept advance proof is asked again alone in one case only: the ledger refused its hold for the day
+        (DailyBudgetExceeded), which is decided before any reservation exists. Every other failure ends the
+        certification, whether or not the audit was asked again. Another BudgetError is a fail-safe stop that
+        can leave a reservation unsettled, and a proof that passed its deadline may still be running under
+        its hold: a second proof would be a second paid request on top of either.
         """
         ids = {row["id"] for row in rows}
         remaining=latest-(time.monotonic()-review.started)
         audited = asyncio.Event()
         advance = None
-        alone = False
         ahead = {**fields,"narrowings":[]}
         if remaining > 0 and client.transport in ("openrouter", "direct") and funded_calls(
                 client, 2, len(json.dumps(ahead, ensure_ascii=False).encode())):
@@ -922,7 +927,6 @@ async def answer(review, originals, call, client, decision_bound):
                 # The two holds did not fit together: let the advance proof settle and audit alone, as before.
                 # Its reply still serves when this audit narrows nothing.
                 audited.set()
-                alone = True
                 await concluded(advance)
                 remaining=latest-(time.monotonic()-review.started)
                 verdict = parse(await dispatch("compact_audit", fields, AUDIT, latest-min(45,max(0,remaining)/4)))
@@ -948,11 +952,9 @@ async def answer(review, originals, call, client, decision_bound):
                 try:
                     reply = await task
                 except DailyBudgetExceeded:
-                    pass  # The two holds did not fit together: ask again alone, as a sequential proof would.
-                except Exception:
-                    if not alone:
-                        raise
-                    # It failed while the audit was being asked again: the proof is asked alone like the audit.
+                    # Its hold was refused before any reservation was made: ask again alone, as a sequential
+                    # proof would. No other failure is caught here.
+                    pass
             if reply is None:
                 unused = advance
                 remaining=latest-(time.monotonic()-review.started)
