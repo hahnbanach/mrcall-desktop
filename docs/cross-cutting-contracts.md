@@ -160,6 +160,14 @@ opens `https://dashboard.mrcall.ai/plan`. Switching providers preserves keys
 and never falls back to another provider. Legacy profiles without a provider
 use their saved Anthropic key when present, otherwise MrCall credits.
 
+One CHAT turn of the company-answer chain may name two models on that one
+provider. The discovery tool loop runs the profile's CHAT model. The chain
+stages after it may run the CHAT pick of the protected role table instead
+(`model_policy.chain_model`), always on the profile's own provider. Each
+request names its model and reserves and settles for that model. On the MrCall
+credits path the pick must be a model the billing server serves, and the
+billing server decides which upstream runs each request.
+
 The engine reserves each request's maximum cost against the saved daily USD
 budget before dispatch. Uncertain requests retain their holds across restarts
 and UTC midnight. MrCall calls use the versioned bounded quote/execute/status
