@@ -192,8 +192,13 @@ class BoundedProxyClient:
         try:
             if self.http is not None:
                 return send(self.http)
-            timeout = 5 if method == "GET" else 180
             request = (body or {}).get("request", {})
+            if method == "GET":
+                timeout = 5
+            else:
+                from .sdk_request import reply_timeout
+
+                timeout = reply_timeout(request, 180, "proxy") if path == "/execute" else 180
             if (
                 path == "/execute"
                 and request.get("model") == "moonshotai/kimi-k3"

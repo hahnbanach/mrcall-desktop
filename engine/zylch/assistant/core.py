@@ -709,7 +709,9 @@ class ZylchAIAgent(BaseConversationalAgent):
                             )
                             truncated = review.review_calls[-1]
                             left = latest - (time.monotonic() - review.started)
+                            # Not again when the stage was already asked once more at its lower effort (`attempt`).
                             if (truncated["stop"] == "max_tokens" and not attempt and not review.scope_retried
+                                    and "attempt" not in truncated
                                     and not review.prior_selections and left >= max(45, 1.1 * truncated["duration_seconds"] + 20)):
                                 review.scope_retried = True
                                 review.audit_until = latest - min(60, left * .4)
@@ -816,7 +818,18 @@ class ZylchAIAgent(BaseConversationalAgent):
         if model == K3:
             controls["thinking"] = {"type":"adaptive"}
             controls["output_config"]["effort"] = "low"
-        return compact_answer.decision_cap(stage,fields), controls
+        return self._stage_reasoning(stage, compact_answer.decision_cap(stage,fields), controls, model)
+
+    def _stage_reasoning(self, stage, cap, controls, model, repeat=False):
+        """The stage's cap and request fields: its per-stage reasoning control on a reasoning chain model
+        (`stage_reasoning.py`), else as given."""
+        from . import stage_reasoning
+
+        output_format = (controls.get("output_config") or {}).get("format")
+        if stage not in stage_reasoning.CAPS or output_format is None or not stage_reasoning.applies(
+                model, self.client.transport):
+            return cap, controls
+        return stage_reasoning.controls(stage, output_format, cap=cap, repeat=repeat)
 
     async def _chain_model(self, review):
         """The model of every review stage of this turn after the discovery tool loop, resolved once per turn.
@@ -928,8 +941,18 @@ class ZylchAIAgent(BaseConversationalAgent):
         from ..llm.openrouter_pricing import pinned
 
         pin = self._chain_endpoint(model)
+        from . import stage_reasoning
+
+        # A formatted stage on a reasoning chain model names its reasoning and its cap (`stage_reasoning.py`).
+        reasoned = (purpose in stage_reasoning.REPEATED and "format" in (controls.get("output_config") or {})
+                    and stage_reasoning.applies(model, self.client.transport))
+        cap, controls = self._stage_reasoning(purpose, cap, controls, model)
+        # This stage's own deadline: a request issued beside it may set the shared one while it runs.
+        own_until = review.audit_until
         # A reply that reaches its cap, or is empty, is not a decision: these stages are asked once more when
-        # the time left before their deadline covers another reply as long as the first.
+        # the time left before their deadline covers another reply as long as the first. A formatted stage on a
+        # reasoning chain model is asked once more only when it stopped at its cap, at the lower effort and the
+        # larger cap of `stage_reasoning`.
         for attempt in (0, 1):
             started = time.monotonic()
             try:
@@ -966,18 +989,43 @@ class ZylchAIAgent(BaseConversationalAgent):
                                            **self._served_endpoint(model, pin, response))
             if earlier is not None:
                 review.review_calls[-1]["duration_seconds"] = round(finished - started, 3)
+            record = review.review_calls[-1]
+            # Every stage receipt: its stop, its output tokens, and what the reply spent reasoning where the
+            # provider says so (the reasoning tokens it reports, its reasoning blocks and their returned text).
+            sent = getattr(response, "sent_reasoning", None) or {}
+            record.update(output_tokens=self.last_usage.get("output_tokens"), thinking=sent.get("thinking"),
+                          **(getattr(response, "reasoning_receipt", None) or {}))
+            if attempt:
+                record["attempt"] = attempt + 1
             if localized or compact or entailment:
-                record = review.review_calls[-1]
                 record.update(getattr(response, "visible_transport_receipt", {}) or {})
-                record.update(effort=("max" if entailment or purpose == "compact_write" else "low") if model == K3 else "provider_default",
+                k3_effort = ("max" if entailment or purpose == "compact_write" else "low") if model == K3 else None
+                record.update(effort=k3_effort or sent.get("effort") or "provider_default",
                               settled_micro_usd=getattr(response, "settled_micro_usd", None), output_cap=cap, visible_chars=len(text),
                               remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
                 reasoning = getattr(response, "reported_reasoning_tokens", None)
                 if reasoning is not None:
                     record["reasoning_tokens"] = reasoning
+            elif sent.get("effort"):
+                record.update(effort=sent["effort"], output_cap=sent.get("max_tokens"))
+            limit = review.final_seconds if final else review.discovery_seconds
+            if reasoned:
+                if attempt or response.stop_reason != "max_tokens":
+                    break
+                # Stopped at its cap: the reply carries no usable decision. Its hold settled when it returned
+                # (`LLMClient.create_message_sync`), or was found settled; the repeat reserves its own.
+                settled = getattr(response, "settled_micro_usd", None)
+                record["hold"] = "settled" if settled is not None else "found_settled"
+                left = min(limit, own_until if own_until is not None else limit) - (time.monotonic() - review.started)
+                if left < finished - started:
+                    review.stages.append({"stage": purpose, "stop": "not_asked_again_deadline"})
+                    break
+                record["asked_again"] = "output_cap"
+                cap, controls = self._stage_reasoning(purpose, cap, controls, model, repeat=True)
+                review.audit_until = own_until
+                continue
             if purpose not in ASKED_AGAIN or attempt or (response.stop_reason != "max_tokens" and text.strip()):
                 break
-            limit = review.final_seconds if final else review.discovery_seconds
             left = min(limit, review.audit_until if review.audit_until is not None else limit) - (time.monotonic() - review.started)
             if left < finished - started:
                 review.stages.append({"stage": purpose, "stop": "not_asked_again_deadline"})

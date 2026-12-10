@@ -90,6 +90,10 @@ def _with_datetime(
 
 Transport = Literal["direct", "proxy", "openrouter", "openai_voice"]
 
+# The direct SDK's wait for a reply; a request whose cap needs longer waits longer
+# (`sdk_request.reply_timeout`).
+DIRECT_TIMEOUT = 120.0
+
 
 class LLMClient:
     """Anthropic-shape LLM client, transport-agnostic.
@@ -130,7 +134,7 @@ class LLMClient:
                 api_key=api_key,
                 base_url="https://api.anthropic.com",
                 max_retries=0,
-                timeout=120.0,
+                timeout=DIRECT_TIMEOUT,
             )
             # An inherited shell gateway/token must not change the admitted
             # billing transport or leak a second credential to the provider.
@@ -385,7 +389,14 @@ class LLMClient:
             if self.transport == "proxy":
                 raw, receipt = self._client.execute(request_kwargs, quote, reservation)
             else:
-                raw = self._client.messages.create(**sdk_request(request_kwargs, self.transport))
+                sdk = self._client
+                if self.transport == "direct":
+                    from .sdk_request import reply_timeout
+
+                    seconds = reply_timeout(request_kwargs, DIRECT_TIMEOUT, "direct")
+                    if seconds > DIRECT_TIMEOUT:
+                        sdk = sdk.with_options(timeout=seconds)
+                raw = sdk.messages.create(**sdk_request(request_kwargs, self.transport))
         except BaseException as exc:
             # A dispatch that raises leaves the hold open, and on the direct
             # transport nothing can ever close it: there is no receipt, so
@@ -420,6 +431,12 @@ class LLMClient:
             _settle_from_raw(reservation, raw, receipt, settle)
             raise
         response.settled_micro_usd = settle(reservation, raw_usage, receipt=receipt)
+        # The reasoning fields and cap the provider received, for the caller's receipt.
+        response.sent_reasoning = {
+            "thinking": (request_kwargs.get("thinking") or {}).get("type"),
+            "effort": (request_kwargs.get("output_config") or {}).get("effort"),
+            "max_tokens": request_kwargs.get("max_tokens"),
+        }
         finance_history.check_before_disclosure()
         publication_guard.check_before_disclosure()
 

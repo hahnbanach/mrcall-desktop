@@ -1064,7 +1064,8 @@ def exercise_unit_entailment(journey, ask, variant):
     assert len(rows) == len(seen) <= unit_entailment.MAX_CALLS and all(
         r["settled_micro_usd"] > 0 for r in rows
     )
-    assert all(r["effort"] == ("provider_default" if direct else "max") for r in rows)
+    # Direct Sonnet 5.5 names its effort on every formatted stage (`stage_reasoning.py`); K3 runs at max.
+    assert all(r["effort"] == ("high" if direct else "max") for r in rows)
     if variant == "cap":
         assert len(rows) == unit_entailment.MAX_CALLS
     coverage = review["coverage_checks"][-1]["obligations"]
@@ -1975,7 +1976,9 @@ def exercise_grounding_groups(journey, ask, mode, model):
         assert first+"\ndepot.md" in text and all(s not in text for s in rest)
         assert len(review["support"])==1 and review["support"][0]["citations"][0]["source_sha256"]
         assert [r["ids"] for r in receipts]==[["U1","U2","U3","U4","U5","U6"],["U7"]]
-        assert all(r["cap"]==contract.GROUND_CAP for r in receipts)
+        # Direct Sonnet 5.5 reasons on every request: its grounding has the larger cap of `stage_reasoning.py`.
+        from zylch.assistant.stage_reasoning import CAPS
+        assert all(r["cap"]==(CAPS["compact_ground"][0] if model==MODELS[-1] else contract.GROUND_CAP) for r in receipts)
         assert all(r["purpose"]!="unit_entailment" for r in review["reviews"])
         assert_settled(provider)
         return {"mode":mode,"text":text,"groups":receipts,"review":review}
@@ -2606,7 +2609,10 @@ def exercise_verified_basic(journey,ask,mode,model):
         provider.ground=judge
         def cutoff(p,wire):
             observations["cap"]=cap=wire["max_tokens"]
-            assert cap==contract.decision_cap("compact_select",p)
+            # Direct Sonnet 5.5 asks a selection that stopped at its cap once more, with the larger cap of
+            # `stage_reasoning.py`.
+            from zylch.assistant.stage_reasoning import CAPS
+            assert cap in {contract.decision_cap("compact_select",p),*([CAPS["compact_select"][1]] if model==MODELS[-1] else [])}
             if mode=="visible":
                 return {"O1":{"use":["U1"],"complete":True},"O2":{"use":["U2"],"complete":True}}
             if model==MODELS[1]:
@@ -2690,7 +2696,9 @@ def exercise_scope_and_project_terms(journey,ask,mode,model,monkeypatch):
         restricted=mode not in ("invalid","cutoff")
         def access(p,wire):
             assert p=={"question":question} and not invoked and not journey.executed
-            assert wire["max_tokens"]==ACCESS_CAP
+            # Direct Sonnet 5.5 reasons on every request: its source access has the cap of `stage_reasoning.py`.
+            from zylch.assistant.stage_reasoning import CAPS
+            assert wire["max_tokens"]==(CAPS["source_access"][0] if model==MODELS[-1] else ACCESS_CAP)
             fmt=(wire.get("response_format") or {}).get("json_schema") or wire["output_config"]["format"]
             assert set(fmt["schema"]["properties"])=={"instruction","allowed"}
             if model==MODELS[1]:

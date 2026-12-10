@@ -177,10 +177,49 @@ class LLMResponse:
 
     @property
     def reported_reasoning_tokens(self) -> Optional[int]:
+        """The reasoning tokens the provider reports, or None when it reports none.
+
+        The chat-completions adapter (K3) reports ``completion_tokens_details.reasoning_tokens``;
+        the Messages API, direct or through OpenRouter, ``output_tokens_details.thinking_tokens``
+        where the response carries it."""
         usage = getattr(self._raw, "usage", None)
-        details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
-        value = details.get("reasoning_tokens") if isinstance(details, dict) else None
-        return value if type(value) is int and value >= 0 else None
+        if hasattr(usage, "model_dump"):
+            usage = usage.model_dump()
+        if not isinstance(usage, dict):
+            return None
+        for group, key in (
+            ("completion_tokens_details", "reasoning_tokens"),
+            ("output_tokens_details", "thinking_tokens"),
+        ):
+            details = usage.get(group)
+            value = details.get(key) if isinstance(details, dict) else None
+            if type(value) is int and value >= 0:
+                return value
+        return None
+
+    @property
+    def reasoning_receipt(self) -> Dict[str, Any]:
+        """What a receipt records of the reply's reasoning: the block types in order, the
+        reasoning blocks and the characters of their returned text (empty under Anthropic's
+        default ``display: "omitted"``), and the reasoning tokens the provider reports."""
+        blocks = getattr(self._raw, "content", None)
+        if not isinstance(blocks, list):
+            return {}
+        kinds = [_kind(block) for block in blocks]
+        thinking = [
+            getattr(block, "thinking", None) if not isinstance(block, dict) else block.get("thinking")
+            for block in blocks
+            if _kind(block) == "thinking"
+        ]
+        out: Dict[str, Any] = {
+            "content_blocks": [kind if isinstance(kind, str) else "unknown" for kind in kinds],
+            "reasoning_blocks": sum(kind in REASONING for kind in kinds),
+            "thinking_chars": sum(len(text) for text in thinking if isinstance(text, str)),
+        }
+        reported = self.reported_reasoning_tokens
+        if reported is not None:
+            out["reasoning_tokens"] = reported
+        return out
 
     @property
     def complete_text_only(self) -> bool:

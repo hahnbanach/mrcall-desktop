@@ -116,7 +116,10 @@ class OpenRouterClient:
         if self._http is not None:
             response = dispatch(self._http)
         else:
-            with httpx.Client(timeout=180, follow_redirects=False) as client:
+            from .sdk_request import reply_timeout
+
+            timeout = reply_timeout(body, 180, "openrouter")
+            with httpx.Client(timeout=timeout, follow_redirects=False) as client:
                 response = dispatch(client)
         if response.status_code != 200:
             raise OpenRouterHTTPError("OpenRouter", response.status_code, error_detail(response))

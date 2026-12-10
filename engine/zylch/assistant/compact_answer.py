@@ -836,12 +836,23 @@ def repair(rows, reply, failed, missing, originals):
 
 
 def funded_repair(client, model):
-    return funded_calls(client, 3, model=model)
+    return funded_calls(client, ("compact_repair", "compact_audit", "compact_proof"), model=model)
 
 
-def funded_calls(client, calls, size=MAX_BYTES, *, model):
-    """Whether the daily budget can hold this many compact requests of this input size at once, each priced
-    for `model`, the model the compact stages run (the turn's chain model), on the client's transport."""
+def output_cap(stage, model, transport):
+    """The largest output a request of this compact stage may hold: on a reasoning chain model, its repeat
+    cap (`stage_reasoning.py`), which can be held beside the other stage's request; otherwise CAP."""
+    from . import stage_reasoning
+
+    if stage_reasoning.applies(model, transport):
+        return stage_reasoning.CAPS[stage][1]
+    return CAP
+
+
+def funded_calls(client, stages, size=MAX_BYTES, *, model):
+    """Whether the daily budget can hold one request of each of these compact stages, of this input size, at
+    once, each priced for `model`, the model the compact stages run (the turn's chain model), on the client's
+    transport, and each with the largest output cap it may hold (`output_cap`)."""
     from zylch.llm.budget import budget_snapshot
     from zylch.llm.budget_pricing import PRICES
     from zylch.llm.openrouter_pricing import capped
@@ -858,8 +869,9 @@ def funded_calls(client, calls, size=MAX_BYTES, *, model):
         incoming, outgoing = PRICES[model]
     else:
         return False
-    each = (size + 8192) * incoming * 2 + CAP * outgoing
-    return Decimal(str(remaining)) * 1000000 >= calls * each
+    needed = sum((size + 8192) * incoming * 2 + output_cap(stage, model, client.transport) * outgoing
+                 for stage in stages)
+    return Decimal(str(remaining)) * 1000000 >= needed
 
 
 async def concluded(task):
@@ -932,6 +944,10 @@ async def answer(review, originals, call, client, decision_bound):
         can leave a reservation unsettled, and a proof that passed its deadline may still be running under
         its hold: a second proof would be a second paid request on top of either.
 
+        On a reasoning chain model, the audit or the proof whose reply stops at its output cap is asked once
+        more within its own stage request, at a lower effort and a larger cap (`stage_reasoning.py`). That
+        repeat follows the first reply, whose hold has settled, and passes normal admission.
+
         An advance proof that is not used ends the turn on the same failures, admission stops apart
         (`unused_failure`): as soon as it is known to have failed, before the audit is asked again alone or
         the proof is asked again with the narrowings, and at the latest once it has concluded, before any
@@ -944,7 +960,8 @@ async def answer(review, originals, call, client, decision_bound):
         failing = None
         ahead = {**fields,"narrowings":[]}
         if remaining > 0 and client.transport in ("openrouter", "direct") and funded_calls(
-                client, 2, len(json.dumps(ahead, ensure_ascii=False).encode()), model=model):
+                client, ("compact_audit", "compact_proof"), len(json.dumps(ahead, ensure_ascii=False).encode()),
+                model=model):
             advance = asyncio.ensure_future(dispatch("compact_proof",ahead,PROOF,
                                                      latest-min(30,max(0,remaining)/4),audited.wait))
         try:
