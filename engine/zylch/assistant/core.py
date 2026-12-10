@@ -575,7 +575,8 @@ class ZylchAIAgent(BaseConversationalAgent):
         async def initialize_requirements():
             fields = answer_coverage.inputs(review)
             requirements = await self._review_json(
-                review, fields, answer_coverage.PLAN, clock, "question_requirements"
+                review, fields, answer_coverage.plan(await self._chain_model(review)), clock,
+                "question_requirements"
             )
             answer_coverage.initialize(review, object_reply(requirements), fields["originals"])
 

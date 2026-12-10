@@ -26,6 +26,21 @@ discussion, proposed procedure, test, or third-party report is insufficient. Oth
 strings in direct. Never narrow a question about actual practice to a single available account.
 """.strip()
 
+# Asked of an unformatted requirements reply only: K3's requirements grammar has no language field.
+# The reply's language keeps the turn's notices in the question's language when no later stage states
+# it, for instance after an audit that returns no usable decision.
+LANGUAGE = (
+    ' Also return "language": the two-letter ISO 639-1 code of the language the question is written in.'
+)
+
+
+def plan(model):
+    """The requirements instruction for the chain model: K3's formatted request keeps PLAN unchanged."""
+    from zylch.llm.k3_reasoning import MODEL as K3
+
+    return PLAN if model == K3 else PLAN + LANGUAGE
+
+
 def inputs(review):
     from .evidence_packet import excerpt
 
@@ -116,6 +131,11 @@ def initialize(review, result, originals=None):
         body = review.reads[h]["text"]
         visible = [s for s in row["text"].split("\n[…]\n") if s and body.count(s)==1]
         review.planned_ranges[h] = [(body.index(s), body.index(s)+len(s)) for s in visible]
+    from .source_review import UNVERIFIED
+
+    language = result.get("language")
+    if isinstance(language, str) and language.strip().lower() in UNVERIFIED:
+        review.language = language.strip().lower()
     requirements = result.get("requirements")
     if not isinstance(requirements, list) or not 1 <= len(requirements) <= 8:
         requirements = []
