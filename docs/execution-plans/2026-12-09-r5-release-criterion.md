@@ -15,6 +15,13 @@ the dispatch rules below. Every other obligation of that plan keeps its owner.
 
 ## Established starting point
 
+- On December 10 the generation-1 acceptance guard of the Mario ledger counted
+  the owner's ordinary engine work and refused the owner's larger chat
+  requests. It was closed at 12:47 UTC with its audit retained, after a
+  rehearsal on ledger copies and an independent check. The owner's ordinary
+  calls follow the daily cap alone. The receipts are in
+  `close-mario-m3-20261210` under the private evidence root.
+
 - The candidate line is `origin/memory/r5-original-ranking`, tip dev70
   `7e8877d0`. Its independent review returns REVISE for one defect: after the
   audit hold is refused, `certify` in `engine/zylch/assistant/compact_answer.py`
@@ -49,10 +56,11 @@ the dispatch rules below. Every other obligation of that plan keeps its owner.
   which Sonnet 5.5 refuses by the engine's own request-shape notes. Sonnet 5.5
   with a response grammar through OpenRouter has never run.
 - A provider rejection inside a chain stage reaches the user as raw error text.
-- Funding: the production acceptance guard has USD 6.500696 left and the Mario
-  guard USD 1.931932. The rollout controller, its hooks and the paid runner
-  still read the two-generation funding module and refuse production. The
-  operator's authorization has USD 8.908316 uncommitted.
+- Funding on December 10 at 13:08 UTC: the production generation-3 guard has
+  USD 6.500696 left; the Mario guard is closed. The sealed December 7 controller,
+  hooks and paid runner still read the two-generation funding module and
+  refuse production; M3 rebinds them in new folders. Test spend under the
+  operator's authorization is USD 1.091684, so USD 8.908316 is uncommitted.
 
 ## Decisions
 
@@ -78,10 +86,13 @@ the dispatch rules below. Every other obligation of that plan keeps its owner.
    Sonnet 5.5 are excluded. Anthropic already receives the same company's CHAT
    content from the Mario owner profile and is the upstream of five other
    units.
-4. **MrCall credits unit.** Its payer has no funded business, so no paid turn
-   can run on that route. Under criterion 2 of the brief the unit switches
+4. **MrCall credits unit.** Its profile has no funded business, but the
+   billing server quotes its calls as free of charge, and in October it
+   executed 33 of them with no debit. The unit belongs to an account holder
+   outside the test, and a test turn would write into that holder's engine, so
+   no test turn runs there. Under criterion 2 of the brief the unit switches
    with the fleet and the report names it as shipped without route evidence.
-   M3 records the refusal with a check that has no model cost.
+   M3 records the quote's treatment with a check that has no model cost.
 5. **Grader.** Each answer is graded by a fresh verification worker on a
    Claude model other than Sonnet 5.5. The receipt records the model id. The
    grader sees the rubric, the answer and the opened sources, not the chain's
@@ -95,8 +106,9 @@ the dispatch rules below. Every other obligation of that plan keeps its owner.
 
 **M1 — Successor wheel (dev71).** Owner: engine implementer; review: fresh
 reviewer on the full diff from `6c070765`.
-- Repair the dev70 proof retry: only a named non-billing deadline may repeat
-  the advance proof; every other budget error propagates.
+- Repair the dev70 proof retry: the advance proof is asked again only after
+  the ledger refuses its own hold for the day, before any reservation exists;
+  every other failure, a missed deadline included, ends the certification.
 - Resolve the chain model once per turn and pass it per call; replace the
   client-model tests in `core.py` and `compact_answer.py`; give
   `funded_calls` the model.
@@ -117,9 +129,10 @@ reviewer on the full diff from `6c070765`.
 
 **M2 — Stage replay on the real routes.** Owner: lead dispatches; harness by a
 worker in a new versioned evidence folder. Recorded December 9 stage inputs run
-as single-stage requests through the engine's own client and admission: on
-direct Sonnet 5.5 the audit, three proofs and the ground; through OpenRouter on
-the dev71 wheel the audit, the proof and the select. Expected spend USD 0.37,
+as single-stage requests through the engine's own client and admission, both
+routes on the dev71 wheel so the proofs carry the corrected instruction: on
+direct Sonnet 5.5 the audit, three proofs and the ground; through OpenRouter
+the audit, the proof and the select. Expected spend USD 0.37,
 at most USD 0.63 with the extended set; one reservation held at a time, bounds
 up to USD 1.1 each. It establishes provider acceptance of each grammar on both
 routes and whether Sonnet proofs survive local validation on the input where
@@ -132,23 +145,32 @@ reviewer judges the tooling and the rehearsal before any live ledger change
 and before M4.
 - A controller, hooks, balances and paid runner bound to the pinned
   generation-3 funding module, closing through the bound guard.
-- A sealed trial folder for dev71 derived from `detached-7e8877d0`.
 - The twenty-answer installed harness with fresh intents and conversation
   identities that include the slot.
-- A guard extension for the Mario ledger, built on the generation-3 extension
-  procedure, which today accepts a positive amount on the production ledger
-  only and lowers nothing. It is rehearsed on a database copy with a backup,
-  and applied as described under "Spend and exposure".
+- Window guards for the Mario ledger: a guard opened with its baseline at the
+  start of a test window and closed with its audit retained right after it,
+  each window on the next unused guard generation, rehearsed on database
+  copies with a backup. Mario's ledger also carries the owner's ordinary
+  engine work, so a guard on it stays open only while test traffic runs.
+- The authorization account counts test call sites only and lists the
+  owner's ordinary engine spend on the same payers separately.
 - A free-space check that runs before each staged trial: the size of the
   staged working copy plus a margin in `/dev/shm`, and the controller's 2 GiB
   on the root disk.
-- The refusal check for the credits unit under decision 4.
-- A record of which rubric sources each owner profile can read. One owner
-  lacks the Drive scope for one referenced source; the record states it and
-  the turn is judged on the sources that owner can open.
+- The quote check for the credits unit under decision 4.
+- A record, per rubric case and owner profile, of every source the installed
+  chat path can open that counts for criterion 5 of the brief: the referenced
+  original, or a project copy, forward or attachment whose text covers at
+  least 95% of the referenced source's tokens; another revision of a
+  referenced revisioned file never counts. The harness uses the same map.
+  The Drive original of the patent receipt is out of reach for both owners.
+  Every case is graded with the unmodified rubric, as the installed baseline
+  was, under the same source reachability.
 
-**M4 — Trial original.** One original-question turn on dev71 in the sealed
-trial, on Production's route, graded under criteria 1 and 3.
+**M4 — Trial original.** A sealed trial folder for dev71, derived from
+`detached-7e8877d0` and reviewed before use, admits through the same
+authorization account as M2 and M6. One original-question turn on dev71 runs
+in it on Production's route, graded under criteria 1 and 3.
 
 **M5 — Canary.** Fresh composition review of the package built from the
 reviewed candidate merged to main. Reversible install on the three canaries
@@ -156,8 +178,8 @@ inside a drained window outside 23:30–00:15 UTC. Rollback to `dea41953` and it
 guards is proven on the canary before M7.
 
 **M6 — Installed measurement.** Twenty turns: five rubric cases, twice on
-Production and twice on Mario. Production's ten turns run first. Ten Production turns exercise the OpenRouter
-route and ten Mario turns the direct route with every mandatory stage sent, so
+Production and twice on Mario. Production's ten turns run first. Ten
+Production turns exercise the OpenRouter route and ten Mario turns the direct route with every mandatory stage sent, so
 they also serve criterion 2 for those two routes. Grading per decision 5.
 Criteria 3 to 6 are evaluated on these turns alone.
 
@@ -181,23 +203,35 @@ documentation critic, separate final review through the installed path.
 
 Expected total USD 7.1 to 7.4 against USD 8.908316. The estimates anchor on one
 direct Sonnet turn of USD 0.3106; at their upper bound the plan is short by
-about USD 2. The two guards hold USD 8.43 together, less than the "Guard
-needed" column asks for both owners at once, so the headroom is shared in
-sequence:
+about USD 2. The headroom is shared in sequence:
 
 1. The authorization account is the binding control. It is the sum of every
-   charge settled and every reservation left open since the December 9
-   authorization. A dispatch is admitted only when the account, the upper cost
-   estimate of the dispatch and its concurrent bound stay within USD 10.
+   test charge settled and every test reservation left open since the
+   December 9 authorization; an unclassified call site counts as test, and the
+   owner's ordinary engine spend on the same payers is listed separately. A
+   dispatch is admitted only when the account, the upper cost estimate of the
+   dispatch and its concurrent bound stay within USD 10.
 2. A turn's concurrent bound is the largest sum of reservations it holds at
    once, the audit and the advance proof together. M2 and M4 measure it on
    each route; until then the planning value is USD 2.2.
 3. Order: M2 on both routes, M4, then Production's ten turns of M6 inside the
    production guard. The production guard is then closed with its audit
    retained, as the second generation was.
-4. The Mario guard is extended once, by the authorization then remaining minus
-   the Mario guard's own remainder, so the open guards never exceed the
-   authorization. Mario's ten turns follow.
+4. Each Mario test window opens a fresh guard sized as the test amount the
+   account admits plus an allowance for the owner's ordinary engine work in
+   the same window: USD 1.5 for a window of up to six hours that does not
+   cross 00:00 UTC, against a worst observed six-hour ordinary spend of
+   USD 1.28. The test amount, not the allowance, counts against the
+   authorization; rule 1 keeps test spend inside it whatever the ordinary
+   traffic does. A test dispatch is admitted only while the window's test
+   spend, its upper estimate and its concurrent bound stay within the
+   window's test amount, so test traffic cannot consume the allowance. Before
+   each dispatch the account reports the window's ordinary spend; when the
+   guard's remainder after the dispatch would fall below USD 0.63, the largest
+   observed ordinary hold, plus the ordinary holds still open, test dispatch
+   stops and the window closes. Every window ends by 23:30 UTC, and a timer
+   created with it closes it at that time if the lead has not. Mario's ten
+   turns run in one window after Production's guard is closed.
 5. Before each dispatch the lead records the account, the payer's guard
    balance, the payer's daily-cap headroom and the dispatch bound. Each daily
    cap, USD 20 and USD 15, exceeds ten turns of its owner.
@@ -208,12 +242,14 @@ successor wheel.
 
 ## Open obligation after the release
 
-The credits route has no route evidence. The business behind that unit can
-buy credits on its own, and nothing notifies the release lead. The route check
-of criterion 2 is owed on that unit: one real turn with every mandatory stage
-accepted, graded under criterion 3. It runs when a funded business exists; the
-owner is the lead of the next session that finds a settled credits charge on
-that unit's ledger. The [active context](../active-context.md) carries the
+The credits route has no route evidence. The unit can
+serve company answers right after the switch: the billing server quotes its
+calls as free of charge, and nothing notifies the release lead. The route
+check of criterion 2 is owed on that unit: one real turn with every mandatory
+stage accepted, graded under criterion 3, run with the agreement of the unit's
+account holder. Its trigger is any chat reservation on that unit's ledger
+after the switch, whatever its charge; the owner is the lead of the next
+session that finds one. The [active context](../active-context.md) carries the
 item.
 
 ## Rollback

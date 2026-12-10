@@ -92,9 +92,10 @@ reported, and no best attempt is selected.
    grammar may change only for a stage that moves to another model or to
    repair such a rejection, and the changed wheel repeats criteria 1 and 2. A
    route that only passes this check ships with safety evidence and no
-   answer-rate evidence, and the report says so. A route whose payer cannot
-   fund a paid call is listed with that cause and a check without model cost
-   that shows the refusal. Its unit switches with the fleet, because the
+   answer-rate evidence, and the report says so. A route that no test turn
+   may use, because its payer cannot fund a call or its unit belongs to an
+   account holder outside the test, is listed with that cause and with a
+   check without model cost of how its payer treats a call. Its unit switches with the fleet, because the
    installed version has no evidence on that route either. A controlled
    scenario without model cost on the candidate shows that a provider
    rejection at each mandatory stage publishes no answer. The report names the
@@ -113,7 +114,11 @@ reported, and no best attempt is selected.
    answer or an explicit abstention inside the client deadline. Every charge is reconciled
    and every open reservation is listed with its bound.
 5. **Retrieval.** At least eighteen of the twenty installed turns open a
-   source the rubric references for their case.
+   source the rubric references for their case. A turn opens a referenced
+   source when it opens the original, or a project copy, forward or attachment
+   whose text covers at least 95% of the original's tokens, as listed per case
+   and owner before the first dispatch. Another revision of a referenced
+   revisioned file never counts as a copy of the referenced revision.
 6. **Answer rate against the installed baseline.** At least six of the twenty
    installed answers pass the verified rubric, in at least three distinct
    cases, two of them other than the original question. The baseline is one
@@ -140,9 +145,9 @@ not untuned. The breadth rule in criterion 6 limits that risk without removing
 it. The archive questions have no installed baseline and no run on dev67 or
 later; they are not measured here.
 
-The business behind the MrCall credits unit can buy credits without the
-release lead seeing it. That route can then serve company answers before its
-route check has run.
+The MrCall credits unit can serve company answers right after the switch,
+because its billing server quotes calls as free of charge, before its route
+check has run.
 
 ## Constraints
 
