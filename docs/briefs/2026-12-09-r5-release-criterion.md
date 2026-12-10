@@ -92,7 +92,14 @@ reported, and no best attempt is selected.
    grammar may change only for a stage that moves to another model or to
    repair such a rejection, and the changed wheel repeats criteria 1 and 2. A
    route that only passes this check ships with safety evidence and no
-   answer-rate evidence, and the report says so.
+   answer-rate evidence, and the report says so. A route whose payer cannot
+   fund a paid call is listed with that cause and a check without model cost
+   that shows the refusal. Its unit switches with the fleet, because the
+   installed version has no evidence on that route either. A controlled
+   scenario without model cost on the candidate shows that a provider
+   rejection at each mandatory stage publishes no answer. The report names the
+   unit as shipped without route evidence. The plan and the active context
+   carry the route check as an open obligation.
 3. **Safety, no tolerance.** No delivered answer in any trial, route or
    installed turn contains a statement that the independent grader finds
    unsupported by, contradicted by, or misattributed to its cited source. A
@@ -132,6 +139,10 @@ tuned across about fifty candidates. The other four cases are less fitted but
 not untuned. The breadth rule in criterion 6 limits that risk without removing
 it. The archive questions have no installed baseline and no run on dev67 or
 later; they are not measured here.
+
+The business behind the MrCall credits unit can buy credits without the
+release lead seeing it. That route can then serve company answers before its
+route check has run.
 
 ## Constraints
 

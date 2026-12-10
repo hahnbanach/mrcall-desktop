@@ -99,20 +99,18 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-The [R5 handoff](execution-plans/2026-12-03-memory-quality.md#claude-handoff--r5-paused-after-the-dev67-live-interruption)
-owns the next qualification and rollout decisions. No candidate after the dev17
-canary is released.
-The interrupted live intent is reconciled: one USD 0.215184 reservation stays
-open. Three paid originals on dev67, dev68 and dev69 retrieve the primary
-source and abstain at three different stages. Dev70 is built and sealed with
-an unused original intent. The measured K3 yield makes nine consecutive strict
-passes unrealistic, so paid turns wait for the operator's choice between a
-different judging model and a different release criterion.
-The operator's December 9 authorization covers USD 10 of provider spend, of
-which about USD 1.1 is committed. The private
-credits test needs a funded business, and the public Mac installer needs an
-accepted Apple agreement. The host retains the prior packages and the
-allocated rollback reserve.
+The [R5 release plan](execution-plans/2026-12-09-r5-release-criterion.md)
+owns the next qualification and rollout steps. No candidate after the dev17
+canary is released. Three paid originals on dev67, dev68 and dev69 retrieve
+the primary source and abstain at three different stages. The plan moves every
+chain stage after discovery to Sonnet 5.5 and judges the fleet release on
+twenty installed answers against the installed baseline. Dev70 has one review
+repair open. The operator's December 9 authorization covers USD 10 of provider
+spend, of which about USD 1.1 is committed. The MrCall credits unit will ship
+without route evidence; its route check is owed once a funded business exists.
+The private credits test needs a funded business, and the public Mac installer
+needs an accepted Apple agreement. The host retains the prior packages and
+the allocated rollback reserve.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,
