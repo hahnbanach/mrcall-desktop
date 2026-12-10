@@ -219,6 +219,18 @@ proof input kept seven of seven units. The three replays cost USD 0.390900,
 the direct one inside the second Mario window, which closed with its audit
 retained.
 
+M4 cleared on dev73 in `detached-e32c15d7`, December 10, 17:50–17:56 UTC. The
+turn opened the primary email, selected it first and published two certified
+units, one per requirement, in 317 seconds. No stage stopped at its cap; the
+audit used 9,311 of 16,384 output tokens. An independent grader on Claude
+Opus 5.5 passes criteria 1 and 3 and the rubric, four of four elements, with
+the answer in the question's language. The chain labels the answer partial
+because its requirements asked for details no opened source holds. Nineteen
+charges settled for USD 0.967511, of which USD 0.856 is Sonnet 5.5 across
+thirteen stage calls and USD 0.111 is the K3 discovery loop. A whole turn
+costs about three times the planning estimate, so the twenty installed
+answers of M6 need about USD 20 against USD 6.5 left in the authorization.
+
 **M5 — Canary.** Fresh composition review of the package built from the
 reviewed candidate merged to main. Reversible install on the three canaries
 inside a drained window outside 23:30–00:15 UTC. Rollback to `dea41953` and its
