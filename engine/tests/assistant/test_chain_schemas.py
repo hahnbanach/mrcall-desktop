@@ -76,3 +76,69 @@ def test_the_compact_grammars_do_not_depend_on_the_request(stage, size):
 def test_the_audit_grammar_is_the_one_direct_sonnet_accepted():
     data = wire(grammar("compact_audit")["schema"])
     assert len(data) == 5530 and hashlib.sha256(data).hexdigest().startswith("9feeb7a0")
+
+
+# The answer path without opened originals runs the same chain model after the discovery tool loop, so its
+# grammars reach Sonnet 5.5 as well. Three depend on the request: the assessment and the verified selection on
+# the choices issued for its units, the narrowed coverage on its requirement IDs. They are pinned for one fixed
+# request; `localized_generate` is sent to K3 alone, and pinned with the rest. The digests are those of the
+# dev71 wheel.
+NO_ORIGINALS = {
+    "localized_generate": (321, "de57caae9461b4066ca2b262bd2f9930aec02b64c62c477d5dff26910b22d49d"),
+    "localized_assess": (3687, "7610d67c6dbdbcfda778ca3c3dfe8caa99618d9cca1cbfa543c2a912c2c1eed7"),
+    "localized_assess_prior": (
+        3766,
+        "615f38a95199bae5d7ca932ff8f82655c02e1db41c5dca9740df9d97a0b43157",
+    ),
+    "unit_entailment": (223, "c3df2ed620870f1dc3e1cbae139d86f82419361318ba10d51be659b71ec3e45c"),
+    "narrowed_coverage": (430, "931989386a02d126873ca0740f22be2a930f1fc6ab61157668125a403d8b86f1"),
+    "verified_selection": (
+        1472,
+        "87935cfcdca904a4ba070deeae2ddd45cbf92e1f92f890bf57fcf9c07b819ab9",
+    ),
+}
+
+
+def assessment(prior=False):
+    """Two requirements and three units: one bound to one sender's passage, one whose passages mix an
+    established and an unestablished voice, and one from memory."""
+    from zylch.assistant.assessment_choices import issue
+
+    packet = {
+        "needs": {"O1": "practice", "O2": "scoped"},
+        "sources": {"R1": {"tool": "read_email"}, "R2": {"tool": "search_local_memory"}},
+        "passages": {
+            "P1": {"source": "R1", "voice": "sender", "speaker": "Rhea"},
+            "P2": {"source": "R1", "voice": "sender", "speaker": "Rhea"},
+            "P3": {"source": "R1", "voice": "unestablished"},
+            "P4": {"source": "R2", "voice": "unestablished"},
+        },
+        "units": {"U1": {"spans": ["P1"]}, "U2": {"spans": ["P2", "P3"]}, "U3": {"spans": ["P4"]}},
+    }
+    packet["options"] = issue(packet)
+    if prior:
+        packet["prior"] = ["U1"]
+    return packet
+
+
+def no_originals_grammar(stage):
+    from zylch.assistant import unit_entailment, unit_recovery
+    from zylch.llm.k3_source_audit import localized_format
+
+    if stage == "localized_generate":
+        return localized_format(stage)
+    if stage.startswith("localized_assess"):
+        return localized_format("localized_assess", assessment(stage.endswith("_prior")))
+    if stage == "unit_entailment":
+        return unit_entailment.output_format()
+    if stage == "narrowed_coverage":
+        return unit_entailment.coverage_format({"O1": "first", "O2": "second"})
+    return unit_recovery.output_format(assessment())
+
+
+@pytest.mark.parametrize("stage", NO_ORIGINALS)
+def test_every_no_originals_grammar_is_the_pinned_one(stage):
+    form = no_originals_grammar(stage)
+    assert set(form) == {"type", "schema"} and form["type"] == "json_schema"
+    data = wire(form["schema"])
+    assert (len(data), hashlib.sha256(data).hexdigest()) == NO_ORIGINALS[stage]
