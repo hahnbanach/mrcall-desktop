@@ -873,6 +873,25 @@ async def concluded(task):
         task.exception()
 
 
+# The stops this process decides before a request reaches a provider or on its own clock: the ledger refused its
+# hold for the day, its prompt is over budget, or the turn's deadline passed. Nothing reserved stays open on
+# their account, unless the request that passed its deadline still runs and settles when it returns.
+ADMISSION_STOPS = (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError)
+
+
+def unused_failure(task):
+    """Raise the failure of a concluded request issued in advance whose reply is not used, when it ends the turn.
+
+    Every failure but an admission stop ends it, as it ends the turn when the reply is used: a budget fail-safe
+    (any other BudgetError) can keep its reservation open, a provider rejection is already the turn's in the
+    receipt, and a connection failure or timeout keeps its hold. A request still running is left alone.
+    """
+    if task.done() and not task.cancelled():
+        error = task.exception()
+        if error is not None and not isinstance(error, ADMISSION_STOPS):
+            raise error
+
+
 async def answer(review, originals, call, client, decision_bound):
     from .compact_sources import PassageCatalog
     catalog = PassageCatalog(originals.documents)
@@ -912,11 +931,17 @@ async def answer(review, originals, call, client, decision_bound):
         certification, whether or not the audit was asked again. Another BudgetError is a fail-safe stop that
         can leave a reservation unsettled, and a proof that passed its deadline may still be running under
         its hold: a second proof would be a second paid request on top of either.
+
+        An advance proof that is not used ends the turn on the same failures, admission stops apart
+        (`unused_failure`): as soon as it is known to have failed, before the audit is asked again alone or
+        the proof is asked again with the narrowings, and at the latest once it has concluded, before any
+        later stage.
         """
         ids = {row["id"] for row in rows}
         remaining=latest-(time.monotonic()-review.started)
         audited = asyncio.Event()
         advance = None
+        failing = None
         ahead = {**fields,"narrowings":[]}
         if remaining > 0 and client.transport in ("openrouter", "direct") and funded_calls(
                 client, 2, len(json.dumps(ahead, ensure_ascii=False).encode()), model=model):
@@ -929,9 +954,10 @@ async def answer(review, originals, call, client, decision_bound):
                 if advance is None:
                     raise
                 # The two holds did not fit together: let the advance proof settle and audit alone, as before.
-                # Its reply still serves when this audit narrows nothing.
+                # Its reply still serves when this audit narrows nothing; a failure that ends the turn ends it here.
                 audited.set()
                 await concluded(advance)
+                unused_failure(advance)
                 remaining=latest-(time.monotonic()-review.started)
                 verdict = parse(await dispatch("compact_audit", fields, AUDIT, latest-min(45,max(0,remaining)/4)))
             finally:
@@ -961,9 +987,16 @@ async def answer(review, originals, call, client, decision_bound):
                     pass
             if reply is None:
                 unused = advance
+                if unused is not None:
+                    # The audit narrowed, so the advance proof is not used. One that already failed in a way that
+                    # ends the turn is not asked again; one that fails later ends the turn once it has concluded,
+                    # which the reply of the proof asked again waits for before it is recorded.
+                    unused_failure(unused)
                 remaining=latest-(time.monotonic()-review.started)
                 reply = await dispatch("compact_proof",proof_fields,PROOF,latest-min(30,max(0,remaining)/4),
                                        (lambda: concluded(unused)) if unused is not None else None)
+                if unused is not None:
+                    unused_failure(unused)
             evidence = catalog.normalize(parse(reply))
             if not conforms(evidence,schema("compact_proof",proof_fields)["schema"]):
                 return None
@@ -973,13 +1006,20 @@ async def answer(review, originals, call, client, decision_bound):
             for uid,proof in proofs.items():
                 policy["units"][uid].update(contributions=proof["contributions"],witnesses=proof["witnesses"])
             return policy
-        except asyncio.CancelledError:
+        except asyncio.CancelledError as error:
+            failing = error
             if advance is not None:
                 advance.cancel()
+            raise
+        except BaseException as error:
+            failing = error
             raise
         finally:
             if advance is not None:
                 await concluded(advance)
+                # An admission stop of the audit or of the proof asked again does not hide it.
+                if failing is None or isinstance(failing, ADMISSION_STOPS):
+                    unused_failure(advance)
 
     async def revise(fields, rows, failed, missing, whole, required):
         if review.compact_repaired or review.attestation_timed_out or latest - (time.monotonic() - review.started) < 200:

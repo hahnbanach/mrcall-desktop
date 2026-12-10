@@ -2770,10 +2770,18 @@ def exercise_paired_proof(journey, ask, mode, model):
     from zylch.llm.budget import budget_snapshot
     from tests.rpc.test_company_memory_candidate import OWNER
     rejected=None
+    # The audit narrows, so the proof asked in advance is not used: it fails before the audit replies, or after the
+    # proof is asked again with the narrowing, or the ledger refuses its hold, or the provider rejects it.
+    unused={"narrowed_proof_failed":"failed","narrowed_proof_failed_late":"failed_late","narrowed_proof_refused":"refused",
+            "rejected_unused_proof":"rejected"}.get(mode)
+    if mode=="rejected_unused_proof":
+        mode="rejected_compact_proof"
     if mode.startswith("rejected_"):
         # The provider refuses the request of this stage, in the turn that sends it.
         rejected=mode.removeprefix("rejected_")
         mode={"compact_link":"unlinked_several","compact_repair":"indirect_repair"}.get(rejected,"direct_complete")
+    if unused:
+        mode="narrowed_proof"
     topics=["When is the tool shed unlocked","when is it locked again"]
     question=", and ".join(topics)+"?"
     unlocked="The tool shed is unlocked at seven each morning."
@@ -2870,7 +2878,7 @@ def exercise_paired_proof(journey, ask, mode, model):
         provider.compact=draft
         def prove(p,result):
             observations.setdefault("narrowings",[]).append(p["narrowings"])
-            if mode=="audit_refused_proof_failed":
+            if mode=="audit_refused_proof_failed" or unused in ("failed","failed_late") and not p["narrowings"]:
                 # The provider answers for a model that was not asked: a fail-safe stop of the route, not a
                 # refusal for the day.
                 import httpx
@@ -2899,8 +2907,10 @@ def exercise_paired_proof(journey, ask, mode, model):
             return {"links":[{"id":o,"use":[u for u,text in p["candidates"].items() if len(only)==1 or need[text]==o]} for o in only]}
         provider.link_requirements=link
         if mode=="narrowed_proof":
-            provider.delays={"compact_audit":0.3}
-        if mode.startswith("audit_refused") or mode in ("proof_refused","requirements_retry_refused"):
+            # Whichever of the two returns first; a proof that fails returns well before the audit, or well after
+            # the proof asked again was issued.
+            provider.delays={"failed_late":{"compact_proof":1.0}}.get(unused,{"compact_audit":1.0 if unused else 0.3})
+        if mode.startswith("audit_refused") or mode in ("proof_refused","requirements_retry_refused") or unused=="refused":
             from zylch.llm.budget_pricing import DailyBudgetExceeded
             refused=[]
             unproved=[]
@@ -2913,10 +2923,10 @@ def exercise_paired_proof(journey, ask, mode, model):
                         if len(refused)==2:
                             raise DailyBudgetExceeded("Controlled refusal of the second requirements hold.")
                     return reserve(request_kwargs,transport,**kw)
-                if contract.AUDIT[:80] in system and not refused and mode!="proof_refused":
+                if contract.AUDIT[:80] in system and not refused and mode!="proof_refused" and not unused:
                     refused.append(transport)
                     raise DailyBudgetExceeded("Controlled refusal of the audit's hold.")
-                if contract.PROOF[:80] in system and not unproved and mode in ("proof_refused","audit_refused_proof_refused"):
+                if contract.PROOF[:80] in system and not unproved and (mode in ("proof_refused","audit_refused_proof_refused") or unused=="refused"):
                     unproved.append(transport)
                     raise DailyBudgetExceeded("Controlled refusal of the advance proof's hold.")
                 return reserve(request_kwargs,transport,**kw)
@@ -2993,6 +3003,10 @@ def exercise_paired_proof(journey, ask, mode, model):
             assert [c["purpose"] for c in refused]==[rejected] and refused[0]["model"]==provider.chain_model
             assert [s.get("stop") for s in report["stages"] if s["stage"]==rejected][-1]==refusal["error"]
             kinds=[k for k,_,_ in provider.stage_log]
+            if unused:
+                # The rejected proof was the one asked in advance, which the narrowing audit left unused: the
+                # proof is not asked again.
+                assert kinds.count("compact_proof")==1 and "narrowings" not in observations
             later=set(kinds[kinds.index(rejected)+1:])
             assert later<={"compact_audit":{"compact_proof"},"compact_proof":{"compact_audit"}}.get(rejected,set())
             assert not {"compact_ground","compact_select"}&later
@@ -3006,27 +3020,40 @@ def exercise_paired_proof(journey, ask, mode, model):
             assert len(released)==1-int(router)
             return {"mode":"rejected_"+rejected,"model":model,"chain_model":provider.chain_model,"text":text,
                     "provider_rejection":refusal,"stages":report["stages"],"open_holds":len(open_holds)}
-        if mode=="audit_refused_proof_failed":
-            # The audit's hold was refused and the audit asked again alone, and the advance proof ended in a
-            # fail-safe stop of the route. The turn stops there: the proof is not asked a second time, no
-            # hold is taken after the one it left, and nothing is published.
+        if mode=="audit_refused_proof_failed" or unused in ("failed","failed_late"):
+            # The advance proof ended in a fail-safe stop of the route. The turn stops there, whether its reply
+            # would serve or the audit narrowed: no hold is taken once its failure is known, and nothing is published.
             from sqlalchemy import select
             from zylch.storage import database
             from zylch.storage.models import LlmReservation,LlmUsage
             stages=provider.current_review.stages
-            assert refused and [s.get("stop") for s in stages if s["stage"]=="compact_audit"]==["DailyBudgetExceeded","end_turn"]
-            assert [s.get("stop") for s in stages if s["stage"]=="compact_proof"]==["BudgetError"]
-            assert [stage for stage,_ in provider.concurrent_holds]==["compact_proof","compact_audit"] and observations["narrowings"]==[[]]
-            assert not any(s["stage"] in ("compact_ground","compact_select","publication_selection") for s in stages)
+            audits=[s.get("stop") for s in stages if s["stage"]=="compact_audit"]
+            proofs=[s.get("stop") for s in stages if s["stage"]=="compact_proof"]
+            if mode=="audit_refused_proof_failed":
+                # The audit's hold was refused and the audit waited for the advance proof to settle: neither is
+                # asked again.
+                assert refused and audits==["DailyBudgetExceeded"] and proofs==["BudgetError"]
+                assert [stage for stage,_ in provider.concurrent_holds]==["compact_proof"] and observations["narrowings"]==[[]]
+            elif unused=="failed":
+                # It failed before the narrowing audit replied: the proof is not asked again with the narrowing.
+                assert audits==["end_turn"] and proofs==["BudgetError"] and observations["narrowings"]==[[]]
+                assert sorted(stage for stage,_ in provider.concurrent_holds)==["compact_audit","compact_proof"]
+            else:
+                # It failed after the proof was asked again with the narrowing, which was issued beside it: that
+                # proof's reply is not used and no later stage is asked.
+                assert audits==["end_turn"] and proofs==["BudgetError","end_turn"]
+                assert sorted(len(n) for n in observations["narrowings"])==[0,1]
+                assert [n[0]["statement"] for n in observations["narrowings"] if n]==[narrow]
+            assert not any(s["stage"] in ("compact_ground","compact_select","compact_link","compact_repair","publication_selection") for s in stages)
             assert result["metadata"]["error"] and "source_review" not in result["metadata"] and all(s not in text for s in lines)
             with database.get_engine().connect() as conn:
                 charges=conn.execute(select(LlmUsage.__table__)).mappings().all()
                 holds=conn.execute(select(LlmReservation.__table__)).mappings().all()
             open_holds=[h for h in holds if h["settled_at"] is None]
             # On the router the reservation of the failed proof stays open; the direct route records what
-            # the answer it received cost. Either way the last hold of the turn is not a second proof's.
+            # the answer it received cost.
             assert len(open_holds)==int("/" in model) and len(holds)==len(provider.requests)==len(charges)+len(open_holds)
-            return {"mode":mode,"stages":stages,"concurrent_holds":provider.concurrent_holds,"open_holds":len(open_holds)}
+            return {"mode":mode,"unused":unused,"stages":stages,"concurrent_holds":provider.concurrent_holds,"open_holds":len(open_holds)}
         report=result["metadata"]["source_review"]
         stages=report["stages"]
         timed={s["stage"]:s for s in stages if "end_seconds" in s}
@@ -3079,7 +3106,13 @@ def exercise_paired_proof(journey, ask, mode, model):
             assert all(s+"\nShed note" in text for s in answered) and keys not in text
             assert (locked+"\nShed note" in text)==(locked in answered)
             assert (early+"\nroster.md" in text)==(mode in ("direct_complete","indirect","indirect_repair"))
-        if mode=="narrowed_proof":
+        if mode=="narrowed_proof" and unused=="refused":
+            # The ledger refused the hold of the proof asked in advance, before any reservation: a stop that
+            # leaves nothing reserved, so the turn goes on with the proof asked with the narrowing.
+            assert unproved and [s.get("stop") for s in stages if s["stage"]=="compact_proof"]==["DailyBudgetExceeded","end_turn"]
+            assert len(observations["narrowings"])==1 and observations["narrowings"][0][0]["statement"]==narrow
+            assert purposes.count("compact_proof")==1 and provider.concurrent_holds==[("compact_audit",1),("compact_proof",1)]
+        elif mode=="narrowed_proof":
             assert observations["narrowings"][0]==[] and observations["narrowings"][1][0]["statement"]==narrow
             assert purposes.count("compact_proof")==2 and sum(s["stage"]=="compact_proof" for s in stages)==2
         if mode=="audit_refused":
@@ -3149,3 +3182,11 @@ def test_proof_beside_audit_and_direct_evidence_first(journey,mode,model):
 @pytest.mark.parametrize("model",[MODELS[1],MODELS[0],MODELS[-1]])
 def test_failed_advance_proof_is_not_asked_again(journey,model):
     exercise_paired_proof(journey,lambda question:journey.ask(question,allow_error=True),"audit_refused_proof_failed",model)
+
+
+@pytest.mark.parametrize("mode",["narrowed_proof_failed","narrowed_proof_failed_late","narrowed_proof_refused","rejected_unused_proof"])
+@pytest.mark.parametrize("model",[MODELS[1],MODELS[0],MODELS[-1]])
+def test_unused_advance_proof_failure(journey,mode,model):
+    # A fail-safe of the proof that the narrowing audit leaves unused ends the turn as it does when the proof is
+    # used, and so does a provider's rejection of it; the ledger's refusal of its hold is discarded.
+    exercise_paired_proof(journey,lambda question:journey.ask(question,allow_error=True),mode,model)
