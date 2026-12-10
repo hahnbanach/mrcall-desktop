@@ -601,13 +601,16 @@ class ZylchAIAgent(BaseConversationalAgent):
                     return await self._review_json(review, fields, policy, clock, purpose)
 
                 chain = await self._chain_model(review)
+                from ..llm.openrouter_pricing import pinned
 
                 async def decision_bound(stage, fields):
                     cap, controls = self._compact_decision_controls(stage, fields, chain)
-                    return await asyncio.to_thread(self.client.message_cost_bound,
-                        messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
-                        system={"compact_select":compact_answer.SELECT,"compact_link":compact_answer.LINK,"compact_ground":compact_answer.GROUND}[stage], run_clock=clock, max_tokens=cap,
-                        model=chain, **controls, **self._source_policy(review))
+                    # Bound for the body the stage sends: the same model and the same endpoint pin.
+                    with pinned(self._chain_endpoint(chain)):
+                        return await asyncio.to_thread(self.client.message_cost_bound,
+                            messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
+                            system={"compact_select":compact_answer.SELECT,"compact_link":compact_answer.LINK,"compact_ground":compact_answer.GROUND}[stage], run_clock=clock, max_tokens=cap,
+                            model=chain, **controls, **self._source_policy(review))
 
                 checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, decision_bound)
                 claims = []
@@ -821,6 +824,33 @@ class ZylchAIAgent(BaseConversationalAgent):
                 logger.info(f"[chat] answer chain model={review.chain_model} tool-loop model={chat}")
         return review.chain_model
 
+    def _chain_endpoint(self, model):
+        """The OpenRouter endpoint a review request for `model` is pinned to, or None.
+
+        The stages after the discovery tool loop send source content: on OpenRouter an Anthropic model is served
+        by Anthropic's own endpoint alone, with no fallback (`openrouter_pricing.chain_endpoint`)."""
+        from ..llm.openrouter_pricing import chain_endpoint
+
+        return chain_endpoint(model) if self.client.transport == "openrouter" else None
+
+    def _served_endpoint(self, model, pin, response):
+        """The receipt's record of the endpoint that served a review request.
+
+        The endpoint OpenRouter reports when it reports one; else the only endpoint the request could reach: its
+        pin, K3's adapter endpoint, or Anthropic's own API on the direct transport. Nothing when none is known."""
+        from ..llm.k3_reasoning import ENDPOINT as K3_ENDPOINT, MODEL as K3
+
+        reported = getattr(response, "served_by", None)
+        if reported:
+            return {"endpoint": reported, "endpoint_source": "reported"}
+        if pin:
+            return {"endpoint": pin, "endpoint_source": "pinned"}
+        if self.client.transport == "openrouter" and model == K3:
+            return {"endpoint": K3_ENDPOINT, "endpoint_source": "pinned"}
+        if self.client.transport == "direct":
+            return {"endpoint": "anthropic", "endpoint_source": "direct"}
+        return {}
+
     async def _review_json(self, review, fields, instruction, clock, purpose):
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
         return await self._review_message(review, messages, instruction, clock, purpose)
@@ -884,15 +914,19 @@ class ZylchAIAgent(BaseConversationalAgent):
                 format_=unit_recovery.output_format(json.loads(messages[0]["content"]))
             controls.setdefault("output_config", {})["format"] = format_
         final = answer or localized or compact or entailment or purpose == "question_requirements"
+        from ..llm.openrouter_pricing import pinned
+
+        pin = self._chain_endpoint(model)
         # A reply that reaches its cap, or is empty, is not a decision: these stages are asked once more when
         # the time left before their deadline covers another reply as long as the first.
         for attempt in (0, 1):
             started = time.monotonic()
             try:
-                response = await review.dispatch(lambda: self.client.create_message(
-                    messages=messages, system=policy, max_tokens=cap, run_clock=clock,
-                    model=model, **guard, **controls,
-                ), purpose, final=final, input_bytes=len(messages[0]["content"].encode()))
+                with pinned(pin):
+                    response = await review.dispatch(lambda: self.client.create_message(
+                        messages=messages, system=policy, max_tokens=cap, run_clock=clock,
+                        model=model, **guard, **controls,
+                    ), purpose, final=final, input_bytes=len(messages[0]["content"].encode()))
             except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError):
                 if not attempt:
                     raise
@@ -907,7 +941,8 @@ class ZylchAIAgent(BaseConversationalAgent):
             if (localized or compact or entailment) and response.stop_reason != "end_turn":
                 text = ""
             review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
-            review.review_calls[-1]["model"] = model
+            review.review_calls[-1].update(model=model, **({"endpoint_pin": pin} if pin else {}),
+                                           **self._served_endpoint(model, pin, response))
             if earlier is not None:
                 review.review_calls[-1]["duration_seconds"] = round(finished - started, 3)
             if localized or compact or entailment:

@@ -169,6 +169,13 @@ class LLMResponse:
         }
 
     @property
+    def served_by(self) -> Optional[str]:
+        """The endpoint OpenRouter reports as having served this response, or None
+        (the direct and credits transports report none)."""
+        provider = getattr(self._raw, "provider", None)
+        return provider if isinstance(provider, str) and provider else None
+
+    @property
     def reported_reasoning_tokens(self) -> Optional[int]:
         usage = getattr(self._raw, "usage", None)
         details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None

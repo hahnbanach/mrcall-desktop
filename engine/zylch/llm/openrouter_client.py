@@ -17,6 +17,7 @@ import httpx
 from .budget_pricing import BudgetError
 from .openrouter_pricing import provider_policy, request_bound
 from .response import REASONING
+from .roles.catalogue import metadata
 
 logger = logging.getLogger(__name__)
 
@@ -51,11 +52,25 @@ def _without_cache(request):
     return body
 
 
+def reasoning_mandatory(model):
+    """Whether the snapshot publishes reasoning as mandatory for `model`: such a
+    model refuses `thinking: disabled` (`request_shape.py`)."""
+    return bool(((metadata(model) or {}).get("reasoning") or {}).get("mandatory"))
+
+
 def messages_request(request):
-    """Build the Messages wire body with evidence-preserving compression disabled."""
+    """Build the Messages wire body with evidence-preserving compression disabled.
+
+    A formatted request carries no reasoning field from the shape; reasoning is
+    turned off for it here, except on a model whose reasoning is mandatory,
+    which runs at the provider's default, as on the direct transport."""
     body = _without_cache(request)
     body.pop("service_tier", None)
-    if "format" in (body.get("output_config") or {}) and "thinking" not in body:
+    if (
+        "format" in (body.get("output_config") or {})
+        and "thinking" not in body
+        and not reasoning_mandatory(body.get("model"))
+    ):
         body["thinking"] = {"type": "disabled"}
     body.update(
         provider=provider_policy(body["model"]),
@@ -116,6 +131,7 @@ class OpenRouterClient:
             stop_reason=data.get("stop_reason"),
             model=data.get("model"),
             id=data.get("id"),
+            provider=data.get("provider"),
         )
 
     def check_account(self):

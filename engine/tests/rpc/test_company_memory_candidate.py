@@ -213,6 +213,8 @@ class ScriptedProvider:
         self.chain_model = chain_model or model
         # (stage, model, request body) of every request, in arrival order.
         self.stage_log = []
+        # Whether an OpenRouter reply names the endpoint that served it.
+        self.report_endpoint = True
         self.requests, self.scripted_requests, self.holds, self.replies = [], [], [], []
         # A proof may be asked beside its audit: it is answered after that audit has been handled here,
         # and `delays` holds a reply back by stage so a test can decide which of the two returns first.
@@ -486,6 +488,19 @@ class ScriptedProvider:
             assert "authorization" not in request.headers
         if "/" in self.model:
             assert body["plugins"] == [{"id": "context-compression", "enabled": False}]
+        if "/" in self.model and model.startswith("anthropic/"):
+            # The stages after the tool loop send source content: an Anthropic model is served by Anthropic's
+            # own endpoint alone, formatted or not. The tool loop keeps every endpoint the snapshot admits.
+            route = body["provider"]
+            if body.get("tools"):
+                assert route["allow_fallbacks"] is True and len(route["only"]) > 1 and "anthropic" in route["only"]
+            else:
+                assert route["allow_fallbacks"] is False and route["only"] == ["anthropic"]
+            from zylch.llm.openrouter_client import reasoning_mandatory
+
+            if reasoning_mandatory(model):
+                # A model whose reasoning is mandatory refuses disabled thinking.
+                assert body.get("thinking", {}).get("type") != "disabled"
         if model == MODELS[1]:
             if body.get("response_format"):
                 from zylch.llm.k3_source_audit import output_format, access_format, requirements_format, scope_format, localized_format
@@ -678,6 +693,7 @@ class ScriptedProvider:
                 200,
                 json={
                     "model": model,
+                    **({"provider": "DigitalOcean"} if self.report_endpoint else {}),
                     "usage": {"prompt_tokens": 100, "completion_tokens": 10, "cost": "0.00002",
                               "completion_tokens_details": {"reasoning_tokens": 3}},
                     "choices": [
@@ -695,6 +711,7 @@ class ScriptedProvider:
                 "type": "message",
                 "role": "assistant",
                 "model": model,
+                **({"provider": "Anthropic"} if "/" in self.model and self.report_endpoint else {}),
                 "content": tool_blocks or [{"type": "text", "text": response}],
                 "stop_reason": "tool_use" if tool_blocks else "end_turn",
                 "stop_sequence": None,
