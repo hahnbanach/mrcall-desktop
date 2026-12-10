@@ -24,7 +24,8 @@ from zylch.qonto.logging import install as install_finance_logging, tool_event
 from .budget import PROMPT_TOKEN_BUDGET, TOOL_RESULT_MAX_CHARS
 from .budget import bound_tool_result, check_prompt_budget
 from .source_coverage import ROUND_LIMIT, object_reply
-from .source_review import ASKED_AGAIN, READ_POLICY, RECORD_AFTER, REVIEW_POLICY, SourceDeadline, SourceReview
+from .source_review import (ASKED_AGAIN, READ_POLICY, RECORD_AFTER, REVIEW_POLICY, ProviderRejected, SourceDeadline,
+                            SourceReview)
 from .models import ModelSelector
 from .prompts import get_system_prompt_base
 from .transcript import turn_context, user_turn, with_history_cache
@@ -342,7 +343,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                 try:
                     audit = await self._source_verdict(review, "", True, clock, turn_id)
                     assistant_message, _ = review.evaluate(audit, "", True)
-                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as final_error:
+                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError, ProviderRejected) as final_error:
                     review.review_calls.append({"purpose": "finalization", "stop": type(final_error).__name__})
         except (DailyBudgetExceeded, LLMPromptTooLargeError) as error:
             if not review or not initial_completed:
@@ -350,6 +351,15 @@ class ZylchAIAgent(BaseConversationalAgent):
             review.coverage_checks.append({"decision":"admission_limit","reason":type(error).__name__})
             review.recheck_partial = True
             assistant_message = (review.partial or review.unresolved()) + "\n\n" + str(error)
+        except ProviderRejected as error:
+            # A provider refused a review stage: the turn abstains instead of reporting the provider's error, and
+            # publishes only what an earlier complete check of this turn certified, as after a deadline.
+            if not review:
+                raise
+            review.coverage_checks.append({"decision": "provider_rejected", "stage": error.stage,
+                                           "status": error.rejection["status"]})
+            review.recheck_partial = True
+            assistant_message = review.partial or (review.unresolved() + " " + review.question)
         if review:
             review.check_session()
             if review.recheck_partial and review.support:
@@ -932,6 +942,16 @@ class ZylchAIAgent(BaseConversationalAgent):
                     raise
                 # Asked again and refused or out of time: the stage keeps the fallback of an unusable reply.
                 return ""
+            except Exception as error:
+                # A provider's refusal of the stage ends the chain in an abstention; every other failure, the
+                # budget fail-safes that keep a reservation included, propagates as before.
+                from ..llm.client import provider_rejection
+
+                rejection = provider_rejection(error)
+                if rejection is None:
+                    raise
+                review.reject(purpose, rejection, model=model, **({"endpoint_pin": pin} if pin else {}))
+                raise ProviderRejected(purpose, rejection) from error
             finished = time.monotonic()
             earlier = RECORD_AFTER.get()
             if earlier is not None:

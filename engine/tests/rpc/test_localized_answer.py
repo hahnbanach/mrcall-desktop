@@ -1862,7 +1862,13 @@ def exercise_comparison_status(journey, ask, mode, model):
             with database.get_engine().connect() as conn:
                 charges=conn.execute(select(LlmUsage.__table__)).mappings().all()
                 holds=conn.execute(select(LlmReservation.__table__)).mappings().all()
-            assert result["metadata"].get("error") and not checked and all(line not in text for line in claims)
+            # The provider refused the audit's grammar: the turn abstains, and the receipt keeps the rejection.
+            from zylch.assistant.source_review import UNVERIFIED
+            receipt=result["metadata"]["source_review"]
+            assert not result["metadata"].get("error") and text.startswith(UNVERIFIED["en"]) and not receipt.get("support")
+            assert receipt["provider_rejection"]["stage"]=="compact_audit" and receipt["provider_rejection"]["status"]==400
+            assert "compiled grammar is too large" in receipt["provider_rejection"]["detail"]
+            assert not checked and all(line not in text for line in claims)
             outstanding=sum(h["settled_at"] is None for h in holds)
             assert outstanding==int("/" in model) and len(holds)==len(provider.requests)==len(charges)+outstanding
             empty=[r for r in charges if r["input_tokens"]==r["output_tokens"]==0 and r["est_cost_usd"]==0]
@@ -2763,6 +2769,11 @@ def exercise_paired_proof(journey, ask, mode, model):
     from zylch.assistant.source_review import UNVERIFIED
     from zylch.llm.budget import budget_snapshot
     from tests.rpc.test_company_memory_candidate import OWNER
+    rejected=None
+    if mode.startswith("rejected_"):
+        # The provider refuses the request of this stage, in the turn that sends it.
+        rejected=mode.removeprefix("rejected_")
+        mode={"compact_link":"unlinked_several","compact_repair":"indirect_repair"}.get(rejected,"direct_complete")
     topics=["When is the tool shed unlocked","when is it locked again"]
     question=", and ".join(topics)+"?"
     unlocked="The tool shed is unlocked at seven each morning."
@@ -2783,6 +2794,8 @@ def exercise_paired_proof(journey, ask, mode, model):
     reserve=ledger.reserve
     try:
         provider=journey.configure(model)
+        if rejected:
+            provider.rejected={rejected}
         journey.documents["read_email"]={"id":"shed-note","headers":{"from_name":"Rhea","subject":"Shed note"},
             "body_plain":"\n\n".join((unlocked,locked,keys))}
         journey.documents["read_document"]={"path":"roster.md","text":early}
@@ -2963,6 +2976,36 @@ def exercise_paired_proof(journey, ask, mode, model):
             return reply,unfinished()
         result,leftover=asyncio.run(observed());text=result["response"]
         assert not leftover
+        if rejected:
+            # The turn abstains: no provider error reaches the user, nothing is published, and the receipt keeps
+            # the rejection. The request after it is one already running beside it, if any.
+            from sqlalchemy import select
+            from zylch.storage import database
+            from zylch.storage.models import LlmReservation,LlmUsage
+            report=result["metadata"]["source_review"]
+            refusal=report["provider_rejection"]
+            router="/" in model
+            assert not result["metadata"].get("error") and text.startswith(UNVERIFIED["en"]) and question in text
+            assert all(s not in text for s in (unlocked,locked,early,keys,narrow)) and not report.get("support")
+            assert refusal=={"stage":rejected,"status":400,"error":"OpenRouterHTTPError" if router else "BadRequestError",
+                             "detail":f"Controlled rejection of the {rejected} request."}
+            refused=[c for c in report["reviews"] if c.get("stop")=="provider_rejected"]
+            assert [c["purpose"] for c in refused]==[rejected] and refused[0]["model"]==provider.chain_model
+            assert [s.get("stop") for s in report["stages"] if s["stage"]==rejected][-1]==refusal["error"]
+            kinds=[k for k,_,_ in provider.stage_log]
+            later=set(kinds[kinds.index(rejected)+1:])
+            assert later<={"compact_audit":{"compact_proof"},"compact_proof":{"compact_audit"}}.get(rejected,set())
+            assert not {"compact_ground","compact_select"}&later
+            with database.get_engine().connect() as conn:
+                charges=conn.execute(select(LlmUsage.__table__)).mappings().all()
+                holds=conn.execute(select(LlmReservation.__table__)).mappings().all()
+            # Reservations as before: the router's refused request keeps its hold, the direct one is released.
+            open_holds=[h for h in holds if h["settled_at"] is None]
+            assert len(open_holds)==int(router) and len(holds)==len(provider.requests)==len(charges)+len(open_holds)
+            released=[c for c in charges if c["input_tokens"]==c["output_tokens"]==0 and c["est_cost_usd"]==0]
+            assert len(released)==1-int(router)
+            return {"mode":"rejected_"+rejected,"model":model,"chain_model":provider.chain_model,"text":text,
+                    "provider_rejection":refusal,"stages":report["stages"],"open_holds":len(open_holds)}
         if mode=="audit_refused_proof_failed":
             # The audit's hold was refused and the audit asked again alone, and the advance proof ended in a
             # fail-safe stop of the route. The turn stops there: the proof is not asked a second time, no

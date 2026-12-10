@@ -148,6 +148,37 @@ def test_coverage_plan_and_original_selection_run_the_chain_model(coverage_case,
     exercise_selection_route(coverage_case, journey, journey.ask, route)
 
 
+# The stages a CHAT turn always sends once it opens an original, and the two it sends when they apply.
+MANDATORY = (
+    "source_access",
+    "question_requirements",
+    "compact_write",
+    "compact_audit",
+    "compact_proof",
+    "compact_ground",
+    "compact_select",
+)
+REJECTED = (*MANDATORY, "compact_link", "compact_repair")
+
+
+def exercise_stage_rejection(journey, ask, route, stage):
+    """The provider refuses `stage`'s request on `route`: the turn abstains and the receipt keeps it."""
+    model, table, chain = ROUTES[route]
+    journey.chain = table
+    try:
+        report = exercise_paired_proof(journey, ask, "rejected_" + stage, model)
+    finally:
+        journey.chain = "profile"
+    assert report["chain_model"] == chain and report["provider_rejection"]["stage"] == stage
+    return {"route": route, **report}
+
+
+@pytest.mark.parametrize("stage", REJECTED)
+@pytest.mark.parametrize("route", ["production", "direct_other", "unranked_k3"])
+def test_a_provider_rejection_at_a_chain_stage_publishes_no_answer(journey, route, stage):
+    exercise_stage_rejection(journey, journey.ask, route, stage)
+
+
 def test_a_production_like_profile_resolves_the_chain_once_per_turn(journey, monkeypatch):
     from zylch.llm import model_policy
 

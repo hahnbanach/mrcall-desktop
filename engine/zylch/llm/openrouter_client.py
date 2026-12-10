@@ -26,9 +26,21 @@ BLOCKS = ("text", "tool_use") + REASONING
 
 
 class OpenRouterHTTPError(BudgetError):
-    def __init__(self, operation, status_code):
+    def __init__(self, operation, status_code, detail=""):
         super().__init__(f"{operation} request failed (HTTP {status_code}); no automatic retry.")
         self.status_code = status_code
+        # The provider's own reason, when its error body states one (`error_detail`).
+        self.detail = detail
+
+
+def error_detail(response):
+    """The `error.message` of an OpenRouter error body, at most 300 characters, or ""."""
+    try:
+        error = response.json().get("error")
+    except (ValueError, AttributeError):
+        return ""
+    message = error.get("message") if isinstance(error, dict) else None
+    return message[:300] if isinstance(message, str) else ""
 
 
 def _without_cache(request):
@@ -107,7 +119,7 @@ class OpenRouterClient:
             with httpx.Client(timeout=180, follow_redirects=False) as client:
                 response = dispatch(client)
         if response.status_code != 200:
-            raise OpenRouterHTTPError("OpenRouter", response.status_code)
+            raise OpenRouterHTTPError("OpenRouter", response.status_code, error_detail(response))
         # Keep normal JSON types in tool arguments/public responses, but never
         # pass monetary literals through binary float before micro-USD rounding.
         exact = response.json(parse_float=Decimal)
@@ -199,5 +211,5 @@ class OpenRouterClient:
             with httpx.Client(timeout=600, follow_redirects=False) as client:
                 response = dispatch(client)
         if response.status_code != 200:
-            raise OpenRouterHTTPError("K3", response.status_code)
+            raise OpenRouterHTTPError("K3", response.status_code, error_detail(response))
         return decode_chat_response(response)

@@ -452,6 +452,37 @@ def _rejected_before_inference(exc: BaseException) -> bool:
     return isinstance(status, int) and status in _NO_WORK_STATUSES
 
 
+def provider_rejection(exc: BaseException) -> Optional[Dict[str, Any]]:
+    """The provider's refusal of a request, or None.
+
+    ``{"error", "status", "detail"}`` when the provider answered the request
+    with an HTTP error status: an OpenRouter error reply
+    (``OpenRouterHTTPError``) or an Anthropic API status error. The detail is
+    the provider's stated reason, at most 300 characters. A stop decided in
+    this process (a budget fail-safe, a deadline, a prompt over its budget), a
+    connection failure or a timeout is not a provider rejection. Whether the
+    rejection released its reservation is decided at dispatch, as before.
+    """
+    from .openrouter_client import OpenRouterHTTPError
+
+    if isinstance(exc, OpenRouterHTTPError):
+        return {"error": type(exc).__name__, "status": exc.status_code, "detail": exc.detail}
+    try:
+        import anthropic
+    except Exception:  # noqa: BLE001 — the predicate must never mask the real error
+        return None
+    if not isinstance(exc, anthropic.APIStatusError):
+        return None
+    body = exc.body if isinstance(exc.body, dict) else {}
+    error = body.get("error") if isinstance(body.get("error"), dict) else body
+    message = error.get("message")
+    return {
+        "error": type(exc).__name__,
+        "status": exc.status_code,
+        "detail": message[:300] if isinstance(message, str) else "",
+    }
+
+
 def _release_hold(reservation, settle) -> None:
     """Give back a hold for a call that was refused before it cost anything.
 

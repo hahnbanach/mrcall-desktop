@@ -91,6 +91,17 @@ class SourceDeadline(Exception):
     pass
 
 
+class ProviderRejected(Exception):
+    """The provider refused the request of a review stage (`zylch.llm.client.provider_rejection`).
+
+    The turn abstains: nothing the chain had not yet certified is published, and the receipt keeps the
+    rejection (`SourceReview.reject`)."""
+
+    def __init__(self, stage, rejection):
+        super().__init__(stage)
+        self.stage, self.rejection = stage, rejection
+
+
 # Set around a review request issued beside an earlier one: awaited after the reply arrives and before it
 # is recorded, so review_calls keeps the order in which concurrent requests were issued.
 RECORD_AFTER = ContextVar("record_after", default=None)
@@ -133,6 +144,8 @@ class SourceReview:
     chain_model: str | None = None
     partial_candidates: list = field(default_factory=list)
     review_calls: list = field(default_factory=list)
+    # The first provider rejection of a review stage this turn (`reject`), kept in the receipt.
+    provider_rejection: dict | None = None
     synthesis_failed: bool = False
     synthesis_retried: bool = False
     scope_retried: bool = False
@@ -583,6 +596,12 @@ class SourceReview:
             }
         )
 
+    def reject(self, stage, rejection, **call):
+        """Record a provider's rejection of `stage`'s request: a review call and, the first time, the turn's."""
+        self.review_calls.append({"purpose": stage, "stop": "provider_rejected", **rejection, **call})
+        if self.provider_rejection is None:
+            self.provider_rejection = {"stage": stage, **rejection}
+
     def _citation(self, cite):
         from .email_quote import wrapped_span
 
@@ -817,6 +836,8 @@ class SourceReview:
                            scope_decisions=self.scope_decisions)
         if self.review_calls:
             receipt["reviews"] = self.review_calls
+        if self.provider_rejection:
+            receipt["provider_rejection"] = self.provider_rejection
         if self.support:
             receipt["support"] = self.support
         return receipt

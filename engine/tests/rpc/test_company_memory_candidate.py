@@ -215,6 +215,8 @@ class ScriptedProvider:
         self.stage_log = []
         # Whether an OpenRouter reply names the endpoint that served it.
         self.report_endpoint = True
+        # Stages whose next request the provider refuses with HTTP 400.
+        self.rejected = set()
         self.requests, self.scripted_requests, self.holds, self.replies = [], [], [], []
         # A proof may be asked beside its audit: it is answered after that audit has been handled here,
         # and `delays` holds a reply back by stage so a test can decide which of the two returns first.
@@ -545,6 +547,10 @@ class ScriptedProvider:
                         # Its audit never reached the provider (refused before dispatch): this proof is discarded.
                         self.advance_proofs[pair] -= 1
                         self.orphan_proof = True
+        if kind in self.rejected:
+            self.rejected.discard(kind)
+            return httpx.Response(400, json={"type": "error", "error": {"type": "invalid_request_error",
+                                  "message": f"Controlled rejection of the {kind} request."}})
         if compact:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
             assert fmt["schema"] == compact_answer.schema(stage,fields)["schema"]
