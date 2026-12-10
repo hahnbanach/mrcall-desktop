@@ -100,7 +100,7 @@ the dispatch rules below. Every other obligation of that plan keeps its owner.
 6. **K3 hardening.** The contradictory proof instruction is a prompt defect and
    is fixed. The repeat after an unusable compact-stage reply is dropped: no
    compact stage stays on K3. The repeat after a proof that voids every unit is
-   decided by the replay in M2.
+   not built: in M2 no Sonnet proof voided a unit.
 
 ## Milestones
 
@@ -138,6 +138,20 @@ up to USD 1.1 each. It establishes provider acceptance of each grammar on both
 routes and whether Sonnet proofs survive local validation on the input where
 K3 voided six of six. A rejected grammar or voided proofs return to M1 before
 any whole turn is paid.
+
+M2 result, December 10, 13:43–13:58 UTC, on dev71 (`a806059c`, wheel
+`991c34c9`): every one of the 15 replays returned HTTP 200, stopped at
+`end_turn` and passed the stage's local validation. Through OpenRouter, pinned
+to `anthropic`, the audit, proof and select cost USD 0.140482. On direct
+Sonnet 5.5, inside the first Mario window, the audit, three proofs, ground,
+select, link, three requirements and two original selections cost
+USD 0.410752. Sonnet's proofs keep every unit: six of six on the dev69 input
+where K3 kept none, six of six on the dev67 input where K3 kept five, and five
+of five on the dev68 input. No requirements reply reached its cap. The repeat
+after a proof that voids every unit is therefore not built. The ordinary
+engine work of the Mario owner spent nothing during the window. Receipts are in
+`m2-stage-replay-v2` under the private evidence root; its gate admits the
+window guards' audit tables since the first direct attempt was refused there.
 
 **M3 — Release tooling on the third funding generation.** Owner: release
 worker; all changes are new versioned folders, never edits in place. A fresh
