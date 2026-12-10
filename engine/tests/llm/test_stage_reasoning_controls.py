@@ -105,8 +105,12 @@ def test_a_reply_reports_its_reasoning_tokens_and_blocks():
     assert reply.reasoning_receipt == {"content_blocks": ["thinking", "text"], "reasoning_blocks": 1,
                                        "thinking_chars": 3}
     # The K3 adapter's chat-completions usage keeps its own field.
-    k3 = LLMResponse(anthropic_reply({"completion_tokens_details": {"reasoning_tokens": 7}}, []))
+    k3 = LLMResponse(anthropic_reply({"completion_tokens": 9, "completion_tokens_details": {"reasoning_tokens": 7},
+                                      "output_tokens_details": {"thinking_tokens": 7}}, []))
     assert k3.reported_reasoning_tokens == 7
+    # The adapter's own zero, when the provider reported no reasoning, is not a report.
+    silent = LLMResponse(anthropic_reply({"completion_tokens": 9, "output_tokens_details": {"thinking_tokens": 0}}, []))
+    assert silent.reported_reasoning_tokens is None and "reasoning_tokens" not in silent.reasoning_receipt
 
 
 def test_a_transport_waits_long_enough_for_a_reply_to_fill_its_cap():

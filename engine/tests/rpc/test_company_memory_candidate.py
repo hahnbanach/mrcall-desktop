@@ -922,7 +922,9 @@ def assert_settled(provider, *, extra_direct_usage=None):
 
         pairs = [(100, 10)] * len(provider.requests)
         if extra_direct_usage is not None:
-            pairs[-1] = extra_direct_usage
+            # One pair, or the pairs of the last requests (a stage asked once more).
+            extra = extra_direct_usage if isinstance(extra_direct_usage, list) else [extra_direct_usage]
+            pairs[len(pairs) - len(extra):] = extra
         assert sorted((row["input_tokens"], row["output_tokens"]) for row in usage) == sorted(pairs)
         # Each charge is priced for the model its own request named.
         rates = {name: price(name, "direct") for name in {row["model"] for row in usage}}

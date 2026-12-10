@@ -187,15 +187,16 @@ class LLMResponse:
             usage = usage.model_dump()
         if not isinstance(usage, dict):
             return None
-        for group, key in (
-            ("completion_tokens_details", "reasoning_tokens"),
-            ("output_tokens_details", "thinking_tokens"),
-        ):
-            details = usage.get(group)
-            value = details.get(key) if isinstance(details, dict) else None
-            if type(value) is int and value >= 0:
-                return value
-        return None
+        # The adapter keeps the chat-completions usage and fills output_tokens_details itself,
+        # with 0 when the provider reported nothing: only the provider's own field counts there.
+        group, key = (
+            ("completion_tokens_details", "reasoning_tokens")
+            if "completion_tokens" in usage or "completion_tokens_details" in usage
+            else ("output_tokens_details", "thinking_tokens")
+        )
+        details = usage.get(group)
+        value = details.get(key) if isinstance(details, dict) else None
+        return value if type(value) is int and value >= 0 else None
 
     @property
     def reasoning_receipt(self) -> Dict[str, Any]:

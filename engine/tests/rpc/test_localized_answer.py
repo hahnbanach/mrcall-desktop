@@ -2609,6 +2609,7 @@ def exercise_verified_basic(journey,ask,mode,model):
         provider.ground=judge
         def cutoff(p,wire):
             observations["cap"]=cap=wire["max_tokens"]
+            observations.setdefault("caps",[]).append(cap)
             # Direct Sonnet 5.5 asks a selection that stopped at its cap once more, with the larger cap of
             # `stage_reasoning.py`.
             from zylch.assistant.stage_reasoning import CAPS
@@ -2641,7 +2642,11 @@ def exercise_verified_basic(journey,ask,mode,model):
                        and r["byte_end"]==len(quoted.encode()) and r["quote_sha256"]==hashlib.sha256(quoted.encode()).hexdigest()
                        and r["source_sha256"]==hashlib.sha256(original.encode()).hexdigest() for r in refs)
         assert bool(next(r for r in report["stages"] if r["stage"]=="publication_selection")["assessed"])==(mode=="visible")
-        assert_settled(provider,extra_direct_usage=(100,observations["cap"]) if "/" not in model else None)
+        if model==MODELS[-1] and mode!="visible":
+            # The selection stopped at its cap twice: once at effort high, once more at effort low and the larger cap.
+            from zylch.assistant.stage_reasoning import CAPS
+            assert observations["caps"][1:]==[CAPS["compact_select"][1]] and len(observations["caps"])==2
+        assert_settled(provider,extra_direct_usage=[(100,c) for c in observations["caps"]] if "/" not in model else None)
         return {"text":text,"mode":mode,"observations":observations,"review":report}
     finally:
         clear_session()
