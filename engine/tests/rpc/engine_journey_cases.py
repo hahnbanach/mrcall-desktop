@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from unittest.mock import Mock
 
 from tests.memory import mnemonic_env
-from tests.rpc import kernel_journey_env as env
+from tests.rpc import kernel_journey_cases, kernel_journey_env as env
 
 # The engine's own owner: every trigger stamps events with ``get_owner_id()``,
 # which answers the profile's ``EMAIL_ADDRESS``; ``OWNER_ID`` is the uid the
@@ -181,22 +181,11 @@ def version_of(blob_id: str, owner: str = env.OWNER_A) -> str:
 
 
 def ask_readback(monkeypatch, kernel: env.Kernel, query: str) -> Dict[str, Any]:
-    """``cs ask`` with the chat agent scripted to search local memory; the tool's answer.
-
-    The kernel prints only the agent's final text, so the read-back is taken
-    where the engine hands it to the agent: the ``tool_result`` block of the
-    agent's second provider call. Read-only policy 1 still runs a search.
-    """
-    llm = env.outer(
-        monkeypatch,
-        env.response(env.tool_use_block("tu-read", "search_local_memory", {"query": query})),
-        env.response(env.text_block("done")),
-    )
+    """Read the real search result delivered to the agent during an installed kernel turn."""
+    llm = kernel_journey_cases.memory_search(monkeypatch, "tu-read", query)
     kernel.ask(f"Cosa sappiamo di {query}?")
-    calls = llm._client.messages.create.calls
-    assert len(calls) == 2, "the search tool did not run"
-    (block,) = [b for b in calls[1]["messages"][2]["content"] if b.get("type") == "tool_result"]
-    return json.loads(block["content"]).get("data") or {}
+    (result,) = kernel_journey_cases.tool_results(llm, "tu-read")
+    return json.loads(result).get("data") or {}
 
 
 def readback_ids(monkeypatch, kernel: env.Kernel, query: str) -> set:

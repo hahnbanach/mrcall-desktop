@@ -7,10 +7,12 @@ import re
 import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import lru_cache
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 
-from sqlalchemy import Connection, Engine, String, and_, cast, func, insert, or_, select, update
+from sqlalchemy import Connection, Engine, and_, func, insert, select, true, update
 
 from zylch.storage.models import ProjectDocument, ProjectRevision, ProjectSpace
 
@@ -18,6 +20,7 @@ D = ProjectDocument.__table__
 R = ProjectRevision.__table__
 S = ProjectSpace.__table__
 META_COLUMNS = tuple(c for c in R.c if c.name != "content")
+DEFAULT_DOCUMENT = "status.md"
 MAX_BYTES = 4 * 1024 * 1024
 
 
@@ -283,24 +286,136 @@ def listing(
             ]
         return {"space_id": space, "items": items, "total": total, "limit": limit, "offset": offset}
 
-def search_documents(query: str, limit: int, offset: int) -> dict[str, Any]:
+
+_search_question = ContextVar("project_search_question", default="")
+
+
+@contextmanager
+def search_question(question: str):
+    token = _search_question.set(question[:512])
+    try:
+        yield
+    finally:
+        _search_question.reset(token)
+
+
+@lru_cache(maxsize=256)
+def _literal_term(word):
+    return re.compile(r"(?<![^\W_])"+re.escape(word)+r"(?![^\W_])")
+
+
+def _project_signals(content, project, path, phrase, recover, *words):
+    body = content.lower()
+    project = project.encode().lower()
+    path = path.encode().lower()
+    frequency = 0
+    if phrase:
+        start = 0
+        while frequency < 3:
+            at = body.find(phrase, start)
+            if at < 0:
+                break
+            frequency += 1
+            start = at + len(phrase)
+        if not recover and not frequency and phrase not in project and phrase not in path:
+            return -1
+    packed = frequency | (4 if phrase and phrase in path else 0)
+    exact = bool(phrase and (frequency or phrase in project or phrase in path))
+    if exact:
+        packed |= 1 << 24
+    searchable = ()
+    if recover and not exact:
+        labels=(project.decode("utf-8").casefold(),path.decode("utf-8").casefold())
+        try:
+            searchable=(*labels,content.decode("utf-8").casefold()) if b"\0" not in content else labels
+        except UnicodeDecodeError:
+            searchable=labels
+    for position, word in enumerate(words):
+        value = 2 if word in path else int(word in project or word in body)
+        packed |= value << (3 + 2 * position)
+        if searchable:
+            term=word.decode("utf-8")
+            if any(term in text and _literal_term(term).search(text) for text in searchable):
+                packed |= 1 << (25+position)
+    return packed
+
+
+def _project_matches(conn, query, words, reserved_project, recovery_terms=()):
+    keys = (R.c.project, R.c.path, R.c.revision)
+    current_rows = R.join(D, and_(*(D.c[k.name] == k for k in keys)))
+    matches = select(*META_COLUMNS).select_from(current_rows).where(D.c.project != reserved_project)
+    if not (query or words):
+        return matches.order_by(R.c.project, R.c.path)
+    if not conn.info.get("mrcall_project_signals"):
+        conn.connection.driver_connection.create_function(
+            "mrcall_project_signals", -1, _project_signals, deterministic=True
+        )
+        conn.info["mrcall_project_signals"] = True
+    signals = func.mrcall_project_signals(
+        R.c.content, R.c.project, R.c.path, query.encode().lower(), bool(recovery_terms),
+        *(word.encode() for word in words),
+    ).label("signals")
+    scored = matches.add_columns(signals).cte("scored").prefix_with("MATERIALIZED")
+    candidates = select(scored).where(scored.c.signals >= 0)
+    if recovery_terms:
+        exact = scored.c.signals.op("&")(1 << 24)
+        any_exact = select(func.max(exact)).scalar_subquery().correlate(None)
+        matches_terms = [scored.c.signals.op("&")(1 << (25+words.index(word)))>0 for word in recovery_terms]
+        candidates = candidates.where((exact>0) | and_(any_exact==0,*matches_terms))
+    eligible = candidates.cte("eligible")
+    ranked = select(*(eligible.c[c.name] for c in META_COLUMNS))
+    order = [
+        and_(eligible.c.project == query.lower(), eligible.c.path == DEFAULT_DOCUMENT).desc()
+    ]
+    packed = eligible.c.signals
+    if words:
+        values = [packed.op(">>")(3 + 2 * i).op("&")(3) for i in range(len(words))]
+        frequencies = select(*(
+            func.count(func.nullif(value, 0)).label(f"term_{i}") for i, value in enumerate(values)
+        )).cte("frequencies")
+        ranked = ranked.select_from(eligible.join(frequencies, true()))
+        order.append(sum(v / (f + 1.0) for v, f in zip(values, frequencies.c)).desc())
+    if query:
+        order.extend([packed.op("&")(4).desc(), packed.op("&")(3).desc()])
+    return ranked.order_by(*order, eligible.c.project, eligible.c.path)
+
+
+def search_documents(query: str, limit: int, offset: int, *, exact_phrase=False) -> dict[str, Any]:
     from zylch.services.operator_instructions import PROJECT as reserved_project
+    from zylch.services.source_ranking import passage, terms
 
     page(limit, offset)
     if not isinstance(query, str) or len(query) > 256 or limit > 20:
         invalid("Use a search phrase up to 256 characters and a page size up to 20")
+    if type(exact_phrase) is not bool:
+        invalid("Exact phrase must be boolean")
+    query_terms = sorted(terms(query),key=lambda word:(-len(word),word))
+    recovery = query_terms if not exact_phrase and 2<=len(query_terms)<=10 else []
+    words = (query_terms+sorted(terms(_search_question.get())-set(query_terms),key=lambda word:(-len(word),word)))[:10]
+    excerpt_terms = set(words)
+    if query:
+        excerpt_terms.add(query.lower())
+    items = []
     with connection() as (conn, space):
-        matches = select(*META_COLUMNS).join(
-            D, and_(D.c.project == R.c.project, D.c.path == R.c.path, D.c.revision == R.c.revision)
-        ).where(D.c.project != reserved_project)
-        if query:
-            phrase = func.lower(query)
-            matches = matches.where(or_(*(
-                func.instr(func.lower(value), phrase) > 0
-                for value in (R.c.project, R.c.path, cast(R.c.content, String))
-            )))
-        rows = list(conn.execute(
-            matches.order_by(R.c.project, R.c.path).limit(limit + 1).offset(offset)
-        ).mappings())
-        return {"space_id": space, "items": [metadata(row) for row in rows[:limit]],
-                "next_offset": offset + limit if len(rows) > limit else None}
+        ranked = _project_matches(conn, query, words, reserved_project, recovery).limit(limit + 1).offset(offset)
+        with conn.execute(ranked) as rows:
+            for row in rows.mappings():
+                if len(items) == limit:
+                    return {"space_id": space, "items": items, "next_offset": offset + limit}
+                item = metadata(row)
+                if item["project"] == query.lower() and item["path"] == DEFAULT_DOCUMENT:
+                    item["project_role"] = "entry_point"
+                if excerpt_terms:
+                    content = conn.execute(
+                        select(R.c.content).where(
+                            key(row["project"], row["path"], R), R.c.revision == row["revision"]
+                        )
+                    ).scalar_one()
+                    try:
+                        text = content.decode("utf-8")
+                    except UnicodeDecodeError:
+                        text = ""
+                    if text and "\x00" not in text:
+                        item["excerpt"] = passage(text, excerpt_terms)
+                items.append(item)
+    return {"space_id": space, "items": items, "next_offset": None}

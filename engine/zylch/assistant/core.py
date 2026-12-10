@@ -4,9 +4,11 @@ import asyncio
 import atexit
 import contextvars
 import hashlib
+import json
 import logging
 import os
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
@@ -21,8 +23,9 @@ from zylch.qonto.logging import install as install_finance_logging, tool_event
 
 from .budget import PROMPT_TOKEN_BUDGET, TOOL_RESULT_MAX_CHARS
 from .budget import bound_tool_result, check_prompt_budget
-from .source_coverage import ROUND_LIMIT
-from .source_review import READ_POLICY, REVIEW_POLICY, SourceReview
+from .source_coverage import ROUND_LIMIT, object_reply
+from .source_review import (ASKED_AGAIN, READ_POLICY, RECORD_AFTER, REVIEW_POLICY, ProviderRejected, SourceDeadline,
+                            SourceReview)
 from .models import ModelSelector
 from .prompts import get_system_prompt_base
 from .transcript import turn_context, user_turn, with_history_cache
@@ -307,38 +310,65 @@ class ZylchAIAgent(BaseConversationalAgent):
 
         # Create message with tool support (with current date/time)
         # Note: model selection is now handled by LLMClient based on provider
-        response = await self._create_message_within_budget(
-            system_blocks=system_blocks,
-            run_clock=clock,
-            turn_id=turn_id,
-            step=0, review=review,
-        )
+        initial_completed = False
         try:
-            u = response.usage
-            self.last_usage = dict(u)
-            logger.debug(
-                f"[chat turn={turn_id}] usage "
-                f"input={u.get('input_tokens', 0)} "
-                f"output={u.get('output_tokens', 0)} "
-                f"cache_read={u.get('cache_read_input_tokens', 0)} "
-                f"cache_create={u.get('cache_creation_input_tokens', 0)}"
+            response = await self._create_message_within_budget(
+                system_blocks=system_blocks,
+                run_clock=clock,
+                turn_id=turn_id,
+                step=0, review=review,
             )
-        except Exception:
-            pass
+            initial_completed = True
+            try:
+                u = response.usage
+                self.last_usage = dict(u)
+                logger.debug(
+                    f"[chat turn={turn_id}] usage "
+                    f"input={u.get('input_tokens', 0)} "
+                    f"output={u.get('output_tokens', 0)} "
+                    f"cache_read={u.get('cache_read_input_tokens', 0)} "
+                    f"cache_create={u.get('cache_creation_input_tokens', 0)}"
+                )
+            except Exception:
+                pass
 
-        try:
             assistant_message = await self._finish_turn(
                 response, review, system_blocks, clock, turn_id, approval_callback, action_failures
             )
+        except SourceDeadline as error:
+            review.coverage_checks.append({"decision":"deadline","stage":str(error)})
+            review.recheck_partial = True
+            assistant_message = review.partial or (review.unresolved() + " " + review.question)
+            if error.args not in (("answer",), ("question_requirements",), ("localized_generate",), ("localized_assess",), ("unit_entailment",)) and review.has_original() and time.monotonic() - review.started < review.final_seconds - 20:
+                try:
+                    audit = await self._source_verdict(review, "", True, clock, turn_id)
+                    assistant_message, _ = review.evaluate(audit, "", True)
+                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError, ProviderRejected) as final_error:
+                    review.review_calls.append({"purpose": "finalization", "stop": type(final_error).__name__})
         except (DailyBudgetExceeded, LLMPromptTooLargeError) as error:
-            if not review:
+            if not review or not initial_completed:
                 raise
+            review.coverage_checks.append({"decision":"admission_limit","reason":type(error).__name__})
             review.recheck_partial = True
             assistant_message = (review.partial or review.unresolved()) + "\n\n" + str(error)
+        except ProviderRejected as error:
+            # A provider refused a review stage: the turn abstains instead of reporting the provider's error, and
+            # publishes only what an earlier complete check of this turn certified, as after a deadline.
+            if not review:
+                raise
+            review.coverage_checks.append({"decision": "provider_rejected", "stage": error.stage,
+                                           "status": error.rejection["status"]})
+            review.recheck_partial = True
+            assistant_message = review.partial or (review.unresolved() + " " + review.question)
         if review:
             review.check_session()
             if review.recheck_partial and review.support:
-                await self._recheck_partial_sources(review)
+                unavailable = set()
+                revalidated = await self._recheck_partial_sources(review, unavailable)
+                if unavailable:
+                    assistant_message = review.retain_revalidated(unavailable)
+                if review.coverage_checks:
+                    review.coverage_checks[-1]["revalidated_source_calls"] = revalidated
             source_tool = self.tool_map.get("read_company_project")
             if source_tool:
                 source_tool.check_disclosure()
@@ -353,6 +383,21 @@ class ZylchAIAgent(BaseConversationalAgent):
 
         return assistant_message
 
+    async def _ensure_source_access(self, review, clock):
+        if not review.session or review.source_access_checked:
+            return
+        from . import answer_coverage
+
+        plan = await self._review_json(
+            review, {"question": review.question},
+            answer_coverage.ACCESS, clock, "source_access",
+        )
+        from .compact_answer import conforms, parse
+        from ..llm.k3_source_audit import access_format
+        decision = parse(plan)
+        answer_coverage.apply_source_scope(review, decision if conforms(decision,access_format()["schema"]) else None)
+        review.source_access_checked = True
+
     async def _finish_turn(
         self, response, review, system_blocks, clock, turn_id, approval_callback, action_failures,
     ):
@@ -365,10 +410,19 @@ class ZylchAIAgent(BaseConversationalAgent):
                 if not review:
                     return draft
                 final = review.checks >= 2 or step >= ROUND_LIMIT
-                audit = await self._source_verdict(review, draft, final, clock)
+                audit = await self._source_verdict(review, draft, final, clock, turn_id)
                 assistant_message, guidance = review.evaluate(audit, draft, final)
+                if review.wanted_families:
+                    limit = review.recovery_limit()
+                    if not limit:
+                        return await review.coverage.recover(self, review, None, clock, turn_id,
+                            guidance or "Resolve the remaining material requirements.")
+                    review.coverage_checks[-1]["decision"] = limit
+                    return assistant_message or review.partial or (review.unresolved() + " " + review.question)
                 if guidance is None:
                     return assistant_message
+                if not object_reply(audit) or (review.has_original() and not review.follow_up):
+                    return review.partial or (review.unresolved() + " " + review.question)
                 self.conversation_history.extend([
                     {"role": "assistant", "content": draft or "I need more evidence."},
                     {"role": "user", "content": "Evidence review requests further verification: " + guidance},
@@ -382,7 +436,11 @@ class ZylchAIAgent(BaseConversationalAgent):
                     "Chat stopped after 10 tool rounds. Review progress before continuing."
                 )
             if review:
-                stalled = review.coverage.stalled_family(response.content)
+                await self._ensure_source_access(review, clock)
+                if review.explicit_scope and not review.source_scope:
+                    return review.partial or (review.unresolved() + " " + review.question)
+                stalled = ("projects" if review.coverage.neglected_after_projects(review,self.tool_map) else
+                           review.coverage.stalled_family(response.content))
                 if stalled:
                     return await review.coverage.recover(self, review, stalled, clock, turn_id)
             step += 1
@@ -397,13 +455,20 @@ class ZylchAIAgent(BaseConversationalAgent):
             assistant_content = assistant_blocks(response)
 
             # Extract tool calls from response
-            tool_results, direct_response = await self._execute_tools(
-                response.content, approval_callback, turn_id=turn_id, step=step,
-                action_failures=action_failures, retain_direct_result=review is not None,
-            )
+            def read_tools():
+                return self._execute_tools(
+                    response.content, approval_callback, turn_id=turn_id, step=step,
+                    action_failures=action_failures, retain_direct_result=review is not None, source_review=review,
+                )
+
+            tool_results, direct_response = await review.read_tools(read_tools) if review else await read_tools()
 
             if review:
                 review.observe(response.content, tool_results)
+                if review.mail_continuations:
+                    await review.coverage.open_pages(self,review,list(review.mail_continuations.values()),turn_id)
+                await review.coverage.open_project_entries(self, review, turn_id)
+                step = len(review.coverage.rounds)
 
             # Check for direct response tools (e.g., get_tasks)
             # These tools return pre-formatted output that should be returned as-is
@@ -421,7 +486,23 @@ class ZylchAIAgent(BaseConversationalAgent):
             self.conversation_history.append({"role": "assistant", "content": assistant_content})
 
             # Add tool results to history
-            self.conversation_history.append({"role": "user", "content": tool_results})
+            visible_results = review.navigation_results(response.content, tool_results) if review else tool_results
+            self.conversation_history.append({"role": "user", "content": visible_results})
+            if review and review.has_original() and not review.coverage.continuations and any(
+                block.type == "tool_use" and block.name in {"read_email", "read_document", "read_company_project"}
+                and (step >= 2 or any(block.input.get(k) for k in ("email_id", "path", "filename")))
+                for block in response.content
+            ):
+                audit = await self._source_verdict(review, "", False, clock, turn_id)
+                answer, guidance = review.evaluate(audit, "", False)
+                if answer is not None:
+                    return answer
+                if review.wanted_families and (limit := review.recovery_limit()):
+                    review.coverage_checks[-1]["decision"] = limit
+                    return review.partial or (review.unresolved() + " " + review.question)
+                if not audit or not review.follow_up or step >= ROUND_LIMIT:
+                    return review.partial or (review.unresolved() + " " + review.question)
+                return await review.coverage.recover(self, review, None, clock, turn_id, guidance)
 
             if direct_response and review:
                 direct_draft = direct_response
@@ -447,35 +528,508 @@ class ZylchAIAgent(BaseConversationalAgent):
             except Exception:
                 pass
 
-    async def _recheck_partial_sources(self, review):
+    async def _recheck_partial_sources(self, review, unavailable=None):
         from zylch.services.preparation import RetrievalDeferred
 
+        from .claim_scope import identity
+
+        count = 0
         for name, params, digest in review.supporting_calls():
             result = await self._call_tool(name, params)
             wire = self._format_tool_result(result)
             if result.status != ToolStatus.SUCCESS or hashlib.sha256(wire.encode()).hexdigest() != digest:
-                raise RetrievalDeferred("A previously reviewed source changed or became inaccessible.")
+                if unavailable is None:
+                    raise RetrievalDeferred("A previously reviewed source changed or became inaccessible.")
+                unavailable.add(identity((name, params, digest)))
+            else:
+                count += 1
+        return count
 
-    async def _source_verdict(self, review, draft, final, clock):
-        messages = review.request(draft, final)
-        return await self._review_message(review, messages, REVIEW_POLICY, clock)
+    async def _source_verdict(self, review, draft, final, clock, turn_id):
+        from .source_coverage import DISCOVERY, FAMILY
+
+        used = {FAMILY.get(r["tool"]) for group in review.coverage.rounds for r in group}
+        untried = [f for f, name in DISCOVERY.items() if name in self.tool_map and f not in used]
+        remaining = review.discovery_seconds - (time.monotonic() - review.started)
+        if not final and review.has_original() and untried and len(review.coverage.rounds) < ROUND_LIMIT - 1 and remaining > 10:
+            review.audit_until = review.discovery_seconds - min(60, remaining / 3)
+        try:
+            return await self._assess_sources(review, draft, final, clock, turn_id)
+        except SourceDeadline:
+            if review.audit_until is None or time.monotonic() - review.started >= review.discovery_seconds:
+                raise
+            if review.source_scope is not None:
+                untried = [f for f in untried if f in review.source_scope]
+                if not untried:
+                    raise
+            review.wanted_families = untried
+            review.coverage_checks.append({"decision": "time_reserved_for_untried_sources", "untried":untried})
+            return json.dumps({"kind":"company","language":review.language,"claims":[],
+                               "gaps":[review.question],"follow_up":"Check the relevant remaining sources."})
+        finally:
+            review.audit_until = None
+
+    async def _assess_sources(self, review, draft, final, clock, turn_id):
+        from . import answer_coverage, claim_scope
+
+        async def initialize_requirements():
+            fields = answer_coverage.inputs(review)
+            requirements = await self._review_json(
+                review, fields, answer_coverage.plan(await self._chain_model(review)), clock,
+                "question_requirements"
+            )
+            answer_coverage.initialize(review, object_reply(requirements), fields["originals"])
+
+        review.approved_claims.clear()
+        can_open_originals = bool(review.coverage.candidates) and not review.recovery_limit()
+        if not review.obligations and (review.has_source_text() or can_open_originals):
+            await initialize_requirements()
+        if discovery := answer_coverage.preflight(review, self.tool_map):
+            return json.dumps(discovery, ensure_ascii=False)
+        if can_open_originals and not review.coverage.gap_selection_attempted:
+            missing = {oid: review.discovery_hints.get(oid, row["target"]) for oid, row in review.obligations.items()
+                       if row["need"] in ("practice", "unspecified") and not row["direct"]
+                       and answer_coverage.eligible_families(review, row) and review.assessments.get(oid, {}).get("state") != "answered"}
+            if missing:
+                families = {f for oid in missing for f in answer_coverage.eligible_families(review, review.obligations[oid])}
+                await review.coverage.select_originals(
+                    self, review, None, clock, turn_id, families, missing, missing
+                )
+        review.assessments.clear()
+        review.narrowed_gaps.clear()
+        review.obligation_links.clear()
+        if review.session and review.has_original():
+            from . import compact_answer
+            from .compact_sources import Originals
+
+            originals = Originals(review)
+            if not originals.documents and review.explicit_scope:
+                return json.dumps(answer_coverage.finish(review, {"kind":"company","language":review.language,
+                    "claims":[],"gaps":[],"follow_up":""}, self.tool_map, final))
+            if originals.documents:
+                review.audit_until = None
+                async def compact_call(fields, policy, purpose):
+                    return await self._review_json(review, fields, policy, clock, purpose)
+
+                chain = await self._chain_model(review)
+                from ..llm.openrouter_pricing import pinned
+
+                async def decision_bound(stage, fields):
+                    cap, controls = self._compact_decision_controls(stage, fields, chain)
+                    # Bound for the body the stage sends: the same model and the same endpoint pin.
+                    with pinned(self._chain_endpoint(chain)):
+                        return await asyncio.to_thread(self.client.message_cost_bound,
+                            messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
+                            system={"compact_select":compact_answer.SELECT,"compact_link":compact_answer.LINK,"compact_ground":compact_answer.GROUND}[stage], run_clock=clock, max_tokens=cap,
+                            model=chain, **controls, **self._source_policy(review))
+
+                checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, decision_bound)
+                claims = []
+                for claim, links in checked:
+                    if all(review._citation(ref) for ref in claim["support"]):
+                        labels = []
+                        for ref in claim["support"]:
+                            source = review.reads[ref["id"]]
+                            title = source.get("path") or (source.get("headers") or {}).get("subject") or ref["id"]
+                            title = " ".join(str(title).split())[:256]
+                            if source.get("revision") is not None:
+                                title += f" (rev. {source['revision']})"
+                            if title not in labels:
+                                labels.append(title)
+                        claim = {**claim,"text":claim["text"]+"\n"+" · ".join(labels)}
+                        key = claim_scope.identity(claim)
+                        review.approved_claims.add(key)
+                        review.obligation_links[key] = links
+                        claims.append(claim)
+                for oid, result in coverage.items():
+                    state = result["state"]
+                    review.assessments[oid] = {"state":"answered" if state=="covered" else state,
+                                               "reason":"Independent compact answer audit."}
+                    if state == "partial":
+                        gap = result["gap"]
+                        review.narrowed_gaps[oid] = gap if gap and gap in review.obligations[oid]["phrase"] else None
+                review.recheck_partial = bool(claims)
+                audit = {"kind":"company","claims":claims,"language":review.language,"follow_up":"","gaps":[]}
+                return json.dumps(answer_coverage.finish(review, audit, self.tool_map, final), ensure_ascii=False)
+        superseded = set()
+        excluded_links = {}
+        if review.has_source_text():
+            from . import localized_answer as local
+
+            catalog = local.catalog(review)
+            packet = local.fields(review, catalog)
+            audited = {
+                "kind": "company",
+                "language": review.language,
+                "claims": [],
+                "gaps": [],
+                "follow_up": "",
+            }
+            basis = claim_scope.identity(packet)
+            if catalog.spans and basis not in review.localized_attempted:
+                review.localized_attempted.add(basis)
+                candidates = {}
+                try:
+                    for attempt in range(2):
+                        until = review.audit_until
+                        latest = min(review.final_seconds, until or review.final_seconds)
+                        remaining = latest - (time.monotonic() - review.started)
+                        previous = review.review_calls[-1]["duration_seconds"] if attempt else 0
+                        retry_time = max(30 if candidates else 60, previous * 1.1 + (5 if candidates else 30))
+                        if remaining < (retry_time if attempt else 12):
+                            break
+                        if attempt:
+                            if (
+                                review.scope_retried
+                                or review.prior_selections
+                                or review.review_calls[-1]["stop"] not in ("end_turn", "max_tokens")
+                            ):
+                                break
+                            review.scope_retried = True
+                        suffix = "\n" + local.RETRY if attempt else ""
+                        if not candidates:
+                            review.audit_until = latest - min(65, remaining * 0.4)
+                            try:
+                                raw = await self._review_json(
+                                    review,
+                                    packet,
+                                    local.GENERATE + suffix,
+                                    clock,
+                                    "localized_generate",
+                                )
+                            finally:
+                                review.audit_until = until
+                            candidates = local.units(review, catalog, object_reply(raw))
+                        prior = local.include_prior(review, catalog, candidates)
+                        if candidates:
+                            checked_catalog = local.assessment_catalog(catalog, candidates)
+                            assessment = local.assessment_packet(review, checked_catalog, candidates, prior)
+                            raw = await self._review_json(
+                                review, assessment, local.ASSESS + suffix, clock, "localized_assess"
+                            )
+                            truncated = review.review_calls[-1]
+                            left = latest - (time.monotonic() - review.started)
+                            # Not again when the stage was already asked once more at its lower effort (`attempt`).
+                            if (truncated["stop"] == "max_tokens" and not attempt and not review.scope_retried
+                                    and "attempt" not in truncated
+                                    and not review.prior_selections and left >= max(45, 1.1 * truncated["duration_seconds"] + 20)):
+                                review.scope_retried = True
+                                review.audit_until = latest - min(60, left * .4)
+                                try:
+                                    raw = await self._review_json(review, assessment, local.ASSESS + "\n" + local.RETRY, clock, "localized_assess")
+                                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
+                                    review.stages.append({"stage": "localized_selection_retry", "stop": type(error).__name__})
+                                finally:
+                                    review.audit_until = until
+                            response = object_reply(raw)
+                            from . import unit_entailment
+
+                            async def evaluate(unit):
+                                return await self._review_json(review, unit, unit_entailment.POLICY, clock, "unit_entailment")
+
+                            async def check_coverage(fields):
+                                return await self._review_json(review, fields, unit_entailment.COVERAGE_POLICY, clock, "narrowed_coverage")
+
+                            async def select_verified(fields):
+                                from . import unit_recovery
+                                return await self._review_json(review, fields, unit_recovery.POLICY, clock, "verified_selection")
+
+                            selected_call = review.review_calls[-1]
+                            checked = await unit_entailment.verify(review, checked_catalog, candidates, assessment, response, evaluate, check_coverage, select_verified, prior=prior, excluded_links=excluded_links)
+                            previous_decisions = len(review.scope_decisions)
+                            audited["claims"] = local.publish(
+                                review, checked_catalog, candidates, response, checked, prior, superseded
+                            )
+                            selected_call["accepted_units"] = len(audited["claims"])
+                            if audited["claims"] or (len(review.scope_decisions)>previous_decisions and review.scope_decisions[-1]["decision_complete"]):
+                                break
+                except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
+                    review.review_calls.append(
+                        {"purpose": "localized_admission", "stop": type(error).__name__}
+                    )
+                audited["language"] = review.language
+        else:
+            text = await self._review_message(
+                review, review.request(draft, final), REVIEW_POLICY, clock
+            )
+            verdict = object_reply(text)
+            if verdict.get("kind") != "company":
+                return text
+            if not review.obligations:
+                await initialize_requirements()
+            audited = {**verdict, "claims": []}
+        for previous, links in review.prior_selections:
+            previous_key = claim_scope.identity(previous)
+            if previous_key in superseded:
+                continue
+            unresolved = []
+            for oid in links:
+                if oid in excluded_links.get(previous_key, ()):
+                    continue
+                assessment = review.assessments.get(oid, {})
+                if not assessment.get("withdrawn") and (
+                    assessment.get("state") in (None, "missing")
+                    or assessment.get("invalid_companion")
+                ):
+                    unresolved.append(oid)
+            if unresolved and all(review._citation(ref) for ref in previous["support"]):
+                key = claim_scope.identity(previous)
+                if key not in review.approved_claims:
+                    audited["claims"].append(previous)
+                review.approved_claims.add(key)
+                for oid in unresolved:
+                    if oid in review.assessments:
+                        review.assessments[oid]["state"] = "partial"
+                review.obligation_links.setdefault(key, []).extend(unresolved)
+                review.recheck_partial = True
+        earlier_sources = {
+            r["id"] for claim, _ in review.prior_selections for r in claim["support"]
+        }
+        if any(
+            ref["id"] in earlier_sources for claim in audited["claims"] for ref in claim["support"]
+        ):
+            review.recheck_partial = True
+        for oid in {o for links in review.obligation_links.values() for o in links}:
+            review.assessments.setdefault(
+                oid,
+                {
+                    "state": "partial",
+                    "reason": "Previously approved source; subsequent assessment incomplete.",
+                },
+            )
+        return json.dumps(
+            answer_coverage.finish(review, audited, self.tool_map, final), ensure_ascii=False
+        )
+
+    def _entailment_controls(self, model):
+        from ..llm.k3_reasoning import MODEL as K3
+        from . import unit_entailment
+        controls = {"output_config":{"format":unit_entailment.output_format()}}
+        if model == K3:
+            controls["thinking"] = {"type":"adaptive"}
+            controls["output_config"]["effort"] = "max"
+        return min(self.max_tokens,unit_entailment.CAP), controls
+
+    def _compact_decision_controls(self, stage, fields, model):
+        from ..llm.k3_reasoning import MODEL as K3
+        from . import compact_answer
+
+        controls = {"output_config":{"format":compact_answer.schema(stage, fields)}}
+        if model == K3:
+            controls["thinking"] = {"type":"adaptive"}
+            controls["output_config"]["effort"] = "low"
+        return self._stage_reasoning(stage, compact_answer.decision_cap(stage,fields), controls, model)
+
+    def _stage_reasoning(self, stage, cap, controls, model, repeat=False):
+        """The stage's cap and request fields: its per-stage reasoning control on a reasoning chain model
+        (`stage_reasoning.py`), else as given."""
+        from . import stage_reasoning
+
+        output_format = (controls.get("output_config") or {}).get("format")
+        if stage not in stage_reasoning.CAPS or output_format is None or not stage_reasoning.applies(
+                model, self.client.transport):
+            return cap, controls
+        return stage_reasoning.controls(stage, output_format, cap=cap, repeat=repeat)
+
+    async def _chain_model(self, review):
+        """The model of every review stage of this turn after the discovery tool loop, resolved once per turn.
+
+        The tool loop runs the client's model, the profile's CHAT model. The later stages run the model
+        `model_policy.chain_model` names on the client's own provider: Sonnet 5.5 where the table in force
+        picks it for CHAT there, else the client's model. Each request names its model, so its shape, its
+        reservation and its settlement follow it."""
+        if review.chain_model is None:
+            from ..llm.model_policy import TRANSPORT_PROVIDERS, chain_model
+
+            chat = self.client.model
+            provider = TRANSPORT_PROVIDERS.get(self.client.transport)
+            review.chain_model = await asyncio.to_thread(chain_model, chat, provider) if provider else chat
+            if review.chain_model != chat:
+                logger.info(f"[chat] answer chain model={review.chain_model} tool-loop model={chat}")
+        return review.chain_model
+
+    def _chain_endpoint(self, model):
+        """The OpenRouter endpoint a review request for `model` is pinned to, or None.
+
+        The stages after the discovery tool loop send source content: on OpenRouter an Anthropic model is served
+        by Anthropic's own endpoint alone, with no fallback (`openrouter_pricing.chain_endpoint`)."""
+        from ..llm.openrouter_pricing import chain_endpoint
+
+        return chain_endpoint(model) if self.client.transport == "openrouter" else None
+
+    def _served_endpoint(self, model, pin, response):
+        """The receipt's record of the endpoint that served a review request.
+
+        The endpoint OpenRouter reports when it reports one; else the only endpoint the request could reach: its
+        pin, K3's adapter endpoint, or Anthropic's own API on the direct transport. Nothing when none is known."""
+        from ..llm.k3_reasoning import ENDPOINT as K3_ENDPOINT, MODEL as K3
+
+        reported = getattr(response, "served_by", None)
+        if reported:
+            return {"endpoint": reported, "endpoint_source": "reported"}
+        if pin:
+            return {"endpoint": pin, "endpoint_source": "pinned"}
+        if self.client.transport == "openrouter" and model == K3:
+            return {"endpoint": K3_ENDPOINT, "endpoint_source": "pinned"}
+        if self.client.transport == "direct":
+            return {"endpoint": "anthropic", "endpoint_source": "direct"}
+        return {}
 
     async def _review_json(self, review, fields, instruction, clock, purpose):
-        import json
-
         messages = [{"role": "user", "content": json.dumps(fields, ensure_ascii=False)}]
-        return await self._review_message(review, messages, REVIEW_POLICY + "\n" + instruction, clock, purpose)
+        return await self._review_message(review, messages, instruction, clock, purpose)
 
     async def _review_message(self, review, messages, policy, clock, purpose="answer"):
         check_prompt_budget(system=policy, messages=messages, tools=[])
         guard = self._source_policy(review)
-        response = await self.client.create_message(
-            messages=messages, system=policy, max_tokens=self.max_tokens, run_clock=clock,
-            **guard,
-        )
-        self.last_usage = dict(response.usage)
-        text = "".join(b.text for b in response.content if hasattr(b, "text"))
-        review.record_check(messages[0]["content"], text, self.last_usage, purpose)
+        from ..llm.k3_reasoning import MODEL as K3
+
+        # The stage's own model: K3's reasoning controls and enrolled formats apply only when it is K3.
+        model = await self._chain_model(review)
+        controls = {}
+        if model == K3:
+            controls = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "max"}}
+        answer = purpose == "answer"
+        cap = min(self.max_tokens, 4096 if answer else 2048)
+        if purpose == "source_access":
+            from .answer_coverage import ACCESS_CAP
+            from ..llm.k3_source_audit import access_format
+            cap = min(cap, ACCESS_CAP)
+            controls.setdefault("output_config", {})["format"] = access_format()
+            if model == K3:
+                controls["output_config"]["effort"]="low"
+        if purpose == "question_requirements" and model == K3:
+            from ..llm.k3_source_audit import requirements_format
+            from .answer_coverage import PLAN_CAP
+
+            cap = min(cap, PLAN_CAP)
+            controls["output_config"] = {"effort":"low","format":requirements_format()}
+        localized = purpose in ("localized_generate","localized_assess")
+        if localized:
+            from . import localized_answer as local
+            from ..llm.k3_source_audit import localized_format
+            cap = min(self.max_tokens, local.GEN_CAP if purpose=="localized_generate" else local.CHECK_CAP)
+            if purpose=="localized_assess" or model == K3:
+                form=localized_format(purpose, json.loads(messages[0]["content"]))
+                controls["output_config"] = {"format":form}
+                if model == K3:
+                    controls["output_config"]["effort"]="low"
+        from . import compact_answer
+        compact = purpose in ("compact_write", "compact_audit", "compact_proof", "compact_repair", "compact_ground", "compact_select", "compact_link")
+        if purpose in ("compact_ground", "compact_select", "compact_link"):
+            cap, controls = self._compact_decision_controls(purpose, json.loads(messages[0]["content"]), model)
+        elif compact:
+            cap = compact_answer.CAP
+            controls.setdefault("output_config", {})["format"] = compact_answer.schema(
+                purpose, json.loads(messages[0]["content"])
+            )
+            if purpose != "compact_write" and model == K3:
+                controls["output_config"]["effort"] = "low"
+        entailment = purpose in ("unit_entailment", "narrowed_coverage","verified_selection")
+        if purpose=="unit_entailment":
+            cap, controls = self._entailment_controls(model)
+        elif entailment:
+            from . import unit_entailment
+            cap = min(self.max_tokens, unit_entailment.CAP)
+            format_ = (unit_entailment.coverage_format(json.loads(messages[0]["content"])["approved_coverage"])
+                       if purpose == "narrowed_coverage" else unit_entailment.output_format())
+            if purpose=="verified_selection":
+                from . import unit_recovery
+                format_=unit_recovery.output_format(json.loads(messages[0]["content"]))
+            controls.setdefault("output_config", {})["format"] = format_
+        final = answer or localized or compact or entailment or purpose == "question_requirements"
+        from ..llm.openrouter_pricing import pinned
+
+        pin = self._chain_endpoint(model)
+        from . import stage_reasoning
+
+        # A formatted stage on a reasoning chain model names its reasoning and its cap (`stage_reasoning.py`).
+        reasoned = (purpose in stage_reasoning.REPEATED and "format" in (controls.get("output_config") or {})
+                    and stage_reasoning.applies(model, self.client.transport))
+        cap, controls = self._stage_reasoning(purpose, cap, controls, model)
+        # This stage's own deadline: a request issued beside it may set the shared one while it runs.
+        own_until = review.audit_until
+        # A reply that reaches its cap, or is empty, is not a decision: these stages are asked once more when
+        # the time left before their deadline covers another reply as long as the first. A formatted stage on a
+        # reasoning chain model is asked once more only when it stopped at its cap, at the lower effort and the
+        # larger cap of `stage_reasoning`.
+        for attempt in (0, 1):
+            started = time.monotonic()
+            try:
+                with pinned(pin):
+                    response = await review.dispatch(lambda: self.client.create_message(
+                        messages=messages, system=policy, max_tokens=cap, run_clock=clock,
+                        model=model, **guard, **controls,
+                    ), purpose, final=final, input_bytes=len(messages[0]["content"].encode()))
+            except (SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError):
+                if not attempt:
+                    raise
+                # Asked again and refused or out of time: the stage keeps the fallback of an unusable reply.
+                return ""
+            except Exception as error:
+                # A provider's refusal of the stage ends the chain in an abstention; every other failure, the
+                # budget fail-safes that keep a reservation included, propagates as before.
+                from ..llm.client import provider_rejection
+
+                rejection = provider_rejection(error)
+                if rejection is None:
+                    raise
+                review.reject(purpose, rejection, model=model, **({"endpoint_pin": pin} if pin else {}))
+                raise ProviderRejected(purpose, rejection) from error
+            finished = time.monotonic()
+            earlier = RECORD_AFTER.get()
+            if earlier is not None:
+                await earlier()
+            self.last_usage = dict(response.usage)
+            text = "".join(b.text for b in response.content if hasattr(b, "text"))
+            if (localized or compact or entailment) and response.stop_reason != "end_turn":
+                text = ""
+            review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
+            review.review_calls[-1].update(model=model, **({"endpoint_pin": pin} if pin else {}),
+                                           **self._served_endpoint(model, pin, response))
+            if earlier is not None:
+                review.review_calls[-1]["duration_seconds"] = round(finished - started, 3)
+            record = review.review_calls[-1]
+            # Every stage receipt: its stop, its output tokens, and what the reply spent reasoning where the
+            # provider says so (the reasoning tokens it reports, its reasoning blocks and their returned text).
+            sent = getattr(response, "sent_reasoning", None) or {}
+            record.update(output_tokens=self.last_usage.get("output_tokens"), thinking=sent.get("thinking"),
+                          **(getattr(response, "reasoning_receipt", None) or {}))
+            if attempt:
+                record["attempt"] = attempt + 1
+            if localized or compact or entailment:
+                record.update(getattr(response, "visible_transport_receipt", {}) or {})
+                k3_effort = ("max" if entailment or purpose == "compact_write" else "low") if model == K3 else None
+                record.update(effort=k3_effort or sent.get("effort") or "provider_default",
+                              settled_micro_usd=getattr(response, "settled_micro_usd", None), output_cap=cap, visible_chars=len(text),
+                              remaining_seconds=round(max(0, review.final_seconds - (time.monotonic() - review.started)), 3))
+                reasoning = getattr(response, "reported_reasoning_tokens", None)
+                if reasoning is not None:
+                    record["reasoning_tokens"] = reasoning
+            elif sent.get("effort"):
+                record.update(effort=sent["effort"], output_cap=sent.get("max_tokens"))
+            limit = review.final_seconds if final else review.discovery_seconds
+            if reasoned:
+                if attempt or response.stop_reason != "max_tokens":
+                    break
+                # Stopped at its cap: the reply carries no usable decision. Its hold settled when it returned
+                # (`LLMClient.create_message_sync`), or was found settled; the repeat reserves its own.
+                settled = getattr(response, "settled_micro_usd", None)
+                record["hold"] = "settled" if settled is not None else "found_settled"
+                left = min(limit, own_until if own_until is not None else limit) - (time.monotonic() - review.started)
+                if left < finished - started:
+                    review.stages.append({"stage": purpose, "stop": "not_asked_again_deadline"})
+                    break
+                record["asked_again"] = "output_cap"
+                cap, controls = self._stage_reasoning(purpose, cap, controls, model, repeat=True)
+                review.audit_until = own_until
+                continue
+            if purpose not in ASKED_AGAIN or attempt or (response.stop_reason != "max_tokens" and text.strip()):
+                break
+            left = min(limit, review.audit_until if review.audit_until is not None else limit) - (time.monotonic() - review.started)
+            if left < finished - started:
+                review.stages.append({"stage": purpose, "stop": "not_asked_again_deadline"})
+                break
         return text if response.stop_reason == "end_turn" else ""
 
     def _source_policy(self, review):
@@ -510,6 +1064,8 @@ class ZylchAIAgent(BaseConversationalAgent):
         finance_history.check_before_disclosure()
         messages = with_history_cache(self.conversation_history)
         tools = self._get_tool_schemas()
+        if review and review.explicit_scope:
+            tools = [tool for tool in tools if review.permits_source(tool["name"])]
         try:
             if self.unlimited_voice:
                 from .budget import estimate_tokens
@@ -527,14 +1083,21 @@ class ZylchAIAgent(BaseConversationalAgent):
             f" budget={PROMPT_TOKEN_BUDGET}"
         )
         source_policy = self._source_policy(review)
-        return await self.client.create_message(
-            messages=messages,
-            system=system_blocks,
-            tools=tools,
-            max_tokens=self.max_tokens,
-            run_clock=run_clock,
-            **source_policy,
-        )
+
+        def generate():
+            return self.client.create_message(
+                messages=messages,
+                system=system_blocks,
+                tools=tools,
+                max_tokens=self.max_tokens,
+                run_clock=run_clock,
+                **source_policy,
+            )
+
+        if review:
+            size = len(json.dumps([system_blocks, tools, messages], ensure_ascii=False).encode())
+            return await review.dispatch(generate, "discovery", input_bytes=size)
+        return await generate()
 
     # Tools that return pre-formatted output and should bypass the second LLM call
     DIRECT_RESPONSE_TOOLS = {"get_tasks"}
@@ -548,6 +1111,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         *,
         action_failures: Optional[List[Dict[str, str]]] = None,
         retain_direct_result: bool = False,
+        source_review=None,
     ) -> tuple[List[Dict[str, Any]], str | None]:
         """Execute tool calls from response.
 
@@ -568,13 +1132,23 @@ class ZylchAIAgent(BaseConversationalAgent):
         for block_index, block in enumerate(content):
             if block.type == "tool_use":
                 tool_name = block.name
+                if source_review is not None and not source_review.permits_source(tool_name):
+                    results.append({"type": "tool_result", "tool_use_id": block.id,
+                                    "content": "This tool is outside the permitted sources for this question."})
+                    continue
                 tool_input = block.input
                 try:
                     input_keys = list((tool_input or {}).keys())
                 except Exception:
                     input_keys = []
 
+                from ..services.request_policy import is_read_only
+
+                source_private = is_read_only() and tool_name in {
+                    "search_local_memory", "search_local_emails", "read_email", "read_document",
+                }
                 log_payload = (
+                    not source_private and
                     self.customer_service_instructions is None
                     and not finance_history.is_managed()
                     and tool_name not in _PROJECT_READ_TOOLS
@@ -727,7 +1301,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                     f"[chat turn={tid} step={step}] tool={tool_name}"
                     f" input_keys={input_keys} status={tool_result.status.value}"
                 )
-                if tool_result.message and not finance_history.is_managed():
+                if tool_result.message and not source_private and not finance_history.is_managed():
                     logger.info(
                         f"[chat turn={tid} step={step}] tool={tool_name}"
                         f" message={tool_result.message}"

@@ -80,7 +80,7 @@ class ReadEmailTool(Tool):
                 return oid
         return self._owner_id
 
-    async def execute(self, email_id: str = "", source_blob_id: str = "", **kwargs) -> ToolResult:
+    async def execute(self, email_id: str = "", source_blob_id: str = "", body_offset: int = 0, body_sha256: str = "", **kwargs) -> ToolResult:
         turn_id = get_turn_id()
         logger.debug(f"[read_email turn={turn_id}] execute(email_id={email_id!r})")
         if not email_id:
@@ -172,6 +172,28 @@ class ReadEmailTool(Tool):
             "snippet": email.get("snippet") or "",
         }
 
+        import hashlib
+        import json
+        from zylch.assistant.budget import TOOL_RESULT_MAX_CHARS
+
+        title_length=sum(len(json.dumps(data["headers"].get(k),ensure_ascii=False)) for k in ("subject","from"))
+        if body_offset or body_sha256 or len(json.dumps(data,ensure_ascii=False))+title_length > TOOL_RESULT_MAX_CHARS-2048:
+            field = "body_plain" if data["body_plain"] else "body_html"
+            body = data[field]
+            digest = hashlib.sha256(body.encode()).hexdigest()
+            if (not body or type(body_offset) is not int or not 0 <= body_offset < len(body)
+                    or (body_offset or body_sha256) and body_sha256 != digest):
+                return ToolResult(status=ToolStatus.ERROR,data=None,error="Unavailable email body continuation.")
+            stop = min(len(body), body_offset+24576)
+            while len(json.dumps(body[body_offset:stop],ensure_ascii=False))>48000:
+                stop = body_offset+(stop-body_offset)//2
+            next_read = ({"email_id":email_id,"body_offset":stop,"body_sha256":digest,
+                          **({"source_blob_id":source_blob_id} if source_blob_id else {})} if stop<len(body) else None)
+            headers={k:v for k,v in data["headers"].items() if isinstance(v,str) and len(v)<=512}
+            return ToolResult(status=ToolStatus.SUCCESS,data={"id":data["id"],"headers":headers,"body_field":field,
+                "body_page":body[body_offset:stop],"body_offset":body_offset,"body_sha256":digest,
+                "body_length":len(body),"next_read":next_read})
+
         body_len = len(data["body_plain"])
         logger.debug(
             f"[read_email turn={turn_id}] -> status=success"
@@ -195,6 +217,8 @@ class ReadEmailTool(Tool):
             "input_schema": {
                 "type": "object",
                 "properties": {
+                    "body_offset":{"type":"integer","description":"Character offset issued in next_read."},
+                    "body_sha256":{"type":"string","description":"Exact email body digest issued with the continuation."},
                     "source_blob_id": {
                         "type": "string",
                         "description": "For a memory card's linked original, pass its blob_id with the email_id.",

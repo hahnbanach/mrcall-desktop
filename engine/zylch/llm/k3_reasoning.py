@@ -1,4 +1,4 @@
-"""Production K3 max-effort Chat wire adapter; no inference retries or repair."""
+"""Production K3 Chat wire adapter with a pinned provider and validated reasoning controls."""
 
 import json
 import logging
@@ -57,9 +57,12 @@ def validate_controls(request):
     if request.get("model") != MODEL:
         raise BudgetError("K3 reasoning controls require the exact K3 model.")
     config = request.get("output_config")
+    from .k3_source_audit import matches
+
+    audit = isinstance(config, dict) and config.get("effort") == "low" and matches(request)
     if (request.get("thinking") != {"type": "adaptive"} or not isinstance(config, dict)
-            or config.get("effort") != "max" or set(config) - {"effort", "format"}):
-        raise BudgetError("K3 supports only explicit adaptive/max reasoning.")
+            or (config.get("effort") != "max" and not audit) or set(config) - {"effort", "format"}):
+        raise BudgetError("K3 requires adaptive/max reasoning or the bounded low-effort source audit.")
     if "format" in config:
         output_schema(config["format"])
     if type(request.get("max_tokens")) is not int or not 1 <= request["max_tokens"] <= OUTPUT_CAP:
@@ -146,7 +149,7 @@ def chat_request(request):
         "temperature": source.get("temperature", 1),
         "stream": False,
         "provider": provider_policy(),
-        "reasoning": {"effort": "max"},
+        "reasoning": {"effort": source["output_config"]["effort"]},
         "plugins": [{"id": "context-compression", "enabled": False}],
     }
     if "format" in source["output_config"]:

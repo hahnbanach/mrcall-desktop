@@ -19,6 +19,7 @@ signature on every ``thinking`` block in history (protocol v2), so
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Union
 
@@ -138,6 +139,88 @@ class LLMResponse:
     @property
     def original_stop_reason(self) -> Optional[str]:
         return getattr(self._raw, "stop_reason", None)
+
+    @property
+    def visible_transport_receipt(self):
+        wire = getattr(self._raw, "raw_content", None)
+        if isinstance(wire, dict):
+            reason = getattr(self._raw, "original_stop_reason", None)
+            text = wire.get("content")
+            if text is None:
+                text = ""
+        else:
+            reason = self.original_stop_reason
+            blocks = getattr(self._raw, "content", None)
+            if not isinstance(blocks, list):
+                return {}
+            parts = [block.text for block in self.content if isinstance(block, TextBlock)]
+            if not all(isinstance(part, str) for part in parts):
+                return {}
+            text = "".join(parts)
+        if not isinstance(reason, str) or not isinstance(text, str):
+            return {}
+        admitted = "".join(b.text for b in self.content if isinstance(b, TextBlock)) if self.stop_reason == "end_turn" else ""
+        return {
+            "transport_finish_reason": reason,
+            "transport_visible_chars": len(text),
+            "transport_visible_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "admitted_visible_chars": len(admitted),
+            "admitted_visible_sha256": hashlib.sha256(admitted.encode()).hexdigest(),
+        }
+
+    @property
+    def served_by(self) -> Optional[str]:
+        """The endpoint OpenRouter reports as having served this response, or None
+        (the direct and credits transports report none)."""
+        provider = getattr(self._raw, "provider", None)
+        return provider if isinstance(provider, str) and provider else None
+
+    @property
+    def reported_reasoning_tokens(self) -> Optional[int]:
+        """The reasoning tokens the provider reports, or None when it reports none.
+
+        The chat-completions adapter (K3) reports ``completion_tokens_details.reasoning_tokens``;
+        the Messages API, direct or through OpenRouter, ``output_tokens_details.thinking_tokens``
+        where the response carries it."""
+        usage = getattr(self._raw, "usage", None)
+        if hasattr(usage, "model_dump"):
+            usage = usage.model_dump()
+        if not isinstance(usage, dict):
+            return None
+        # The adapter keeps the chat-completions usage and fills output_tokens_details itself,
+        # with 0 when the provider reported nothing: only the provider's own field counts there.
+        group, key = (
+            ("completion_tokens_details", "reasoning_tokens")
+            if "completion_tokens" in usage or "completion_tokens_details" in usage
+            else ("output_tokens_details", "thinking_tokens")
+        )
+        details = usage.get(group)
+        value = details.get(key) if isinstance(details, dict) else None
+        return value if type(value) is int and value >= 0 else None
+
+    @property
+    def reasoning_receipt(self) -> Dict[str, Any]:
+        """What a receipt records of the reply's reasoning: the block types in order, the
+        reasoning blocks and the characters of their returned text (empty under Anthropic's
+        default ``display: "omitted"``), and the reasoning tokens the provider reports."""
+        blocks = getattr(self._raw, "content", None)
+        if not isinstance(blocks, list):
+            return {}
+        kinds = [_kind(block) for block in blocks]
+        thinking = [
+            getattr(block, "thinking", None) if not isinstance(block, dict) else block.get("thinking")
+            for block in blocks
+            if _kind(block) == "thinking"
+        ]
+        out: Dict[str, Any] = {
+            "content_blocks": [kind if isinstance(kind, str) else "unknown" for kind in kinds],
+            "reasoning_blocks": sum(kind in REASONING for kind in kinds),
+            "thinking_chars": sum(len(text) for text in thinking if isinstance(text, str)),
+        }
+        reported = self.reported_reasoning_tokens
+        if reported is not None:
+            out["reasoning_tokens"] = reported
+        return out
 
     @property
     def complete_text_only(self) -> bool:

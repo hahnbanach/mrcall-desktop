@@ -179,7 +179,7 @@ class SearchLocalMemoryTool(Tool):
         self.session_state = session_state
 
     async def execute(
-        self, query: str = "", limit: int = 50, source_blob_id: str = "", after_email_id: str = ""
+        self, query: str = "", limit: int = 50, source_blob_id: str = "", after_email_id: str = "", originals_only: bool = False
     ) -> ToolResult:
         """Search for a person in local memory.
 
@@ -218,8 +218,7 @@ class SearchLocalMemoryTool(Tool):
         if limit_i <= 0:
             limit_i = 50
         requested = limit_i
-        if limit_i > MAX_RESULTS:
-            limit_i = MAX_RESULTS
+        limit_i = min(limit_i, 100 if originals_only else MAX_RESULTS)
 
         try:
             if source_blob_id:
@@ -310,9 +309,41 @@ class SearchLocalMemoryTool(Tool):
                                     owner=owner,
                                     company_key=key,
                                     blob_id=hit.blob_id,
+                                    excerpt_query=query if originals_only else "",
                                 )
                                 if page["messages"]:
                                     sources[hit.blob_id] = page
+
+                if originals_only:
+                    from zylch.services.source_ranking import passage, ranked_positions, terms
+
+                    words = terms(query)
+                    originals = [
+                        (r.blob_id, rank, passage(r.content, words, 256), doc)
+                        for rank, r in enumerate(results, 1)
+                        for doc in sources.get(r.blob_id, {}).get("messages", [])
+                    ]
+                    order = ranked_positions(query, [
+                        excerpt + " " + doc["subject"] + " " + doc["excerpt"]
+                        for _, _, excerpt, doc in originals
+                    ])
+                    cards = {}
+                    seen = set()
+                    for index in order:
+                        blob_id, rank, excerpt, doc = originals[index]
+                        if doc["email_id"] in seen:
+                            continue
+                        seen.add(doc["email_id"])
+                        card = cards.setdefault(blob_id, {
+                            "blob_id": blob_id, "card_excerpt": excerpt, "rank": rank,
+                            "email_sources": {"messages": []},
+                        })
+                        card["email_sources"]["messages"].append(doc)
+                        if len(seen) == 32:
+                            break
+                    return ToolResult(ToolStatus.SUCCESS, {
+                        "found": bool(cards), "ranked_cards": len(results), "results": list(cards.values())
+                    })
 
                 for r in results:
                     person_data = {

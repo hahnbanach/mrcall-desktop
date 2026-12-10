@@ -338,24 +338,25 @@ def test_case_10_second_account_finds_the_entity_and_the_fact_not_the_style(jour
     before = journey.snapshot()
 
     kernel_b = journey.switch(env.OWNER_B)
-    outer = env.outer(
+    outer = cases.memory_search(
         monkeypatch,
-        env.response(
-            cases.tool_call(
-                "tu-10", "search_local_memory", query="Acme Srl chiusi sabato punti esclamativi"
-            )
-        ),
-        env.response(env.text_block("Acme Srl (info@acme.test); chiusi il sabato.")),
+        "tu-10",
+        "Acme Srl chiusi sabato punti esclamativi",
+        [
+            ("Acme Srl (info@acme.test)", ("Acme Srl", "info@acme.test")),
+            ("chiusi il sabato.", ("Siamo chiusi ogni sabato.",)),
+        ],
     )
     role = env.role(monkeypatch)
     inits = cases.count_agent_inits(monkeypatch)
 
     result = kernel_b.ask("Cosa sappiamo di Acme e del sabato?")
 
-    assert "Acme Srl (info@acme.test); chiusi il sabato." in result.stdout, result.stdout
+    assert "Acme Srl (info@acme.test)" in result.stdout, result.stdout
+    assert "chiusi il sabato." in result.stdout, result.stdout
     assert journey.server.frames == ["system.capabilities", "chat.send"]
     assert inits[0] == 1
-    (tool_result,) = cases.tool_results(outer)
+    (tool_result,) = cases.tool_results(outer, "tu-10")
     assert acme_id in tool_result and fact_id in tool_result
     assert style_id not in tool_result and STYLE_CONTENT not in tool_result
     assert role._client.messages.create.calls == []

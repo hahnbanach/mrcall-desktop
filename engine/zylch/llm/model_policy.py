@@ -17,6 +17,12 @@ BASE_KEYS = {
     "openrouter": "OPENROUTER_MODEL",
 }
 PROXY_URL = "https://zylch.mrcall.ai"
+# The model the company-answer chain runs after the discovery tool loop
+# (`chain_model`), by its catalogue id, wherever the table in force picks it
+# for CHAT on the profile's provider.
+CHAIN_MODEL = "anthropic/claude-sonnet-5.5"
+# The provider each client transport bills through.
+TRANSPORT_PROVIDERS = {"direct": "anthropic", "openrouter": "openrouter", "proxy": "mrcall"}
 
 
 def profile_values():
@@ -130,6 +136,51 @@ def _resolve(role, values, provider, *, online):
     return table.pick(preset, name, provider)
 
 
+def chain_model(chat_model, provider=None, *, values=None, online=True):
+    """The model of every stage of the company-answer chain after the discovery
+    tool loop, which runs `chat_model`, the profile's CHAT model.
+
+    It is the CHAT pick of the table in force on `provider` (the profile's own
+    by default) when that pick is `CHAIN_MODEL`: under the profile's preset,
+    and under `economy` for a `custom` profile, as a role with no saved model
+    resolves. On OpenRouter the pick is the first `ranking` entry's catalogue
+    id, on a personal Anthropic key the first `anthropic_ranking` entry's
+    direct id, and on MrCall credits the first ranked id the billing server
+    serves (`roles/served.py`, read when `online`, else only the cached
+    answer). In every other case the chain keeps `chat_model`: the table picks
+    another model, no table is in force, the preset is unsupported, or the
+    billing server's answer is unread, unreadable or serves none of the
+    ranked models. The provider is never another one than the profile's."""
+    values = profile_values() if values is None else values
+    try:
+        provider = provider or resolve_provider(values)
+        preset = str(values.get("LLM_MODEL_PRESET") or "custom").strip()
+        if preset == "custom":
+            preset = "economy"
+        if preset not in table.PRESETS:
+            return chat_model
+        if provider == "mrcall":
+            entries = table.ranking(preset, "CHAT")
+            url = proxy_url(values)
+            models = served.served(url) if online else served.cached(url)
+            if models is None:
+                return chat_model
+            picked = served.choose(preset, "CHAT", entries, models)
+            first = next(e for e in entries if picked in (e["id"], e.get("direct_id")))
+        elif provider in table.PROVIDERS:
+            anthropic = provider == "anthropic"
+            entries = table.ranking(preset, "CHAT", "anthropic_ranking" if anthropic else "ranking")
+            if not entries:
+                return chat_model
+            first = entries[0]
+            picked = first["direct_id"] if anthropic else first["id"]
+        else:
+            return chat_model
+    except (BudgetError, ValueError):
+        return chat_model
+    return picked if first["id"] == CHAIN_MODEL and picked else chat_model
+
+
 def policy_snapshot():
     values = profile_values()
     provider = resolve_provider(values)
@@ -140,10 +191,14 @@ def policy_snapshot():
             served.served(proxy_url(values))
         except BudgetError:
             pass
+    model = _snapshot_model(None, values)
     return {
         "provider": provider,
         "preset": str(values.get("LLM_MODEL_PRESET") or "custom"),
-        "model": _snapshot_model(None, values),
+        "model": model,
+        # The company-answer chain after the discovery tool loop (`chain_model`),
+        # resolved with no network; the tool loop runs `model`.
+        "chain_model": chain_model(model, provider, values=values, online=False),
         "roles": {role: _snapshot_model(role, values) for role in ROLES},
         # A role read as None above because it pauses, and why (role_pause.py).
         "paused": role_pause.reasons(ROLES, values),

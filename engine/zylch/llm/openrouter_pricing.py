@@ -30,10 +30,20 @@ the quantizations, so a rate-limited cheapest endpoint (a 429 from its
 shared pool) does not fail every request while price sorting keeps
 choosing it. K3, pinned to one endpoint, never falls back. Settlement stays
 on the provider's `usage.cost`.
+
+A caller may pin the requests built inside a block to one endpoint
+(`pinned`, read by `provider_policy`): such a request names that endpoint
+alone and never falls back, whatever the snapshot admitted. The stages of
+the company-answer chain send source content, so a request of an Anthropic
+model there is pinned to Anthropic's own endpoint (`chain_endpoint`), the
+upstream that already receives the same engine's CHAT content; a pin the
+provider cannot route fails there, as K3's does.
 """
 
 import json
 from collections.abc import Iterator, Mapping, MutableMapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import ROUND_CEILING, Decimal
 
 from .budget_pricing import CONTEXT_WINDOW_TOKENS, BudgetError, _context_tokens, micro_usd, validate_features
@@ -186,6 +196,32 @@ def request_bound(request):
     return int((input_bound * i + request["max_tokens"] * o).to_integral_value(rounding=ROUND_CEILING))
 
 
+# The one endpoint the requests built in the current context may be routed to,
+# or None. A context variable: it follows a request into the client's worker
+# thread, and a request issued beside it keeps its own.
+ENDPOINT_PIN: ContextVar[str | None] = ContextVar("openrouter_endpoint_pin", default=None)
+ANTHROPIC_ENDPOINT = "anthropic"
+
+
+def chain_endpoint(model: object) -> str | None:
+    """The endpoint a company-answer chain request for `model` is pinned to:
+    Anthropic's own for an Anthropic model, none for any other (K3 keeps its
+    adapter's endpoint)."""
+    if isinstance(model, str) and model.startswith(ANTHROPIC_ENDPOINT + "/"):
+        return ANTHROPIC_ENDPOINT
+    return None
+
+
+@contextmanager
+def pinned(endpoint: str | None):
+    """Pin every OpenRouter request built inside the block to `endpoint`; None pins nothing."""
+    token = ENDPOINT_PIN.set(endpoint)
+    try:
+        yield
+    finally:
+        ENDPOINT_PIN.reset(token)
+
+
 def provider_policy(model):
     """The OpenRouter `provider` object of a request for `model` (module docstring)."""
     if model not in RATES:
@@ -205,6 +241,10 @@ def provider_policy(model):
         # Fallbacks within the admitted set only; K3's pin allows none.
         policy["allow_fallbacks"] = model != K3
         policy["only"] = admitted
+    pin = ENDPOINT_PIN.get()
+    if pin is not None:
+        policy["allow_fallbacks"] = False
+        policy["only"] = [pin]
     return policy
 
 

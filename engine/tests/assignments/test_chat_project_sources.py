@@ -160,3 +160,113 @@ def test_identity_change_at_reservation_prevents_disclosure(env, monkeypatch):
             )
     llm._client.messages.create.assert_not_called()
     settle.assert_called_once_with("held", {"input_tokens": 0, "output_tokens": 0, "cost": 0})
+
+
+def test_ranked_project_pages_keep_identity_exclusion_and_revision(env, monkeypatch):
+    async def run():
+        from zylch.assistant.source_review import SourceReview
+
+        owner = "alice@example.test"
+        for index in range(32):
+            store.write(
+                env.space,
+                "archive",
+                f"{index:02}.txt",
+                base64.b64encode(b"Buoy charter records a historic berth.").decode(),
+                0,
+                owner,
+            )
+        for project in ("zulu-yard", PROJECT):
+            for revision, text in enumerate(
+                ("Buoy office note.", "Buoy inspection authority assigned berth Q11.")
+            ):
+                store.write(
+                    env.space,
+                    project,
+                    "charter.txt",
+                    base64.b64encode(text.encode()).decode(),
+                    revision,
+                    owner,
+                )
+        scored = []
+        original_score = store._project_signals
+
+        def observe(content, project, path, *args):
+            scored.append((project, path))
+            return original_score(content, project, path, *args)
+
+        monkeypatch.setattr(store, "_project_signals", observe)
+        with policy_scope("read_only"):
+            search, history, read = project_read_tools(owner)
+            review = SourceReview("Which berth was assigned by the buoy inspection authority?")
+
+            async def find(offset=0):
+                return await review.read_tools(
+                    lambda: search.execute(query="buoy", limit=3, offset=offset)
+                )
+
+            first = (await find()).data
+            assert len(scored) == len(set(scored)) == 33
+            assert all(project != PROJECT for project, _ in scored)
+            top = first["items"][0]
+            assert (
+                top["project"] == "zulu-yard" and top["revision"] == 2 and "Q11" in top["excerpt"]
+            )
+            seen = list(first["items"])
+            offset = first["next_offset"]
+            while offset is not None:
+                page = (await find(offset)).data
+                seen.extend(page["items"])
+                offset = page["next_offset"]
+            assert [(r["project"], r["path"]) for r in seen] == [
+                ("zulu-yard", "charter.txt"),
+                *(("archive", f"{i:02}.txt") for i in range(32)),
+            ]
+            assert (await find()).data == first
+            assert (await search.execute(query="buoy", rank_for="extra")).status is ToolStatus.ERROR
+            loc = {"project": top["project"], "path": top["path"]}
+            revisions = (await history.execute(**loc)).data["items"]
+            documents = [
+                (await read.execute(**loc, revision=r["revision"], sha256=r["sha256"])).data
+                for r in revisions
+            ]
+            assert [r["text"] for r in documents] == [
+                "Buoy inspection authority assigned berth Q11.",
+                "Buoy office note.",
+            ]
+            env.select("bob")
+            assert (await find()).status is ToolStatus.ERROR
+
+    asyncio.run(run())
+
+
+def test_only_exact_authorized_project_exposes_its_current_entry(env):
+    for project, path in (
+        ("mesa", "dispatch.txt"),
+        ("mesa", "status.md"),
+        ("mesa-large", "status.md"),
+        (PROJECT, "status.md"),
+    ):
+        store.write(env.space, project, path, base64.b64encode(b"mesa").decode(), 0, "alice")
+
+    def hits(query, offset=0):
+        return store.search_documents(query, 1, offset)["items"]
+
+    (first,) = hits("MESA")
+    assert (first["project"], first["path"], first["project_role"]) == (
+        "mesa",
+        "status.md",
+        "entry_point",
+    )
+    (second,) = hits("mesa", 1)
+    assert "project_role" not in second
+    assert "project_role" not in hits("mes")[0]
+    assert not any(row["project"] == PROJECT or "project_role" in row for row in hits(PROJECT))
+    store.write(
+        env.space, "mesa", "status.md", base64.b64encode(b"new status").decode(), 1, "alice"
+    )
+    (current,) = hits("mesa")
+    assert current["revision"] == 2 and current["sha256"] != first["sha256"]
+    assert store.read("mesa", "status.md", first["revision"])["sha256"] == first["sha256"]
+    store.write(env.space, "other", "dispatch.txt", base64.b64encode(b"mesa").decode(), 0, "alice")
+    assert "project_role" not in hits("other")[0]

@@ -1448,6 +1448,7 @@ class Storage:
         folder: str = "all",
         limit: int = 50,
         offset: int = 0,
+        rank_for: str = "",
     ) -> List[Dict[str, Any]]:
         """Search individual messages (NOT threads) matching *query*.
 
@@ -1458,6 +1459,9 @@ class Storage:
         """
         from zylch.services.email_search import email_matches, parse_query
 
+        from zylch.services.source_ranking import passage, ranked_positions, terms
+
+        query_terms = terms(rank_for) if rank_for else set()
         users = self.user_set(owner_id, user_email)
         me = (user_email or "").lower()
         parsed = parse_query(query)
@@ -1471,7 +1475,7 @@ class Storage:
                     Email.deleted_at.is_(None),
                 )
                 .order_by(Email.date_timestamp.desc())
-                .all()
+                .yield_per(128)
             )
             out: List[Dict[str, Any]] = []
             for r in rows:
@@ -1499,8 +1503,14 @@ class Storage:
                         "is_user_sent": is_user,
                     }
                 )
-                if len(out) >= offset + limit:
+                if rank_for:
+                    text = r.body_plain or r.snippet or ""
+                    out[-1]["snippet"] = passage(text, query_terms)
+                elif len(out) >= offset + limit:
                     break
+            if rank_for:
+                order = ranked_positions(rank_for, [row["subject"] + " " + row["snippet"] for row in out])
+                return [out[i] for i in order[offset:offset + limit]]
             return out[offset : offset + limit]
 
     def set_thread_pinned(self, owner_id: str, thread_id: str, pinned: bool) -> int:

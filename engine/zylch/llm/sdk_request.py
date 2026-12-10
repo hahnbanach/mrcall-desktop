@@ -32,6 +32,23 @@ SAMPLING_KEYS = ("temperature", "top_p", "top_k")
 BINDING_BETA = "thinking-binding-controls-2026-08-01"
 DROP_BLOCK = {"prefix_mismatch_behavior": "drop_block"}
 
+# How long a transport waits for one reply. A wait shorter than the time a reply
+# needs to fill its cap turns a reply that would stop at ``max_tokens`` into a
+# timeout, whose hold stays open. The rates sit below the slowest measured
+# Claude Sonnet 5.5 chain replies of December 10: 125 output tokens per second
+# direct (a grounding reply) and 89 through OpenRouter (a writer reply). The
+# allowance covers reading the input.
+OUTPUT_RATES = {"direct": 100, "openrouter": 80, "proxy": 80}
+INPUT_SECONDS = 60
+
+
+def reply_timeout(request: Dict[str, Any], base: float, transport: str) -> float:
+    """Seconds to wait for ``request``'s reply: ``base``, or longer when its cap needs it."""
+    tokens = request.get("max_tokens")
+    if type(tokens) is not int:
+        return base
+    return max(base, INPUT_SECONDS + tokens / OUTPUT_RATES[transport])
+
 
 def without_sampling(request: Dict[str, Any]) -> Dict[str, Any]:
     """``request`` without sampling fields; the same object when it carries none."""

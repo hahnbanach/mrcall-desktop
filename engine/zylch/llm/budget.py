@@ -154,6 +154,13 @@ def _pricing_fault(conn):
     )
 
 
+def reservation_bound(request_kwargs, transport, *, quote=None):
+    if transport == "proxy":
+        from .bounded_proxy import validate_quote
+        return validate_quote(request_kwargs, quote, os.environ.get("OWNER_ID","").strip())
+    return request_bound(request_kwargs, transport)
+
+
 def reserve(request_kwargs, transport, *, quote=None):
     from zylch.llm.usage import current_call_site
     from zylch.storage.models import LlmReservation
@@ -161,11 +168,7 @@ def reserve(request_kwargs, transport, *, quote=None):
     owner_id = os.environ.get("OWNER_ID", "").strip()
     if not isinstance(owner_id, str) or not owner_id.strip():
         raise BudgetError("AI paused: account identity is unavailable.")
-    if transport == "proxy":
-        from .bounded_proxy import validate_quote
-        amount = validate_quote(request_kwargs, quote, owner_id)
-    else:
-        amount = request_bound(request_kwargs, transport)
+    amount = reservation_bound(request_kwargs, transport, quote=quote)
     reservation = Reservation(
         str(uuid4()), owner_id, request_kwargs["model"], transport, amount, current_call_site()
     )
@@ -277,6 +280,7 @@ def settle(reservation, response_usage, *, receipt=None):
         raise BudgetError(
             "AI paused: provider usage exceeded its reserved estimate; recorded in full."
         )
+    return amount
 
 
 def budget_snapshot(owner_id):

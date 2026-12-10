@@ -33,7 +33,13 @@ OpenRouter, MrCall credits), set from the model's published metadata
   keeps the size the caller gave it.
 
 The shape owns ``thinking``, ``output_config.effort`` and ``strict``: what a
-caller set there is replaced. Adapter models (K3, ``k3_reasoning.py``) are
+caller set there is replaced, with one exception. A formatted request (one
+with ``output_config.format``) carries no reasoning field from the metadata;
+it keeps a caller's explicit ``thinking: {"type": "adaptive"}`` with an
+``output_config.effort`` the model publishes, and nothing else. That is the
+answer chain's per-stage control (``assistant/stage_reasoning.py``): its caller
+sizes ``max_tokens`` for reasoning plus reply, so no headroom is added.
+Adapter models (K3, ``k3_reasoning.py``) are
 returned untouched — their adapter decides the whole request. The client
 shapes before admission, so the dict the budget reserves is the dict a
 transport sends; the shape only removes fields, relaxes a forced choice and
@@ -122,10 +128,15 @@ def shape(request: Dict[str, Any], meta: Optional[dict]) -> Dict[str, Any]:
     if isinstance(choice, dict) and choice.get("type") in FORCED:
         logger.warning(f"[shape] model={out.get('model')} forced tool_choice={choice} sent as auto")
         out["tool_choice"] = dict(AUTO)
-    out.pop("thinking", None)
-    config = {k: v for k, v in (out.pop("output_config", None) or {}).items() if k != "effort"}
+    stated = out.pop("thinking", None)
+    requested = out.pop("output_config", None) or {}
+    config = {k: v for k, v in requested.items() if k != "effort"}
     text_only = "format" in config
-    reasoning = False if text_only else _reasoning(out, config, meta)
+    if text_only:
+        _stated_reasoning(out, config, stated, requested.get("effort"), meta)
+        reasoning = False
+    else:
+        reasoning = _reasoning(out, config, meta)
     if config:
         out["output_config"] = config
     if isinstance(out.get("tools"), list):
@@ -183,6 +194,20 @@ def _reasoning(out: Dict[str, Any], config: Dict[str, Any], meta: Optional[dict]
     if published.get("default_enabled") is True:
         out["thinking"] = {"type": "disabled"}
     return False
+
+
+def _stated_reasoning(
+    out: Dict[str, Any],
+    config: Dict[str, Any],
+    thinking: Any,
+    effort: Any,
+    meta: Optional[dict],
+) -> None:
+    """Keep a formatted request's explicit adaptive reasoning at an effort the model publishes."""
+    published = set(((meta or {}).get("reasoning") or {}).get("efforts") or ())
+    if thinking == {"type": "adaptive"} and effort in EFFORTS and effort in published:
+        out["thinking"] = {"type": "adaptive"}
+        config["effort"] = effort
 
 
 def _strict(tool: Any, structured: bool) -> Any:

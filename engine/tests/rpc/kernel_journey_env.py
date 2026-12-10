@@ -374,7 +374,7 @@ def response(*blocks, stop_reason: Optional[str] = None):
     )
 
 
-def _scripted(answers: Iterable[Any]):
+def _scripted(answers: Iterable[Any], *, review=None):
     """A ``messages.create`` that plays ``answers`` in order.
 
     An answer is a response object, or a callable (a ``Hold``) that produces
@@ -386,8 +386,12 @@ def _scripted(answers: Iterable[Any]):
 
     def create(**kwargs):
         calls.append(kwargs)
-        assert script, f"the scripted transport was asked a {len(calls)}th time with nothing left"
-        answer = script.pop(0)
+        if review is not None and not kwargs.get("tools"):
+            fields = json.loads(kwargs["messages"][-1]["content"])
+            answer = response(text_block(json.dumps(review(fields))))
+        else:
+            assert script, f"the scripted transport was asked a {len(calls)}th time with nothing left"
+            answer = script.pop(0)
         result = answer(**kwargs) if callable(answer) else answer
         result.model = kwargs.get("model", result.model)
         return result
@@ -397,13 +401,13 @@ def _scripted(answers: Iterable[Any]):
     return create
 
 
-def outer(monkeypatch, *answers):
+def outer(monkeypatch, *answers, review=None):
     """Script the chat agent's turns; returns the real client so calls can be read."""
     from zylch.assistant import core
     from zylch.llm.client import LLMClient
 
     llm = LLMClient(transport="direct", api_key="fake", model="claude-haiku-4-5")
-    llm._client.messages.create = _scripted(answers)
+    llm._client.messages.create = _scripted(answers, review=review)
     monkeypatch.setattr(core, "make_llm_client", lambda *a, **k: llm)
     return llm
 

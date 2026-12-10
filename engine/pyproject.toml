@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zylch"
-version = "0.1.57.dev17+memory20261203.mrcall"
+version = "0.1.57.dev73+memory20261203.mrcall"
 description = "Intelligent sales agent"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -39,6 +39,7 @@ dependencies = [
     "neonize",
     "python-telegram-bot>=22.0",
     "rich>=13.0.0",
+    "markdown-it-py>=2.2.0",
     "segno>=1.5.0",
     # neonize transitively imports python-magic for MIME detection.
     # >=0.4.27 looks in /opt/homebrew/lib by default on Apple Silicon

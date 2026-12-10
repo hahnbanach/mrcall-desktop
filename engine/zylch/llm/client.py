@@ -90,6 +90,10 @@ def _with_datetime(
 
 Transport = Literal["direct", "proxy", "openrouter", "openai_voice"]
 
+# The direct SDK's wait for a reply; a request whose cap needs longer waits longer
+# (`sdk_request.reply_timeout`).
+DIRECT_TIMEOUT = 120.0
+
 
 class LLMClient:
     """Anthropic-shape LLM client, transport-agnostic.
@@ -130,7 +134,7 @@ class LLMClient:
                 api_key=api_key,
                 base_url="https://api.anthropic.com",
                 max_retries=0,
-                timeout=120.0,
+                timeout=DIRECT_TIMEOUT,
             )
             # An inherited shell gateway/token must not change the admitted
             # billing transport or leak a second credential to the provider.
@@ -244,22 +248,8 @@ class LLMClient:
         except Exception as exc:  # noqa: BLE001 - never mask the real refusal
             logger.warning(f"[llm] could not release an undispatched reservation: {exc}")
 
-    @observed_sync("generation", "model.request", private=True)
-    def create_message_sync(
-        self,
-        messages: List[Dict[str, Any]],
-        system: Optional[Union[str, List[Dict[str, Any]]]] = None,
-        tools: Optional[List[Dict[str, Any]]] = None,
-        tool_choice: Optional[Dict[str, Any]] = None,
-        max_tokens: int = 4096,
-        model: Optional[str] = None,
-        run_clock: Optional[RunClock] = None,
-        before_source_disclosure: Optional[Callable[[], None]] = None,
-        **kwargs: Any,
-    ) -> LLMResponse:
-        """Send a Messages-API request and return a unified
-        :class:`LLMResponse`. ``run_clock`` fixes the datetime line for every
-        request of one loop (:class:`RunClock`)."""
+    def _prepare_message(self, messages, system=None, tools=None, tool_choice=None, max_tokens=4096,
+                         model=None, run_clock=None, before_source_disclosure=None, **kwargs):
         if getattr(self, "_saved_policy_fingerprint", None) is not None:
             from .model_policy import policy_fingerprint
             from .budget_pricing import BudgetError
@@ -320,10 +310,9 @@ class LLMClient:
             f"llm request: transport={self.transport} model={model_name} "
             f"messages={len(coerced)} tools={num_tools}"
         )
-        from zylch.llm.budget import reserve, settle
         from zylch.llm.sdk_request import sdk_request
-        from zylch.memory.mnemonic.authorization import MnemonicAuthorizationError, assert_no_tools
-        from zylch.services.preparation import RetrievalDeferred, check_dispatch, company_fenced, record_dispatch
+        from zylch.memory.mnemonic.authorization import assert_no_tools
+        from zylch.services.preparation import check_dispatch
 
         # The mnemonic role returns a proposal, never a write. Refusing tools
         # here — at the one boundary every dispatch passes — means no future
@@ -341,6 +330,40 @@ class LLMClient:
         publication_guard.check_before_disclosure()
         if evidence_recheck is not None:
             evidence_recheck()
+        return request_kwargs, quote, evidence_recheck
+
+    def message_cost_bound(self, **kwargs):
+        from zylch.llm.budget import reservation_bound
+
+        request, quote, _ = self._prepare_message(**kwargs)
+        return reservation_bound(request, self.transport, quote=quote)
+
+    @observed_sync("generation", "model.request", private=True)
+    def create_message_sync(
+        self,
+        messages: List[Dict[str, Any]],
+        system: Optional[Union[str, List[Dict[str, Any]]]] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
+        tool_choice: Optional[Dict[str, Any]] = None,
+        max_tokens: int = 4096,
+        model: Optional[str] = None,
+        run_clock: Optional[RunClock] = None,
+        before_source_disclosure: Optional[Callable[[], None]] = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+        """Send a Messages-API request and return a unified
+        :class:`LLMResponse`. ``run_clock`` fixes the datetime line for every
+        request of one loop (:class:`RunClock`)."""
+        from zylch.llm.budget import reserve, settle
+        from zylch.llm.sdk_request import sdk_request
+        from zylch.memory.mnemonic.authorization import MnemonicAuthorizationError
+        from zylch.qonto import history as finance_history
+        from zylch.qonto import publication_guard
+        from zylch.services.preparation import RetrievalDeferred, company_fenced, record_dispatch
+
+        request_kwargs, quote, evidence_recheck = self._prepare_message(
+            messages, system, tools, tool_choice, max_tokens, model, run_clock, before_source_disclosure, **kwargs
+        )
         reservation = reserve(request_kwargs, self.transport, quote=quote)
         try:
             record_dispatch()
@@ -366,7 +389,14 @@ class LLMClient:
             if self.transport == "proxy":
                 raw, receipt = self._client.execute(request_kwargs, quote, reservation)
             else:
-                raw = self._client.messages.create(**sdk_request(request_kwargs, self.transport))
+                sdk = self._client
+                if self.transport == "direct":
+                    from .sdk_request import reply_timeout
+
+                    seconds = reply_timeout(request_kwargs, DIRECT_TIMEOUT, "direct")
+                    if seconds > DIRECT_TIMEOUT:
+                        sdk = sdk.with_options(timeout=seconds)
+                raw = sdk.messages.create(**sdk_request(request_kwargs, self.transport))
         except BaseException as exc:
             # A dispatch that raises leaves the hold open, and on the direct
             # transport nothing can ever close it: there is no receipt, so
@@ -400,7 +430,13 @@ class LLMClient:
             # a hold for a call that is demonstrably over.
             _settle_from_raw(reservation, raw, receipt, settle)
             raise
-        settle(reservation, raw_usage, receipt=receipt)
+        response.settled_micro_usd = settle(reservation, raw_usage, receipt=receipt)
+        # The reasoning fields and cap the provider received, for the caller's receipt.
+        response.sent_reasoning = {
+            "thinking": (request_kwargs.get("thinking") or {}).get("type"),
+            "effort": (request_kwargs.get("output_config") or {}).get("effort"),
+            "max_tokens": request_kwargs.get("max_tokens"),
+        }
         finance_history.check_before_disclosure()
         publication_guard.check_before_disclosure()
 
@@ -431,6 +467,37 @@ def _rejected_before_inference(exc: BaseException) -> bool:
         return False
     status = getattr(exc, "status_code", None)
     return isinstance(status, int) and status in _NO_WORK_STATUSES
+
+
+def provider_rejection(exc: BaseException) -> Optional[Dict[str, Any]]:
+    """The provider's refusal of a request, or None.
+
+    ``{"error", "status", "detail"}`` when the provider answered the request
+    with an HTTP error status: an OpenRouter error reply
+    (``OpenRouterHTTPError``) or an Anthropic API status error. The detail is
+    the provider's stated reason, at most 300 characters. A stop decided in
+    this process (a budget fail-safe, a deadline, a prompt over its budget), a
+    connection failure or a timeout is not a provider rejection. Whether the
+    rejection released its reservation is decided at dispatch, as before.
+    """
+    from .openrouter_client import OpenRouterHTTPError
+
+    if isinstance(exc, OpenRouterHTTPError):
+        return {"error": type(exc).__name__, "status": exc.status_code, "detail": exc.detail}
+    try:
+        import anthropic
+    except Exception:  # noqa: BLE001 — the predicate must never mask the real error
+        return None
+    if not isinstance(exc, anthropic.APIStatusError):
+        return None
+    body = exc.body if isinstance(exc.body, dict) else {}
+    error = body.get("error") if isinstance(body.get("error"), dict) else body
+    message = error.get("message")
+    return {
+        "error": type(exc).__name__,
+        "status": exc.status_code,
+        "detail": message[:300] if isinstance(message, str) else "",
+    }
 
 
 def _release_hold(reservation, settle) -> None:
