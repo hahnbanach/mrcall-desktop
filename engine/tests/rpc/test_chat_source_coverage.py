@@ -12,6 +12,7 @@ from tests.rpc.test_company_memory_candidate import (
     MODELS,
     OWNER,
     assert_settled,
+    atomic_rewrite,
     calls,
     review_json,
     snapshot,
@@ -616,9 +617,7 @@ def coverage_case(journey, monkeypatch):
                         settings = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
                         old = settings.read_text()
                         assert "LLM_DAILY_BUDGET_USD=20" in old
-                        settings.write_text(
-                            old.replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
-                        )
+                        atomic_rewrite(settings, old.replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0"))
                     if len(model.scripted_requests) == 3 or scenario == "audit_twice":
                         reason = (
                             "stop" if scenario in {"audit_empty", "audit_refusal"} else "length"

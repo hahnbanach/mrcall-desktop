@@ -5,7 +5,7 @@ import time
 import httpx
 import pytest
 
-from tests.rpc.test_company_memory_candidate import MODELS, assert_settled, calls, journey
+from tests.rpc.test_company_memory_candidate import MODELS, assert_settled, atomic_rewrite, calls, journey
 from zylch.assistant.source_review import SourceReview
 
 
@@ -220,9 +220,7 @@ def exercise_retained(journey, ask, monkeypatch, variant):
         import os
 
         settings = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
-        settings.write_text(
-            settings.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
-        )
+        atomic_rewrite(settings, settings.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0"))
 
     async def lookup(tool, query="", **kwargs):
         if variant == "budget_empty" and tool.name == "search_local_emails":
@@ -323,10 +321,11 @@ def exercise_retained(journey, ask, monkeypatch, variant):
                     from pathlib import Path
 
                     settings = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
-                    settings.write_text(
+                    atomic_rewrite(
+                        settings,
                         settings.read_text().replace(
                             "LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0"
-                        )
+                        ),
                     )
                     if variant == "budget_withdrawn":
                         journey.documents["read_document"] = {}
@@ -674,9 +673,7 @@ def exercise_mixed_drafts(journey, ask, variant):
         if "units" not in packet:
             if variant == "budget":
                 p = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
-                p.write_text(
-                    p.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
-                )
+                atomic_rewrite(p, p.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0"))
             return {
                 "language": "fr",
                 "units": [
@@ -1006,9 +1003,7 @@ def exercise_unit_entailment(journey, ask, variant):
             from pathlib import Path
 
             profile = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
-            profile.write_text(
-                profile.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
-            )
+            atomic_rewrite(profile, profile.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0"))
         if variant == "deadline" and claim == seal:
             import time
 
@@ -1165,9 +1160,7 @@ def exercise_preselection_recovery(journey, ask, mode):
             review.started = time.monotonic() - review.final_seconds + 7
         if mode == "budget":
             env = Path(os.environ["ZYLCH_PROFILE_DIR"]) / ".env"
-            env.write_text(
-                env.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0")
-            )
+            atomic_rewrite(env, env.read_text().replace("LLM_DAILY_BUDGET_USD=20", "LLM_DAILY_BUDGET_USD=0"))
         if mixed:
             options = {}
             for oid in p["requirements"]:
@@ -1392,7 +1385,7 @@ def exercise_compact(journey, ask, variant, model):
             import os
             from pathlib import Path
             profile = Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
-            profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
+            atomic_rewrite(profile, profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
         if variant=="revoked":
             journey.documents["read_document"]={}
         flags={**dict.fromkeys(contract.LOCAL,True),"comparison":"not_applicable"}
@@ -1529,7 +1522,7 @@ def exercise_compact_dependencies(journey, ask, mode, model):
                     import os
                     from pathlib import Path
                     profile=Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
-                    profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
+                    atomic_rewrite(profile, profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
                 if mode=="absorbed":
                     rate["basis"]="For each shift the handling rate"
                 if mode=="incomplete_certificate":
@@ -1676,7 +1669,7 @@ def exercise_direct_quantities(journey, ask, mode, model):
                     from pathlib import Path
                     import os
                     profile=Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
-                    profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.005"))
+                    atomic_rewrite(profile, profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.005"))
             flags={**dict.fromkeys(contract.LOCAL, True),"comparison":"not_applicable","derived":False,"independent":True,"calculations":[],"needs":["O1"]}
             return {"language":"en","overall":dict.fromkeys(contract.GLOBAL,True),"units":dict.fromkeys(("U1","U2"),flags),"coverage":{"O1":{"state":"covered","gap":""}}}
         provider.compact=respond
@@ -2065,7 +2058,7 @@ def exercise_minimum_answer(journey, ask, mode, model):
                 import os
                 from pathlib import Path
                 profile = Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
-                profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
+                atomic_rewrite(profile, profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
             if mode=="late":
                 provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-4)
             return {u:"insufficient" if u in ("U5","U6") else "supported" for u in items}
@@ -2830,7 +2823,7 @@ def exercise_paired_proof(journey, ask, mode, model):
         observations={}
         def profile_budget(usd):
             profile=Path(os.environ["ZYLCH_PROFILE_DIR"])/".env"
-            profile.write_text(profile.read_text().replace("LLM_DAILY_BUDGET_USD=20",f"LLM_DAILY_BUDGET_USD={usd:.6f}"))
+            atomic_rewrite(profile, profile.read_text().replace("LLM_DAILY_BUDGET_USD=20",f"LLM_DAILY_BUDGET_USD={usd:.6f}"))
         def elapse(seconds):
             provider.current_review.started-=seconds
         def draft(stage,p):

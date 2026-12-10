@@ -886,6 +886,28 @@ def journey(tmp_path, monkeypatch):
     db.dispose_engine()
 
 
+def atomic_rewrite(path, text):
+    """Write `text` to `path` in one atomic step, as `zylch.services.settings_io` writes `.env`.
+
+    A scenario changes the profile's settings while its turn runs, and a request running beside it can read them
+    at any moment. `Path.write_text` truncates the file before it writes, so that reader could find it empty or
+    partial; a temporary file in the same folder moved over the old one with `os.replace` leaves it the old text
+    or the new one, nothing in between.
+    """
+    import os
+    import tempfile
+
+    fd, temporary = tempfile.mkstemp(dir=os.path.dirname(path), prefix=os.path.basename(path) + ".")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+        raise
+
+
 def assert_settled(provider, *, extra_direct_usage=None):
     state = budget_snapshot(OWNER)
     assert state["reserved_usd"] == 0 and state["spent_usd"] > 0
