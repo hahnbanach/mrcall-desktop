@@ -108,6 +108,13 @@ strings replaced, so it moves with a prompt and not with case data or the
 order a trainer lists case items in (`scripts/measurement_common.py` says
 exactly what is hashed). `tests/measurement/test_build_measurement_requests.py`
 fails when a committed `requests.json` no longer matches a fresh capture.
+The `Measurement request recapture` workflow
+(`.github/workflows/measurement-requests.yml`) runs `--check` and that test
+file on every push and pull request that touches `engine/`, so a prompt or
+tool-schema change has to recapture its role in the same change. A
+recaptured role then differs from the published `measured.json` until it is
+measured again: `derive_thresholds.check_measured` and
+`measurement_provenance.py` refuse the build copy for that role meanwhile.
 TRAIN's trainers list contacts, greetings and languages from sets, whose
 order follows the process's hash seed. Its capture harness sorts them (in
 the capture only; production is unchanged), and the same test checks that
