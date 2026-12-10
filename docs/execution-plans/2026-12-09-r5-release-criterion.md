@@ -98,9 +98,11 @@ the dispatch rules below. Every other obligation of that plan keeps its owner.
    grader sees the rubric, the answer and the opened sources, not the chain's
    own verdicts.
 6. **K3 hardening.** The contradictory proof instruction is a prompt defect and
-   is fixed. The repeat after an unusable compact-stage reply is dropped: no
-   compact stage stays on K3. The repeat after a proof that voids every unit is
-   not built: in M2 no Sonnet proof voided a unit.
+   is fixed. No compact stage stays on K3, so the K3 repeats after an unusable
+   compact-stage reply are not extended. The repeat after a proof that voids
+   every unit is not built: in M2 no Sonnet proof voided a unit. A Sonnet
+   judging stage that stops at its cap is asked once more, as the M4 result
+   requires.
 
 ## Milestones
 
@@ -205,6 +207,17 @@ M2 replay's. The successor wheel gives every Sonnet judging stage an explicit
 reasoning control and output headroom, repeats a cap-exhausted judging stage
 once inside the deadline, records reasoning usage per stage and keeps notices
 in the question's language. It repeats criteria 1 and 2 before M5.
+
+Dev73 (`e32c15d7`, wheel `09d7e3e1`) carries that repair and passed its
+review. It sends Sonnet judging stages with adaptive thinking and an explicit
+effort, `high` first and `low` on the repeat, and raises the audit cap to
+16,384 tokens. Replayed on dev73 at 17:17–17:20 UTC, the M4 audit input
+completed through OpenRouter with 8,167 output tokens, 7,009 of them
+reasoning, and on direct Sonnet with 10,943 output tokens, 9,620 of them
+reasoning; both replies validated all seven units without a repeat. The M4
+proof input kept seven of seven units. The three replays cost USD 0.390900,
+the direct one inside the second Mario window, which closed with its audit
+retained.
 
 **M5 — Canary.** Fresh composition review of the package built from the
 reviewed candidate merged to main. Reversible install on the three canaries
