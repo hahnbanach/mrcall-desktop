@@ -75,10 +75,15 @@ the dispatch rules below. Every other obligation of that plan keeps its owner.
    protected table when it ranks Sonnet 5.5 for CHAT, resolved in
    `model_policy`, otherwise the profile's CHAT model. On the MrCall credits
    path the pick must also be a model the billing server serves; otherwise the
-   chain keeps the profile's CHAT model. No profile is edited and none of the
-   sixteen role fingerprints changes, so no republication is due.
-   A dedicated judging role with its own case set is later work: the December
-   publisher ledger is above its normal cap.
+   chain keeps the profile's CHAT model. No profile is edited. The CHAT
+   measurement that picks Sonnet 5.5 was taken before dev67 added two optional
+   fields to the `read_email` tool, so the live CHAT prompt fingerprint differs
+   from the published one in that tool only; the other fifteen roles are
+   unchanged. The canary runs on the existing measurement. CHAT is recaptured,
+   remeasured and republished before M6, because the pick also sets the tool
+   loop of the economy units, Mario's included, and every engine reloads the
+   table daily: a pick decided after M6 could change both measured routes. A
+   dedicated judging role with its own case set is later work.
 3. **Upstream provider.** Production's chain stages send source content to
    Anthropic through OpenRouter. Every chain request of an Anthropic model on
    OpenRouter, with or without a response format, is pinned to the `anthropic`
@@ -124,9 +129,11 @@ reviewer on the full diff from `6c070765`.
   the receipt keeps the rejection. A controlled CHAT scenario forces a
   rejection at each mandatory stage and shows that no answer is published.
 - Fix the proof instruction. Pin the hash of every wire schema in a test.
-- Verification: the controlled CHAT scenarios, the sixteen fingerprints equal
-  to dev70, the three CI workflows on the exact commit, no company-derived
-  wording. `docs/cross-cutting-contracts.md` states that the answer chain may
+- Verification: the controlled CHAT scenarios, the committed role fixtures
+  equal to dev70, the three CI workflows on the exact commit, no
+  company-derived wording. The committed fixtures do not show the CHAT drift
+  of decision 2; a live recapture in CI is added with the CHAT
+  remeasurement. `docs/cross-cutting-contracts.md` states that the answer chain may
   run on another model of the same provider.
 
 **M2 — Stage replay on the real routes.** Owner: lead dispatches; harness by a
@@ -236,14 +243,42 @@ reviewed candidate merged to main. Reversible install on the three canaries
 inside a drained window outside 23:30–00:15 UTC. Rollback to `dea41953` and its
 guards is proven on the canary before M7.
 
-**M6 — Installed measurement.** Twenty turns: five rubric cases, twice on
-Production and twice on Mario. Production's ten turns run first. Ten
-Production turns exercise the OpenRouter route and ten Mario turns the direct route with every mandatory stage sent, so
-they also serve criterion 2 for those two routes. Grading per decision 5.
-Criteria 3 to 6 are evaluated on these turns alone.
+M5 done, December 10, 18:38–18:41 UTC. A fresh composition review approved
+the package built from main `5a241caf` (release
+`hosted-engine-0.1.57.dev73-5a241caf6009`, manifest `fbd2910c`), whose engine
+equals the reviewed dev73 tree. The three canaries switched to it, rolled back
+to `dea41953` and switched to it again, each time with six drained units, ten
+backups and both operator pauses preserved. The other four units stay on
+dev16. Before the switch the production generation-3 guard was closed with its
+audit retained, for the reason Mario's was: it counted the owner's ordinary
+chat, which costs about three times more on dev73.
 
-**M7 — Fleet.** Switch the remaining four units, then verify criterion 7 on all
-seven. Support and the legacy direct unit keep their own tool-loop model and
+**M6 — Installed measurement.** Twenty turns: five rubric cases, twice on
+Production and twice on Mario. Production's ten turns run first, inside a
+Production window guard. Ten Production turns exercise the OpenRouter route
+and ten Mario turns the direct route with every mandatory stage sent, so they
+also serve criterion 2 for those two routes. Grading per decision 5. Criteria
+3 to 6 are evaluated on these turns alone. M6 starts after the CHAT
+republication and no table is published while it runs. A republished pick
+other than Sonnet 5.5 would move Production's chain back to K3 and Mario's
+discovery loop and chain to the new pick, and would void M6 for both routes.
+
+Before M6, a new reviewed and rehearsed version of the window tooling re-derives
+its ordinary reserve, its ordinary allowance and the per-turn upper estimate
+from dev73 traffic. The reviewed version hardcodes a USD 0.63 reserve and a
+USD 1.5 allowance from pre-dev73 ordinary spend, a USD 10 authorization and a
+USD 10 window ceiling. On dev73 one owner chat turn holds about USD 1.05 at
+once and costs about USD 0.97, and ten test turns need about USD 10.7 of
+window headroom. The canaries' ordinary traffic supplies the dev73 figures.
+The same version carries the authorization the operator decides, in place of
+the hardcoded USD 10, and a window ceiling that admits ten turns at the
+re-derived upper estimate and concurrent bound; it is built after that
+decision.
+
+**M7 — Fleet.** Switch the remaining four units and verify criterion 7 on all
+seven. The CHAT recapture, remeasurement and republication of decision 2 have
+run before M6, with a push workflow that runs the live recapture so a prompt
+change cannot merge unmeasured again. Support and the legacy direct unit keep their own tool-loop model and
 run the chain on direct Sonnet 5.5, the route M6 measured. The credits unit
 switches under decision 4.
 
@@ -257,12 +292,17 @@ documentation critic, separate final review through the installed path.
 | M2 direct replays | Mario | 0.25–0.47 | 1.2 |
 | M2 OpenRouter replays | Production | 0.12–0.16 | 1.2 |
 | M4 trial original | Production | 0.30 | 1.4 |
-| M6 ten turns | Production | 3.0 | 4.1 |
-| M6 ten turns | Mario | 3.4 | 4.5 |
+| M6 ten turns | Production | 9.7 | window |
+| M6 ten turns | Mario | 9.7 | window |
+| CHAT remeasurement | publisher | 1.0–1.3 | publisher cap |
 
-Expected total USD 7.1 to 7.4 against USD 8.908316. The estimates anchor on one
-direct Sonnet turn of USD 0.3106; at their upper bound the plan is short by
-about USD 2. The headroom is shared in sequence:
+M2, the two trial originals and the dev73 replays cost USD 2.359375 in all;
+the account stands at USD 3.451063. The M6 figures use the measured dev73 turn
+of USD 0.967511 and its concurrent bound of USD 1.049480. Under rule 1 the
+remaining authorization admits five more turns. M6 and the CHAT
+remeasurement wait for the operator's decision on more spend; the December
+publisher ledger is already above its USD 10 cap. The headroom is shared in
+sequence:
 
 1. The authorization account is the binding control. It is the sum of every
    test charge settled and every test reservation left open since the
@@ -273,24 +313,27 @@ about USD 2. The headroom is shared in sequence:
 2. A turn's concurrent bound is the largest sum of reservations it holds at
    once, the audit and the advance proof together. M2 and M4 measure it on
    each route; until then the planning value is USD 2.2.
-3. Order: M2 on both routes, M4, then Production's ten turns of M6 inside the
-   production guard. The production guard is then closed with its audit
-   retained, as the second generation was.
-4. Each Mario test window opens a fresh guard sized as the test amount the
+3. Order: M2 on both routes, M4, the CHAT republication, then Production's
+   ten turns of M6, then Mario's. The production generation-3 guard is closed; Production's test
+   spend also runs in window guards under rule 4.
+4. Each test window opens a fresh guard sized as the test amount the
    account admits plus an allowance for the owner's ordinary engine work in
-   the same window: USD 1.5 for a window of up to six hours that does not
-   cross 00:00 UTC, against a worst observed six-hour ordinary spend of
-   USD 1.28. The test amount, not the allowance, counts against the
+   the same window, for a window of up to six hours that does not cross
+   00:00 UTC. The figures below are those of the reviewed pre-dev73 tooling,
+   used for M2 and the replays; M6 uses the allowance, reserve and upper
+   estimate that the new tooling version derives from dev73 traffic. The
+   pre-dev73 allowance is USD 1.5, against a worst observed six-hour ordinary
+   spend of USD 1.28. The test amount, not the allowance, counts against the
    authorization; rule 1 keeps test spend inside it whatever the ordinary
    traffic does. A test dispatch is admitted only while the window's test
    spend, its upper estimate and its concurrent bound stay within the
    window's test amount, so test traffic cannot consume the allowance. Before
    each dispatch the account reports the window's ordinary spend; when the
-   guard's remainder after the dispatch would fall below USD 0.63, the largest
-   observed ordinary hold, plus the ordinary holds still open, test dispatch
+   guard's remainder after the dispatch would fall below the ordinary reserve
+   (USD 0.63 before dev73, the largest observed ordinary hold), plus the ordinary holds still open, test dispatch
    stops and the window closes. Every window ends by 23:30 UTC, and a timer
-   created with it closes it at that time if the lead has not. Mario's ten
-   turns run in one window after Production's guard is closed.
+   created with it closes it at that time if the lead has not. Each owner's
+   ten turns run in one window.
 5. Before each dispatch the lead records the account, the payer's guard
    balance, the payer's daily-cap headroom and the dispatch bound. Each daily
    cap, USD 20 and USD 15, exceeds ten turns of its owner.

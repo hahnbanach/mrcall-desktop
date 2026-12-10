@@ -19,8 +19,11 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Production, Mario and Support run the R5 canary from `dea41953`. The
-other four hosted engines run dev16 from `626d303d`. Both normal operator
+Production, Mario and Support run the R5 canary dev73 from main `5a241caf`,
+whose answer chain runs on Sonnet 5.5 after discovery; rollback to `dea41953`
+is proven. The other four hosted engines run dev16 from `626d303d`. Both
+owners' test spending guards are closed with their audits retained; test
+spend runs in short window guards. Both normal operator
 clones use the public HTTPS `v0.76.1` installation. Café Production is the
 routed operator MCP profile.
 
@@ -100,14 +103,14 @@ installed gateway and ordinary clone receipts.
 ## Next
 
 The [R5 release plan](execution-plans/2026-12-09-r5-release-criterion.md)
-owns the next qualification and rollout steps. No candidate after the dev17
-canary is released. Three paid originals on dev67, dev68 and dev69 retrieve
-the primary source and abstain at three different stages. The plan moves every
-chain stage after discovery to Sonnet 5.5 and judges the fleet release on
-twenty installed answers against the installed baseline. Dev70 has one review
-repair open. The operator's December 9 authorization covers USD 10 of provider
-spend, of which about USD 1.1 is committed. The MrCall credits unit will ship
-without route evidence; its route check is owed once a funded business exists.
+owns the next qualification and rollout steps. The dev73 trial original passed
+the rubric and the safety criterion at USD 0.97 a turn, three times the
+planning estimate. The CHAT role must be remeasured before the twenty
+installed answers, because dev67 changed its tool schema. Both wait for the
+operator's spending decision: the December 9 authorization of USD 10 has
+USD 6.55 left, and the publisher ledger is above its December cap. The MrCall
+credits unit will ship without route evidence; its route check is owed once
+it serves a chat turn.
 The private credits test needs a funded business, and the public Mac installer
 needs an accepted Apple agreement. The host retains the prior packages and
 the allocated rollback reserve.
