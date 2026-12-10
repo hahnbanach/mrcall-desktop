@@ -153,6 +153,13 @@ engine work of the Mario owner spent nothing during the window. Receipts are in
 `m2-stage-replay-v2` under the private evidence root; its gate admits the
 window guards' audit tables since the first direct attempt was refused there.
 
+M1 closed on dev72 (`be0efbc0`, wheel `78267bf2`) after two review rounds.
+Dev72 adds the billing sentence in the cross-cutting contracts, ends the turn
+when an unused advance proof fails the way a used one would, makes the test's
+settings rewrites atomic and pins the grammars of the answer path without
+originals. Its grammars and instructions equal dev71's, so the M2 evidence
+applies to it.
+
 **M3 — Release tooling on the third funding generation.** Owner: release
 worker; all changes are new versioned folders, never edits in place. A fresh
 reviewer judges the tooling and the rehearsal before any live ledger change
@@ -181,9 +188,9 @@ and before M4.
   Every case is graded with the unmodified rubric, as the installed baseline
   was, under the same source reachability.
 
-**M4 — Trial original.** A sealed trial folder for dev71, derived from
+**M4 — Trial original.** A sealed trial folder for dev72, derived from
 `detached-7e8877d0` and reviewed before use, admits through the same
-authorization account as M2 and M6. One original-question turn on dev71 runs
+authorization account as M2 and M6. One original-question turn on dev72 runs
 in it on Production's route, graded under criteria 1 and 3.
 
 **M5 — Canary.** Fresh composition review of the package built from the
