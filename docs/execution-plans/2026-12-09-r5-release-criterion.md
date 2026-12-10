@@ -263,6 +263,18 @@ republication and no table is published while it runs. A republished pick
 other than Sonnet 5.5 would move Production's chain back to K3 and Mario's
 discovery loop and chain to the new pick, and would void M6 for both routes.
 
+The CHAT recapture and the live-recapture push workflow are prepared on branch
+`memory/chat-recapture-20261210` with CI green; only CHAT's fixture changes.
+The paid model-table run is dispatched from that branch, the new publication's
+files are committed to it, and only then is it merged to main, so main never
+carries an unmeasured fixture and package checks keep matching the published
+table. The run charges the publisher ledger, which holds USD 15.795913 against
+its USD 10 December cap: in December it needs a reviewed one-use cap window
+like the December 7 one, with an expected USD 1.0–1.1 and a USD 2.0 maximum;
+otherwise the ordinary workflow runs it from January 1. The scheduled
+model-table job is disabled while M6 runs. From December 21 at 17:19 UTC the
+Desktop release gate refuses builds until a table is republished.
+
 Before M6, a new reviewed and rehearsed version of the window tooling re-derives
 its ordinary reserve, its ordinary allowance and the per-turn upper estimate
 from dev73 traffic. The reviewed version hardcodes a USD 0.63 reserve and a
