@@ -193,6 +193,19 @@ and before M4.
 authorization account as M2 and M6. One original-question turn on dev72 runs
 in it on Production's route, graded under criteria 1 and 3.
 
+M4 result, December 10, 14:47–14:50 UTC, on dev72 in `detached-be0efbc0`: the
+turn delivered an explicit abstention in 178 seconds, opened the primary email
+and selected it first, and settled 11 charges for USD 0.449730 with no open
+hold. An independent grader on Claude Opus 5.5 passes criteria 1 and 3 and
+fails the rubric, 0 of 4 elements. The writer bound two units carrying all four
+elements to the primary; the audit then stopped at its 8,192-token cap with no
+visible output, so nothing was certified. Sonnet 5.5 received no explicit
+reasoning control on that stage, and the audit input was 60% larger than the
+M2 replay's. The successor wheel gives every Sonnet judging stage an explicit
+reasoning control and output headroom, repeats a cap-exhausted judging stage
+once inside the deadline, records reasoning usage per stage and keeps notices
+in the question's language. It repeats criteria 1 and 2 before M5.
+
 **M5 — Canary.** Fresh composition review of the package built from the
 reviewed candidate merged to main. Reversible install on the three canaries
 inside a drained window outside 23:30–00:15 UTC. Rollback to `dea41953` and its
