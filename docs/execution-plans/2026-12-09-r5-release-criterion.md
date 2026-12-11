@@ -310,18 +310,19 @@ documentation critic, separate final review through the installed path.
 
 M2, the two trial originals and the dev73 replays cost USD 2.359375 in all;
 the account stands at USD 3.451063. The M6 figures use the measured dev73 turn
-of USD 0.967511 and its concurrent bound of USD 1.049480. Under rule 1 the
-remaining authorization admits five more turns. M6 and the CHAT
-remeasurement wait for the operator's decision on more spend; the December
-publisher ledger is already above its USD 10 cap. The headroom is shared in
-sequence:
+of USD 0.967511 and its concurrent bound of USD 1.049480. On December 11 the
+operator raised the application-provider test authorization to USD 30 in
+total since December 9, and allowed a one-time December publisher exception
+of at most USD 2.0 for the CHAT remeasurement. Rule 1 below reads USD 30 from
+then on. The headroom is shared in sequence:
 
 1. The authorization account is the binding control. It is the sum of every
    test charge settled and every test reservation left open since the
    December 9 authorization; an unclassified call site counts as test, and the
    owner's ordinary engine spend on the same payers is listed separately. A
    dispatch is admitted only when the account, the upper cost estimate of the
-   dispatch and its concurrent bound stay within USD 10.
+   dispatch and its concurrent bound stay within the authorization, USD 30
+   from December 11.
 2. A turn's concurrent bound is the largest sum of reservations it holds at
    once, the audit and the advance proof together. M2 and M4 measure it on
    each route; until then the planning value is USD 2.2.

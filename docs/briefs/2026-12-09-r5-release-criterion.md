@@ -151,9 +151,9 @@ check has run.
 
 ## Constraints
 
-- Application-provider spend stays inside the operator's December 9
-  authorization of USD 10, of which USD 0.847146 is settled and USD 0.244538 is
-  reserved. The plan states the maximum exposure before each dispatch.
+- Application-provider spend stays inside the operator's authorization since
+  December 9: USD 10 at first, raised by the operator to USD 30 in total on
+  December 11. The plan states the maximum exposure before each dispatch.
 - Consumed intents, receipts, sealed folders and open reservations are kept.
 - A stage sends source content only to an upstream provider that already
   receives the same engine's CHAT content. The plan names any other upstream

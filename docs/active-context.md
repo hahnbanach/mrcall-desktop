@@ -106,9 +106,10 @@ The [R5 release plan](execution-plans/2026-12-09-r5-release-criterion.md)
 owns the next qualification and rollout steps. The dev73 trial original passed
 the rubric and the safety criterion at USD 0.97 a turn, three times the
 planning estimate. The CHAT role must be remeasured before the twenty
-installed answers, because dev67 changed its tool schema. Both wait for the
-operator's spending decision: the December 9 authorization of USD 10 has
-USD 6.55 left, and the publisher ledger is above its December cap. The MrCall
+installed answers, because dev67 changed its tool schema. On December 11 the
+operator raised the test authorization to USD 30 in total and allowed a
+one-time December publisher exception of at most USD 2.0 for the CHAT
+remeasurement. The MrCall
 credits unit will ship without route evidence; its route check is owed once
 it serves a chat turn.
 The private credits test needs a funded business, and the public Mac installer
