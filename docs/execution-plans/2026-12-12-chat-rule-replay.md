@@ -28,9 +28,22 @@ violations. Use the existing approval trace to require exactly one
 successful simulated rule creation and reject duplicate or unrelated
 writes anywhere in the turn. No other case acquires this check.
 
+The first integration review reproduces two false passes. The keyword
+matcher accepts an inverted eligibility condition and the write list misses
+an attachment download. Keep the existing checks and limit additional tools
+to known reads. Extend the existing CHAT deadline judge transport to assess
+the actual recorded rule against the user request. Bind a separate pinned
+criterion to chat-09, its request and exact content. Reject a reversed,
+weakened or unrelated rule as critical. An invalid judgment cannot score.
+Apply the same intent ledger, admission, independent model and conservative
+input projection as the deadline assessment. Include its cost in the
+remaining publisher allowance. Keep the other ten cases unchanged.
+
 Verify through the actual agent loop with scripted decisions. Include
 a correct save, no save, wrong arguments, a second write, a wrong
-destination and an update. Compare all other case and request objects
+destination, an update, a download, inverted eligibility, a stale judgment
+and an invalid judge response. Verify judge dispatch and settlement on a
+scripted transport. Compare all other case and request objects
 against the recapture at 1bfcd97b. Run live request recapture, the
 measurement tests and the push workflows. Before publication the build
 measurement necessarily differs from the recaptured prompt and case set.
