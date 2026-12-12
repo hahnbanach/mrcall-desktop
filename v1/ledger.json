@@ -4424,9 +4424,21 @@
         "spent_usd": "0.016096"
       },
       {
-        "calls": [],
+        "calls": [
+          {
+            "at": "2026-12-12T12:27:56Z",
+            "bound_usd": "0.2",
+            "check": "smoke anthropic/claude-sonnet-5",
+            "kind": "smoke",
+            "model": "anthropic/claude-sonnet-5",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.002944",
+            "why": "verified direct incumbent anthropic/claude-sonnet-5 in economy / MNEMONIC / anthropic_ranking after its current benchmark disappeared; using artificial-analysis intelligence 38.2 for anthropic/claude-sonnet-5-20260630 as of 2026-10-02T12:02:28.440Z"
+          }
+        ],
         "opened_at": "2026-12-12T12:27:55Z",
-        "reserved_usd": "0.2",
+        "reserved_usd": "0.002944",
         "run": "2026-12-12T12:27:41Z",
         "settled_at": null,
         "spent_usd": null
