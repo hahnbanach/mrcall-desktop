@@ -1,4 +1,4 @@
-name: Model table
+name: R5 direct CHAT qualification window
 
 # The daily model-table job (milestone 10, brief D8): engine/scripts/model_table_job.py
 # resolves each role's rankings per preset from OpenRouter's live catalogue,
@@ -27,18 +27,16 @@ name: Model table
 # on every run.
 
 on:
-  schedule:
-    - cron: '17 5 * * *'  # daily 05:17 UTC
   workflow_dispatch:
     inputs:
-      deadline_minutes:
-        description: Publisher deadline in minutes
+      mode:
+        description: Preview metadata only or run the reviewed qualification
         type: choice
         required: true
-        default: '90'
+        default: preview
         options:
-          - '90'
-          - '12'
+          - preview
+          - paid
 
 # One run at a time, and a run in progress is never cancelled: it may hold a
 # reservation it has yet to settle.
@@ -94,21 +92,21 @@ jobs:
       # setup above and the decisions, gates and push after the last check. A
       # run the timeout kills anyway has pushed every paid result and call as
       # it went; the next run settles its reservation (recovered).
-      - name: Resolve, verify and publish
+      - name: Run the one-use qualification window
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          DEADLINE_MINUTES: ${{ inputs.deadline_minutes }}
+          WINDOW_MODE: ${{ inputs.mode }}
         run: |
-          deadline="${DEADLINE_MINUTES:-90}"
-          case "$deadline" in
-            12|90) ;;
-            *) echo "::error::Publisher deadline must be 12 or 90 minutes"; exit 1 ;;
-          esac
-          python engine/scripts/model_table_job.py \
-            --data model-table \
-            --report model-table-report.md \
-            --deadline-minutes "$deadline" \
-            --work "$RUNNER_TEMP/model-table-job"
+          python engine/scripts/r5_qualification_window.py \
+            --mode "$WINDOW_MODE" --data model-table --work "$RUNNER_TEMP/model-table-job"
+
+      - name: Upload the zero-inference projection receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r5-qualification-preview
+          path: r5-qualification-preview.json
+          if-no-files-found: warn
 
       - name: Collect safe corpus case outcomes
         if: always()
