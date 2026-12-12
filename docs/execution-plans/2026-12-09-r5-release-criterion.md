@@ -1,7 +1,7 @@
 ---
 date: 2026-12-09
 kind: execution-plan
-status: active
+status: blocked
 brief: ../briefs/2026-12-09-r5-release-criterion.md
 owner: R5 release lead session
 ---
@@ -79,8 +79,8 @@ the dispatch rules below. Every other obligation of that plan keeps its owner.
    measurement that picks Sonnet 5.5 was taken before dev67 added two optional
    fields to the `read_email` tool, so the live CHAT prompt fingerprint differs
    from the published one in that tool only; the other fifteen roles are
-   unchanged. The canary runs on the existing measurement. CHAT is recaptured,
-   remeasured and republished before M6, because the pick also sets the tool
+   unchanged. The canary uses the existing measurement. M6 requires a new CHAT
+   capture, measurement and publication, because the pick also sets the tool
    loop of the economy units, Mario's included, and every engine reloads the
    table daily: a pick decided after M6 could change both measured routes. A
    dedicated judging role with its own case set is later work.
@@ -263,36 +263,40 @@ republication and no table is published while it runs. A republished pick
 other than Sonnet 5.5 would move Production's chain back to K3 and Mario's
 discovery loop and chain to the new pick, and would void M6 for both routes.
 
-The CHAT recapture and the live-recapture push workflow are prepared on branch
-`memory/chat-recapture-20261210` with CI green; only CHAT's fixture changes.
-The paid model-table run is dispatched from that branch, the new publication's
-files are committed to it, and only then is it merged to main, so main never
-carries an unmeasured fixture and package checks keep matching the published
-table. The run charges the publisher ledger, which holds USD 15.795913 against
-its USD 10 December cap: in December it needs a reviewed one-use cap window
-like the December 7 one, with an expected USD 1.0–1.1 and a USD 2.0 maximum;
-otherwise the ordinary workflow runs it from January 1. The scheduled
-model-table job is disabled while M6 runs. From December 21 at 17:19 UTC the
-Desktop release gate refuses builds until a table is republished.
+M6 is blocked before the first installed turn. The protected table,
+measurement and snapshot still match `3231d7be`. The two qualification
+plans and live recapture checks are on `memory/chat-recapture-20261210`
+at `32bf34ea`, outside main. The one-use publishers stay on separate
+verification branches. Only a verified protected publication can accompany
+a recaptured fixture onto main. Pause scheduled publication for M6 only.
+The December 7 snapshot reaches the 14-day release limit on December 21
+at 17:19:57 UTC.
 
-Before M6, a new reviewed and rehearsed version of the window tooling re-derives
-its ordinary reserve, its ordinary allowance and the per-turn upper estimate
-from dev73 traffic. The reviewed version hardcodes a USD 0.63 reserve and a
-USD 1.5 allowance from pre-dev73 ordinary spend, a USD 10 authorization and a
-USD 10 window ceiling. On dev73 one owner chat turn holds about USD 1.05 at
-once and costs about USD 0.97, and ten test turns need about USD 10.7 of
-window headroom. The canaries' ordinary traffic supplies the dev73 figures.
-The same version carries the authorization the operator decides, in place of
-the hardcoded USD 10, and a window ceiling that admits ten turns at the
-re-derived upper estimate and concurrent bound; it is built after that
-decision.
+| Run | K3 result | Total USD |
+|---|---|---|
+| 48974066560 | 10/11, rule first-action miss | 0.214544 |
+| 48976873145 | 10/11, extra local search before a correct save | 0.134269 |
+| 48978737158 | dev74, nine passes, two extra searches before saving, one unscored deadline | 0.196526 |
 
-**M7 — Fleet.** Switch the remaining four units and verify criterion 7 on all
-seven. The CHAT recapture, remeasurement and republication of decision 2 have
-run before M6, with a push workflow that runs the live recapture so a prompt
-change cannot merge unmeasured again. Support and the legacy direct unit keep their own tool-loop model and
-run the chain on direct Sonnet 5.5, the route M6 measured. The credits unit
-switches under decision 4.
+The dev74 deadline judge cites the source mail instead of the answer.
+The first-action requirement and the exact citation requirement both
+remain in force. Sonnet has no dispatch in these runs. The December ledger
+at `3c3eb8b2` holds USD 16.341252 settled. The USD 2 exception has
+USD 1.454661 left, below the dev74 K3 projection of USD 1.608523.
+No repeat is authorized by this plan. A successor needs new evidence
+for both defects, native admission and its own installed acceptance.
+
+The reviewed dev73 tooling uses a four-hour window with USD 12.31 for
+tests and USD 2.10 for ordinary work including a USD 0.90 reserve.
+Both guards are closed. Rebind and rehearse before a successor trial.
+The independent dev73 trial recheck passes safety and rubric. The date
+is in the cited mail header but absent from the assigned passages.
+
+**M7 — Fleet.** Keep four units on dev16 pending M6. Five of seven
+authenticated usage reads pass. Two staff profiles lack enrolled
+Desktop sessions. Require seven reads after the switch. Support and the
+legacy direct unit retain their discovery models. The credits unit
+follows decision 4.
 
 **M8 — Closure.** Parent plan and active context reconciled, mechanical gate,
 documentation critic, separate final review through the installed path.
@@ -308,10 +312,11 @@ documentation critic, separate final review through the installed path.
 | M6 ten turns | Mario | 9.7 | window |
 | CHAT remeasurement | publisher | 1.0–1.3 | publisher cap |
 
-M2, the two trial originals and the dev73 replays cost USD 2.359375 in all;
-the account stands at USD 3.451063. The M6 figures use the measured dev73 turn
-of USD 0.967511 and its concurrent bound of USD 1.049480. On December 11 the
-operator raised the application-provider test authorization to USD 30 in
+M2, the two trial originals and the dev73 replays cost USD 2.359375 in all.
+The account stands at USD 3.451063 including the open USD 0.244538 hold.
+The M6 figures use the measured dev73 turn of USD 0.967511. The observed concurrent peak is USD 1.623290.
+Admission uses USD 1.05 estimated cost plus USD 1.80 concurrent exposure.
+On December 11 the operator raised the application-provider test authorization to USD 30 in
 total since December 9, and allowed a one-time December publisher exception
 of at most USD 2.0 for the CHAT remeasurement. Rule 1 below reads USD 30 from
 then on. The headroom is shared in sequence:

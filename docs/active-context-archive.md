@@ -1,3 +1,24 @@
+## 2026-12-11 — R5 before CHAT qualification
+
+Production, Mario and Support run the R5 canary dev73 from main `5a241caf`,
+whose answer chain runs on Sonnet 5.5 after discovery; rollback to `dea41953`
+is proven. The other four hosted engines run dev16 from `626d303d`. Both
+owners' test spending guards are closed with their audits retained; test
+spend runs in short window guards. Both normal operator
+clones use the public HTTPS `v0.76.1` installation. Café Production is the
+routed operator MCP profile.
+
+The [R5 release plan](execution-plans/2026-12-09-r5-release-criterion.md)
+owns the next qualification and rollout steps. The dev73 trial original passed
+the rubric and the safety criterion at USD 0.97 a turn, three times the
+planning estimate. The CHAT role must be remeasured before the twenty
+installed answers, because dev67 changed its tool schema. On December 11 the
+operator raised the test authorization to USD 30 in total and allowed a
+one-time December publisher exception of at most USD 2.0 for the CHAT
+remeasurement. The MrCall
+credits unit will ship without route evidence; its route check is owed once
+it serves a chat turn.
+
 ## 2026-12-06 — Prior canary, clone and gateway evidence
 
 Production, Mario and Support run the dev17 canary from `314681c5`. The

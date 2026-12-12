@@ -1,3 +1,65 @@
+## 2026-12-04 — Prior hosted bindings and mailbox evidence
+
+The [mailbox draft implementation](../../docs/mailbox-drafts.md) is installed as
+`0.1.57.dev16+mailboximap20261125.mrcall` on all seven hosted engines. All 492
+package files, actual process UID/cwd/arguments and expected listeners match the
+immutable source `626d303d` release. Primary IMAP and raw SMTP use existing app
+passwords; Firebase identity and Calendar OAuth remain separate. The new MCP
+lists the current mailbox and exposes explicit recoverable Trash and keyed send.
+
+The dev16 installed aggregate passes 542 checks on unchanged product bytes. Historical
+MCP sending reads saved Gmail IMAP recipients and body. The original key and an
+accepted native RPC alias recover the same canonical operation and Message-ID
+after an actual Café service restart. Independent provider counts are one Sent,
+one received and zero drafts. A new, unbound MCP key on the retired handle
+refuses before binding. Strict singleton full-MIME source headers are normalized.
+Both normal clones install the actual public HTTPS kernel `v0.76.1`. The first ordinary
+Café tick on dev12 prepares one draft with zero replies. Packaged Linux Desktop
+has opening proof for that draft on dev15; the old object is now absent. A new
+controlled dev16 preparation has an approved 197-byte body; its old handle is
+absent. Recovery retains its operation, reservation and body without recreation;
+instruction metadata changes.
+A distinct explicit RPC-created fixture has one create and zero model/SMTP
+submissions; current packaged Desktop opens it with visual and token-scan proof.
+The current ordinary formatter proof has one Sent, zero drafts, semantic approval
+and stable same-key costs. Its recipient remains unobserved; the controlled
+dev14 recipient proof retains its earlier scope. See the
+[leaf plan](../../docs/execution-plans/2026-11-23-mailbox-drafts.md) for exact
+evidence and remaining acceptance.
+
+Gmail A uses the distinct explicit RPC fixture, separately from retired UID 2516.
+One MCP send and original-key replay yield one Sent, one received and zero drafts
+with the exact 223-byte saved body. The operator's Gmail body edit is independently
+read; one engine update corrects the sole intended test recipient beforehand.
+Independent review approves composed recipient verification through the same native
+MIME reader with no client-origin branch. The literal uninterrupted Gmail-recipient-
+edit-to-SMTP case remains unestablished; the leaf plan binds the approved report.
+Browser actions remain operator-reported.
+B moves the exact unflagged Gmail-authored draft to recoverable Trash with one
+receipt and zero Sent/received. C external send has one Sent/received and zero
+drafts; its old handle returns a typed refusal with zero new rows or recreation.
+Old ledger rows, generation and accounting remain unchanged in all three cases.
+Published immutable `v0.1.57` binds release source `50ee8316`; its publication
+service pull verifies that head with all seven dev16 PIDs unchanged. Later
+documentation-only main descendants are tracked by actual pull receipts. Public tag
+workflow `45617312164` succeeds in all four jobs. Exact sidecar and complete
+installer ZIP digest/CRC pass; the anonymous public ARM64 DMG matches its released
+member. Actual runner signing passes. Apple agreement HTTP 403 leaves the package
+unnotarized; native Mac execution remains unverified.
+
+Both gateway realms serve the exact published endpoint snapshot
+on `2bf3a56b`; free quote checks use no inference. The delivery plan binds each
+result to its observed version.
+
+- The inactive dev17 memory package from `314681c5` passed controlled ingestion,
+  concurrent fact updates and dev16 rereads. Its 16 role inputs match the
+  protected publication. The [memory plan](../../docs/execution-plans/2026-12-03-memory-quality.md)
+  tracks the live canary, source-grounded answers, real billing recovery,
+  historical maintenance and fleet rollback. Durable space for the writer
+  windows is the deployment dependency.
+   Preserve the actual service pull receipt and all seven unchanged dev16 process
+   bindings; external closure receipts retain check/review outcomes.
+
 ## 2026-12-04 — Memory before final installed composition
 
 - Mnemonic rollout rehearsal, AC 5/M10, extraction retries, uncertain credit
