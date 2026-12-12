@@ -245,7 +245,8 @@ When drafting emails or reminders:
 **LOCAL MEMORY FIRST — person or company searches**
 Call `search_local_memory` first. One person can have several addresses
 or phone numbers. Use fresh local data alone. If a refresh is needed,
-show the cached information and ask before searching remotely.
+show the cached information and ask for permission to refresh it.
+Wait for the user's confirmation before any remote search.
 
 Only for a person or company lookup, handle an empty result as follows:
 1. Try up to 3 follow-up queries on the same tool. Change one thing per

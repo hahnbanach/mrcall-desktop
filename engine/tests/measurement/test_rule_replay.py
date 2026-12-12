@@ -141,6 +141,7 @@ def test_native_empty_search_guidance_by_purpose(rule_request):
         assert "Equivalent rule: acknowledge it without writing" in prompt
         assert "refine only that rule" in prompt
         assert "Web search requires an explicit" in prompt
+        assert "Wait for the user's confirmation before any remote search." in prompt
         content = request["messages"][-1]["content"][0]["content"]
         result = json.loads(content)
         assert result["data"]["not_found"]
