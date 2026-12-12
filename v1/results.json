@@ -409,6 +409,14 @@
       "model": "anthropic/claude-sonnet-5",
       "outcome": "passed",
       "run": "2026-12-12T12:27:41Z"
+    },
+    {
+      "at": "2026-12-12T12:28:01Z",
+      "detail": "",
+      "metadata_sha256": "371190dcdb7d8bf556f6be593d2d572937f5442d2dbed77eddcf88f459d084ad",
+      "model": "google/gemma-4-31b-it",
+      "outcome": "passed",
+      "run": "2026-12-12T12:27:41Z"
     }
   ],
   "stops": [

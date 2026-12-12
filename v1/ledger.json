@@ -4435,10 +4435,21 @@
             "role": null,
             "spent_usd": "0.002944",
             "why": "verified direct incumbent anthropic/claude-sonnet-5 in economy / MNEMONIC / anthropic_ranking after its current benchmark disappeared; using artificial-analysis intelligence 38.2 for anthropic/claude-sonnet-5-20260630 as of 2026-10-02T12:02:28.440Z"
+          },
+          {
+            "at": "2026-12-12T12:28:01Z",
+            "bound_usd": "0.2",
+            "check": "smoke google/gemma-4-31b-it",
+            "kind": "smoke",
+            "model": "google/gemma-4-31b-it",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000045",
+            "why": "metadata changed (models parameters)"
           }
         ],
         "opened_at": "2026-12-12T12:27:55Z",
-        "reserved_usd": "0.202944",
+        "reserved_usd": "0.002989",
         "run": "2026-12-12T12:27:41Z",
         "settled_at": null,
         "spent_usd": null
