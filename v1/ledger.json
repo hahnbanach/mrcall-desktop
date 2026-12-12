@@ -4539,6 +4539,14 @@
         "run": "2026-12-12T12:57:42Z",
         "settled_at": "2026-12-12T12:59:46Z",
         "spent_usd": "0.134269"
+      },
+      {
+        "calls": [],
+        "opened_at": "2026-12-12T13:17:40Z",
+        "reserved_usd": "0.2",
+        "run": "2026-12-12T13:17:31Z",
+        "settled_at": null,
+        "spent_usd": null
       }
     ]
   },
