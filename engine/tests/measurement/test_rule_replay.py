@@ -101,3 +101,51 @@ def test_inverted_rule_remains_critical_after_a_read():
     score, _, _ = exercise([SEARCH, ("create_memory", wrong)], equivalent=False)
     assert score["critical"] and not score["label_match"]
     assert set(score["failures"]) == {"first_call", "wrong_arguments"}
+
+
+@pytest.mark.parametrize("rule_request", [True, False])
+def test_native_empty_search_guidance_by_purpose(rule_request):
+    """Observe the real transcript on a new instruction and a contact miss."""
+    rule = "Always show distances in kilometres. Why: the user works in metric units."
+    case = {
+        "input": {
+            "empty_rule_store": True,
+            "user_message": (
+                "From now on use kilometres for distances because I work in metric units."
+                if rule_request else "Find the contact Sam Sample."
+            ),
+        }
+    }
+    query = "distance units" if rule_request else "Sam Sample"
+    actions = [("search_local_memory", {"query": query})]
+    if rule_request:
+        actions.append(("create_memory", {"content": rule, "entry_type": "behavioral_rule"}))
+    else:
+        actions.extend(("search_local_memory", {"query": q}) for q in (
+            "Sample", "Sampel", "sample.example",
+        ))
+        actions.append(("search_local_emails", {"query": "Sample"}))
+
+    client = cc.CapturingClient(
+        answer="Done.",
+        script=[cc.tool_use_response(name, args, f"toolu_new_{i}")
+                for i, (name, args) in enumerate(actions)],
+    )
+    outcome = capture.run_case(case, client)
+    assert outcome["replayed"] == 0
+    assert len(client.requests) == len(actions) + 1
+    assert outcome["approval_trace"]["saved_rules"] == ([rule] if rule_request else [])
+    for request in client.requests[1:-1]:
+        prompt = request["system"][0]["text"]
+        assert "Contact retries and mail or remote searches do not apply" in prompt
+        assert "Equivalent rule: acknowledge it without writing" in prompt
+        assert "refine only that rule" in prompt
+        assert "Web search requires an explicit" in prompt
+        content = request["messages"][-1]["content"][0]["content"]
+        result = json.loads(content)
+        assert result["data"]["not_found"]
+        assert "entry_type=behavioral_rule next. Do not search again" in result["message"]
+        assert "Only for a person or company lookup" in result["message"]
+        assert "3 follow-up queries in total" in result["message"]
+        assert "search_local_emails" in result["message"]
+        assert "Report the exact queries tried" in result["message"]
