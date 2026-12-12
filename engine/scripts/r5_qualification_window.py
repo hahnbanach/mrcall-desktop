@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import subprocess
@@ -47,14 +48,10 @@ MEASURE = job.edges_of.Measurement
 def release_hashes():
     engine = job.rm.ENGINE.resolve()
     sys.path.insert(0, str(engine))
-    import tests
-    import zylch
-
-    if (
-        Path(tests.__file__).resolve().parent != engine / "tests"
-        or Path(zylch.__file__).resolve().parent != engine / "zylch"
-    ):
-        raise SystemExit("The current checkout's engine and qualification readers are not loaded.")
+    for name in ("tests", "zylch"):
+        spec = importlib.util.find_spec(name)
+        if not spec or not spec.origin or Path(spec.origin).resolve() != engine / name / "__init__.py":
+            raise SystemExit(f"The qualification reader {name} is outside this checkout.")
     roles = (*job.edges_of.common.CORPUS_ROLES, "CHAT")
     return {role: job.edges_of.dt.current_hashes(role) for role in roles}
 
