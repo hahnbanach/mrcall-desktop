@@ -28,8 +28,8 @@ the namespace family decides who sees a row:
 |--------|-----------|------------|-------|
 | `user` | `user:<key>` | every key holder | PERSON / COMPANY entities |
 | `facts` | `facts:<key>` | every key holder | company facts, one row per (category, key) |
-| `template` | `template:<owner>` | its owner only | the account's reply templates |
-| `prefs` | `prefs:<owner>` | its owner only | the account's operating rules |
+| `template` | `template:<owner>` | its owner only | reply templates and the canonical store for new working rules |
+| `prefs` | `prefs:<owner>` | its owner only | legacy operating rules still read for this account |
 
 `owner_id` stays on every row as provenance — which account contributed
 it — and decides nothing for the company families. One predicate,
