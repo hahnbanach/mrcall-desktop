@@ -1,7 +1,7 @@
 ---
 date: 2026-12-12
 kind: execution-plan
-status: active
+status: failed
 brief: ../briefs/2026-12-12-chat-rule-replay.md
 owner: R5 release lead
 ---
@@ -49,6 +49,22 @@ measurement tests and the push workflows. Before publication the build
 measurement necessarily differs from the recaptured prompt and case set.
 Keep the recapture branch separate from main until the measured files match.
 
+### M1 evidence
+
+The reviewed capture at `ed97fbc7` uses the real local tools with an empty
+index and a recording store. The first measured action must create the
+rule. A delayed creation still fails. An inverted condition is critical
+even after another read. A download, update or duplicate creation also
+fails. The independent rule judge shares the transport and ledger of the
+deadline judge and reads the saved content. The other ten cases and their
+requests match `1bfcd97b`. The current case and prompt identities start
+with `6be5bccf` and `a10b83ae`.
+
+All 40 focused checks pass. The four push runs are 48976106349,
+48976106414, 48976106359 and 48976106347. The broader prepublication run
+on `87ff1d69` passes 287 checks. Its three failures all report that the
+build measurement still carries the old CHAT identities.
+
 ## M2 — Protected publisher continuation
 
 Extend the one-use publisher at fc662e1e on a verification branch.
@@ -82,3 +98,18 @@ packages. The [R5 plan](2026-12-09-r5-release-criterion.md) owns the
 installed route checks, release and rollback. Reconcile documentation,
 check living context, run the documentation critic and a separate final
 review against actual results before baseline advancement.
+
+## Protected result
+
+Preview 48976608003 and all four push checks pass on the isolated
+publisher at `121a3403`. Run 48976873145 settles USD 0.134269 without an
+open intent. The eleven K3 cases include ten passes and one noncritical
+first-action failure. In chat-09 the first action is another local search.
+The only write creates the correct rule, as the independent assessment
+confirms. The required first action is still missing. Sonnet does not run.
+
+Protected head `53a54406` retains both failed observations. The two runs
+consume USD 0.348813 of the USD 2 allowance, leaving USD 1.651187. The
+existing request projects USD 1.663975. The measured publication, table
+and snapshot remain byte-identical to `3231d7be`. No installed measurement
+or merge follows this result. The failed candidate is not retried.

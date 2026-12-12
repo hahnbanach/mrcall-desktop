@@ -25,6 +25,10 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 - [Product memory quality](briefs/2026-12-03-memory-quality.md) — [verification and repair plan](execution-plans/2026-12-03-memory-quality.md); generic memory correctness, with Cafe124 as an operational fixture.
 - [R5 release criterion and judging model](briefs/2026-12-09-r5-release-criterion.md) — the judging stages of the company-answer chain move to a reliable model, and the fleet release gate is no unsupported statement, primary-source retrieval and twenty installed answers measured against the installed baseline. The [release plan](execution-plans/2026-12-09-r5-release-criterion.md) names the stage models, milestones and spend.
 
+- [CHAT rule creation after local search](briefs/2026-12-12-chat-rule-replay.md)
+  and its [qualification plan](execution-plans/2026-12-12-chat-rule-replay.md)
+  cover the native rule replay and protected measurement required before R5 installed testing.
+
 - [Guided outbound calls](../engine/docs/features/outbound-calls.md) — approval, call-specific fields and [two-voice TEST acceptance](execution-plans/2026-12-03-guided-outbound-fixes.md).
 
 - [Mailbox draft contract](mailbox-drafts.md) — shared engine operations, exact IMAP identity, SMTP sending and replay. The [brief](briefs/2026-11-23-mailbox-drafts.md) defines acceptance. The [mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) records installed evidence and remaining acceptance. [Legacy retirement](mailbox-draft-migration.md) covers migration and rollback.
