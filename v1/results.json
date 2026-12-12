@@ -371,14 +371,6 @@
       "run": "2026-12-04T14:02:25Z"
     },
     {
-      "at": "2026-12-04T16:55:38Z",
-      "detail": "",
-      "metadata_sha256": "d4078f24e0762c6af3b3f9fbd08e48acc3074926e7ac87076b95ae9dea2ef821",
-      "model": "anthropic/claude-opus-5.5",
-      "outcome": "passed",
-      "run": "2026-12-04T16:55:02Z"
-    },
-    {
       "at": "2026-12-12T12:27:56Z",
       "detail": "",
       "metadata_sha256": "5703fe70d156b8fa3645d9af6632aa3d71e89142b094eb6e72caef3876a39535",
@@ -423,6 +415,14 @@
       "detail": "",
       "metadata_sha256": "ae42c12f5fff0fc41e4b7e78189430b37ee7672081f1c7467527d478f4a89d60",
       "model": "z-ai/glm-5.3",
+      "outcome": "passed",
+      "run": "2026-12-12T12:27:41Z"
+    },
+    {
+      "at": "2026-12-12T12:28:28Z",
+      "detail": "",
+      "metadata_sha256": "ad80a6f41df7b33f39db1a60f0359e9acbf6654ab02c6dabe44a1073936c3afd",
+      "model": "anthropic/claude-opus-5.5",
       "outcome": "passed",
       "run": "2026-12-12T12:27:41Z"
     }

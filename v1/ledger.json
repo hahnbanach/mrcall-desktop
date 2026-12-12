@@ -4490,10 +4490,21 @@
             "role": null,
             "spent_usd": "0.000261",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-12T12:28:28Z",
+            "bound_usd": "0.2",
+            "check": "smoke anthropic/claude-opus-5.5",
+            "kind": "smoke",
+            "model": "anthropic/claude-opus-5.5",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.00534",
+            "why": "metadata changed (models parameters)"
           }
         ],
         "opened_at": "2026-12-12T12:27:55Z",
-        "reserved_usd": "0.203358",
+        "reserved_usd": "0.008698",
         "run": "2026-12-12T12:27:41Z",
         "settled_at": null,
         "spent_usd": null
