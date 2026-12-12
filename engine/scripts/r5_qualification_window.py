@@ -22,7 +22,15 @@ MODELS = ("moonshotai/kimi-k3", "anthropic/claude-sonnet-5.5")
 # Simulated settlements include margin over December 7 receipts. The publisher
 # separately requires each native projection to fit the actual remaining cap.
 ESTIMATES = dict(zip(MODELS, (Decimal("0.30"), Decimal("1.05"))))
-SMOKES = ()
+SMOKES = (
+    "anthropic/claude-sonnet-5",
+    "google/gemma-4-31b-it",
+    "xiaomi/mimo-v2.6-flash",
+    "deepseek/deepseek-v4.1-flash-1017",
+    "nvidia/nemotron-3.5-lightning",
+    "z-ai/glm-5.3",
+    "anthropic/claude-opus-5.5",
+)
 EXPECTED_HASHES = {
     "MNEMONIC": [
         "e59f43e58ba7ae51c255b4cc8431983401f865a3f07a87f0971522745898a052",
