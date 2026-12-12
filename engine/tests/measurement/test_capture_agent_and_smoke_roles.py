@@ -238,6 +238,13 @@ def test_replayed_rounds_end_the_captured_transcript(role):
             assert [(u["name"], u["input"]) for u in uses] == [(step["name"], step["input"])]
             results = [b for b in result["content"] if b.get("type") == "tool_result"]
             assert [r["tool_use_id"] for r in results] == [uses[0]["id"]], case["id"]
+            if case["input"].get("empty_rule_store"):
+                sent = json.loads(results[0]["content"])
+                assert step["name"] == "search_local_memory"
+                assert sent["status"] == "success"
+                assert sent["data"] == {"not_found": True, **step["input"]}
+                assert "3 follow-up queries" in sent["message"]
+                continue
             spec = case["input"]["tool_results"][step["name"]]
             scripted = cc.scripted_result(spec, step["input"])
             if role == "CHAT":

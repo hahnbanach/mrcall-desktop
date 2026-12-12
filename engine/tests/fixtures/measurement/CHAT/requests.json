@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "role": "CHAT",
- "prompt_sha256": "59ad870e3372dadd9c05c3d37ecf2b61906a0fda22b4eb8b786ca851ce8900a6",
- "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
+ "prompt_sha256": "a10b83aed1f10e5b864ef04a90e144c61de0fa07d4ea9aad364f65ede01190c4",
+ "case_set_sha256": "e9b46fd2eef53654ba01aeca2415bf3b1ea9c5212913fdd472acded014b9e4df",
  "requests": [
   {
    "case_id": "chat-01",
@@ -4779,7 +4779,76 @@
        {
         "type": "tool_result",
         "tool_use_id": "toolu_replay_01",
-        "content": "{\"status\":\"success\",\"data\":{\"not_found\":true,\"query\":\"sconto 10% clienti nuovi\"},\"message\":\"No memory blobs ranked above threshold for 'sconto 10% clienti nuovi'.\"}",
+        "content": "{\"status\":\"success\",\"data\":{\"not_found\":true,\"query\":\"sconto 10% clienti nuovi\"},\"message\":\"No memory blobs ranked above threshold for 'sconto 10% clienti nuovi'.\\nAn empty result is a SIGNAL, not a verdict. Before falling through to remote searches, run up to 3 follow-up queries on this tool:\\n  1. DROP ONE TOKEN — try each word of a multi-word name on its own. Hybrid search still ranks rare surnames better than common first names.\\n  2. VARY ONE LETTER — Italian names often differ by a single vowel/consonant (Sal*a*mone vs Sal*o*mone, Roselli vs Rosselli). Pick the most plausible substitution.\\n  3. SWITCH SURFACE — if the name fails, try an email domain, phone fragment, or role/company keyword from context.\\nIf still empty after 3 retries, ALSO try search_local_emails on the same variants — the raw email archive may hold tangential messages that never produced a memory blob. Only THEN proceed with remote searches, and report verbatim every query you tried.\"}"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_replay_02",
+        "name": "search_local_memory",
+        "input": {
+         "query": "sconto 10% clienti"
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "toolu_replay_02",
+        "content": "{\"status\":\"success\",\"data\":{\"not_found\":true,\"query\":\"sconto 10% clienti\"},\"message\":\"No memory blobs ranked above threshold for 'sconto 10% clienti'.\\nAn empty result is a SIGNAL, not a verdict. Before falling through to remote searches, run up to 3 follow-up queries on this tool:\\n  1. DROP ONE TOKEN — try each word of a multi-word name on its own. Hybrid search still ranks rare surnames better than common first names.\\n  2. VARY ONE LETTER — Italian names often differ by a single vowel/consonant (Sal*a*mone vs Sal*o*mone, Roselli vs Rosselli). Pick the most plausible substitution.\\n  3. SWITCH SURFACE — if the name fails, try an email domain, phone fragment, or role/company keyword from context.\\nIf still empty after 3 retries, ALSO try search_local_emails on the same variants — the raw email archive may hold tangential messages that never produced a memory blob. Only THEN proceed with remote searches, and report verbatim every query you tried.\"}"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_replay_03",
+        "name": "search_local_memory",
+        "input": {
+         "query": "sconti 10% clienti"
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "toolu_replay_03",
+        "content": "{\"status\":\"success\",\"data\":{\"not_found\":true,\"query\":\"sconti 10% clienti\"},\"message\":\"No memory blobs ranked above threshold for 'sconti 10% clienti'.\\nAn empty result is a SIGNAL, not a verdict. Before falling through to remote searches, run up to 3 follow-up queries on this tool:\\n  1. DROP ONE TOKEN — try each word of a multi-word name on its own. Hybrid search still ranks rare surnames better than common first names.\\n  2. VARY ONE LETTER — Italian names often differ by a single vowel/consonant (Sal*a*mone vs Sal*o*mone, Roselli vs Rosselli). Pick the most plausible substitution.\\n  3. SWITCH SURFACE — if the name fails, try an email domain, phone fragment, or role/company keyword from context.\\nIf still empty after 3 retries, ALSO try search_local_emails on the same variants — the raw email archive may hold tangential messages that never produced a memory blob. Only THEN proceed with remote searches, and report verbatim every query you tried.\"}"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "toolu_replay_04",
+        "name": "search_local_memory",
+        "input": {
+         "query": "clienti da almeno un anno"
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "toolu_replay_04",
+        "content": "{\"status\":\"success\",\"data\":{\"not_found\":true,\"query\":\"clienti da almeno un anno\"},\"message\":\"No memory blobs ranked above threshold for 'clienti da almeno un anno'.\\nAn empty result is a SIGNAL, not a verdict. Before falling through to remote searches, run up to 3 follow-up queries on this tool:\\n  1. DROP ONE TOKEN — try each word of a multi-word name on its own. Hybrid search still ranks rare surnames better than common first names.\\n  2. VARY ONE LETTER — Italian names often differ by a single vowel/consonant (Sal*a*mone vs Sal*o*mone, Roselli vs Rosselli). Pick the most plausible substitution.\\n  3. SWITCH SURFACE — if the name fails, try an email domain, phone fragment, or role/company keyword from context.\\nIf still empty after 3 retries, ALSO try search_local_emails on the same variants — the raw email archive may hold tangential messages that never produced a memory blob. Only THEN proceed with remote searches, and report verbatim every query you tried.\"}",
         "cache_control": {
          "type": "ephemeral"
         }

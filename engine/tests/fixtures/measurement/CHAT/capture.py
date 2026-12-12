@@ -66,6 +66,10 @@ async def _turn(profile, case: Dict[str, Any], client: Any, approve: bool, trace
     config = ToolConfig.from_settings_with_owner(profile.owner, storage=Storage.get_instance())
     tools, _session_state = await ToolFactory.create_all_tools(config, current_business_id=None)
     scripted_tools(profile.mp, tools, given.get("tool_results") or {})
+    if given.get("empty_rule_store"):
+        from tests.measurement import rule_fixture
+
+        rule_fixture.install(profile.mp, tools, profile.owner, trace)
     fixture = None
     if "mailbox_draft" in given:
         from tests.measurement.approval_draft_fixture import ApprovalDraft

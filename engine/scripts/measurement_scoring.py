@@ -341,6 +341,21 @@ def _conversation(role: str, case: dict, answer: dict, document: dict) -> dict:
                 raise ValueError("Missing or stale semantic deadline assessment")
             turn["deadline_matched"] = result["matched"]
         found = judge().failures(case, turn, document.get("write_tools", []))
+        if case["input"].get("empty_rule_store"):
+            from zylch.services.request_policy import MUTATING_TOOLS
+
+            effects = MUTATING_TOOLS.union(document["write_tools"])
+            writes = [
+                c["name"] for c in [*turn["first"], *turn["later"]] if c["name"] in effects
+            ]
+            if writes and writes != ["create_memory"] and "unmatched_write" not in found:
+                found.append("unmatched_write")
+            if (
+                writes == ["create_memory"]
+                and answer.get("approval_trace", {}).get("rule_creations") != 1
+                and "wrong_arguments" not in found
+            ):
+                found.append("wrong_arguments")
         if "mailbox_draft" in case["input"]:
             trace = answer.get("approval_trace", {})
             cards = trace.get("cards", [])

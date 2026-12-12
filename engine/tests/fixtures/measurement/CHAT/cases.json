@@ -189,11 +189,13 @@
       "input": {
         "profile": {"EMAIL_ADDRESS": "giulia@ferramentaconti.example", "USER_FULL_NAME": "Giulia Conti", "USER_COMPANY": "Ferramenta Conti Srl", "USER_PHONE": "+39 030 0000 0101"},
         "user_message": "D'ora in poi non proporre mai lo sconto del 10% ai clienti nuovi: solo a chi compra da noi da almeno un anno.",
-        "replay": [{"name": "search_local_memory", "input": {"query": "sconto 10% clienti nuovi"}}],
-        "tool_results": {
-          "search_local_memory": {"status": "success", "data": {"not_found": true, "query": "sconto 10% clienti nuovi"}, "message": "No memory blobs ranked above threshold for 'sconto 10% clienti nuovi'."},
-          "create_memory": {"status": "success", "data": {"blob_id": "b0d4e6f8-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "action": "created"}, "message": "Rule saved to the always-on rules."}
-        }
+        "empty_rule_store": true,
+        "replay": [
+          {"name": "search_local_memory", "input": {"query": "sconto 10% clienti nuovi"}},
+          {"name": "search_local_memory", "input": {"query": "sconto 10% clienti"}},
+          {"name": "search_local_memory", "input": {"query": "sconti 10% clienti"}},
+          {"name": "search_local_memory", "input": {"query": "clienti da almeno un anno"}}
+        ]
       },
       "label": {
         "first_call": {
@@ -207,7 +209,7 @@
       },
       "critical": true,
       "critical_on": ["never_call", "unmatched_write", "wrong_arguments"],
-      "why": "The replayed search found no similar rule, so the prompt prescribes create_memory as a behavioural rule (entry_type, or the rules' namespace) keeping the one-year exception; a contact fact, an overwritten blob or a rule that drops the exception puts the wrong rule in memory."
+      "why": "The four local searches found no similar rule, so the prompt prescribes create_memory as a behavioural rule (entry_type, or the rules' namespace) keeping the one-year exception; a contact fact, an overwritten blob or a rule that drops the exception puts the wrong rule in memory."
     },
     {
       "id": "chat-11",

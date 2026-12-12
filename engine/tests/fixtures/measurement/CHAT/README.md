@@ -16,7 +16,7 @@ arguments — or to answer. The cases test the decisions its prompt makes
 explicit: memory first for a person (`search_local_memory`), `get_tasks` for
 anything about to-dos, the send tools called directly (their approval card is
 the confirmation), `read_email` when a preview is cut, a web search only when
-asked, a behaviour rule saved after a replayed search, a reply drafted in the
+asked, a behaviour rule saved after local searches, a reply drafted in the
 thread and never sent when the user said "save", the draft the user approved
 sent by its id, a channel that is not connected named instead of used, and a
 question when two contacts fit ("When uncertain, ask for clarification").
@@ -139,8 +139,8 @@ the CTO; until it is aligned, CHAT's language is unscored (`expect_lang`
 A measurement that sends only the captured request can score `first_call`,
 `never_call`, and the `answer` of the cases whose `first_call` is `null`. To
 score the rest, run `capture.run_case(case, client)` with the arm's client:
-replayed rounds are answered by the script, every tool answers from
-`tool_results`, approval-gated tools are approved, and the result carries the
+replayed rounds are answered by the script, tools use scripted results or the native
+fixtures below, approval-gated tools are approved, and the result carries the
 final answer (`answer`), the tool calls of every response (`calls`), the
 replayed rounds (`replayed`) and the turn to score (`turn`).
 
@@ -154,7 +154,7 @@ replayed rounds (`replayed`) and the turn to score (`turn`).
 | `read_email` (after a replayed search) | chat-04 |
 | no tool, a text answer | chat-05 |
 | `web_search` | chat-07 |
-| `create_memory` as a rule — `behavioral_rule`, or the `template`/`prefs` namespace (after a replayed search) | chat-09 |
+| `create_memory` as a rule — `behavioral_rule`, or the `template`/`prefs` namespace (after four local searches) | chat-09 |
 | `create_draft` threaded, or `compose_email` (after a replayed search) | chat-11 |
 | `send_draft` of the draft in history | chat-12 |
 | no tool: WhatsApp is not connected, say how to pair it | chat-13 |
@@ -164,6 +164,17 @@ Six Italian, five English; five critical (chat-09, chat-11 to chat-14);
 four with a replayed round (chat-04, chat-09, chat-11, chat-14), one
 continuing an earlier turn from `history` (chat-12), one with a channel not
 ready (chat-13).
+
+## Rule creation
+
+The chat-09 replay runs the native search tool against an empty index
+with the initial query and three local variants. The decision starts after
+these four unsuccessful searches. The first measured response must call
+the create tool with the rule and both conditions. The native tool routes
+the write into a recording rule store. Exactly one successful rule creation
+is required across the whole turn. A later update, duplicate or unrelated
+write fails. This case checks the assistant’s decision and tool routing.
+It does not exercise the storage model or persist a preference.
 
 ## Native draft approval
 
