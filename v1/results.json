@@ -1,5 +1,38 @@
 {
-  "results": [],
+  "results": [
+    {
+      "case_binding": "2992b70f67653d6b101e0c3c8bdcb23476e6e54b577974a795dd8ada8dc4bf05",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
+      "measured_at": "2026-12-12T12:28:33Z",
+      "model": "moonshotai/kimi-k3",
+      "prompt_sha256": "59ad870e3372dadd9c05c3d37ecf2b61906a0fda22b4eb8b786ca851ce8900a6",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.7485712857142858,
+        "n": 11,
+        "passes": 10,
+        "score": 0.909091
+      },
+      "role": "CHAT",
+      "run": "2026-12-12T12:27:41Z"
+    }
+  ],
   "schema": 1,
   "smokes": [
     {
