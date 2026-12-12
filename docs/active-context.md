@@ -19,13 +19,12 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Production, Mario and Support run the R5 canary dev73 from main `5a241caf`,
-whose answer chain runs on Sonnet 5.5 after discovery; rollback to `dea41953`
-is proven. The other four hosted engines run dev16 from `626d303d`. Both
-owners' test spending guards are closed with their audits retained; test
-spend runs in short window guards. Both normal operator
-clones use the public HTTPS `v0.76.1` installation. Café Production is the
-routed operator MCP profile.
+Production, Mario and Support run dev73 from release `5a241caf`
+(same tree as `b87e793e` on current main). Sonnet 5.5 handles the chain
+after discovery. Rollback to `dea41953` is proven. The other four engines
+run dev16 from `626d303d`. Both owners' test guards are closed with audits
+retained. Both operator clones use public HTTPS `v0.76.1`. Café Production
+is the routed operator MCP profile.
 
 The [mailbox implementation](mailbox-drafts.md) uses existing primary IMAP/SMTP
 app passwords. The engine owns the current mailbox draft, SMTP transmission and
@@ -103,14 +102,12 @@ installed gateway and ordinary clone receipts.
 ## Next
 
 The [R5 release plan](execution-plans/2026-12-09-r5-release-criterion.md)
-owns the next qualification and rollout steps. The dev73 trial original passed
-the rubric and the safety criterion at USD 0.97 a turn, three times the
-planning estimate. The CHAT role must be remeasured before the twenty
-installed answers, because dev67 changed its tool schema. Both wait for the
-operator's spending decision: the December 9 authorization of USD 10 has
-USD 6.55 left, and the publisher ledger is above its December cap. The MrCall
-credits unit will ship without route evidence; its route check is owed once
-it serves a chat turn.
+is blocked on CHAT qualification. The dev74 candidate remains off main.
+Require reliable rule creation and exact deadline evidence before a new
+qualification. The USD 1.454661 publisher remainder cannot admit dev74.
+The twenty installed answers and four remaining switches are pending.
+Two staff profiles need authenticated reads. The credits unit retains its
+route check after the first post-switch chat reservation.
 The private credits test needs a funded business, and the public Mac installer
 needs an accepted Apple agreement. The host retains the prior packages and
 the allocated rollback reserve.
