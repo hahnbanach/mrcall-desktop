@@ -1,7 +1,7 @@
 ---
 date: 2026-12-12
 kind: execution-plan
-status: active
+status: failed
 brief: ../briefs/2026-12-12-chat-search-purpose.md
 owner: R5 release lead
 ---
@@ -32,6 +32,16 @@ and both semantic judges. Run live recapture, confirm only CHAT changes,
 compare all case bytes to ed97fbc7 and check push CI. Run the existing
 projection on both arms before opening any publisher window. The known
 three stale package checks require the publication in M2.
+
+### Reviewed product
+
+Commit `4cc08d79` carries the confirmation requirement for stale contacts
+in all eleven generated CHAT prompts. The actual loop with scripted calls
+shows the native empty result for a new working rule and a contact search.
+All 120 focused checks and live recapture pass. Push checks 48977932039,
+48977932050, 48977932017 and 48977932072 pass. The CHAT case set remains
+`6be5bccf`. Prompt `9a5d10e5` projects USD 1.608523 for K3 and USD 1.305362
+for Sonnet including both semantic assessments.
 
 ## M2 — Reviewed publication
 
@@ -73,3 +83,34 @@ including available authenticated reads and rollback capacity. Check the
 seven units after it. Record any unmet obligations. Reconcile documentation,
 check the living contexts and obtain documentation and separate final review
 before advancing the baseline.
+
+## Qualification result and disposition
+
+The reviewed publisher `2f2d3cb1` binds the single metadata check
+required by the live resolver. Preview 48978324602 and the four push
+checks pass. Run 48978737158 does not qualify dev74. It records nine
+K3 passes, one noncritical first-action failure and one unscored case.
+
+- In chat-09 the first action is another local search. After a second
+  additional search the model creates one rule. The independent judge
+  accepts the exact rule. The delivered prompt alone does not enforce
+  the required decision.
+- In chat-04 the deadline judge returns the correct ISO date but quotes
+  text present only in the source mail. Replaying the exact judgment
+  against the candidate answer raises the missing-citation error.
+  The case stays unscored. The protected journal has no complete dev74
+  measurement. The run artifact retains all eleven case outcomes.
+
+The metadata check costs USD 0.000045 and K3 costs USD 0.196481. The
+protected ledger at `3c3eb8b2` settles USD 0.196526 with no outstanding
+intent. Across three attempts USD 0.545339 is spent and USD 1.454661
+remains. This is USD 0.153862 below the rounded K3 projection alone.
+Sonnet has no dispatch. The protected table, measurement and snapshot
+still match `3231d7be`. No new package, merge or installed turn is
+eligible. The prior canaries and four baseline units remain in service.
+
+The R5 release remains blocked. Any future candidate needs evidence
+that the tool loop respects the rule decision and the judge binds its
+citation to the answer. Preserve the two failed reference scores and
+the incomplete run. Recheck admission, all eleven cases and the R5
+criteria under the budget available at that time.

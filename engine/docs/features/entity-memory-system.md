@@ -165,6 +165,21 @@ Blobs contain free-form text, so pure vector search dilutes the signal. Solution
 - **Semantic search**: fastembed (ONNX, 384-dim) embeddings stored as BLOB in SQLite, loaded into numpy arrays, cosine similarity computed in-memory
 - **No pgvector, no HNSW**: brute-force cosine similarity via numpy (fast enough for single-user scale)
 
+### Empty search results in CHAT
+
+The assistant checks local memory for a similar working rule before
+saving a new one. An equivalent rule needs no write. A changed rule
+refines the existing rule by its ID. An empty result ends this local
+check. The assistant can then create a behavioral rule with its rationale.
+Contact records stay separate. The model decides the purpose from the
+conversation. The search tool returns the same guidance for both purposes.
+
+A person or company lookup allows up to three local variants, then local
+mail before permitted remote searches. The assistant reports the actual
+queries when nothing matches. Refreshing stale cached contact data requires
+the user's confirmation. The prompt directs these decisions. It does not
+enforce a limit in the search engine.
+
 ### Entity Types
 
 **PERSON**: Individual contact information

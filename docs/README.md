@@ -27,7 +27,9 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 
 - [CHAT rule creation after local search](briefs/2026-12-12-chat-rule-replay.md)
   and its [qualification plan](execution-plans/2026-12-12-chat-rule-replay.md)
-  cover the native rule replay and protected measurement required before R5 installed testing.
+  cover the native rule replay. The [search guidance repair](briefs/2026-12-12-chat-search-purpose.md)
+  and its [delivery plan](execution-plans/2026-12-12-chat-search-purpose.md)
+  separate working rules from contact searches for R5 qualification.
 
 - [Guided outbound calls](../engine/docs/features/outbound-calls.md) — approval, call-specific fields and [two-voice TEST acceptance](execution-plans/2026-12-03-guided-outbound-fixes.md).
 
