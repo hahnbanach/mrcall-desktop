@@ -144,30 +144,32 @@ def run_cell(
                 response = client.create_message_sync(**kwargs, run_clock=clock)
                 answer = answer_of(response)
             rule = assessment.criterion(case) if run.role == "CHAT" else None
-            if rule and guard.dispatches and not any("error" in d for d in guard.dispatches):
+            subject = assessment.evidence(case, answer) if rule else None
+            if subject is not None and guard.dispatches and not any("error" in d for d in guard.dispatches):
+                key = assessment.assessment_key(case)
                 if rule["model"] == arm["id"] or rule["transport"] != "openrouter":
-                    raise ValueError("The deadline assessment requires its independent judge")
+                    raise ValueError("The CHAT assessment requires its independent judge")
                 judging = True
                 phase = "judge_request"
-                query = assessment.request(case, answer["text"])
+                query = assessment.request(case, subject)
                 judge, judge_guard = cell_client(
                     ctx, cell, other_profile=False, attempt=attempt, model=rule["model"]
                 )
                 judge_guard.dispatches = guard.dispatches
                 guard = judge_guard
-                with call_site("measurement.chat.deadline_assessment"):
+                with call_site(f"measurement.chat.{key}"):
                     phase = "judge_transport"
                     response = judge.create_message_sync(
                         **query, run_clock=clock_for(ctx, entry["capture_now"])
                     )
                 receipt = guard.dispatches[-1]
                 if receipt.get("cost") is None:
-                    raise ValueError("Missing deadline judge receipt")
+                    raise ValueError("Missing CHAT judge receipt")
                 phase = "judge_response"
                 answer["judge_output"] = [getattr(block, "text", "") for block in response.content]
-                match = assessment.verdict(response, answer["text"], rule["date"])
-                answer["deadline_assessment"] = {
-                    **assessment.binding(case, answer["text"]),
+                match = assessment.evaluate(case, response, subject)
+                answer[key] = {
+                    **assessment.binding(case, subject),
                     "matched": match,
                     "intent": receipt["intent"],
                 }

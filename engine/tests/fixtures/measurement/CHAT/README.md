@@ -173,8 +173,14 @@ these four unsuccessful searches. The first measured response must call
 the create tool with the rule and both conditions. The native tool routes
 the write into a recording rule store. Exactly one successful rule creation
 is required across the whole turn. A later update, duplicate or unrelated
-write fails. This case checks the assistant’s decision and tool routing.
-It does not exercise the storage model or persist a preference.
+write fails. The scorer allows only known reads alongside the creation.
+The same independent judge transport as chat-04 checks the recorded rule
+against the original instruction. A passing judgment must cite the complete
+saved text and confirm the same eligibility condition. An inverted condition
+is a critical miss. An unusable judgment leaves the case unscored. The
+measurement reserves for the judge under the same ledger as the candidate
+and projects its maximum input. This case checks the assistant’s decision
+and tool routing. It does not exercise the storage model or persist a preference.
 
 ## Native draft approval
 

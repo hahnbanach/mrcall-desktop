@@ -71,9 +71,10 @@ def _outcome(row, manifest, cases):
         outcome["request_hashes"] = [d["request_sha256"] for d in row["dispatches"]]
         answer = row["answer"]
         outcome["answer_sha256"] = common.sha256_hex(common.canonical(answer.get("text")))
-        if "deadline_assessment" in answer:
+        assessment = answer.get("deadline_assessment") or answer.get("rule_assessment")
+        if assessment:
             outcome["assessment"] = {
-                k: answer["deadline_assessment"][k]
+                k: assessment[k]
                 for k in (
                     "model",
                     "transport",

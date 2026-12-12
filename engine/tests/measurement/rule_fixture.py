@@ -14,7 +14,7 @@ class EmptyIndex:
 def install(mp, tools, owner, trace):
     search = SearchLocalMemoryTool(search_engine=EmptyIndex(), owner_id=owner)
     create = CreateMemoryTool(owner_id=owner)
-    trace["rule_creations"] = 0
+    trace["saved_rules"] = []
 
     async def lookup(**kwargs):
         if kwargs.get("source_blob_id"):
@@ -24,7 +24,7 @@ def install(mp, tools, owner, trace):
     def save(owner_id, content, *, writer):
         if owner_id != owner or writer != "create_memory":
             raise ValueError("Unexpected rule writer")
-        trace["rule_creations"] += 1
+        trace["saved_rules"].append(content)
         return {"action": "created", "blob_id": "b0d4e6f8-1a2b-4c3d-8e9f-0a1b2c3d4e5f"}
 
     def refuse_entity(*args, **kwargs):

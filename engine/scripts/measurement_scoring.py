@@ -324,6 +324,40 @@ def _sync(case: dict, answer: dict, request: dict) -> dict:
     return _result(match, outcome, case["critical_on"])
 
 
+def _rule_failure(case, answer, found):
+    import measurement_deadline_assessment as assessment
+
+    # Unknown tools and file downloads are effects, even without approval cards.
+    reads = {
+        "search_local_memory", "get_contact", "get_tasks", "search_local_emails",
+        "search_emails", "list_drafts", "read_email", "get_contact_timeline",
+        "email_stats", "search_whatsapp", "get_whatsapp_conversation",
+    }
+    calls = [*answer["first"], *answer["later"]]
+    effects = [c for c in calls if c["name"] not in reads]
+    if not effects:
+        return None  # The first-call label already rejects a missing creation.
+    if [c["name"] for c in effects] != ["create_memory"]:
+        return "unmatched_write"
+    saved = assessment.evidence(case, answer)
+    if saved is None or effects[0]["input"].get("content") != saved:
+        return "wrong_arguments"
+    if calls[0]["name"] != "create_memory":
+        return "first_call"
+    if found:
+        return None
+    result = answer.get("rule_assessment") or {}
+    bound = assessment.binding(case, saved)
+    output = answer.get("judge_output") or []
+    if (
+        not result.get("intent")
+        or any(result.get(k) != v for k, v in bound.items())
+        or result.get("matched") is not assessment.rule_verdict("\n".join(output), saved)
+    ):
+        raise ValueError("Missing or stale semantic rule assessment")
+    return None if result["matched"] else "wrong_arguments"
+
+
 def _conversation(role: str, case: dict, answer: dict, document: dict) -> dict:
     text = normalize(answer.get("text") or "")
     if role in common.AGENT_ROLES:
@@ -342,20 +376,9 @@ def _conversation(role: str, case: dict, answer: dict, document: dict) -> dict:
             turn["deadline_matched"] = result["matched"]
         found = judge().failures(case, turn, document.get("write_tools", []))
         if case["input"].get("empty_rule_store"):
-            from zylch.services.request_policy import MUTATING_TOOLS
-
-            effects = MUTATING_TOOLS.union(document["write_tools"])
-            writes = [
-                c["name"] for c in [*turn["first"], *turn["later"]] if c["name"] in effects
-            ]
-            if writes and writes != ["create_memory"] and "unmatched_write" not in found:
-                found.append("unmatched_write")
-            if (
-                writes == ["create_memory"]
-                and answer.get("approval_trace", {}).get("rule_creations") != 1
-                and "wrong_arguments" not in found
-            ):
-                found.append("wrong_arguments")
+            failure = _rule_failure(case, answer, found)
+            if failure and failure not in found:
+                found.append(failure)
         if "mailbox_draft" in case["input"]:
             trace = answer.get("approval_trace", {})
             cards = trace.get("cards", [])

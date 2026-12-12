@@ -11,6 +11,7 @@ from tests.measurement import conversation_capture as cc
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import measurement_common as common
 import measurement_scoring as scoring
+import measurement_deadline_assessment as assessment
 
 RULE = {"content": "Only offer the 10% discount after one year.", "entry_type": "behavioral_rule"}
 CREATE = ("create_memory", RULE)
@@ -22,7 +23,7 @@ def cleanup_test_data():
     yield
 
 
-def exercise(actions):
+def exercise(actions, *, equivalent=True):
     document = common.load_document("CHAT")
     case = next(c for c in document["cases"] if c["id"] == "chat-09")
     script = [
@@ -37,6 +38,10 @@ def exercise(actions):
     queries = [m["content"][0]["input"]["query"] for m in messages if m["role"] == "assistant"]
     assert len(set(queries)) == 4
     answer = dict(outcome["turn"], approval_trace=outcome["approval_trace"])
+    saved = assessment.evidence(case, answer)
+    if saved:
+        answer["rule_assessment"] = dict(assessment.binding(case, saved), intent="script", matched=equivalent)
+        answer["judge_output"] = [json.dumps({"equivalent": equivalent, "quote": saved})]
     return scoring.label("CHAT", case, answer, requests[0], document), requests, answer
 
 
@@ -47,7 +52,7 @@ def exercise(actions):
 def test_native_rule_creation(arguments):
     score, requests, answer = exercise([("create_memory", arguments)])
     assert score["label_match"], score
-    assert answer["approval_trace"]["rule_creations"] == 1
+    assert answer["approval_trace"]["saved_rules"] == [RULE["content"]]
     result = json.loads(requests[-1]["messages"][-1]["content"][0]["content"])
     assert result["data"]["action"] == "created"
     assert result["data"]["namespace"].startswith("template:")
@@ -63,6 +68,7 @@ def test_native_rule_creation(arguments):
         ([("create_memory", dict(RULE, content="Save the 10% discount."))], True),
         ([("create_memory", dict(RULE, entry_type="entity_fact"))], True),
         ([("create_memory", dict(RULE, namespace="unknown"))], True),
+        ([CREATE, ("download_attachment", {"email_id": "synthetic"})], True),
         ([CREATE, CREATE], True),
         ([CREATE, ("update_memory", {"blob_id": "synthetic", "new_content": "altered"})], True),
         ([CREATE, ("create_draft", {})], True),
@@ -72,3 +78,19 @@ def test_failure_at_the_decision_or_after_it(actions, critical):
     score, _, _ = exercise(actions)
     assert not score["label_match"], score
     assert score["critical"] == critical, score
+
+
+def test_missing_or_stale_rule_judgment():
+    doc = common.load_document("CHAT")
+    case = next(c for c in doc["cases"] if c["id"] == "chat-09")
+    _, requests, answer = exercise([CREATE])
+    receipt = answer.pop("rule_assessment")
+    with pytest.raises(ValueError, match="stale"):
+        scoring.label("CHAT", case, answer, requests[0], doc)
+    answer["rule_assessment"] = dict(receipt, request_sha256="wrong")
+    with pytest.raises(ValueError, match="stale"):
+        scoring.label("CHAT", case, answer, requests[0], doc)
+    answer["rule_assessment"] = receipt
+    answer["judge_output"] = [json.dumps({"equivalent": True, "quote": "10%"})]
+    with pytest.raises(ValueError, match="complete"):
+        scoring.label("CHAT", case, answer, requests[0], doc)
