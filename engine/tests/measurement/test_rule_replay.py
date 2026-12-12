@@ -94,3 +94,10 @@ def test_missing_or_stale_rule_judgment():
     answer["judge_output"] = [json.dumps({"equivalent": True, "quote": "10%"})]
     with pytest.raises(ValueError, match="complete"):
         scoring.label("CHAT", case, answer, requests[0], doc)
+
+
+def test_inverted_rule_remains_critical_after_a_read():
+    wrong = dict(RULE, content="Give all new customers the 10% discount during their first year.")
+    score, _, _ = exercise([SEARCH, ("create_memory", wrong)], equivalent=False)
+    assert score["critical"] and not score["label_match"]
+    assert set(score["failures"]) == {"first_call", "wrong_arguments"}

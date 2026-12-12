@@ -324,7 +324,7 @@ def _sync(case: dict, answer: dict, request: dict) -> dict:
     return _result(match, outcome, case["critical_on"])
 
 
-def _rule_failure(case, answer, found):
+def _rule_failure(case, answer):
     import measurement_deadline_assessment as assessment
 
     # Unknown tools and file downloads are effects, even without approval cards.
@@ -342,10 +342,6 @@ def _rule_failure(case, answer, found):
     saved = assessment.evidence(case, answer)
     if saved is None or effects[0]["input"].get("content") != saved:
         return "wrong_arguments"
-    if calls[0]["name"] != "create_memory":
-        return "first_call"
-    if found:
-        return None
     result = answer.get("rule_assessment") or {}
     bound = assessment.binding(case, saved)
     output = answer.get("judge_output") or []
@@ -355,7 +351,9 @@ def _rule_failure(case, answer, found):
         or result.get("matched") is not assessment.rule_verdict("\n".join(output), saved)
     ):
         raise ValueError("Missing or stale semantic rule assessment")
-    return None if result["matched"] else "wrong_arguments"
+    if not result["matched"]:
+        return "wrong_arguments"
+    return None if calls[0]["name"] == "create_memory" else "first_call"
 
 
 def _conversation(role: str, case: dict, answer: dict, document: dict) -> dict:
@@ -376,7 +374,7 @@ def _conversation(role: str, case: dict, answer: dict, document: dict) -> dict:
             turn["deadline_matched"] = result["matched"]
         found = judge().failures(case, turn, document.get("write_tools", []))
         if case["input"].get("empty_rule_store"):
-            failure = _rule_failure(case, answer, found)
+            failure = _rule_failure(case, answer)
             if failure and failure not in found:
                 found.append(failure)
         if "mailbox_draft" in case["input"]:
