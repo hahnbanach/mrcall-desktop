@@ -4446,10 +4446,21 @@
             "role": null,
             "spent_usd": "0.000045",
             "why": "metadata changed (models parameters)"
+          },
+          {
+            "at": "2026-12-12T12:28:05Z",
+            "bound_usd": "0.2",
+            "check": "smoke xiaomi/mimo-v2.6-flash",
+            "kind": "smoke",
+            "model": "xiaomi/mimo-v2.6-flash",
+            "outcome": "passed",
+            "role": null,
+            "spent_usd": "0.000045",
+            "why": "metadata changed (models parameters)"
           }
         ],
         "opened_at": "2026-12-12T12:27:55Z",
-        "reserved_usd": "0.202989",
+        "reserved_usd": "0.003034",
         "run": "2026-12-12T12:27:41Z",
         "settled_at": null,
         "spent_usd": null
