@@ -4521,9 +4521,21 @@
         "spent_usd": "0.214544"
       },
       {
-        "calls": [],
+        "calls": [
+          {
+            "at": "2026-12-12T12:57:54Z",
+            "bound_usd": "1.785456",
+            "check": "CHAT on moonshotai/kimi-k3",
+            "kind": "measure",
+            "model": "moonshotai/kimi-k3",
+            "outcome": "CHAT: passed",
+            "role": "CHAT",
+            "spent_usd": "0.134269",
+            "why": "re-measure CHAT under today's prompt and cases"
+          }
+        ],
         "opened_at": "2026-12-12T12:57:52Z",
-        "reserved_usd": "1.785456",
+        "reserved_usd": "0.134269",
         "run": "2026-12-12T12:57:42Z",
         "settled_at": null,
         "spent_usd": null
