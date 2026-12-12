@@ -417,6 +417,14 @@
       "model": "deepseek/deepseek-v4.1-flash-1017",
       "outcome": "passed",
       "run": "2026-12-12T12:27:41Z"
+    },
+    {
+      "at": "2026-12-12T12:28:17Z",
+      "detail": "",
+      "metadata_sha256": "946b4556fdfddfbb090b266b23bfcac96856b106738c55a5741b9882731e3e70",
+      "model": "nvidia/nemotron-3.5-lightning",
+      "outcome": "passed",
+      "run": "2026-12-12T12:27:41Z"
     }
   ],
   "stops": [
