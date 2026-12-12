@@ -18,9 +18,9 @@ def main():
             if not line.endswith(b"\n"):
                 continue
             r = json.loads(line)
-            if r["role"] != "CHAT" or r["case_id"] not in ("chat-04", "chat-12"):
+            if r["role"] != "CHAT":
                 continue
-            if r.get("scoring", {}).get("label_match") is True:
+            if r.get("scoring", {}).get("label_match") is True and r["scoring"].get("bars_ok") is True:
                 continue
             answer = r.get("answer") or {}
             traces.append(
