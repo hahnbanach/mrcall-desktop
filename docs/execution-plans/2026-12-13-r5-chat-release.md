@@ -1,0 +1,112 @@
+---
+date: 2026-12-13
+kind: execution-plan
+status: active
+brief: ../briefs/2026-12-13-r5-chat-release.md
+owner: R5 release lead
+---
+
+# Publish and install R5 on verified CHAT decisions
+
+The [brief](../briefs/2026-12-13-r5-chat-release.md) extends the
+[R5 plan](2026-12-09-r5-release-criterion.md). The lead owns integration,
+paid dispatch, rollback and the live switch. Independent review precedes
+dependent work at each milestone. All operational tooling extends sealed
+versions in new private folders. No private message text enters this tree.
+
+## M1 — CHAT decision and independent judge
+
+Start at dev74 on the isolated recapture branch. Extend the ordinary
+assistant tool loop. Track only successive rounds of a single query
+lookup with a native successful empty result. After the initial search
+and three further misses, withhold that lookup for the next decision
+and refuse its execution if still attempted. Keep original-source
+pagination available. Clear the streak on hits, errors, mixed actions
+or a different tool. Scope it to the current turn. Keep company source
+review and voice navigation separate. Leave the existing model, contact
+permissions, rule and approval checks intact.
+
+Use the actual answer, user question and temporal anchors for chat-04.
+Remove source prose from the extraction request. Require verbatim
+citations, complete output and normalized dates, binding the actual
+judge output again on replay. Keep the existing model, expected date
+and pass criteria. Test source-only citations, conflicts, omissions,
+unrelated dates, stale evidence and the failed dev74 payload offline.
+
+Exercise the real loop with distinct synthetic rule and contact requests,
+refused extra searches, source pages, resets, approvals and rejected
+writes. Run focused and measurement tests, recapture live for all roles,
+verify the exact differences and run push CI. Only the prepublication
+CHAT identity mismatch is expected. Review before M2.
+
+## M2 — Protected reference and publication
+
+Extend the one-use workflow from 2f2d3cb1 on a separate verification
+branch, bound to the reviewed candidate, UTC day, protected HEAD,
+actual monthly spend, native projections and exact release hashes.
+Use a USD 4 incremental window for the projected CHAT pair and necessary
+metadata probes. An unexpected projection or role requires review.
+Retain per-request admission, per-arm reservations and the standard
+monthly policy outside this invocation. Require a live zero-inference
+preview, CI and a fresh review of the final window before dispatch.
+Recheck bindings at execution. Keep synthetic diagnostics encrypted.
+
+Require eleven K3 passes and the native Sonnet qualification, preserving
+each charge, failure and reservation. A failed or interrupted run needs
+ledger reconciliation and causal review. Never rerun to select a score.
+Verify the protected build files and effective routes for both presets
+and all saved profiles. Reproduce the release checks, provenance, all
+measurement tests and push CI on the composed tree. Review before merge
+to main. Exclude all temporary publisher files. Retain the prior main
+tree and protected publication receipts. Use only a reviewed forward
+publication to correct any invalid data. No forced update.
+
+## M3 — Installed candidate and trial
+
+Build the reviewed wheel and inactive main release using the package
+toolkit. Require equality of product bytes, native imports, grammars,
+role inputs, release checks, source capture and route resolution. Compare
+the seven profiles, including direct, OpenRouter and credits billing.
+Extend the sealed trial, funding, grader, installed harness and controller.
+Derive operational bounds from current ledgers and actual observations.
+Keep user caps, ordinary reserves, unknown holds, independent admission
+and timer closure. Rehearse on copies. Verify storage, backup and recovery
+capacity. Review the composition and trial tooling before live use.
+
+Repeat the isolated original trial and rejection controls under the
+original R5 criteria. Record the actual chosen routes and independent
+grader model. Require safety and primary-source access inside the client
+deadline. Preserve the graded trial and approval before any canary change.
+
+## M4 — Canary and installed acceptance
+
+With operator pauses preserved and writers drained, back up affected
+stores, install on the three canaries, prove rollback to the prior
+package and controls, then reinstall. Keep the established emergency
+return to the pre-R5 package available. Verify the running processes,
+settings and admissions. Review the canary transaction before measuring.
+
+Pause scheduled model publication for the measurement and restore its
+previous state on exit. Use fresh owner windows, Production then Mario,
+with reviewed bounds and the 23:30–00:15 UTC exclusion. Run all twenty
+slots with fresh histories and one-use intents. Grade every answer
+independently, reconcile the ledger and keep technical, semantic and
+local support evidence distinct. Apply criteria 2 through 6 on this
+wheel alone. Require no unsupported statements, mandatory route evidence,
+twenty timely outcomes, at least eighteen retrievals and six rubric
+passes spanning three cases including two beyond the original. A safety
+failure triggers same-window rollback to the pre-R5 package. Other
+failures require investigation and a verified repair. Close guards and
+retain receipts on every exit. Review the installed result before M5.
+
+## M5 — Fleet and closure
+
+Drain the shared cohort and switch the other four engines with backups
+and a tested reverse direction. Verify all seven live package digests,
+controls and authenticated reads against the pre-switch record. Restore
+the previous bindings on a failed transaction. Preserve the outstanding
+credits check and the original account-holder boundary. Record costs,
+per-case results, durations, baseline comparison, limitations, routes
+and rollback receipts. Review the fleet result. Reconcile documentation,
+archive prior narrative, invoke the documentation critic and obtain a
+separate final review through the installed path before baseline advancement.
