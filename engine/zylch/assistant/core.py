@@ -26,6 +26,7 @@ from .budget import bound_tool_result, check_prompt_budget
 from .source_coverage import ROUND_LIMIT, object_reply
 from .source_review import (ASKED_AGAIN, READ_POLICY, RECORD_AFTER, REVIEW_POLICY, ProviderRejected, SourceDeadline,
                             SourceReview)
+from .memory_lookup import MemoryLookup
 from .models import ModelSelector
 from .prompts import get_system_prompt_base
 from .transcript import turn_context, user_turn, with_history_cache
@@ -401,6 +402,9 @@ class ZylchAIAgent(BaseConversationalAgent):
     async def _finish_turn(
         self, response, review, system_blocks, clock, turn_id, approval_callback, action_failures,
     ):
+        lookup = MemoryLookup() if (
+            review is None and not self.unlimited_voice and self.customer_service_instructions is None
+        ) else None
         step = 0
         direct_draft = None
         while True:
@@ -458,7 +462,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             def read_tools():
                 return self._execute_tools(
                     response.content, approval_callback, turn_id=turn_id, step=step,
-                    action_failures=action_failures, retain_direct_result=review is not None, source_review=review,
+                    action_failures=action_failures, retain_direct_result=review is not None, source_review=review, lookup=lookup,
                 )
 
             tool_results, direct_response = await review.read_tools(read_tools) if review else await read_tools()
@@ -513,7 +517,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                 system_blocks=system_blocks,  # Same cached system prompt
                 run_clock=clock,  # Same datetime line: one prefix per turn
                 turn_id=turn_id,
-                step=step, review=review,
+                step=step, review=review, lookup=lookup,
             )
             try:
                 u = response.usage
@@ -1053,6 +1057,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         turn_id: str,
         step: int,
         review=None,
+        lookup: Optional[MemoryLookup] = None,
     ) -> Any:
         """Assemble the wire prompt, refuse it if over budget, else send it.
 
@@ -1064,6 +1069,8 @@ class ZylchAIAgent(BaseConversationalAgent):
         finance_history.check_before_disclosure()
         messages = with_history_cache(self.conversation_history)
         tools = self._get_tool_schemas()
+        if lookup and lookup.exhausted:
+            tools = [schema for tool in tools if (schema := lookup.originals_only(tool)) is not None]
         if review and review.explicit_scope:
             tools = [tool for tool in tools if review.permits_source(tool["name"])]
         try:
@@ -1112,6 +1119,7 @@ class ZylchAIAgent(BaseConversationalAgent):
         action_failures: Optional[List[Dict[str, str]]] = None,
         retain_direct_result: bool = False,
         source_review=None,
+        lookup: Optional[MemoryLookup] = None,
     ) -> tuple[List[Dict[str, Any]], str | None]:
         """Execute tool calls from response.
 
@@ -1128,10 +1136,18 @@ class ZylchAIAgent(BaseConversationalAgent):
         results = []
         direct_response = None
         tid = turn_id or get_turn_id()
+        tool_result = None
 
         for block_index, block in enumerate(content):
             if block.type == "tool_use":
                 tool_name = block.name
+                if lookup and tool_name == "search_local_memory" and lookup.refuses(block.input or {}):
+                    results.append({
+                        "type": "tool_result", "tool_use_id": block.id,
+                        "content": "Local memory queries exhausted. Choose another action or answer.",
+                        "is_error": True,
+                    })
+                    continue
                 if source_review is not None and not source_review.permits_source(tool_name):
                     results.append({"type": "tool_result", "tool_use_id": block.id,
                                     "content": "This tool is outside the permitted sources for this question."})
@@ -1344,6 +1360,8 @@ class ZylchAIAgent(BaseConversationalAgent):
                     {"type": "tool_result", "tool_use_id": block.id, "content": formatted_result}
                 )
 
+        if lookup:
+            lookup.observe([block for block in content if block.type == "tool_use"], tool_result)
         return results, direct_response
 
     async def _call_tool(self, name: str, input_data: Dict[str, Any]) -> ToolResult:

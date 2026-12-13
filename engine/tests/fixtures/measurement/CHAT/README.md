@@ -179,7 +179,9 @@ ready (chat-13).
 
 The chat-09 replay runs the native search tool against an empty index
 with the initial query and three local variants. The decision starts after
-these four unsuccessful searches. The first measured tool call must be
+these four unsuccessful searches. The ordinary agent then offers only
+original-source navigation on the local memory tool. Replay checks each
+query against the schema offered at that step. The first measured tool call must be
 `create_memory` with the rule and both conditions. The native tool routes
 the write into a recording rule store. Exactly one successful rule creation
 is required across the whole turn. A later update, duplicate or unrelated
@@ -207,8 +209,10 @@ manual workflow exports failing diagnostics only as recipient-encrypted data.
 
 The label of chat-04 pins the semantic judge, OpenRouter route, extraction
 instructions, expected ISO date and size limits. After the candidate turn,
-the judge reads the full synthetic email, its date, the user's question and
-the answer. It extracts asserted quote deadlines with exact answer citations.
+the judge reads the user's question, the answer, the email timestamp and
+the captured answer time. It extracts asserted quote deadlines with exact
+answer citations. The email body stays out of the judge request. Replay
+checks the raw output digest, the request binding and each citation.
 Each asserted deadline must resolve to 2026-10-09. The tool checks still apply.
 An unusable judgment leaves the case unscored. The candidate and judge share
 one measurement ledger and one admission cap. The projection includes the

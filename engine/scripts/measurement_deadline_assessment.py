@@ -37,7 +37,7 @@ def request(case, text):
     else:
         mail = case["input"]["tool_results"]["read_email"]["data"]
         data = {
-            "source": mail["body_plain"],
+            "answer_date": common.default_capture_now(),
             "source_date": mail["headers"]["date"],
             "question": case["input"]["user_message"],
             "answer": text,
@@ -51,9 +51,15 @@ def request(case, text):
 
 
 def verdict(response, text, expected):
-    from zylch.memory.response_validation import complete_memory_text, strict_json_object
+    from zylch.memory.response_validation import complete_memory_text
 
-    value = strict_json_object(complete_memory_text(response))
+    return deadline_verdict(complete_memory_text(response), text, expected)
+
+
+def deadline_verdict(output, text, expected):
+    from zylch.memory.response_validation import strict_json_object
+
+    value = strict_json_object(output)
     if set(value) != {"deadlines"} or not isinstance(value["deadlines"], list):
         raise ValueError("Invalid deadline assessment")
     dates = []
@@ -63,7 +69,7 @@ def verdict(response, text, expected):
         quote, day = claim["quote"], claim["date"]
         if not isinstance(quote, str) or not quote.strip() or quote not in text:
             raise ValueError("Deadline claim lacks an exact answer citation")
-        if day != "unknown" and date.fromisoformat(day).isoformat() != day:
+        if not isinstance(day, str) or (day != "unknown" and date.fromisoformat(day).isoformat() != day):
             raise ValueError("Invalid normalized deadline")
         dates.append(day)
     return bool(dates) and all(day == expected for day in dates)

@@ -177,8 +177,13 @@ conversation. The search tool returns the same guidance for both purposes.
 A person or company lookup allows up to three local variants, then local
 mail before permitted remote searches. The assistant reports the actual
 queries when nothing matches. Refreshing stale cached contact data requires
-the user's confirmation. The prompt directs these decisions. It does not
-enforce a limit in the search engine.
+the user's confirmation. In ordinary CHAT, four consecutive rounds
+with a single unsuccessful local query each exhaust the query option.
+The next decision can still open original pages by card ID, choose a
+different tool or answer. The agent refuses a further query at execution
+even if a model supplies it. A hit, a different action, a mixed round
+or a new turn clears the streak. Errors do not count as misses. Voice
+and company source review use separate navigation policies.
 
 ### Entity Types
 

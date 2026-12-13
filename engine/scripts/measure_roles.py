@@ -170,6 +170,7 @@ def run_cell(
                 match = assessment.evaluate(case, response, subject)
                 answer[key] = {
                     **assessment.binding(case, subject),
+                    "output_sha256": assessment.digest(answer["judge_output"]),
                     "matched": match,
                     "intent": receipt["intent"],
                 }

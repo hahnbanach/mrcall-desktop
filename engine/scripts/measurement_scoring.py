@@ -368,8 +368,20 @@ def _conversation(role: str, case: dict, answer: dict, document: dict) -> dict:
             import measurement_deadline_assessment as assessment
 
             result = answer.get("deadline_assessment") or {}
-            bound = assessment.binding(case, answer.get("text") or "")
-            if any(result.get(k) != v for k, v in bound.items()) or type(result.get("matched")) is not bool:
+            subject = answer.get("text") or ""
+            bound = assessment.binding(case, subject)
+            output = answer.get("judge_output")
+            if (
+                not result.get("intent")
+                or any(result.get(k) != v for k, v in bound.items())
+                or not isinstance(output, list)
+                or not output
+                or not all(isinstance(part, str) for part in output)
+                or result.get("output_sha256") != assessment.digest(output)
+                or result.get("matched") is not assessment.deadline_verdict(
+                    "\n".join(output), subject, assessment.criterion(case)["date"]
+                )
+            ):
                 raise ValueError("Missing or stale semantic deadline assessment")
             turn["deadline_matched"] = result["matched"]
         found = judge().failures(case, turn, document.get("write_tools", []))

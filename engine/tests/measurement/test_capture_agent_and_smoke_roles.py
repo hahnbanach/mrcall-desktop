@@ -274,9 +274,15 @@ def test_labels_name_tools_and_arguments_the_request_carries(role):
             for arg, matcher in (spec.get("args") or {}).items():
                 assert arg in properties, f"{case['id']}: {spec['name']} has no argument {arg}"
                 assert set(matcher) <= {"contains", "equals", "exact", "digits_contain"}, case["id"]
-        for step in case["input"].get("replay") or []:
-            required = schemas[step["name"]].get("required", [])
-            assert set(required) <= set(step["input"]), case["id"]
+        # A later decision may restrict tools after earlier results. Validate
+        # each replay against the actual schema offered before that action.
+        replay = case["input"].get("replay") or []
+        for i, step in enumerate(replay):
+            prefix = dict(case, input=dict(case["input"], replay=replay[:i]))
+            prior = harness(role).build_requests([prefix])[0]["request"]
+            offered = {t["name"]: t["input_schema"] for t in prior["tools"]}[step["name"]]
+            assert set(offered.get("required", [])) <= set(step["input"]), case["id"]
+            assert set(step["input"]) <= set(offered["properties"]), case["id"]
 
 
 # ─── Reproducible captures ────────────────────────────────────────────

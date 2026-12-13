@@ -150,3 +150,70 @@ def test_native_empty_search_guidance_by_purpose(rule_request):
         assert "3 follow-up queries in total" in result["message"]
         assert "search_local_emails" in result["message"]
         assert "Report the exact queries tried" in result["message"]
+
+
+def lookup_schema(request):
+    return next(t["input_schema"] for t in request["tools"] if t["name"] == "search_local_memory")
+
+
+def test_empty_query_budget_keeps_originals_and_resets_after_other_action():
+    actions = [("search_local_memory", {"query": q}) for q in (
+        "J Smith", "Smith", "Smyth", "smith.example", "J. Smith", "Smith again",
+    )]
+    actions += [("search_local_emails", {"query": "Smith"}), SEARCH]
+    client = cc.CapturingClient(script=[
+        cc.tool_use_response(name, args, f"toolu_contact_{i}") for i, (name, args) in enumerate(actions)
+    ])
+    outcome = capture.run_case({"input": {
+        "empty_rule_store": True, "user_message": "Find the contact J Smith."
+    }}, client)
+    assert not outcome["approval_trace"]["saved_rules"]
+    assert len(client.requests) == 9
+    for i, request in enumerate(client.requests):
+        schema = lookup_schema(request)
+        assert ("query" in schema["properties"]) == (i not in {4, 5, 6})
+        if 4 <= i <= 6:
+            assert schema["required"] == ["source_blob_id"]
+            assert "after_email_id" in schema["properties"]
+            assert "search_local_emails" in {t["name"] for t in request["tools"]}
+    for index in (5, 6):
+        result = client.requests[index]["messages"][-1]["content"][0]
+        assert result["is_error"] and "exhausted" in result["content"]
+    assert json.loads(client.requests[-1]["messages"][-1]["content"][0]["content"])["data"]["not_found"]
+
+
+def test_native_rule_approval_still_required_after_four_misses():
+    case = next(c for c in common.load_document("CHAT")["cases"] if c["id"] == "chat-09")
+    client = cc.CapturingClient(script=[cc.tool_use_response(*CREATE, "toolu_rule_denied")])
+    outcome = capture.run_case(case, client, approve=False)
+    assert "query" not in lookup_schema(client.requests[0])["properties"]
+    assert outcome["approval_trace"]["saved_rules"] == []
+    assert not outcome["approval_trace"]["cards"][0]["approved"]
+
+
+def test_mixed_round_hits_errors_and_original_pages_break_the_streak():
+    from types import SimpleNamespace
+    from zylch.assistant.memory_lookup import MemoryLookup
+    from zylch.tools.base import ToolResult, ToolStatus
+
+    query = SimpleNamespace(name="search_local_memory", input={"query": "Sample"})
+    page = SimpleNamespace(name=query.name, input={"source_blob_id": "id", "after_email_id": "cursor"})
+    miss = ToolResult(status=ToolStatus.SUCCESS, data={"query": "Sample", "not_found": True})
+    for calls, result in [
+        ([query, query], miss),
+        ([query], ToolResult(status=ToolStatus.SUCCESS, data={"matches": ["card"]})),
+        ([query], ToolResult(status=ToolStatus.ERROR, data=miss.data, error="unavailable")),
+        ([page], miss),
+        ([query], None),
+    ]:
+        lookup = MemoryLookup()
+        for _ in range(3):
+            lookup.observe([query], miss)
+        assert lookup.misses == 3
+        lookup.observe(calls, result)
+        assert lookup.misses == 0
+    lookup = MemoryLookup(4)
+    assert not lookup.refuses(page.input)
+    assert lookup.refuses(dict(page.input, query="bypass"))
+    lookup.observe([page], ToolResult(status=ToolStatus.SUCCESS, data={"messages": []}))
+    assert not lookup.exhausted

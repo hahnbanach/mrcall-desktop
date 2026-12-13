@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "role": "CHAT",
- "prompt_sha256": "9a5d10e5b45604dc1d73971a23756574005ba63d4eb6ba717bbb05fce2a422ec",
- "case_set_sha256": "6be5bccf676f95537eaafcb5c71b6e14029441c21fadb1e033d17f4f9ec6c2c0",
+ "prompt_sha256": "417811aff47c6b16e1714b05932894f863cdbfe58f39ce7f308e6202f41b69a8",
+ "case_set_sha256": "66c5a5965d2f35c3917b08603e1fa2ffd5f98db53c6e1595a30d19a1cd14b461",
  "requests": [
   {
    "case_id": "chat-01",
@@ -5114,14 +5114,10 @@
      },
      {
       "name": "search_local_memory",
-      "description": "Search local memory (blobs) for person/contact info. CRITICAL: ALWAYS call this FIRST when user asks about a person (e.g., 'info on Luigi', 'who is Mario?', 'tell me about Connecto'). This avoids expensive 10+ second remote API calls if data is already cached.",
+      "description": "Open original email references for an existing card ID only. Local queries are exhausted. For a requested new working rule with no match, use create_memory with entry_type=behavioral_rule. For a missing contact, check local email.",
       "input_schema": {
        "type": "object",
        "properties": {
-        "query": {
-         "type": "string",
-         "description": "Search query: email address, phone number, or person name"
-        },
         "source_blob_id": {
          "type": "string",
          "description": "Instead of a query, list the readable email originals for this card."
@@ -5129,13 +5125,12 @@
         "after_email_id": {
          "type": "string",
          "description": "With source_blob_id, continue from its next_after_email_id."
-        },
-        "limit": {
-         "type": "integer",
-         "description": "Max ranked candidates to return, at most 25 (a higher value is clamped). Narrow the query rather than raising it."
         }
        },
-       "required": []
+       "required": [
+        "source_blob_id"
+       ],
+       "additionalProperties": false
       }
      },
      {
