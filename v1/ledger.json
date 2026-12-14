@@ -4588,8 +4588,8 @@
         "opened_at": "2026-12-14T10:45:26Z",
         "reserved_usd": "0.2514",
         "run": "2026-12-14T10:45:12Z",
-        "settled_at": null,
-        "spent_usd": null
+        "settled_at": "2026-12-14T10:48:43Z",
+        "spent_usd": "0.2514"
       }
     ]
   },
