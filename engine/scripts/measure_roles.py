@@ -126,6 +126,7 @@ def run_cell(
     agent = run.role in common.AGENT_ROLES
     client, guard = cell_client(ctx, cell, other_profile=agent, attempt=attempt)
     judging = False
+    diagnostic = None
     phase = "candidate"
     category = "local"
     started, answer, error = time.perf_counter(), None, None
@@ -179,6 +180,13 @@ def run_cell(
         error = str(exc)
     except Exception as exc:  # noqa: BLE001 - recorded, never retried
         category = "invalid_value" if isinstance(exc, ValueError) else "exception"
+        if run.role == "CHAT":
+            import traceback
+            diagnostic = {
+                "type": type(exc).__name__,
+                "frames": [(Path(f.filename).name, f.name, f.lineno) for f in traceback.extract_tb(exc.__traceback__)],
+                "tools": getattr(exc, "_synthetic_tool_names", []),
+            }
         error = f"{type(exc).__name__}: {exc}"
     failed = [d for d in guard.dispatches if "error" in d]
     if guard.cap_hit or (error and "daily budget" in error and not failed):
@@ -198,6 +206,7 @@ def run_cell(
         status = "scored"
     row = base_row(run, arm, case, repetition, status, error, attempt)
     if run.role == "CHAT" and status != "scored":
+        row["exception_diagnostic"] = diagnostic
         row["failure"] = {"phase": phase, "category": "transport" if failed else category}
     if ctx.ledger.refusals(cell.key):
         row["refusals"] = ctx.ledger.refusals(cell.key)

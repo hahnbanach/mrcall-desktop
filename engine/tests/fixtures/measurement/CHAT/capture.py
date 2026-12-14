@@ -111,7 +111,11 @@ def run_case(case: Dict[str, Any], client: Any, *, approve: bool = True) -> Dict
     replay = cc.ReplayClient(given.get("replay") or [], client)
     trace = {"cards": []}
     with cc.disposable_profile(given.get("profile"), given.get("channels")) as profile:
-        answer = asyncio.run(_turn(profile, case, replay, approve, trace))
+        try:
+            answer = asyncio.run(_turn(profile, case, replay, approve, trace))
+        except Exception as exc:
+            exc._synthetic_tool_names = [call["name"] for call in replay.calls]
+            raise
     return {
         "answer": answer,
         "approval_trace": trace,
