@@ -112,6 +112,39 @@
       },
       "role": "CHAT",
       "run": "2026-12-14T11:00:56Z"
+    },
+    {
+      "case_binding": "b42854db01cb590b89760ced08f50437391d00bf3d1732833cc2b131db06cd29",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "66c5a5965d2f35c3917b08603e1fa2ffd5f98db53c6e1595a30d19a1cd14b461",
+      "measured_at": "2026-12-14T11:01:27Z",
+      "model": "anthropic/claude-sonnet-5.5",
+      "prompt_sha256": "417811aff47c6b16e1714b05932894f863cdbfe58f39ce7f308e6202f41b69a8",
+      "result": {
+        "bars_ok": true,
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.788,
+        "model_permaslug": "anthropic/claude-sonnet-5.5-20260928",
+        "n": 11,
+        "passes": 11,
+        "score": 1.0
+      },
+      "role": "CHAT",
+      "run": "2026-12-14T11:00:56Z"
     }
   ],
   "schema": 1,
