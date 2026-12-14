@@ -285,6 +285,19 @@ class ReviewedWindow(job.Run):
                 self._project(check)
             if self.state["projected"].get(key) != PROJECTIONS[check.model]:
                 raise job.Failed(f"Projection changed for {check}")
+            if check.model == MODELS[1]:
+                pair = tuple(EXPECTED_HASHES["CHAT"])
+                stage = job.measured_of.staged(self.ctx["measured"], "CHAT", pair)
+                ref = (stage or {}).get("results", {}).get(MODELS[0], {})
+                if not (
+                    ref.get("pass") is True
+                    and ref.get("complete") is True
+                    and ref.get("n") == ref.get("passes") == 11
+                    and ref.get("critical") is False
+                    and ref.get("bars_ok") is True
+                    and job.measured_of.key(ref) == pair
+                ):
+                    raise job.Failed("The staged reference did not qualify")
         return super()._blocked(check)
 
     def _files(self, rec, snap, d):

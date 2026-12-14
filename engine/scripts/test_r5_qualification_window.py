@@ -90,3 +90,41 @@ def test_exact_smoke_selection_carried_from_fresh_preview():
         admit.assert_called_once_with(smoke)
     with pytest.raises(job.Failed, match="Incomplete"):
         create(window.SMOKES)._files({}, {}, {})
+
+
+@pytest.mark.parametrize("damage", ["bars", "critical", "wrong_hash", "passes", "missing", "none"])
+def test_only_fully_qualified_staged_reference_allows_sonnet(damage):
+    now = datetime.now(timezone.utc)
+    edges = SimpleNamespace(now=lambda: now, set_measurement_deadline=None, measure_bounded=Mock())
+    run = window.ReviewedWindow(edges, job.rm.ROLES, window.CAP, False, 90)
+    k3, sonnet = window.MODELS
+    run.s["calls"] = [{"kind": "measure", "model": k3}]
+    run.state["projected"][("CHAT", sonnet)] = window.PROJECTIONS[sonnet]
+    pair = window.EXPECTED_HASHES["CHAT"]
+    stage = job.measured_of.staged({}, "CHAT", pair, create=True)
+    ref = dict(
+        n=11,
+        passes=11,
+        score=1,
+        complete=True,
+        critical=damage == "critical",
+        bars_ok=damage != "bars",
+    )
+    item = job.measured_of.judge(ref, ref)
+    item.update(case_set_sha256=pair[0], prompt_sha256=pair[1])
+    if damage == "wrong_hash":
+        item["prompt_sha256"] = "0" * 64
+    if damage == "passes":
+        item["passes"] = 10
+    if damage != "missing":
+        stage["results"][k3] = item
+    run.ctx = {"measured": {"remeasure": {"CHAT": stage}}}
+    ask = check("measure", sonnet, "CHAT")
+    with patch.object(job.Run, "_blocked", return_value=None) as admit:
+        if damage == "none":
+            assert run._blocked(ask) is None
+            admit.assert_called_once_with(ask)
+        else:
+            with pytest.raises(job.Failed, match="staged reference"):
+                run._blocked(ask)
+            admit.assert_not_called()
