@@ -198,9 +198,85 @@ def recompute(entries, manifests, fixtures, ledgers, directory):
     require(not entries, "missing source receipt")
 
 
+# The protected journal retains earlier failed release attempts until
+# publication prunes stale hashes. Bind its exact prefix before replay.
+R5_PREDECESSOR = "3c3eb8b2210884baf8745b2efdac01ec46cbc3dd"
+R5_FAILED_SOURCES = (
+    "1bfcd97b7907b392dbc52c34d112d6975d9c6ed1",
+    "ed97fbc7662f68f162bacdaea7c49926ee741d4d",
+)
+R5_SOURCE = "2a6c0abf2b22b398ea80f15ecc57e2545b84337e"
+
+
+def r5_checkpoint(repo, commit, checkpoint, git):
+    entries = results.check(checkpoint)["results"]
+    pairs = {measured.key(e) for e in entries if e["role"] == "CHAT"}
+    if len(pairs) <= 1:
+        return checkpoint
+    # Fail closed for any ambiguous journal outside this transition.
+    require(
+        checkpoint == json.loads(git(repo, "show", f"{commit}^:v1/results.json")),
+        "protected journal mismatch",
+    )
+    active, cases = source_fixture(repo, R5_SOURCE, git)
+    require(active in pairs, "unrecognized mixed CHAT journal")
+    original = json.loads(git(repo, "show", f"{R5_PREDECESSOR}:v1/results.json"))["results"]
+    require(
+        len(original) == len(R5_FAILED_SOURCES) and entries[: len(original)] == original,
+        "changed protected CHAT history",
+    )
+    before = json.loads(git(repo, "show", f"{R5_PREDECESSOR}:v1/ledger.json"))["months"]["2026-12"]
+    after = json.loads(git(repo, "show", f"{commit}:v1/ledger.json"))["months"]["2026-12"]
+    require(after[: len(before)] == before, "changed protected charges")
+    ledgers = unique(after, "run")
+    remaining = entries[len(original) :]
+    current = [e for e in remaining if e["role"] == "CHAT"]
+    require(
+        len(current) == 2
+        and len({e["run"] for e in current}) == 1
+        and current[0]["run"] not in {row["run"] for row in before}
+        and [e["model"] for e in current] == ["moonshotai/kimi-k3", "anthropic/claude-sonnet-5.5"],
+        "missing or mixed release arms",
+    )
+    require(current[0]["result"]["passes"] == len(cases) == 11, "reference floor")
+    expected = [source_fixture(repo, ref, git) for ref in R5_FAILED_SOURCES] + [(active, cases)] * 2
+    for entry, (pair, fixture) in zip(original + current, expected, strict=True):
+        results.validate_cases(entry)
+        require(
+            entry["role"] == "CHAT"
+            and measured.key(entry) == pair
+            and set(entry.get("case_ids", [])) == fixture.keys()
+            and entry.get("case_binding") == results.case_binding(entry),
+            "case identity",
+        )
+        row = ledgers.get(entry["run"], {})
+        calls = [
+            c
+            for c in row.get("calls", [])
+            if c.get("kind") == "measure"
+            and c.get("role") == "CHAT"
+            and c.get("model") == entry["model"]
+        ]
+        require(
+            row.get("settled_at")
+            and len(calls) == 1
+            and calls[0]["at"] == entry["measured_at"]
+            and 0 < Decimal(calls[0]["spent_usd"]) <= Decimal(calls[0]["bound_usd"]),
+            "missing CHAT settlement",
+        )
+    row = ledgers[current[0]["run"]]
+    require(
+        sum(Decimal(call["spent_usd"]) for call in row["calls"])
+        == Decimal(row["spent_usd"])
+        == Decimal(row["reserved_usd"]),
+        "release settlement total",
+    )
+    return {**checkpoint, "results": remaining}
+
+
 def verified_checkpoint(repo, commit, checkpoint, git, directory=ARCHIVES):
     if commit != PUBLICATION:
-        return checkpoint
+        return r5_checkpoint(repo, commit, checkpoint, git)
     manifest = (directory / "runs.json").read_bytes()
     require(
         hashlib.sha256(manifest).hexdigest()

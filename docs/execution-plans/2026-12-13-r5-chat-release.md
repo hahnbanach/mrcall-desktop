@@ -110,3 +110,17 @@ per-case results, durations, baseline comparison, limitations, routes
 and rollback receipts. Review the fleet result. Reconcile documentation,
 archive prior narrative, invoke the documentation critic and obtain a
 separate final review through the installed path before baseline advancement.
+
+## Verification record
+
+M1 at `2a6c0abf` passes the loop and judge review, native recapture
+and all four push checks. The independent recheck rejects twenty
+ambiguous judgments including nested duplicate keys.
+
+M2 exercises the mixed protected journal at `3c3eb8b2`. Generic replay
+rejects its two earlier CHAT identities as ambiguous. The offline proof
+binds the stale prefix and charges to protected history, verifies case
+identities at their source commits and replays the complete new pair.
+The synthetic replay and substitution tests pass. No selection policy
+changes. Preview 49265063342 identifies one required metadata probe for
+MiMo v2.6 Flash before the CHAT pair.
