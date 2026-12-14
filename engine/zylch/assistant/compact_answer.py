@@ -625,12 +625,35 @@ def evidence_key(row):
     return identity([row["text"], sorted(row["passages"])])
 
 
-def local_evidence(review, originals, row, flags, retained, rejected, validation):
+def repair_restrictions(rows, previous):
+    current = {}
+    for row in rows:
+        current.setdefault(evidence_key(row), []).append(row["id"])
+    restrictions = {}
+    for key, checks in previous.items():
+        for uid in current.get(key, ()):
+            for flags, dependencies in checks:
+                if any(len(current.get(dep, ())) != 1 for dep in dependencies):
+                    return None
+                mapped = [current[dep][0] for dep in dependencies]
+                restrictions.setdefault(uid, []).append((flags, mapped))
+    return restrictions
+
+
+def local_evidence(review, originals, row, flags, retained, restrictions, rejected, validation):
     uid = row["id"]
     losses = []
     failed = [k for k in LOCAL if not flags[k]]
     if evidence_key(row) in rejected:
         failed.append("previously_rejected")
+    for previous, dependencies in restrictions:
+        flags["requires_units"] = list(dict.fromkeys([*flags["requires_units"], *dependencies]))
+        flags["independent"] = previous["independent"] and flags["independent"]
+        if (previous["derived"] and not flags["derived"]
+                or previous["comparison"] == "verified" and flags["comparison"] != "verified"):
+            failed.append("lost_comparison_check")
+        elif previous["calculations"] != flags["calculations"]:
+            failed.append("changed_calculation_basis")
     if flags["comparison"] == "failed" or flags["derived"] and flags["comparison"] != "verified":
         failed.append("comparison")
     refs = []
@@ -642,20 +665,12 @@ def local_evidence(review, originals, row, flags, retained, rejected, validation
         if not flags["derived"] and flags["comparison"] == "not_applicable":
             text = attested_text(originals, row) or text
         if retained and not failed:
-            prior, previous, dependencies = retained
-            flags["requires_units"] = list(dict.fromkeys([*flags["requires_units"], *dependencies]))
-            if (previous["derived"] and not flags["derived"]
-                    or previous["comparison"] == "verified" and flags["comparison"] != "verified"):
-                failed.append("lost_comparison_check")
-            elif (prior and text == prior["statement"] and row["passages"] == prior["cited"]
-                  and flags["answer_use"] != "incidental"):
-                if previous["calculations"] != flags["calculations"]:
-                    failed.append("changed_calculation_basis")
-                else:
-                    flags["independent"] = previous["independent"] and flags["independent"]
-                    flags["witnesses"] = prior["witnesses"]
-                    prior_facts = [c for c in prior["contributions"] if c["need"] in previous["basic_needs"]]
-                    validation["retained"].append(uid)
+            prior, basic_needs = retained
+            if (text == prior["statement"] and row["passages"] == prior["cited"]
+                    and flags["answer_use"] != "incidental"):
+                flags["witnesses"] = prior["witnesses"]
+                prior_facts = [c for c in prior["contributions"] if c["need"] in basic_needs]
+                validation["retained"].append(uid)
         if flags["witnesses"]:
             for anchor in row["passages"]:
                 for h in originals.rows[anchor].get("headings", []):
@@ -1030,6 +1045,7 @@ async def answer(review, originals, call, client, decision_bound):
     coverage = {}
     final_candidates = {}
     retained_proofs = {}
+    previous_checks = {}
     rejected = set()
     basis = identity(packet)
     if basis in review.compact_results:
@@ -1175,14 +1191,14 @@ async def answer(review, originals, call, client, decision_bound):
             return ""
         revised = repair(rows,result,failed,missing,originals)
         if revised:
-            remap = {item["unit"]:f"U{i}" for i,item in enumerate(result["keep"], 1)}
-            remap.update({item["for"]:f"U{i}" for i,item in enumerate(result["changes"], len(remap) + 1)})
-            for uid in retained.keys() & final_candidates.keys():
-                flags = final_candidates[uid][1]
-                if set(flags["requires_units"]) - remap.keys():
-                    review.stages.append({"stage":"repair_validation","stop":"lost_dependency"})
-                    return ""
-                retained_proofs[remap[uid]] = (required.get(uid), flags, [remap[dep] for dep in flags["requires_units"]])
+            proposed, _ = units(revised, originals.rows, catalog)
+            if repair_restrictions(proposed, previous_checks) is None:
+                review.stages.append({"stage":"repair_validation","stop":"lost_dependency"})
+                return ""
+            for i, item in enumerate(result["keep"], 1):
+                uid = item["unit"]
+                if uid in required:
+                    retained_proofs[f"U{i}"] = (required[uid], final_candidates[uid][1]["basic_needs"])
         return revised
 
     try:
@@ -1219,6 +1235,10 @@ async def answer(review, originals, call, client, decision_bound):
                 publication = narrowed_rows(rows, policy["narrowings"])
                 if not publication:
                     break
+                restrictions = repair_restrictions(publication, previous_checks)
+                if restrictions is None:
+                    review.stages.append({"stage":"repair_validation","stop":"lost_dependency"})
+                    break
                 prechecked = []
                 validation = {"stage":"compact_validation", "attempt":attempt + 1, "losses":{}, "retained":[]}
                 review.stages.append(validation)
@@ -1226,7 +1246,8 @@ async def answer(review, originals, call, client, decision_bound):
                     uid = row["id"]
                     flags = policy["units"][uid]
                     item, refs, flags_failed = local_evidence(
-                        review, originals, row, flags, retained_proofs.get(uid), rejected, validation
+                        review, originals, row, flags, retained_proofs.get(uid),
+                        restrictions.get(uid, ()), rejected, validation
                     )
                     if item:
                         pending[uid] = item
@@ -1323,9 +1344,16 @@ async def answer(review, originals, call, client, decision_bound):
                     # defect is a unit that is not needed, and a repair could only widen the answer.
                     review.stages.append({"stage":"compact_repair","stop":"basic_answer_sufficient"})
                     break
-                for row in publication:
-                    if row["id"] in failed and failed[row["id"]] != ["unresolved_requirement"]:
-                        rejected.add(evidence_key(row))
+                keys = {row["id"]: evidence_key(row) for row in publication}
+                for original in rows:
+                    uid = original["id"]
+                    flags = policy["units"][uid]
+                    dependencies = [keys[dep] for dep in flags["requires_units"]]
+                    previous_checks.setdefault(keys[uid], []).append((flags, dependencies))
+                    if keys[uid] != evidence_key(original):
+                        rejected.add(evidence_key(original))
+                    if uid in failed and failed[uid] != ["unresolved_requirement"]:
+                        rejected.add(keys[uid])
                 required = {uid: pending[uid] for ids in retained.values() for uid in ids}
                 revised = await revise(fields,publication,failed,missing,whole,required)
                 if not revised or revised == draft:

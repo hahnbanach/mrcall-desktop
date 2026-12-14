@@ -205,6 +205,7 @@ async def verify(
         ]
         checked = [], [], withdrawals, False
     decisions, complete, withdrawals, valid = checked
+    withdrawn = catalog.withdrawn_evidence(candidates, withdrawals)
     required = {row["id"]: set(row["units"]) for row in complete}
     pending = []
     for d in decisions:
@@ -250,6 +251,8 @@ async def verify(
             attempts[oid] += 1
         packet = evidence_packet(review, catalog, claim, ids)
         if not packet:
+            continue
+        if withdrawn and catalog.evidence_key(claim, ids) in withdrawn:
             continue
         positions = sorted(
             (review.reads[h]["sha256"], identity(review.source_calls.get(h)), a, b)

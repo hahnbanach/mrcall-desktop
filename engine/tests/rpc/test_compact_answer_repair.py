@@ -187,3 +187,87 @@ def exercise_repair(journey, ask, mode, model):
                                   "invalid_proof", "drop_rejected_condition"])
 def test_repair_preserves_bound_evidence_and_respects_contrary_judgments(journey, mode):
     exercise_repair(journey, journey.ask, mode, MODELS[-1])
+
+
+def exercise_unresolved_repair(journey, ask, route, outcome, model):
+    provider = journey.configure(model, chain="published")
+    compared = outcome == "downgrade"
+    statement = "The telescope loan is shorter than a week." if compared else ACCESS
+    source = DURATION if compared else ACCESS
+    observed = []
+
+    def respond(stage, packet):
+        refs = passages(packet)
+        if stage == "compact_write":
+            return {"statements": [compact.written_proposition(statement, [refs[source]]),
+                                   compact.written_proposition(CONDITION, [refs[CONDITION]])]}
+        if stage == "compact_repair":
+            observed.append("repair")
+            assert packet["rejections"]["units"]["U1"] == ["unresolved_requirement"]
+            keep = []
+            changes = []
+            if route == "keep":
+                keep.append({"unit": "U1", "passages": [refs[source]]})
+                if outcome in ("retain", "replace"):
+                    changes.append({"for": "O2", "text": RETURN, "passages": [refs[RETURN]]})
+            else:
+                wording = statement + " There are no exceptions." if route == "narrow" else statement
+                changes.append({"for": "O1", "text": wording, "passages": [refs[source]]})
+            if outcome in ("retain", "replace"):
+                keep.append({"unit": "U2", "passages": [refs[CONDITION]]})
+            return {"keep": keep, "changes": changes}
+        result = audit(packet)
+        if "repair" not in observed:
+            result["units"]["U1"].update(needs=[], independent=compared, requires_units=[] if compared else ["U2"],
+                                         comparison="verified" if compared else "not_applicable")
+            result["units"]["U2"].update(answer_use="condition", independent=False)
+        elif route == "narrow":
+            result["narrowings"] = [{"unit": packet["units"][-1]["id"], "statement": statement,
+                                     "passages": [refs[source]]}]
+        elif outcome == "replace":
+            result["narrowings"] = [{"unit": "U2", "statement": "A training session is available.",
+                                     "passages": [refs[CONDITION]]}]
+        return result
+
+    def link(packet, wire):
+        assert packet["candidates"] == {"U1": statement}
+        observed.append("link")
+        return {"links": "invalid"}
+
+    def ground(packet, wire):
+        items = packet["propositions"]
+        if "repair" not in observed:
+            assert list(items) == ["U2"] and items["U2"]["statement"] == CONDITION
+            observed.append("first_ground")
+        return dict.fromkeys(items, "supported")
+
+    def choose(packet, wire):
+        use = [uid for uid, item in packet["certified"].items() if item["text"] == statement]
+        if outcome == "retain":
+            assert len(use) == 1
+            condition, = packet["certified"][use[0]]["requires"]
+            assert packet["certified"][condition]["text"] == CONDITION
+        return {"O1": {"use": use, "complete": bool(use)}, "O2": {"use": [], "complete": False}}
+
+    provider.compact = respond
+    provider.link_requirements = link
+    provider.ground = ground
+    provider.choose_certified = choose
+    text, report = invoke(journey, provider, ask)
+    assert observed == ["link", "first_ground", "repair"]
+    assert (statement in text) == (outcome == "retain")
+    assert (CONDITION in text) == (outcome == "retain")
+    if outcome == "downgrade":
+        assert any("lost_comparison_check" in causes for stage in report["stages"]
+                   if stage["stage"] == "compact_validation" for causes in stage["losses"].values())
+    return report
+
+
+@pytest.mark.parametrize("route", ["keep", "change", "narrow"])
+@pytest.mark.parametrize("outcome", ["drop", "retain", "downgrade"])
+def test_unresolved_repair_preserves_first_audit_restrictions(journey, route, outcome):
+    exercise_unresolved_repair(journey, journey.ask, route, outcome, MODELS[-1])
+
+
+def test_repaired_condition_cannot_be_narrowed_away(journey):
+    exercise_unresolved_repair(journey, journey.ask, "keep", "replace", MODELS[1])

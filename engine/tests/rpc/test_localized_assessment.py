@@ -170,3 +170,133 @@ def test_localized_assessment_cannot_certify_foreign_evidence(journey, model, at
     else:
         assert seen == [note]
         assert_settled(provider)
+
+
+@pytest.mark.parametrize(
+    "attack", ["repair", "reordered", "narrow", "recovery", "merge", "new_text", "new_evidence"]
+)
+def test_withdrawal_follows_claim_and_citations(attack):
+    import json
+
+    from zylch.assistant import localized_answer as local, unit_entailment
+    from zylch.assistant.claim_scope import identity
+    from zylch.assistant.source_review import SourceReview
+
+    question = "What does the log say about the glaze?"
+    review = SourceReview(question, session=None)
+    review.obligations = {"O1": {"phrase": question, "target": question, "need": "scoped"}}
+    original = "The glaze is jade."
+    other = "The log lists jade as the glaze."
+    mixed = "The glaze is jade and it dries in ten minutes."
+    body = original + " " + other
+    review.reads["R1"] = {
+        "tool": "read_document", "path": "log.md", "complete": True, "text": body,
+        "sha256": hashlib.sha256(body.encode()).hexdigest(),
+    }
+    catalog = local.catalog(review)
+    spans = ["P1", "P2"] if attack in ("reordered", "merge") else ["P1"]
+    previous = {"text": original + "\nlog.md", "support": catalog.resolve(review, spans)}
+    key = identity(previous)
+    review.prior_selections = [(previous, ["O1"])]
+    review.localized_approved[key] = original
+    candidates = {
+        "U1": {"text": original, "spans": list(reversed(spans))},
+        "U2": {"text": mixed, "spans": ["P1"]} if attack in ("narrow", "recovery")
+        else {"text": other, "spans": ["P2"]},
+    }
+    if attack == "merge":
+        candidates["U3"] = {"text": original, "spans": ["P2"]}
+    prior = local.include_prior(review, catalog, candidates)
+    assert prior == {"U1": key}
+    packet = local.assessment_packet(review, catalog, candidates, prior)
+    repair = {
+        "choice": "A2",
+        "text": other if attack == "new_text" else original,
+        "anchor": "P2" if attack in ("reordered", "new_evidence") else "P1",
+        "support": ["P1"] if attack == "reordered" else [],
+    }
+    row = {"id": "O1", "state": "covered", "choices": ["A2" if attack == "narrow" else repair]}
+    if attack == "recovery":
+        row.update(state="missing", choices=[])
+    if attack == "merge":
+        row["choices"].append("A3")
+    raw = {"decisions": [row], "withdraw": ["U1"]}
+    seen = []
+
+    async def entail(unit):
+        seen.append(unit["claim"])
+        review.review_calls.append({})
+        if unit["claim"] == mixed:
+            return json.dumps({"decision": "partially_supported", "narrowed_claim": original})
+        if unit["claim"] == other and attack != "new_text":
+            return json.dumps({"decision": "unsupported", "narrowed_claim": ""})
+        return json.dumps({"decision": "supported", "narrowed_claim": ""})
+
+    async def coverage(fields):
+        pytest.fail("A withdrawn claim reached coverage or recovery selection")
+
+    checked = asyncio.run(unit_entailment.verify(
+        review, catalog, candidates, packet, raw, entail, coverage, coverage,
+        prior=prior, excluded_links={},
+    ))
+    superseded = set()
+    claims = local.publish(review, catalog, candidates, raw, checked, prior, superseded)
+    assert superseded == {key}
+    assert key not in review.approved_claims and key not in review.obligation_links
+    assert review.scope_decisions[-1]["withdrawn"] == ["U1"]
+    if attack in ("new_text", "new_evidence"):
+        assert claims == [{"text": repair["text"] + "\nlog.md", "support": catalog.refs[repair["anchor"]]}]
+        assert review.assessments["O1"]["state"] == "answered"
+        return
+    if attack == "merge":
+        assert claims == [{"text": previous["text"], "support": catalog.refs["P1"]}]
+        assert review.assessments["O1"]["state"] == "partial"
+        return
+    assert not claims and not checked[1] and not review.scope_decisions[-1]["units"]
+    assert review.assessments["O1"]["state"] == "missing"
+    assert original not in seen
+    if attack in ("repair", "reordered"):
+        assert decode_assessment(packet, raw, candidates) is None
+        accepted = decode_assessment(packet, {**raw, "withdraw": []}, candidates)
+        late = (*accepted[:2], ["U1"], True)
+        assert not local.publish(review, catalog, candidates, raw, late, prior, superseded)
+        assert review.assessments["O1"]["state"] == "missing"
+
+
+def test_withdrawn_claim_cannot_return_through_another_option_in_chat(journey, monkeypatch):
+    from tests.rpc.test_localized_answer import exercise_retained
+
+    async def ask(question):
+        provider = journey.provider
+        initial = provider.localized
+        extra = "The log is updated daily."
+        journey.documents["read_document"]["text"] += " " + extra
+
+        def localized(packet, request):
+            result = initial(packet, request)
+            if "units" not in packet:
+                if not provider.current_review.prior_selections:
+                    return result
+                second = next(p for p, r in packet["passages"].items() if r["text"] == extra)
+                result["units"].append({"text": extra, "spans": [second]})
+                return result
+            if not packet.get("prior"):
+                return result
+            assert packet["prior"] == ["U1"]
+            unit = packet["units"]["U1"]
+            choice = next(k for k, v in packet["options"]["O1"].items() if v == ["U2", "scoped"])
+            repair = {"choice": choice, "text": unit["text"], "anchor": unit["spans"][0], "support": []}
+            return {"withdraw": ["U1"], "decisions": [
+                {"id": "O1", "state": "covered", "choices": [repair]},
+                {"id": "O2", "state": "missing", "choices": []},
+            ]}
+
+        provider.localized = localized
+        provider.verified_selection = lambda packet: {}
+        result = await journey.ask(question)
+        assert provider.current_review.scope_decisions[-1]["withdrawn"] == ["U1"]
+        coverage = result["metadata"]["source_review"]["coverage_checks"][-1]
+        assert all(r["state"] == "missing" and not r["claims"] for r in coverage["obligations"])
+        return result
+
+    exercise_retained(journey, ask, monkeypatch, "withdrawn")

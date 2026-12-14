@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from zylch.services.source_ranking import ranked_positions
+from .assessment_choices import unit_key
 from .claim_scope import identity
 from .primary_passages import MAIL, mail_voice, source_label
 
@@ -156,6 +157,15 @@ class Catalog:
     positions: dict
     pins: dict
     nominations: dict = field(default_factory=dict)
+
+    def evidence_key(self, text, spans):
+        return claim_evidence(text, (ref for p in spans for ref in self.refs[p]))
+
+    def withdrawn_evidence(self, candidates, withdrawals):
+        return {
+            self.evidence_key(candidates[uid]["text"], candidates[uid]["spans"])
+            for uid in withdrawals
+        }
 
     def resolve(self, review, ids):
         if (
@@ -431,7 +441,8 @@ def include_prior(review, catalog, candidates):
         ):
             continue
         unit = {"text": text, "spans": ids}
-        uid = next((k for k, u in candidates.items() if u == unit), None)
+        target = (text, frozenset(ids))
+        uid = next((k for k in candidates if unit_key(candidates, k) == target), None)
         if not uid and len(candidates) < 12:
             uid = next(f"U{i}" for i in range(1, 13) if f"U{i}" not in candidates)
             candidates[uid] = unit
@@ -440,12 +451,23 @@ def include_prior(review, catalog, candidates):
     return prior
 
 
+def claim_evidence(text, refs):
+    return text.strip(), frozenset(identity(ref) for ref in refs)
+
+
 def publish(review, catalog, candidates, raw, checked, prior=None, superseded=None):
     if checked is None:
         return []
     decisions, complete, withdrawals, valid = checked
+    withdrawn = catalog.withdrawn_evidence(candidates, withdrawals)
     if prior and superseded is not None:
-        superseded.update(prior[uid] for uid in withdrawals)
+        for uid in withdrawals:
+            key = prior[uid]
+            superseded.add(key)
+            review.approved_claims.discard(key)
+            review.localized_approved.pop(key, None)
+            review.localized_hypotheses.pop(key, None)
+            review.obligation_links.pop(key, None)
     covers = {c["id"]: set(c["units"]) for c in complete}
     result = {}
     resolved = set()
@@ -517,21 +539,25 @@ def publish(review, catalog, candidates, raw, checked, prior=None, superseded=No
                     text = "«" + " ".join(ref["quote"] for ref in refs) + "»"
             elif not unknown:
                 qualified.add(oid)
-        if text == unit["text"]:
-            for oid in qualified:
-                established[oid].add(uid)
         claim = {"text": text + "\n" + source, "support": refs}
         display_key = (catalog.spans[ids[0]]["source"], claim["text"])
         previous = result.get(display_key)
+        if withdrawn and claim_evidence(text, refs) in withdrawn:
+            continue
         if previous:
-            old_key = identity(previous)
-            review.approved_claims.discard(old_key)
-            review.localized_approved.pop(old_key, None)
-            links = list(dict.fromkeys(review.obligation_links.pop(old_key, []) + links))
             claim["support"] = [
                 *previous["support"],
                 *(r for r in refs if r not in previous["support"]),
             ]
+            if withdrawn and claim_evidence(text, claim["support"]) in withdrawn:
+                continue
+            old_key = identity(previous)
+            review.approved_claims.discard(old_key)
+            review.localized_approved.pop(old_key, None)
+            links = list(dict.fromkeys(review.obligation_links.pop(old_key, []) + links))
+        if text == unit["text"]:
+            for oid in qualified:
+                established[oid].add(uid)
         key = identity(claim)
         result[display_key] = claim
         review.approved_claims.add(key)

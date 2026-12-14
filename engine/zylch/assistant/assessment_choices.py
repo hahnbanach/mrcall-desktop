@@ -102,6 +102,12 @@ def decode_assessment(packet, raw, candidates):
     return decode(packet, indexed, candidates)
 
 
+def unit_key(candidates, uid, text="", spans=None):
+    unit = candidates[uid]
+    original = candidates[unit.get("same_text_as", uid)]
+    return text or original.get("text"), frozenset(spans or unit["spans"])
+
+
 def decode(packet, raw, candidates):
     if not isinstance(raw, dict) or set(raw) != set(packet["options"]) | (
         {"withdraw"} if packet.get("prior") else set()
@@ -116,6 +122,7 @@ def decode(packet, raw, candidates):
         or len(set(withdrawals)) != len(withdrawals)
     ):
         return None
+    withdrawn = {unit_key(candidates, uid) for uid in withdrawals}
     decisions = {}
     complete = []
     usable = False
@@ -180,6 +187,9 @@ def decode(packet, raw, candidates):
                         invalid = True
                         continue
                 text = repair["text"].strip()
+            if withdrawn and unit_key(candidates, uid, text, ids) in withdrawn:
+                invalid = True
+                continue
             action = "keep" if repair is None else "replace"
             spans = [] if repair is None else ids
             decision = decisions.setdefault(
