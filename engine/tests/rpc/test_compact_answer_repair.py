@@ -373,3 +373,43 @@ def exercise_evidence_identity(journey, ask, mode, model):
                                   "duplicate_condition", "orphan", "unissued", "second_pass"])
 def test_negative_decisions_and_conditions_follow_raw_and_displayed_evidence(journey, mode):
     exercise_evidence_identity(journey, journey.ask, mode, MODELS[-1])
+
+
+def exercise_nested_condition(journey, ask, exclude, model):
+    provider = journey.configure(model, chain="published")
+    qualification = "This applies only during school terms."
+
+    def respond(stage, packet):
+        if stage == "compact_write":
+            refs = passages(packet)
+            return {"statements": [compact.written_proposition(s, [refs[s]])
+                                   for s in (ACCESS, CONDITION, DURATION, qualification, RETURN)]}
+        if stage == "compact_repair":
+            return ""
+        result = audit(packet)
+        units = result["units"]
+        units["U1"].update(independent=False, requires_units=["U2", "U3"])
+        units["U2"].update(independent=False, answer_use="condition")
+        units["U3"].update(independent=False, requires_units=["U4"])
+        units["U4"].update(independent=False, answer_use="condition")
+        return result
+
+    provider.compact = respond
+    provider.ground = lambda fields, wire: {uid: "supported" for uid in fields["propositions"]}
+    provider.choose_certified = lambda fields, wire: {
+        "O1": {"use": ["U1", "U4"], "exclude": ["U2"] if exclude else [], "complete": True},
+        "O2": {"use": ["U5"], "complete": True},
+    }
+    text, report = invoke(journey, provider, ask, qualification + "\n\n")
+    stage = next(row for row in report["stages"] if row["stage"] == "publication_selection")
+    assert stage["assessed"] == ["O1", "O2"]
+    assert RETURN in text
+    assert stage["selected"] == (["U5"] if exclude else ["U1", "U2", "U3", "U4", "U5"])
+    for sentence in (ACCESS, CONDITION, DURATION, qualification):
+        assert (sentence in text) == (not exclude)
+    return report
+
+
+@pytest.mark.parametrize("exclude", [True, False])
+def test_nested_condition_stays_only_with_the_answer_that_requires_it(journey, exclude):
+    exercise_nested_condition(journey, journey.ask, exclude, MODELS[-1])

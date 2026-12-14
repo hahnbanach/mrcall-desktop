@@ -199,3 +199,30 @@ def test_repair_check_sees_exactly_what_selection_keeps(monkeypatch):
     assert published == {}
     essential = {**absent, "U3": unit(CONDITION, "R2", use="condition", independent=False)}
     assert compact_answer.directly_answered(review, needs, essential)
+
+
+@pytest.mark.parametrize("exclude", [True, False])
+@pytest.mark.parametrize("leaf_use", ["answer", "condition"])
+def test_selection_rechecks_attachment_after_removing_an_unreachable_parent(monkeypatch, exclude, leaf_use):
+    candidates = {
+        "U1": unit(OWN, "R1", requires=["U2", "U3"], independent=False),
+        "U2": unit(CONDITION, "R1", use="condition", independent=False),
+        "U3": unit("Members collect the wheels at the desk.", "R1", requires=["U4"], independent=False),
+        "U4": unit("It opens at noon.", "R1", use=leaf_use, independent=False),
+    }
+    reply = {"O1": {"use": ["U1", "U4"], "exclude": ["U2"] if exclude else [], "complete": True}}
+    published, adjusted, entry = select(monkeypatch, review_with({"O1": None}), candidates, reply)
+    assert entry["selected"] == ([] if exclude else list(candidates))
+    assert set(published) == (set() if exclude else {claim["text"] for claim, _ in candidates.values()})
+    assert adjusted["O1"]["state"] == ("partial" if exclude else "covered")
+
+
+def test_dependent_conditions_cannot_support_one_another_without_an_answer(monkeypatch):
+    candidates = {
+        "U1": unit(OWN, "R1", requires=["U2"], independent=False),
+        "U2": unit(CONDITION, "R1", use="condition", requires=["U3"], independent=False),
+        "U3": unit("Bookings close at noon.", "R1", use="condition", independent=False),
+    }
+    reply = {"O1": {"use": ["U2", "U3"], "exclude": ["U1"], "complete": True}}
+    published, adjusted, _ = select(monkeypatch, review_with({"O1": None}), candidates, reply)
+    assert not published and adjusted["O1"]["state"] == "partial"

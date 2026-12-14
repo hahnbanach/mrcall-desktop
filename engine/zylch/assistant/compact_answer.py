@@ -830,27 +830,24 @@ def kept_units(oid, chosen, available, excluded=()):
     A unit stays only when the grounder found it essential for the requirement, and a unit whose required
     unit does not stay is removed with it.
     """
-    requires = {uid: set(flags["requires_units"]) for uid, (_, flags) in available.items()}
-    linked = set(chosen)
+    roots = {
+        uid for uid in chosen
+        if available[uid][1]["answer_use"] != "condition" or available[uid][1]["independent"]
+    }
+    linked = {uid for uid, (_, flags) in available.items() if uid not in excluded and oid in flags["basic_needs"]}
     while True:
-        dependencies = {r for uid in linked for r in requires[uid]}
-        if dependencies <= linked:
-            break
-        linked.update(dependencies)
-    linked = {uid for uid in linked if uid not in excluded and oid in available[uid][1]["basic_needs"]}
-    while True:
-        attached = {dep for uid in linked for dep in requires[uid]}
-        retained = {uid for uid in linked if requires[uid] <= linked
-                    and (available[uid][1]["independent"] or requires[uid] or uid in attached)}
-        if linked == retained:
-            break
-        linked = retained
-    reachable = set(chosen) & linked
-    while True:
-        attached = {dep for uid in reachable for dep in requires[uid]}
-        if attached <= reachable:
+        complete = complete_units({uid: available[uid] for uid in linked})
+        reachable = set()
+        pending = list(roots & complete.keys())
+        while pending:
+            uid = pending.pop()
+            if uid not in reachable:
+                reachable.add(uid)
+                pending.extend(complete[uid][1]["requires_units"])
+        # Removing an unreachable parent can leave a selected dependency unsafe on its own.
+        if reachable == linked:
             return reachable
-        reachable.update(attached)
+        linked = reachable
 
 
 def directly_answered(review, needs, candidates):
