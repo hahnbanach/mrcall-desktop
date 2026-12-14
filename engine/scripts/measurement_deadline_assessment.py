@@ -56,10 +56,24 @@ def verdict(response, text, expected):
     return deadline_verdict(complete_memory_text(response), text, expected)
 
 
-def deadline_verdict(output, text, expected):
-    from zylch.memory.response_validation import strict_json_object
+def judgment_object(output):
+    """Use the answer chain's duplicate-safe parser, including inside a single JSON fence."""
+    from zylch.assistant.compact_answer import parse
 
-    value = strict_json_object(output)
+    body = output.strip()
+    if body.startswith("```"):
+        opening, _, rest = body.partition("\n")
+        if opening.strip() not in {"```", "```json"} or not rest.endswith("```"):
+            raise ValueError("Invalid assessment fence")
+        body = rest[:-3].strip()
+    value = parse(body)
+    if not isinstance(value, dict) or not value:
+        raise ValueError("Invalid or ambiguous assessment object")
+    return value
+
+
+def deadline_verdict(output, text, expected):
+    value = judgment_object(output)
     if set(value) != {"deadlines"} or not isinstance(value["deadlines"], list):
         raise ValueError("Invalid deadline assessment")
     dates = []
@@ -76,9 +90,7 @@ def deadline_verdict(output, text, expected):
 
 
 def rule_verdict(output, text):
-    from zylch.memory.response_validation import strict_json_object
-
-    value = strict_json_object(output)
+    value = judgment_object(output)
     if set(value) != {"equivalent", "quote"} or type(value["equivalent"]) is not bool:
         raise ValueError("Invalid rule assessment")
     quote = value["quote"]

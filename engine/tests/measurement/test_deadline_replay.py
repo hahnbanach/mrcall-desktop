@@ -97,3 +97,33 @@ def test_replay_checks_actual_deadline_output(tmp_path):
     wrong = [json.dumps({"deadlines": [{"date": "2026-10-09", "quote": "missing"}]})]
     with pytest.raises(ValueError, match="citation"):
         score(dict(answer, judge_output=wrong, deadline_assessment=dict(receipt, output_sha256=assessment.digest(wrong))))
+
+
+@pytest.mark.parametrize("output", [
+    '{"deadlines":[{"date":"2026-10-12","quote":"October 12"}],'
+    '"deadlines":[{"date":"2026-10-09","quote":"October 9"}]}',
+    '{"deadlines":[{"date":"2026-10-12","date":"2026-10-09","quote":"October 9"}]}',
+    '{"deadlines":[{"date":"2026-10-09","quote":"absent","quote":"October 9"}]}',
+])
+def test_duplicate_deadline_fields_are_unscorable_even_with_a_matching_digest(output):
+    from types import SimpleNamespace
+    import measurement_common as common
+
+    doc = common.load_document("CHAT")
+    case = next(c for c in doc["cases"] if c["id"] == "chat-04")
+    entry = next(r for r in common.load_requests("CHAT")["requests"] if r["case_id"] == case["id"])
+    text = "Due October 12 or October 9."
+    for raw in (output, "```json\n" + output + "\n```"):
+        response = SimpleNamespace(content=[SimpleNamespace(type="text", text=raw)], stop_reason="end_turn")
+        with pytest.raises(ValueError, match="ambiguous"):
+            assessment.evaluate(case, response, text)
+        result = dict(assessment.binding(case, text), matched=True, intent="script", output_sha256=assessment.digest([raw]))
+        answer = dict(text=text, deadline_assessment=result, judge_output=[raw])
+        with pytest.raises(ValueError, match="ambiguous"):
+            scoring.score("CHAT", case, answer, entry["request"], doc)
+
+
+def test_duplicate_rule_fields_are_unscorable():
+    with pytest.raises(ValueError, match="ambiguous"):
+        assessment.rule_verdict('{"equivalent":false,"equivalent":true,"quote":"policy"}', "policy")
+    assert assessment.rule_verdict('```json\n{"equivalent":true,"quote":"policy"}\n```', "policy")
