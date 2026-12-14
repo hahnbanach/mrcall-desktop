@@ -11,7 +11,8 @@ from .model_table_world import load_job
 job = load_job()
 
 
-def test_recovery_reuses_only_verified_cases_and_preserves_cost(tmp_path):
+@pytest.mark.parametrize("missing", ["chat-04", "chat-09"])
+def test_recovery_reuses_only_verified_cases_and_preserves_cost(tmp_path, missing):
     import measurement_chat_evidence as evidence
     import measurement_chat_recovery as recovery
 
@@ -21,8 +22,10 @@ def test_recovery_reuses_only_verified_cases_and_preserves_cost(tmp_path):
     full = measure("CHAT", model, scores)
     source = next(tmp_path.glob("measure-*/chat-attempt.json"))
     report = evidence.collect(source)
-    old = next(r for r in report["outcomes"] if r["case_id"] == "chat-04")
-    old["status"] = "error"
+    old = next(r for r in report["outcomes"] if r["case_id"] == missing)
+    for key in set(old) - {"case_id", "arm", "attempt", "repetition", "case_sha256"}:
+        del old[key]
+    old.update(status="error", failure={"phase": "candidate", "category": "exception"})
     archive = tmp_path / "receipt.zip"
     with zipfile.ZipFile(archive, "w") as out:
         out.writestr("chat-case-outcomes.json", json.dumps([report]))
@@ -40,7 +43,15 @@ def test_recovery_reuses_only_verified_cases_and_preserves_cost(tmp_path):
         recovery.load(archive, "0" * 64, *args, mode="scripted")
     with pytest.raises(ValueError, match="Unbound"):
         recovery.load(archive, sha, *args)
-    prior = recovery.load(archive, sha, *args, mode="scripted")
+    with pytest.raises(ValueError, match="Unexpected set"):
+        recovery.load(
+            archive,
+            sha,
+            *args,
+            mode="scripted",
+            missing="chat-04" if missing == "chat-09" else "chat-09",
+        )
+    prior = recovery.load(archive, sha, *args, mode="scripted", missing=missing)
     measure.chat_recovery[model] = prior
     cap = Decimal(2) - prior.prior_spend
     with pytest.raises(ValueError, match="cumulative"):
@@ -52,13 +63,13 @@ def test_recovery_reuses_only_verified_cases_and_preserves_cost(tmp_path):
     linkage = result.pop("chat_recovery")
     assert result == full["results"]["CHAT"]
     report = evidence.collect(tmp_path / linkage["new_measurement"] / "chat-attempt.json")
-    assert [r["case_id"] for r in report["outcomes"]] == ["chat-04"]
+    assert [r["case_id"] for r in report["outcomes"]] == [missing]
     assert report["prior_zip_sha256"] == sha
     assert resumed["spent_usd"] == Decimal(report["accounting_micro_usd"]["receipts"]) / 1_000_000
     assert 0 < resumed["spent_usd"] < cap
 
     def interrupt(command, **kwargs):
-        assert command[-2:] == ["--chat-case", "chat-04"]
+        assert command[-2:] == ["--chat-case", missing]
         raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
     measure.run = interrupt

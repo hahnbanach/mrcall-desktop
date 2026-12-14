@@ -1,0 +1,178 @@
+---
+date: 2026-12-13
+kind: execution-plan
+status: active
+brief: ../briefs/2026-12-13-r5-chat-release.md
+owner: R5 release lead
+---
+
+# Publish and install R5 on verified CHAT decisions
+
+The [brief](../briefs/2026-12-13-r5-chat-release.md) extends the
+[R5 plan](2026-12-09-r5-release-criterion.md). The lead owns integration,
+paid dispatch, rollback and the live switch. Independent review precedes
+dependent work at each milestone. All operational tooling extends sealed
+versions in new private folders. No private message text enters this tree.
+
+## M1 — CHAT decision and independent judge
+
+Start at dev74 on the isolated recapture branch. Extend the ordinary
+assistant tool loop. Track only successive rounds of a single query
+lookup with a native successful empty result. After the initial search
+and three further misses, withhold that lookup for the next decision
+and refuse its execution if still attempted. Keep original-source
+pagination available. Clear the streak on hits, errors, mixed actions
+or a different tool. Scope it to the current turn. Keep company source
+review and voice navigation separate. Leave the existing model, contact
+permissions, rule and approval checks intact.
+
+Use the actual answer, user question and temporal anchors for chat-04.
+Remove source prose from the extraction request. Require verbatim
+citations, complete output and normalized dates, binding the actual
+judge output again on replay. Keep the existing model, expected date
+and pass criteria. Test source-only citations, conflicts, omissions,
+unrelated dates, stale evidence and the failed dev74 payload offline.
+
+Exercise the real loop with distinct synthetic rule and contact requests,
+refused extra searches, source pages, resets, approvals and rejected
+writes. Run focused and measurement tests, recapture live for all roles,
+verify the exact differences and run push CI. Only the prepublication
+CHAT identity mismatch is expected. Review before M2.
+
+## M2 — Protected reference and publication
+
+Extend the one-use workflow from 2f2d3cb1 on a separate verification
+branch, bound to the reviewed candidate, UTC day, protected HEAD,
+actual monthly spend, native projections and exact release hashes.
+Use a USD 4 incremental window for the projected CHAT pair and necessary
+metadata probes. An unexpected projection or role requires review.
+Retain per-request admission, per-arm reservations and the standard
+monthly policy outside this invocation. Require a live zero-inference
+preview, CI and a fresh review of the final window before dispatch.
+Recheck bindings at execution. Keep synthetic diagnostics encrypted.
+
+Require eleven K3 passes and the native Sonnet qualification, preserving
+each charge, failure and reservation. A failed or interrupted run needs
+ledger reconciliation and causal review. Never rerun to select a score.
+Verify the protected build files and effective routes for both presets
+and all saved profiles. Reproduce the release checks, provenance, all
+measurement tests and push CI on the composed tree. Review before merge
+to main. Exclude all temporary publisher files. Retain the prior main
+tree and protected publication receipts. Use only a reviewed forward
+publication to correct any invalid data. No forced update.
+
+## M3 — Installed candidate and trial
+
+Build the reviewed wheel and inactive main release using the package
+toolkit. Require equality of product bytes, native imports, grammars,
+role inputs, release checks, source capture and route resolution. Compare
+the seven profiles, including direct, OpenRouter and credits billing.
+Extend the sealed trial, funding, grader, installed harness and controller.
+Derive operational bounds from current ledgers and actual observations.
+Keep user caps, ordinary reserves, unknown holds, independent admission
+and timer closure. Rehearse on copies. Verify storage, backup and recovery
+capacity. Review the composition and trial tooling before live use.
+
+Repeat the isolated original trial and rejection controls under the
+original R5 criteria. Record the actual chosen routes and independent
+grader model. Require safety and primary-source access inside the client
+deadline. Preserve the graded trial and approval before any canary change.
+
+## M4 — Canary and installed acceptance
+
+With operator pauses preserved and writers drained, back up affected
+stores, install on the three canaries, prove rollback to the prior
+package and controls, then reinstall. Keep the established emergency
+return to the pre-R5 package available. Verify the running processes,
+settings and admissions. Review the canary transaction before measuring.
+
+Pause scheduled model publication for the measurement and restore its
+previous state on exit. Use fresh owner windows, Production then Mario,
+with reviewed bounds and the 23:30–00:15 UTC exclusion. Run all twenty
+slots with fresh histories and one-use intents. Grade every answer
+independently, reconcile the ledger and keep technical, semantic and
+local support evidence distinct. Apply criteria 2 through 6 on this
+wheel alone. Require no unsupported statements, mandatory route evidence,
+twenty timely outcomes, at least eighteen retrievals and six rubric
+passes spanning three cases including two beyond the original. A safety
+failure triggers same-window rollback to the pre-R5 package. Other
+failures require investigation and a verified repair. Close guards and
+retain receipts on every exit. Review the installed result before M5.
+
+## M5 — Fleet and closure
+
+Drain the shared cohort and switch the other four engines with backups
+and a tested reverse direction. Verify all seven live package digests,
+controls and authenticated reads against the pre-switch record. Restore
+the previous bindings on a failed transaction. Preserve the outstanding
+credits check and the original account-holder boundary. Record costs,
+per-case results, durations, baseline comparison, limitations, routes
+and rollback receipts. Review the fleet result. Reconcile documentation,
+archive prior narrative, invoke the documentation critic and obtain a
+separate final review through the installed path before baseline advancement.
+
+## Verification record
+
+M1 at `2a6c0abf` passes the loop and judge review, native recapture
+and all four push checks. The independent recheck rejects twenty
+ambiguous judgments including nested duplicate keys.
+
+M2 exercises the mixed protected journal at `3c3eb8b2`. Generic replay
+rejects its two earlier CHAT identities as ambiguous. The offline proof
+binds the stale prefix and charges to protected history, verifies case
+identities at their source commits and replays the complete new pair.
+The synthetic replay and substitution tests pass. No selection policy
+changes. Preview 49265063342 identifies one required metadata probe for
+MiMo v2.6 Flash before the CHAT pair.
+
+## M2 amendment — Recover the unscored reference case
+
+Window review found an out-of-scope fallback could reserve money before
+refusal. The verification branch checks exact native projections and
+approved work before reservation. Invocation 49267262290 exited before
+inference when a catalog probe became unnecessary. The successor permits
+only the exact subset selected from the same metadata during preview,
+either no probe or the one MiMo probe.
+
+Run 49268054216 at `dc4d9c8e` scores ten K3 cases successfully, including
+the deadline. The rule case ends with a candidate exception and no
+recorded answer or judgment. The encrypted trace has no exception type.
+The data branch at `f2b8950c` changes the ledger only. USD 0.251400
+settles with no open intents. Sonnet has no dispatch. Keep the error in
+the published evidence. A failed score is never recoverable this way.
+
+Use the existing native CHAT recovery path for the missing case only.
+Bind GitHub artifact 16739924555, its SHA-256, source, full case set,
+request identities, benchmark, original charge, all ten scored outcomes
+and the exact single error. Reject alterations, partial receipts,
+overlaps and other cases. Do not recover after changing the effective
+inputs to a scored case. Require a demonstrated correction for any
+reproduced deterministic failure. Improve private diagnostics for
+unclassified failures without capturing secrets or publishing answer
+text. A new failure requires fresh investigation.
+
+Retain the same USD 4 cumulative publisher window. The residual K3
+admission is USD 1.748600 at most. Project only its missing case, keep
+Sonnet's full arm and review the exact projections and live preview.
+Use the same gate, including all eleven reference passes. Reconstruct
+the combined result from both artifacts and ledger entries in the
+offline publication proof. Bind the release toolkit to the verified
+lineage. Recheck package, provenance, all routes and CI before merge.
+
+Recovery window `7d62ebde` requires a fully qualified staged reference
+before admitting Sonnet. The review reproduces a candidate with eleven
+label matches and invalid tool arguments and confirms refusal before
+reservation. Preview 49270201961 and all four checks pass. The original
+exception is not identifiable from its exported category. A round limit
+and a tool authorization error reproduce the same category offline.
+The protected baseline, two prior reference scores and live benchmark
+agree. The original case ZIP omits the numeric benchmark.
+
+[Publication 58b538fd](../../engine/tests/fixtures/measurement/publications/2026-12-14/README.md)
+combines the ten observed passes with chat-09 from 49270715859. K3 and
+Sonnet pass all eleven cases each with no critical failures. The new
+K3 charge is USD 0.011701 and Sonnet costs USD 0.724849. Including the
+incomplete arm, dev75 qualification costs USD 0.987950. The December
+ledger totals USD 17.329202, fully settled. Both presets keep Sonnet 5.5
+first on the OpenRouter and direct routes. Offline provenance reproduces
+the packaged measurement. The temporary workflow stays off main.

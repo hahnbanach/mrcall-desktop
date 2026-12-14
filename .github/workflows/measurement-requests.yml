@@ -1,0 +1,54 @@
+name: Measurement request recapture
+
+# Every role's committed measurement requests
+# (engine/tests/fixtures/measurement/<ROLE>/requests.json) must equal a fresh
+# capture of today's engine code: the model table ranks models on measurements
+# taken on those requests, and the publisher hashes the committed files. A
+# change to a prompt, a tool schema or max_tokens therefore has to recapture
+# the fixture in the same change, and the role is measured again before its
+# new hash is published. The capture drives each role's own code path with a
+# recording client and a throwaway profile: no network, no key, no paid call.
+# The same check runs first in the model-table job, which refuses to publish
+# on drift; this workflow catches the drift before it merges.
+
+on:
+  push:
+    paths:
+      - 'engine/**'
+      - '.github/workflows/measurement-requests.yml'
+  pull_request:
+    paths:
+      - 'engine/**'
+      - '.github/workflows/measurement-requests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  recapture:
+    name: Committed requests equal a fresh capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install the engine
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest pytest-asyncio
+
+      # The script names each drifted role and case; the test file adds the
+      # refusal rules and TRAIN's capture under two hash seeds.
+      - name: Recapture every role and compare
+        env:
+          PYTHONPATH: ${{ github.workspace }}/engine
+        run: |
+          python -E scripts/build_measurement_requests.py --check
+          python -m pytest -q -p no:cacheprovider tests/measurement/test_build_measurement_requests.py

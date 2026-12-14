@@ -28,8 +28,8 @@ the namespace family decides who sees a row:
 |--------|-----------|------------|-------|
 | `user` | `user:<key>` | every key holder | PERSON / COMPANY entities |
 | `facts` | `facts:<key>` | every key holder | company facts, one row per (category, key) |
-| `template` | `template:<owner>` | its owner only | the account's reply templates |
-| `prefs` | `prefs:<owner>` | its owner only | the account's operating rules |
+| `template` | `template:<owner>` | its owner only | reply templates and the canonical store for new working rules |
+| `prefs` | `prefs:<owner>` | its owner only | legacy operating rules still read for this account |
 
 `owner_id` stays on every row as provenance — which account contributed
 it — and decides nothing for the company families. One predicate,
@@ -164,6 +164,26 @@ Blobs contain free-form text, so pure vector search dilutes the signal. Solution
 - **Text search**: SQLite LIKE queries on blob content
 - **Semantic search**: fastembed (ONNX, 384-dim) embeddings stored as BLOB in SQLite, loaded into numpy arrays, cosine similarity computed in-memory
 - **No pgvector, no HNSW**: brute-force cosine similarity via numpy (fast enough for single-user scale)
+
+### Empty search results in CHAT
+
+The assistant checks local memory for a similar working rule before
+saving a new one. An equivalent rule needs no write. A changed rule
+refines the existing rule by its ID. An empty result ends this local
+check. The assistant can then create a behavioral rule with its rationale.
+Contact records stay separate. The model decides the purpose from the
+conversation. The search tool returns the same guidance for both purposes.
+
+A person or company lookup allows up to three local variants, then local
+mail before permitted remote searches. The assistant reports the actual
+queries when nothing matches. Refreshing stale cached contact data requires
+the user's confirmation. In ordinary CHAT, four consecutive rounds
+with a single unsuccessful local query each exhaust the query option.
+The next decision can still open original pages by card ID, choose a
+different tool or answer. The agent refuses a further query at execution
+even if a model supplies it. A hit, a different action, a mixed round
+or a new turn clears the streak. Errors do not count as misses. Voice
+and company source review use separate navigation policies.
 
 ### Entity Types
 

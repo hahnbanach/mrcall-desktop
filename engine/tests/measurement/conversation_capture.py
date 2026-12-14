@@ -230,10 +230,11 @@ class ReplayClient:
         self.replayed = 0
         self.calls: List[Dict[str, Any]] = []
         self.responses: List[List[Dict[str, Any]]] = []
+        self.call_schemas: List[Dict[str, Any]] = []
         self.texts: List[str] = []
         self.last_text = ""
 
-    def _note(self, response: Any) -> Any:
+    def _note(self, response: Any, tools) -> Any:
         texts, calls = [], []
         for block in getattr(response, "content", None) or []:
             kind = getattr(block, "type", None)
@@ -241,6 +242,9 @@ class ReplayClient:
                 calls.append({"name": block.name, "input": dict(block.input or {})})
             elif kind == "text":
                 texts.append(getattr(block, "text", "") or "")
+        offered = {tool["name"]: tool.get("input_schema") for tool in tools or []}
+        for call in calls:
+            self.call_schemas.append({"name": call["name"], "schema": jsonable(offered.get(call["name"]))})
         self.calls += calls
         self.responses.append(calls)
         self.last_text = "".join(texts)
@@ -259,13 +263,13 @@ class ReplayClient:
         if self._script:
             self.replayed += 1
             return self._script.pop(0)
-        return self._note(self.inner.create_message_sync(*args, **kwargs))
+        return self._note(self.inner.create_message_sync(*args, **kwargs), kwargs.get("tools"))
 
     async def create_message(self, *args: Any, **kwargs: Any):
         if self._script:
             self.replayed += 1
             return self._script.pop(0)
-        return self._note(await self.inner.create_message(*args, **kwargs))
+        return self._note(await self.inner.create_message(*args, **kwargs), kwargs.get("tools"))
 
 
 def freeze_clock(mp: pytest.MonkeyPatch, module: types.ModuleType) -> None:

@@ -261,7 +261,7 @@ def verify(resource, data_ref=PROTECTED, repo=common.ENGINE.parent):
             checkpoint,
             requirements,
             *context,
-            validated_recovery=commit == receipts_of.PUBLICATION,
+            validated_recovery=commit in (receipts_of.PUBLICATION, receipts_of.R5_PUBLICATION),
         )
         if proven != git(repo, "show", f"{commit}:{MEASURED}"):
             raise ValueError(f"{commit}: checkpoint {parent} does not reproduce the publication")

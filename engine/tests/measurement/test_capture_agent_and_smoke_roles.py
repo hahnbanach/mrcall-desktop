@@ -238,6 +238,13 @@ def test_replayed_rounds_end_the_captured_transcript(role):
             assert [(u["name"], u["input"]) for u in uses] == [(step["name"], step["input"])]
             results = [b for b in result["content"] if b.get("type") == "tool_result"]
             assert [r["tool_use_id"] for r in results] == [uses[0]["id"]], case["id"]
+            if case["input"].get("empty_rule_store"):
+                sent = json.loads(results[0]["content"])
+                assert step["name"] == "search_local_memory"
+                assert sent["status"] == "success"
+                assert sent["data"] == {"not_found": True, **step["input"]}
+                assert "3 follow-up queries" in sent["message"]
+                continue
             spec = case["input"]["tool_results"][step["name"]]
             scripted = cc.scripted_result(spec, step["input"])
             if role == "CHAT":
@@ -267,9 +274,15 @@ def test_labels_name_tools_and_arguments_the_request_carries(role):
             for arg, matcher in (spec.get("args") or {}).items():
                 assert arg in properties, f"{case['id']}: {spec['name']} has no argument {arg}"
                 assert set(matcher) <= {"contains", "equals", "exact", "digits_contain"}, case["id"]
-        for step in case["input"].get("replay") or []:
-            required = schemas[step["name"]].get("required", [])
-            assert set(required) <= set(step["input"]), case["id"]
+        # A later decision may restrict tools after earlier results. Validate
+        # each replay against the actual schema offered before that action.
+        replay = case["input"].get("replay") or []
+        for i, step in enumerate(replay):
+            prefix = dict(case, input=dict(case["input"], replay=replay[:i]))
+            prior = harness(role).build_requests([prefix])[0]["request"]
+            offered = {t["name"]: t["input_schema"] for t in prior["tools"]}[step["name"]]
+            assert set(offered.get("required", [])) <= set(step["input"]), case["id"]
+            assert set(step["input"]) <= set(offered["properties"]), case["id"]
 
 
 # ─── Reproducible captures ────────────────────────────────────────────

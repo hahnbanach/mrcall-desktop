@@ -1,0 +1,18 @@
+[
+  {
+    "github_run": 49268054216,
+    "artifact_id": 16739924555,
+    "zip_sha256": "97fb9899dbd041ff81c157804845332d81d3af9243df81477e06b2657ac5ace9",
+    "ledger_run": "2026-12-14T10:45:12Z",
+    "fixture_revision": "2a6c0abf2b22b398ea80f15ecc57e2545b84337e",
+    "workflow_revision": "dc4d9c8efbef656f930aba1d5086d6c638c45843"
+  },
+  {
+    "github_run": 49270715859,
+    "artifact_id": 16741543624,
+    "zip_sha256": "fcf1c13b8a61888e9998009f07436af96f97912de1b53f59ad0c843771adbb89",
+    "ledger_run": "2026-12-14T11:00:56Z",
+    "fixture_revision": "2a6c0abf2b22b398ea80f15ecc57e2545b84337e",
+    "workflow_revision": "7d62ebde535323c68cdf2466ca88a8d90ee772bf"
+  }
+]

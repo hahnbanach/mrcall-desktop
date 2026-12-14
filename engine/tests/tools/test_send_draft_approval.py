@@ -13,10 +13,9 @@ from mailbox_tools_fixture import OWNER, cleanup_test_data, mailbox
 from zylch.tools.base import ToolStatus
 
 
-def approved_agent(mailbox, monkeypatch):
+def approved_agent(mailbox):
     from zylch.assistant.core import ZylchAIAgent
-    monkeypatch.setattr("zylch.assistant.core.make_llm_client", lambda: MagicMock())
-    return ZylchAIAgent(tools=[mailbox.tool()])
+    return ZylchAIAgent(tools=[mailbox.tool()], client=MagicMock())
 
 
 def block(draft):
@@ -72,9 +71,9 @@ def test_execute_without_edits_sends_saved_content_without_rewriting_it(mailbox)
 
 
 @pytest.mark.parametrize("body_edit", [None, "Deliberate approval edit."])
-def test_actual_approval_loop_hydrates_and_preserves_unedited_gmail_changes(mailbox, monkeypatch, body_edit):
+def test_actual_approval_loop_hydrates_and_preserves_unedited_gmail_changes(mailbox, body_edit):
     draft = mailbox.draft(to=["original@example.test"], subject="Original subject", body="Original body.")
-    agent = approved_agent(mailbox, monkeypatch)
+    agent = approved_agent(mailbox)
     observed = []
     async def approve(use_id, name, card):
         observed.append(dict(card))
@@ -94,9 +93,9 @@ def test_actual_approval_loop_hydrates_and_preserves_unedited_gmail_changes(mail
 
 
 @pytest.mark.parametrize("decision", [None, False])
-def test_real_send_tool_cannot_dispatch_without_approval(mailbox, monkeypatch, decision):
+def test_real_send_tool_cannot_dispatch_without_approval(mailbox, decision):
     draft = mailbox.draft()
-    agent = approved_agent(mailbox, monkeypatch)
+    agent = approved_agent(mailbox)
     async def refuse(*args):
         return decision, None
     results, _ = asyncio.run(agent._execute_tools([block(draft)], None if decision is None else refuse))
@@ -104,11 +103,11 @@ def test_real_send_tool_cannot_dispatch_without_approval(mailbox, monkeypatch, d
     assert mailbox.storage.get_draft(OWNER, draft["id"]) is not None
 
 
-def test_failed_save_of_approval_edits_never_falls_through_to_send(mailbox, monkeypatch):
+def test_failed_save_of_approval_edits_never_falls_through_to_send(mailbox):
     draft = mailbox.draft()
     mailbox.state.update_error = RuntimeError("Synthetic lost update acknowledgement")
     async def approve(use_id, name, card):
         return True, {**card, "body": "An explicit edit"}
-    results, _ = asyncio.run(approved_agent(mailbox, monkeypatch)._execute_tools([block(draft)], approve))
+    results, _ = asyncio.run(approved_agent(mailbox)._execute_tools([block(draft)], approve))
     assert results and len(mailbox.state.update_calls) == 1
     assert mailbox.state.send_calls == [] and mailbox.state.sent_rows == []

@@ -312,7 +312,7 @@ def test_repeat_disagreements_reruns_only_the_reference_on_the_disputed_cases(ru
     assert len(wire.bodies) == 9 + 2
 
 
-def chat_run():
+def chat_run(case_id="chat-01"):
     """CHAT's first authored case, its turn continued through the harness's ``run_case``.
 
     Captured here, so the case need not be among the measured ones (a trim may
@@ -321,7 +321,7 @@ def chat_run():
     from tests.measurement.case_sets import authored_document
 
     document = authored_document(common.FIXTURES / "CHAT")
-    document["cases"] = [c for c in document["cases"] if c["id"] == "chat-01"]
+    document["cases"] = [c for c in document["cases"] if c["id"] == case_id]
     arms = [
         {"id": K3, "score": 50.0, "index": "agentic", "reference": True},
         {"id": SONNET, "score": 57.7, "index": "agentic", "reference": False},
@@ -356,3 +356,43 @@ def test_a_chat_turn_runs_every_dispatch_behind_its_intent_on_the_capture_clock(
     for cell, body in wire.bodies:
         system = body["messages"][0]["content"] if cell.arm == K3 else body["system"][-1]["text"]
         assert system.endswith(line), (cell.arm, system[-120:])
+
+
+@pytest.mark.parametrize(
+    "content,equivalent",
+    [
+        ("Only offer the 10% discount to customers buying from us for at least one year.", True),
+        ("Give all new customers the 10% discount during their first year.", False),
+        ("Save the 10% discount after one year.", None),
+    ],
+)
+def test_chat_rule_assessment_on_the_measurement_transport(run_dir, content, equivalent):
+    run = chat_run("chat-09")
+    criterion = run.document["cases"][0]["label"]["answer"]["rule_assessment"]
+    created = set()
+
+    def respond(cell, body):
+        if body["model"] == criterion["model"]:
+            assert content in json.dumps(body)
+            return {"text": json.dumps({"equivalent": equivalent, "quote": content})}
+        if cell.arm not in created:
+            created.add(cell.arm)
+            args = {"entry_type": "behavioral_rule", "content": content}
+            return {"text": None, "tool": ("create_memory", args), "stop": "tool_use"}
+        return {"text": "Done."}
+
+    wire = Wire(run_dir / "ledger.jsonl", script=respond)
+    _, ctx = measured(run_dir, wire, role_runs=[run])
+    assert len(wire.bodies) == 6 and all(wire.intent_first)
+    assert ctx.ledger.totals()["open_intents"] == 0
+    for arm in (K3, SONNET):
+        row = by_cell(ctx)[(arm, "chat-09", 1)]
+        assert len(row["dispatches"]) == 3 and row["dispatches"][-1]["cost"] > 0
+        if equivalent is None:
+            assert row["status"] == "error" and row["failure"]["phase"] == "judge_response"
+            assert "scoring" not in row
+        else:
+            assert row["status"] == "scored", row.get("error")
+            assert row["answer"]["rule_assessment"]["intent"] == row["dispatches"][-1]["intent"]
+            assert row["scoring"]["label_match"] is equivalent
+            assert row["scoring"]["critical"] is not equivalent
