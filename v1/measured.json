@@ -441,11 +441,11 @@
   },
   "roles": {
     "CHAT": {
-      "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
+      "case_set_sha256": "66c5a5965d2f35c3917b08603e1fa2ffd5f98db53c6e1595a30d19a1cd14b461",
       "incomplete": {},
       "index": "agentic",
       "measured_only": false,
-      "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+      "prompt_sha256": "417811aff47c6b16e1714b05932894f863cdbfe58f39ce7f308e6202f41b69a8",
       "reference": {
         "id": "moonshotai/kimi-k3",
         "score": 1.0,
@@ -454,325 +454,51 @@
       "results": {
         "anthropic/claude-sonnet-5.5": {
           "bars_ok": true,
-          "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-          "chat_recovery": {
-            "artifact_id": 16081390260,
-            "destination_case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-            "github_run": 47862660976,
-            "index": "openrouter_tau_bench_verified_airline_accuracy",
-            "index_score": 0.788,
-            "ledger_run": "2026-12-07T16:09:40Z",
-            "metadata_sha256": "ad80a6f41df7b33f39db1a60f0359e9acbf6654ab02c6dabe44a1073936c3afd",
-            "model": "anthropic/claude-sonnet-5.5",
-            "new_measurement": "measure-2-3ml0br13",
-            "new_run": "run-20261207T170203Z-3kdqeyig",
-            "new_source_sha": "1520c86495528e908703e24d8e702c5099712edf",
-            "new_spent_usd": "0.08588",
-            "prior_case_binding": "a1f4bbd489b6251e826f90fb285b3dae9e8062fea0ddfd6da8df752d34c2a452",
-            "prior_permaslug": "anthropic/claude-sonnet-5.5-20260928",
-            "prior_spent_usd": "0.890613",
-            "protected_head": "44c815ad068530634880121d155d8ff23c7dc48e",
-            "recovered_cases": [
-              "chat-12"
-            ],
-            "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
-            "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
-            "sources": [
-              {
-                "artifact_id": 16081390260,
-                "github_run": 47862660976,
-                "ledger_run": "2026-12-07T16:09:40Z",
-                "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-              },
-              {
-                "artifact_id": 16081252321,
-                "github_run": 47867453332,
-                "ledger_run": "2026-12-07T16:32:24Z",
-                "zip_sha256": "dc0dba274be1e56815969575e7000ea1c6c7ebbe863016dd6d34ad3a5044a64e"
-              },
-              {
-                "artifact_id": 16082987904,
-                "github_run": 47871275498,
-                "ledger_run": "2026-12-07T16:51:05Z",
-                "zip_sha256": "db3c9c6cd5fa86b21389084c18edfdb1bd54a9362d850fbcea9222d3f6f0dd84"
-              }
-            ],
-            "superseded_case_binding": "a558443b1201f1c45ac008b31ca7a34d2ffa972d134f252887b1c0987e45fcef",
-            "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-          },
+          "case_set_sha256": "66c5a5965d2f35c3917b08603e1fa2ffd5f98db53c6e1595a30d19a1cd14b461",
           "complete": true,
           "critical": false,
           "index": "openrouter_tau_bench_verified_airline_accuracy",
           "index_score": 0.788,
-          "measured_at": "2026-12-07T17:02:42Z",
+          "measured_at": "2026-12-14T11:01:27Z",
           "model_permaslug": "anthropic/claude-sonnet-5.5-20260928",
           "n": 11,
           "pass": true,
           "passes": 11,
-          "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+          "prompt_sha256": "417811aff47c6b16e1714b05932894f863cdbfe58f39ce7f308e6202f41b69a8",
           "reasons": [],
           "score": 1.0
         },
-        "deepseek/deepseek-v4-pro": {
-          "bars_ok": true,
-          "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-          "chat_recovery": {
-            "artifact_id": 16081390260,
-            "destination_case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-            "github_run": 47862660976,
-            "index": "openrouter_tau_bench_verified_airline_accuracy",
-            "index_score": 0.7733334,
-            "ledger_run": "2026-12-07T16:09:40Z",
-            "metadata_sha256": "e0745a48712111aa12391d216f639b63c836ce5044c950da9b9e09fb260a4331",
-            "metadata_smoke_at": "2026-12-04T14:03:03Z",
-            "model": "deepseek/deepseek-v4-pro",
-            "new_measurement": "measure-1-z6gcgm57",
-            "new_run": "run-20261207T172035Z-8_5c2l7k",
-            "new_source_sha": "c81adf818e9ddcfdd2ab66acbab5ccd8a57b36b1",
-            "new_spent_usd": "0.003847",
-            "prior_case_binding": "4d7fba1ab5b2f27802a5d49bf34d0e955abc767c7e5941d637bd6d382d0e1d72",
-            "prior_permaslug": null,
-            "prior_spent_usd": "0.085213",
-            "protected_head": "44c815ad068530634880121d155d8ff23c7dc48e",
-            "recovered_cases": [
-              "chat-12"
-            ],
-            "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
-            "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
-            "sources": [
-              {
-                "artifact_id": 16081390260,
-                "github_run": 47862660976,
-                "ledger_run": "2026-12-07T16:09:40Z",
-                "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-              }
-            ],
-            "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-          },
-          "complete": true,
-          "critical": false,
-          "index": "openrouter_tau_bench_verified_airline_accuracy",
-          "index_score": 0.7733334,
-          "measured_at": "2026-12-07T17:20:37Z",
-          "n": 11,
-          "pass": false,
-          "passes": 10,
-          "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
-          "reasons": [
-            "below the reference less its standard error"
-          ],
-          "score": 0.909091
-        },
-        "deepseek/deepseek-v4-pro-0813": {
-          "bars_ok": true,
-          "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-          "chat_recovery": {
-            "artifact_id": 16081390260,
-            "destination_case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-            "github_run": 47862660976,
-            "index": "openrouter_tau_bench_verified_airline_accuracy",
-            "index_score": 0.77333325,
-            "ledger_run": "2026-12-07T16:09:40Z",
-            "metadata_sha256": "afd039ed81648e25b31158ebe8f5332c314016d4d0a1c797c8d40d7ead0a0550",
-            "metadata_smoke_at": "2026-12-03T20:57:08Z",
-            "model": "deepseek/deepseek-v4-pro-0813",
-            "new_measurement": "measure-2-o5wzl0b2",
-            "new_run": "run-20261207T172035Z-8_5c2l7k",
-            "new_source_sha": "c81adf818e9ddcfdd2ab66acbab5ccd8a57b36b1",
-            "new_spent_usd": "0.001014",
-            "prior_case_binding": "13bdde53136b5c8d6007da5c272215b2fa6a439b60966ebb8868edabd4101a48",
-            "prior_permaslug": null,
-            "prior_spent_usd": "0.01933",
-            "protected_head": "44c815ad068530634880121d155d8ff23c7dc48e",
-            "recovered_cases": [
-              "chat-12"
-            ],
-            "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
-            "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
-            "sources": [
-              {
-                "artifact_id": 16081390260,
-                "github_run": 47862660976,
-                "ledger_run": "2026-12-07T16:09:40Z",
-                "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-              }
-            ],
-            "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-          },
-          "complete": true,
-          "critical": true,
-          "index": "openrouter_tau_bench_verified_airline_accuracy",
-          "index_score": 0.77333325,
-          "measured_at": "2026-12-07T17:20:53Z",
-          "n": 11,
-          "pass": false,
-          "passes": 10,
-          "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
-          "reasons": [
-            "critical failure",
-            "below the reference less its standard error"
-          ],
-          "score": 0.909091
-        },
-        "google/gemini-3.5-flash-lite": {
-          "bars_ok": true,
-          "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-          "chat_recovery": {
-            "artifact_id": 16081390260,
-            "destination_case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-            "github_run": 47862660976,
-            "index": "openrouter_tau_bench_verified_airline_accuracy",
-            "index_score": 0.793333,
-            "ledger_run": "2026-12-07T16:09:40Z",
-            "metadata_sha256": "69aed3824f0885f4a10a5b533d0f2530358915e38bde08eb7df1a3b31a5a95af",
-            "metadata_smoke_at": "2026-12-03T20:27:29Z",
-            "model": "google/gemini-3.5-flash-lite",
-            "new_measurement": "measure-3-fyg2m1po",
-            "new_run": "run-20261207T172035Z-8_5c2l7k",
-            "new_source_sha": "c81adf818e9ddcfdd2ab66acbab5ccd8a57b36b1",
-            "new_spent_usd": "0.007346",
-            "prior_case_binding": "a04519f61cc7e98d74de2a6ec57fd92f3afe91603769745773af344a45a5e648",
-            "prior_permaslug": null,
-            "prior_spent_usd": "0.079207",
-            "protected_head": "44c815ad068530634880121d155d8ff23c7dc48e",
-            "recovered_cases": [
-              "chat-12"
-            ],
-            "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
-            "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
-            "sources": [
-              {
-                "artifact_id": 16081390260,
-                "github_run": 47862660976,
-                "ledger_run": "2026-12-07T16:09:40Z",
-                "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-              },
-              {
-                "artifact_id": 16081252321,
-                "github_run": 47867453332,
-                "ledger_run": "2026-12-07T16:32:24Z",
-                "zip_sha256": "dc0dba274be1e56815969575e7000ea1c6c7ebbe863016dd6d34ad3a5044a64e"
-              }
-            ],
-            "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-          },
-          "complete": true,
-          "critical": false,
-          "index": "openrouter_tau_bench_verified_airline_accuracy",
-          "index_score": 0.793333,
-          "measured_at": "2026-12-07T17:21:22Z",
-          "n": 11,
-          "pass": false,
-          "passes": 10,
-          "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
-          "reasons": [
-            "below the reference less its standard error"
-          ],
-          "score": 0.909091
-        },
         "moonshotai/kimi-k3": {
           "bars_ok": true,
-          "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
+          "case_set_sha256": "66c5a5965d2f35c3917b08603e1fa2ffd5f98db53c6e1595a30d19a1cd14b461",
           "chat_recovery": {
-            "artifact_id": 16081390260,
-            "destination_case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-            "github_run": 47862660976,
+            "artifact_id": 16739924555,
+            "github_run": 49268054216,
             "index": "openrouter_tau_bench_verified_airline_accuracy",
             "index_score": 0.7485712857142858,
-            "ledger_run": "2026-12-07T16:09:40Z",
-            "metadata_sha256": "146d9787514d14f1c04dc4903ff9d147540af4fdd0e2676c169e3b87ecea0271",
+            "measurement": "measure-1-lbeuft1r",
             "model": "moonshotai/kimi-k3",
-            "new_measurement": "measure-1-w8u0slzi",
-            "new_run": "run-20261207T170203Z-3kdqeyig",
-            "new_source_sha": "1520c86495528e908703e24d8e702c5099712edf",
-            "new_spent_usd": "0.042263",
-            "prior_case_binding": "567f7f3083a4cf6c21c4d8211b973d9af310e8e37b8abf4128c3a89fb0214f16",
-            "prior_permaslug": null,
-            "prior_spent_usd": "0.261877",
-            "protected_head": "44c815ad068530634880121d155d8ff23c7dc48e",
-            "recovered_cases": [
-              "chat-12"
-            ],
-            "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
-            "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
-            "sources": [
-              {
-                "artifact_id": 16081390260,
-                "github_run": 47862660976,
-                "ledger_run": "2026-12-07T16:09:40Z",
-                "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-              },
-              {
-                "artifact_id": 16082987904,
-                "github_run": 47871275498,
-                "ledger_run": "2026-12-07T16:51:05Z",
-                "zip_sha256": "db3c9c6cd5fa86b21389084c18edfdb1bd54a9362d850fbcea9222d3f6f0dd84"
-              }
-            ],
-            "superseded_case_binding": "866748d586138c0aca519798501aeaef4bd774ed2f63b517d720ac9276c7e75f",
-            "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
+            "new_measurement": "measure-1-_jln35cp",
+            "new_run": "run-20261214T110056Z-hz_u3d1u",
+            "new_spent_usd": "0.011701",
+            "prior_spent_usd": "0.2514",
+            "protected_head": "f2b8950cde9a7cbd09edd0985374e28999d45a22",
+            "recovered_case": "chat-09",
+            "run": "run-20261214T104512Z-4bxl_4sl",
+            "source_sha": "dc4d9c8efbef656f930aba1d5086d6c638c45843",
+            "zip_sha256": "97fb9899dbd041ff81c157804845332d81d3af9243df81477e06b2657ac5ace9"
           },
           "complete": true,
           "critical": false,
           "index": "openrouter_tau_bench_verified_airline_accuracy",
           "index_score": 0.7485712857142858,
-          "measured_at": "2026-12-07T17:02:18Z",
+          "measured_at": "2026-12-14T11:01:12Z",
           "n": 11,
           "pass": true,
           "passes": 11,
-          "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
+          "prompt_sha256": "417811aff47c6b16e1714b05932894f863cdbfe58f39ce7f308e6202f41b69a8",
           "reasons": [],
           "score": 1.0
-        },
-        "xiaomi/mimo-v2.6-flash": {
-          "bars_ok": true,
-          "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-          "chat_recovery": {
-            "artifact_id": 16081390260,
-            "destination_case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-            "github_run": 47862660976,
-            "index": "openrouter_tau_bench_verified_airline_accuracy",
-            "index_score": 0.7786668,
-            "ledger_run": "2026-12-07T16:09:40Z",
-            "metadata_sha256": "0d5e8d4e4d0c29ee582d2c6e3e14f180898c2b13a8825d8a3d9e2260e8ba8048",
-            "metadata_smoke_at": "2026-12-04T18:47:59Z",
-            "model": "xiaomi/mimo-v2.6-flash",
-            "new_measurement": "measure-4-grr4gx8g",
-            "new_run": "run-20261207T172035Z-8_5c2l7k",
-            "new_source_sha": "c81adf818e9ddcfdd2ab66acbab5ccd8a57b36b1",
-            "new_spent_usd": "0.003889",
-            "prior_case_binding": "bdce8e7cfb238b9d07bce68b3cb0371c0d37d102148e6bfa08273c00c1660601",
-            "prior_permaslug": null,
-            "prior_spent_usd": "0.022972",
-            "protected_head": "44c815ad068530634880121d155d8ff23c7dc48e",
-            "recovered_cases": [
-              "chat-12"
-            ],
-            "source_case_set_sha256": "9d1ee8a9625c74a5452a0a791a50bed513cf3fab72f1e0838796bffbef5b5784",
-            "source_sha": "3cadf541630082393948d12143fca0f7d78fcd80",
-            "sources": [
-              {
-                "artifact_id": 16081390260,
-                "github_run": 47862660976,
-                "ledger_run": "2026-12-07T16:09:40Z",
-                "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-              }
-            ],
-            "zip_sha256": "214a4d4c29ae001b9e8d0d45470ad7916586f3845d3c570e3b1549d6e1f40d1a"
-          },
-          "complete": true,
-          "critical": false,
-          "index": "openrouter_tau_bench_verified_airline_accuracy",
-          "index_score": 0.7786668,
-          "measured_at": "2026-12-07T17:21:32Z",
-          "n": 11,
-          "pass": false,
-          "passes": 10,
-          "prompt_sha256": "afcac9112085b5653fcdef3e018de7001e6508344ab083034b064addaa81220b",
-          "reasons": [
-            "below the reference less its standard error"
-          ],
-          "score": 0.909091
         }
       },
       "rule": "maximise",

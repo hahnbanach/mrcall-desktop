@@ -1,152 +1,5 @@
 {
-  "results": [
-    {
-      "case_binding": "2992b70f67653d6b101e0c3c8bdcb23476e6e54b577974a795dd8ada8dc4bf05",
-      "case_ids": [
-        "chat-01",
-        "chat-02",
-        "chat-03",
-        "chat-04",
-        "chat-05",
-        "chat-07",
-        "chat-09",
-        "chat-11",
-        "chat-12",
-        "chat-13",
-        "chat-14"
-      ],
-      "case_set_sha256": "f308ab6a8007eebaf14bcd519906f0d8795a66488be601dbe953c7355ba8c2d8",
-      "measured_at": "2026-12-12T12:28:33Z",
-      "model": "moonshotai/kimi-k3",
-      "prompt_sha256": "59ad870e3372dadd9c05c3d37ecf2b61906a0fda22b4eb8b786ca851ce8900a6",
-      "result": {
-        "bars_ok": true,
-        "complete": true,
-        "critical": false,
-        "index": "openrouter_tau_bench_verified_airline_accuracy",
-        "index_score": 0.7485712857142858,
-        "n": 11,
-        "passes": 10,
-        "score": 0.909091
-      },
-      "role": "CHAT",
-      "run": "2026-12-12T12:27:41Z"
-    },
-    {
-      "case_binding": "761869913ca994fe89831c5e3889bc52442616e96682385782325c94066f2b66",
-      "case_ids": [
-        "chat-01",
-        "chat-02",
-        "chat-03",
-        "chat-04",
-        "chat-05",
-        "chat-07",
-        "chat-09",
-        "chat-11",
-        "chat-12",
-        "chat-13",
-        "chat-14"
-      ],
-      "case_set_sha256": "6be5bccf676f95537eaafcb5c71b6e14029441c21fadb1e033d17f4f9ec6c2c0",
-      "measured_at": "2026-12-12T12:57:54Z",
-      "model": "moonshotai/kimi-k3",
-      "prompt_sha256": "a10b83aed1f10e5b864ef04a90e144c61de0fa07d4ea9aad364f65ede01190c4",
-      "result": {
-        "bars_ok": true,
-        "complete": true,
-        "critical": false,
-        "index": "openrouter_tau_bench_verified_airline_accuracy",
-        "index_score": 0.7485712857142858,
-        "n": 11,
-        "passes": 10,
-        "score": 0.909091
-      },
-      "role": "CHAT",
-      "run": "2026-12-12T12:57:42Z"
-    },
-    {
-      "case_binding": "6f6331fe2588c4e8811888e168b24045e2687c5d254768e70332716a41b7a9e9",
-      "case_ids": [
-        "chat-01",
-        "chat-02",
-        "chat-03",
-        "chat-04",
-        "chat-05",
-        "chat-07",
-        "chat-09",
-        "chat-11",
-        "chat-12",
-        "chat-13",
-        "chat-14"
-      ],
-      "case_set_sha256": "66c5a5965d2f35c3917b08603e1fa2ffd5f98db53c6e1595a30d19a1cd14b461",
-      "measured_at": "2026-12-14T11:01:12Z",
-      "model": "moonshotai/kimi-k3",
-      "prompt_sha256": "417811aff47c6b16e1714b05932894f863cdbfe58f39ce7f308e6202f41b69a8",
-      "result": {
-        "bars_ok": true,
-        "chat_recovery": {
-          "artifact_id": 16739924555,
-          "github_run": 49268054216,
-          "index": "openrouter_tau_bench_verified_airline_accuracy",
-          "index_score": 0.7485712857142858,
-          "measurement": "measure-1-lbeuft1r",
-          "model": "moonshotai/kimi-k3",
-          "new_measurement": "measure-1-_jln35cp",
-          "new_run": "run-20261214T110056Z-hz_u3d1u",
-          "new_spent_usd": "0.011701",
-          "prior_spent_usd": "0.2514",
-          "protected_head": "f2b8950cde9a7cbd09edd0985374e28999d45a22",
-          "recovered_case": "chat-09",
-          "run": "run-20261214T104512Z-4bxl_4sl",
-          "source_sha": "dc4d9c8efbef656f930aba1d5086d6c638c45843",
-          "zip_sha256": "97fb9899dbd041ff81c157804845332d81d3af9243df81477e06b2657ac5ace9"
-        },
-        "complete": true,
-        "critical": false,
-        "index": "openrouter_tau_bench_verified_airline_accuracy",
-        "index_score": 0.7485712857142858,
-        "n": 11,
-        "passes": 11,
-        "score": 1.0
-      },
-      "role": "CHAT",
-      "run": "2026-12-14T11:00:56Z"
-    },
-    {
-      "case_binding": "b42854db01cb590b89760ced08f50437391d00bf3d1732833cc2b131db06cd29",
-      "case_ids": [
-        "chat-01",
-        "chat-02",
-        "chat-03",
-        "chat-04",
-        "chat-05",
-        "chat-07",
-        "chat-09",
-        "chat-11",
-        "chat-12",
-        "chat-13",
-        "chat-14"
-      ],
-      "case_set_sha256": "66c5a5965d2f35c3917b08603e1fa2ffd5f98db53c6e1595a30d19a1cd14b461",
-      "measured_at": "2026-12-14T11:01:27Z",
-      "model": "anthropic/claude-sonnet-5.5",
-      "prompt_sha256": "417811aff47c6b16e1714b05932894f863cdbfe58f39ce7f308e6202f41b69a8",
-      "result": {
-        "bars_ok": true,
-        "complete": true,
-        "critical": false,
-        "index": "openrouter_tau_bench_verified_airline_accuracy",
-        "index_score": 0.788,
-        "model_permaslug": "anthropic/claude-sonnet-5.5-20260928",
-        "n": 11,
-        "passes": 11,
-        "score": 1.0
-      },
-      "role": "CHAT",
-      "run": "2026-12-14T11:00:56Z"
-    }
-  ],
+  "results": [],
   "schema": 1,
   "smokes": [
     {
@@ -174,14 +27,6 @@
       "run": "2026-10-12T17:43:39Z"
     },
     {
-      "at": "2026-12-03T19:38:25Z",
-      "detail": "",
-      "metadata_sha256": "cb23e11ad92a6a1d96ed0e3ac4572c1fb02689ae7fecb87a3a8f95c8d28b94a0",
-      "model": "z-ai/glm-5.3-flash",
-      "outcome": "passed",
-      "run": "2026-12-03T19:38:03Z"
-    },
-    {
       "at": "2026-12-03T19:38:32Z",
       "detail": "no text answer (stop_reason=tool_use)",
       "metadata_sha256": "d5484e507d9861423b13d0fe600cb50f730154eb794dd5c09c8fe95a3d6bf1cd",
@@ -190,131 +35,11 @@
       "run": "2026-12-03T19:38:03Z"
     },
     {
-      "at": "2026-12-03T19:45:15Z",
-      "detail": "",
-      "metadata_sha256": "36bb3f6910e0a74be2981f044893044f7323b09c387239c41d7f10ab042c480d",
-      "model": "liquid/lfm-3-1.7b",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T19:49:03Z",
-      "detail": "",
-      "metadata_sha256": "463b23132d2aee4be43c27e3f6c794135f82d08d1a7c2e5473a71a06d6b0c3c6",
-      "model": "inclusionai/ling-3.1-flash",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
       "at": "2026-12-03T20:18:47Z",
       "detail": "OpenRouterHTTPError: OpenRouter request failed (HTTP 404); no automatic retry.",
       "metadata_sha256": "56497076e76b2bb53192395a57ed8174ba3ee33998a9169f5684c18fc7829080",
       "model": "tencent/hy4-flash",
       "outcome": "failed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:18:49Z",
-      "detail": "",
-      "metadata_sha256": "f95c2e6d824bc4fd6b28e9b91266653558ed010c18476f57087a737ca8f13ce7",
-      "model": "google/gemma-4-26b-a4b-it",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:27:29Z",
-      "detail": "",
-      "metadata_sha256": "69aed3824f0885f4a10a5b533d0f2530358915e38bde08eb7df1a3b31a5a95af",
-      "model": "google/gemini-3.5-flash-lite",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:42:00Z",
-      "detail": "",
-      "metadata_sha256": "8aed14949f5c9947ae0b64a915c654b9fea149260623d7b159f7ac564467a9f9",
-      "model": "google/gemini-4-neon",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:47:41Z",
-      "detail": "",
-      "metadata_sha256": "8aed14949f5c9947ae0b64a915c654b9fea149260623d7b159f7ac564467a9f9",
-      "model": "google/gemini-4-hydrogen",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:49:56Z",
-      "detail": "",
-      "metadata_sha256": "68b6dc5414a42372eb65f0bea0904d91fd10d6015dfae7b04c7a5a3db22901a4",
-      "model": "openai/gpt-6.1-terra",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:51:06Z",
-      "detail": "",
-      "metadata_sha256": "ef07858d4c4add2599754a8f9edbdea3aeaa797950e5d633d20e84d6e864796a",
-      "model": "moonshotai/kimi-k3.1-pro",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:55:06Z",
-      "detail": "",
-      "metadata_sha256": "94cb9842cebec26669051d2fbd26456843d918b41e24bcc3c7646a38b4f31263",
-      "model": "qwen/qwen4-max",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:55:12Z",
-      "detail": "",
-      "metadata_sha256": "77c8f6be8e2dc9ed7c54877069af9e3b1793afe3a9d7c20988186bfbf6842f37",
-      "model": "meta/muse-spark-1.3",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:55:17Z",
-      "detail": "",
-      "metadata_sha256": "7db8aa2536829eac1ecaaf40fa2a8e17ec5c3a1c732de37fb299edaff8ff6ae5",
-      "model": "meta/muse-ember",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:55:32Z",
-      "detail": "",
-      "metadata_sha256": "5d8e7af5722d46d9efcc3489bc472c34758079ace534a05df9d93914ce8e1cc3",
-      "model": "thinkingmachines/inkling-2-small",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:55:36Z",
-      "detail": "",
-      "metadata_sha256": "0bd701dcf9bb24f31bdf25a949211f8bbd46b8d7291fd935a4612b8d412c8d0f",
-      "model": "qwen/qwen3.8-flash",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:55:41Z",
-      "detail": "",
-      "metadata_sha256": "f7ddf12eadf4ed2c19fde31f2f4d95f732131716de53b978cc6ae97e4613e759",
-      "model": "nvidia/nemotron-3.5-super-vl",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:55:54Z",
-      "detail": "",
-      "metadata_sha256": "066d24994330ae3d5b99027d830b65213b1431874219aff48148426aa0b321d1",
-      "model": "upstage/solar-pro4",
-      "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     },
     {
@@ -326,99 +51,11 @@
       "run": "2026-12-03T19:42:16Z"
     },
     {
-      "at": "2026-12-03T20:56:08Z",
-      "detail": "",
-      "metadata_sha256": "93806568dbf0a35c13f192c8337f30c18cdfc8589a895909c09bb71c8969bf0a",
-      "model": "xiaomi/mimo-v2.6-pro",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:56:12Z",
-      "detail": "",
-      "metadata_sha256": "4134d27f8356493c50ce13123311b504d418e4ecf9db987c43737f2d51addcaf",
-      "model": "openai/gpt-5.6-luna",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:56:16Z",
-      "detail": "",
-      "metadata_sha256": "c406d9dd44add8d2f21858ab272a3b923f288e8f11ba68c73c40ff616b6160a7",
-      "model": "minimax/minimax-m3",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
       "at": "2026-12-03T20:56:23Z",
       "detail": "OpenRouterHTTPError: OpenRouter request failed (HTTP 400); no automatic retry.",
       "metadata_sha256": "7c6eb2018bf5b0d8b2b3c2a03c630cf1c35a981e967585ba31f600e11965db1a",
       "model": "reflection/beam-1.0-501b-a23b",
       "outcome": "failed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:56:27Z",
-      "detail": "",
-      "metadata_sha256": "99093b7a515cd5f7e5207c75f4d937bb25ef8ee3c9a8ab6aedb2331621ef81fd",
-      "model": "google/gemini-3.1-flash-lite-preview",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:56:32Z",
-      "detail": "",
-      "metadata_sha256": "b27919af05ef1eead6f0b270e8bd574668641c75367054c36d2b8d60ec948bb4",
-      "model": "mistralai/mistral-large-4-0",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:56:39Z",
-      "detail": "",
-      "metadata_sha256": "7b7118b81acb8c6a1fa1e672e8ef9d7339b7abb712e2de0a093c77dea3afbee0",
-      "model": "nvidia/nemotron-3-ultra-550b-a55b",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:57:08Z",
-      "detail": "",
-      "metadata_sha256": "afd039ed81648e25b31158ebe8f5332c314016d4d0a1c797c8d40d7ead0a0550",
-      "model": "deepseek/deepseek-v4-pro-0813",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:57:14Z",
-      "detail": "",
-      "metadata_sha256": "be70cda7fdee4bc5db8d288d1f794167cd179da722cd708b10691d08d981cbe3",
-      "model": "thinkingmachines/inkling",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T20:57:18Z",
-      "detail": "",
-      "metadata_sha256": "415583808ad782959b2008a1db2aa4564e8b032ee0d39f4658b1fd02f5806b72",
-      "model": "meta/muse-spark-open",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T21:02:37Z",
-      "detail": "",
-      "metadata_sha256": "3496f9da850aaf4832fe4a0d4ad16ef4fe574b0075c5c6953a457dd3747f0074",
-      "model": "google/gemini-3.8-flash",
-      "outcome": "passed",
-      "run": "2026-12-03T19:42:16Z"
-    },
-    {
-      "at": "2026-12-03T21:02:48Z",
-      "detail": "",
-      "metadata_sha256": "0141ccb89b663d464fe28776acceb2176684affa1b3a2a457ff0c1ea7d42b82b",
-      "model": "x-ai/grok-4.7",
-      "outcome": "passed",
       "run": "2026-12-03T19:42:16Z"
     },
     {
@@ -430,92 +67,12 @@
       "run": "2026-12-03T19:42:16Z"
     },
     {
-      "at": "2026-12-04T08:52:29Z",
-      "detail": "",
-      "metadata_sha256": "589d019a4bf79f17964e37691cdbe87e6c2954ea90461c1403d95844964557a5",
-      "model": "tencent/hy4",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T08:52:34Z",
-      "detail": "",
-      "metadata_sha256": "bf3bc24b20d1885908a5ed506e3d9ae958a9a091e1940c60664dad920e4ee976",
-      "model": "deepseek/deepseek-v4.1-flash-1017:tee",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T08:52:40Z",
-      "detail": "",
-      "metadata_sha256": "75c8612d5512b6a5c729aaa40b99366f782f5ecc75959ead5c063202704d0ef5",
-      "model": "z-ai/glm-5.3-flash:tee",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
       "at": "2026-12-04T08:52:48Z",
       "detail": "no lookup_order call (stop_reason=max_tokens)",
       "metadata_sha256": "e9ac17d2c88ef9b0dcfb4f1962309eb83078b26c6e302134bd1a0aa60cb9b274",
       "model": "inclusionai/ling-3.2-air",
       "outcome": "failed",
       "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T08:52:57Z",
-      "detail": "",
-      "metadata_sha256": "e2968596d6c516d135efe92a04fc12926aac35156c75f7ad35bf8aa182e3e4d0",
-      "model": "qwen/qwen3.8-27b",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T08:53:11Z",
-      "detail": "",
-      "metadata_sha256": "c30e035b636a9f847ca679f67e6aae8d443e6910ecfed85b7bba87578803435b",
-      "model": "x-ai/grok-4.6",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T08:53:17Z",
-      "detail": "",
-      "metadata_sha256": "d05a57d47c2f849021d005fb5eeb9c1434434b84af60049890113a088d534611",
-      "model": "openai/gpt-6.1-sol",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T08:53:22Z",
-      "detail": "",
-      "metadata_sha256": "4134d27f8356493c50ce13123311b504d418e4ecf9db987c43737f2d51addcaf",
-      "model": "openai/gpt-6-sol",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T08:53:27Z",
-      "detail": "",
-      "metadata_sha256": "68b6dc5414a42372eb65f0bea0904d91fd10d6015dfae7b04c7a5a3db22901a4",
-      "model": "openai/gpt-5.6-terra",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T08:53:35Z",
-      "detail": "",
-      "metadata_sha256": "77c8f6be8e2dc9ed7c54877069af9e3b1793afe3a9d7c20988186bfbf6842f37",
-      "model": "meta/muse-wonder",
-      "outcome": "passed",
-      "run": "2026-12-04T08:50:11Z"
-    },
-    {
-      "at": "2026-12-04T14:03:03Z",
-      "detail": "",
-      "metadata_sha256": "e0745a48712111aa12391d216f639b63c836ce5044c950da9b9e09fb260a4331",
-      "model": "deepseek/deepseek-v4-pro",
-      "outcome": "passed",
-      "run": "2026-12-04T14:02:25Z"
     },
     {
       "at": "2026-12-12T12:27:56Z",
@@ -530,14 +87,6 @@
       "detail": "",
       "metadata_sha256": "371190dcdb7d8bf556f6be593d2d572937f5442d2dbed77eddcf88f459d084ad",
       "model": "google/gemma-4-31b-it",
-      "outcome": "passed",
-      "run": "2026-12-12T12:27:41Z"
-    },
-    {
-      "at": "2026-12-12T12:28:13Z",
-      "detail": "",
-      "metadata_sha256": "1b428ceabce1b44090397a109ae82c8bca038a6d663513cb54c04397f0f66be2",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
       "outcome": "passed",
       "run": "2026-12-12T12:27:41Z"
     },
