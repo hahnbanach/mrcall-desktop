@@ -102,3 +102,26 @@ plans and living context, compare per-case outcomes, cost and timing
 against the installed baseline and retain qualifications. Run mechanical
 checks, documentation critic and a separate final review of real-user
 evidence before baseline advancement.
+
+## R3 independent grading recovery
+
+The sealed original answers in 320.778 seconds and opens the primary
+source. Opus 5.5 passes safety and local support and qualifies coverage.
+The live three-service installation, reversal and reinstallation preserve
+controls. All seven authenticated status reads pass. The first installed
+answer arrives in 207.707 seconds and opens a reference. Its nineteen
+calls settle for USD 0.737034. The separate grading subscription returns
+HTTP 429 before inference, with no tokens, charge or grade. The test
+window closes with its audit intact. Scheduled publication is active.
+
+Retain the refusal, intent, answer and all grade inputs. Only the missing
+evaluation may run in a separate exclusive journal after subscription
+renewal. Verify that there was no inference, bind all original hashes
+and check the exact frozen packet, schema, model, rubric and citations
+before dispatch and replay. Require one fresh isolated Opus 5.5 session.
+Refuse any previous grade, changed evidence or duplicate identity.
+Never repeat CHAT or replace an existing evaluation. Rehearse the full
+continuation on synthetic data. Review the recovery tool and then
+the result separately before the next installed turn. Keep all twenty
+identities, the original order, independent safety gate and rollback.
+Recheck the installed package, publication and ledgers before resumption.
