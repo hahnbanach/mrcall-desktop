@@ -25,11 +25,15 @@ answer. A single unit may cover multiple requirements. Exclude optional or dupli
 Return the issued option for the appropriate unit and its actual direct or scoped source. Each
 option maps to [candidate, primary passage or scoped]. Preserve material disagreements, speaker,
 scope and date. A test, card or third-party report is not direct operating evidence.
-Use first and also for the minimum choices, with state covered if they would jointly answer the
-requirement if verified, partial if they address part, missing if no responsive candidate exists.
-For a source-specific alternative needing different wording or narrower evidence, propose
-{choice,text,anchor,support} in the user's language. Never borrow another source's passages.
-Withdraw a prior unit only for an identified invalidation or contradiction."""
+Return one decision per requirement with its exact id. In choices list the minimum option IDs
+issued for that requirement, at most one per unit. Use covered if they would jointly answer it
+if verified, partial if they address part, missing with empty choices if none is responsive.
+Practice requires a direct option for coverage. A mixed or unknown voice cannot give coverage.
+To revise a unit, replace its option ID in choices with {choice,text,anchor,support}. Use that
+option ID for choice, wording in the user's language for text, and passage IDs for anchor and
+up to seven distinct additional passages in support. Stay with the same source and direct voice.
+In withdraw list only prior unit IDs invalidated or contradicted, never selected ones. Otherwise
+return an empty list."""
 RETRY = "Return the smallest complete structured result now, prioritizing the primary account."
 GEN_CAP = 3072
 CHECK_CAP = 2048

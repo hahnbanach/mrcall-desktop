@@ -4,7 +4,7 @@ import json
 import time
 from collections import defaultdict
 
-from .assessment_choices import can_cover, decode
+from .assessment_choices import can_cover, decode_assessment
 from .claim_scope import identity
 from .localized_answer import valid_text
 
@@ -197,7 +197,7 @@ async def verify(
     from ..llm.budget import DailyBudgetExceeded
     from .source_review import SourceDeadline
 
-    checked = decode(selection, raw, candidates)
+    checked = decode_assessment(selection, raw, candidates)
     if checked is None:
         withdrawn = raw.get("withdraw", []) if isinstance(raw, dict) else []
         withdrawals = [

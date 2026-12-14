@@ -402,7 +402,7 @@ class ScriptedProvider:
         return final
 
     def fixture_verified_selection(self, packet):
-        from zylch.assistant.assessment_choices import decode, can_cover
+        from zylch.assistant.assessment_choices import decode_assessment, can_cover
 
         missing = {oid: {"state": "missing"} for oid in packet["requirements"]}
         previous = getattr(self, "selection_fixture", None)
@@ -411,7 +411,7 @@ class ScriptedProvider:
         original, raw = previous
         units = {uid: {"text": u.get("text") or original["units"][u["same_text_as"]]["text"], "spans": u["spans"]}
                  for uid,u in original["units"].items()}
-        checked = decode(original, raw, units)
+        checked = decode_assessment(original, raw, units)
         if checked is None:
             return missing
         decisions, complete, _, _ = checked
@@ -555,7 +555,7 @@ class ScriptedProvider:
             fmt = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
             assert fmt["schema"] == compact_answer.schema(stage,fields)["schema"]
             if stage == "compact_link":
-                result = self.link_requirements(fields,body)
+                result = self.link_requirements(fields, body) if hasattr(self, "link_requirements") else {"links": []}
             elif stage == "compact_select":
                 result = self.choose_certified(fields, body) if hasattr(self, "choose_certified") else {
                     oid:{"use":[uid for uid in fields["certified"] if oid in self.compact_flags[uid]["needs"]], "complete":True}
@@ -645,7 +645,15 @@ class ScriptedProvider:
                 from zylch.llm.k3_source_audit import localized_format
                 advertised = (body.get("response_format") or {}).get("json_schema") or (body.get("output_config") or {}).get("format")
                 assert advertised["schema"] == localized_format("localized_assess",fields)["schema"]
-                result = self.option_reply(fields,self.structured_assessment(fields, result))
+                if isinstance(result, dict) and ("decisions" not in result or "complete" in result):
+                    rows = self.option_reply(fields, self.structured_assessment(fields, result))
+                    result = {
+                        "decisions": [
+                            {"id": oid, "state": row["state"], "choices": [row["first"], *row["also"]] if "first" in row else []}
+                            for oid, row in rows.items() if oid != "withdraw"
+                        ],
+                        "withdraw": rows.get("withdraw", []),
+                    }
                 self.selection_fixture = (fields,result) if isinstance(result,dict) else None
             response = json.dumps(result) if isinstance(result,dict) else result
         elif access:

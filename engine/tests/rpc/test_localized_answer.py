@@ -829,22 +829,32 @@ def exercise_option_schema(journey, ask, model_name, variant):
         k = find("O1", "U1", ids[mail])
         n = find("O2", "U2", ids[document])
         repair = {"choice": n, "text": two, "anchor": ids[document], "support": []}
-        output = {
-            "O1": {"state": "covered", "first": k, "also": []},
-            "O2": {"state": "covered", "first": repair, "also": []},
-        }
+        from zylch.assistant.assessment_choices import decode_assessment
+
+        first = {"id": "O1", "state": "covered", "choices": [k]}
+        second = {"id": "O2", "state": "covered", "choices": [repair]}
+        output = {"decisions": [first, second], "withdraw": []}
         jsonschema.validate(output, schema)
-        for bad in [
-            {**output, "O2": {**output["O2"], "first": k}},
-            {**output, "O2": {**output["O2"], "first": {**repair, "anchor": ids[mail]}}},
-            {**output, "O1": {"state": "missing", "first": k, "also": []}},
-            {**output, "O1": {"state": "covered"}},
-            {**output, "O1": {**output["O1"], "first": find("O1", "U1", "scoped")}},
-            {**output, "O1": {**output["O1"], "also": ["O1/P1/direct"]}},
-            {"decisions": [], "complete": []},
+        assert decode_assessment(packet, output, packet["units"])[3]
+        for rows in [
+            [first, {**second, "choices": [k]}],
+            [first, {**second, "choices": [{**repair, "anchor": ids[mail]}]}],
+            [{**first, "state": "missing"}, second],
+            [{**first, "choices": []}, second],
+            [{**first, "choices": [find("O1", "U1", "scoped")]}, second],
+            [{**first, "choices": [k, "O1/P1/direct"]}, second],
+            [first, first],
+            [first, {**second, "id": "O999"}],
+            [first],
         ]:
+            bad = {**output, "decisions": rows}
+            jsonschema.validate(bad, schema)
+            checked = decode_assessment(packet, bad, packet["units"])
+            assert checked is None or not checked[3] and len(checked[1]) < 2
+        for bad in [{"decisions": [], "complete": []}, {**output, "decisions": [{"id": "O1"}]}]:
             with pytest.raises(jsonschema.ValidationError):
                 jsonschema.validate(bad, schema)
+            assert decode_assessment(packet, bad, packet["units"]) is None
         if variant == "sdk_truncated" and seen == 1:
             return httpx.Response(200, json={
                 "id": "test-incomplete", "type": "message", "role": "assistant", "model": provider.model,
@@ -922,7 +932,7 @@ def exercise_option_schema(journey, ask, model_name, variant):
         (MODELS[-1], "sdk_truncated"),
     ],
 )
-def test_dynamic_wire_options(journey, model, mode):
+def test_local_validation_of_wire_options(journey, model, mode):
     exercise_option_schema(journey, journey.ask, model, mode)
 
 
