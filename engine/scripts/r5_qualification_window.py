@@ -153,7 +153,7 @@ def preview(files, raw, work, start, hashes):
         verify_requests=job.edges_of.verify_requests,
         now=lambda: start,
     )
-    summary = ReviewedWindow(edges, job.rm.ROLES, CAP, False, 90)()
+    summary = ReviewedWindow(edges, job.rm.ROLES, CAP, False, 90, required_smokes=None)()
     reference_count = sum(
         entry["role"] in roles and entry["model"] == reference for entry in attempted
     )
@@ -165,7 +165,7 @@ def preview(files, raw, work, start, hashes):
         summary["code"] == 0
         and complete
         and tuple((a["role"], a["model"]) for a in attempted) == tuple(("CHAT", m) for m in MODELS)
-        and tuple(smokes) == SMOKES
+        and tuple(smokes) in ((), SMOKES)
         and {k: list(v) for k, v in hashes.items()} == EXPECTED_HASHES
         and Decimal(str(summary["spend"]["reserved"])) <= MAXIMUM
     )
@@ -190,13 +190,23 @@ def preview(files, raw, work, start, hashes):
             "The full fresh projection does not permit publication. No inference sent."
         )
 
+    return tuple(smokes)
+
 
 class ReviewedWindow(job.Run):
     """Refuse unexpected work before the native ledger can reserve it."""
 
+    def __init__(self, *args, required_smokes=None):
+        super().__init__(*args)
+        if required_smokes not in (None, (), SMOKES):
+            raise job.Failed("Unreviewed metadata probe")
+        # Only the simulated run may discover which reviewed probe is needed.
+        self.required_smokes = required_smokes
+        self.allowed_smokes = SMOKES if required_smokes is None else required_smokes
+
     def _blocked(self, check):
         sequence = {
-            "smoke": [job.decide.Check("smoke", model) for model in SMOKES],
+            "smoke": [job.decide.Check("smoke", model) for model in self.allowed_smokes],
             "measure": [job.decide.Check("measure", model, "CHAT") for model in MODELS],
         }.get(check.kind, [])
         done = sum(call["kind"] == check.kind for call in self.s["calls"])
@@ -214,7 +224,9 @@ class ReviewedWindow(job.Run):
 
     def _files(self, rec, snap, d):
         calls = self.s["calls"]
-        for kind, expected in (("smoke", SMOKES), ("measure", MODELS)):
+        for kind, expected in (("smoke", self.required_smokes), ("measure", MODELS)):
+            if expected is None:
+                continue
             if tuple(c["model"] for c in calls if c["kind"] == kind) != expected:
                 raise job.Failed("Incomplete reviewed sequence")
         chat = self.ctx["measured"]["roles"]["CHAT"]
@@ -252,7 +264,7 @@ def main():
     raw = job.rm.read_sources(args.fixture, req)
     # Start the paid publisher's clock after the zero-inference preflight,
     # using the precise metadata just used to price every projected arm.
-    preview(files, raw, args.work, start, hashes)
+    required_smokes = preview(files, raw, args.work, start, hashes)
     if args.mode == "preview":
         return 0
     bind(args.data)
@@ -262,7 +274,7 @@ def main():
     edges = job.edges_of.default(args.data, None, args.work, CAP)
     edges.hashes = bind_hashes(edges.hashes, hashes)
     edges.sources = lambda _: raw
-    summary = ReviewedWindow(edges, job.rm.ROLES, CAP, False, 90)()
+    summary = ReviewedWindow(edges, job.rm.ROLES, CAP, False, 90, required_smokes=required_smokes)()
     report = job.records.report(summary)
     Path("model-table-report.md").write_text(report, encoding="utf-8")
     print(report)

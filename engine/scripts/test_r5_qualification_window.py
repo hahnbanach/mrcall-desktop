@@ -67,3 +67,26 @@ def test_unrounded_projection_drift_precedes_admission(model, delta):
     with pytest.raises(job.Failed, match="Projection changed"):
         run._blocked(check("measure", model, "CHAT"))
     run.spend.admit.assert_not_called()
+
+
+def test_exact_smoke_selection_carried_from_fresh_preview():
+    edges = SimpleNamespace(now=lambda: datetime.now(timezone.utc), set_measurement_deadline=None)
+
+    def create(smokes):
+        return window.ReviewedWindow(
+            edges, job.rm.ROLES, window.CAP, False, 90, required_smokes=smokes
+        )
+
+    with pytest.raises(job.Failed, match="Unreviewed"):
+        create(("other",))
+    with pytest.raises(job.Failed, match="Unreviewed"):
+        create(window.SMOKES * 2)
+    smoke = check("smoke", window.SMOKES[0])
+    with patch.object(job.Run, "_blocked", return_value=None) as admit:
+        with pytest.raises(job.Failed, match="Outside"):
+            create(())._blocked(smoke)
+        admit.assert_not_called()
+        assert create(window.SMOKES)._blocked(smoke) is None
+        admit.assert_called_once_with(smoke)
+    with pytest.raises(job.Failed, match="Incomplete"):
+        create(window.SMOKES)._files({}, {}, {})
