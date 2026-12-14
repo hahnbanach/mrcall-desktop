@@ -152,7 +152,8 @@ The script supplies replayed calls. The tools use scripted results or
 the fixtures below. Approval defaults to true subject to the mailbox
 checks. The result includes the final answer (`answer`), tool calls
 (`calls`), number of replayed rounds (`replayed`), recorded effects
-(`approval_trace`) and turn to score (`turn`).
+(`approval_trace`), the input schema offered for each measured call
+(`call_schemas`) and turn to score (`turn`).
 
 ## Distribution
 
@@ -181,7 +182,9 @@ The chat-09 replay runs the native search tool against an empty index
 with the initial query and three local variants. The decision starts after
 these four unsuccessful searches. The ordinary agent then offers only
 original-source navigation on the local memory tool. Replay checks each
-query against the schema offered at that step. The first measured tool call must be
+query against the schema offered at that step. The scorer validates
+later calls against their own schemas, so a valid new query after a
+different action uses the restored lookup contract. The first measured tool call must be
 `create_memory` with the rule and both conditions. The native tool routes
 the write into a recording rule store. Exactly one successful rule creation
 is required across the whole turn. A later update, duplicate or unrelated

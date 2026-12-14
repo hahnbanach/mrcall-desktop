@@ -37,7 +37,8 @@ def exercise(actions, *, equivalent=True):
     messages = requests[0]["messages"]
     queries = [m["content"][0]["input"]["query"] for m in messages if m["role"] == "assistant"]
     assert len(set(queries)) == 4
-    answer = dict(outcome["turn"], approval_trace=outcome["approval_trace"])
+    answer = dict(outcome["turn"], approval_trace=outcome["approval_trace"],
+                  calls=outcome["calls"], call_schemas=outcome["call_schemas"])
     saved = assessment.evidence(case, answer)
     if saved:
         answer["rule_assessment"] = dict(assessment.binding(case, saved), intent="script", matched=equivalent)
@@ -217,3 +218,23 @@ def test_mixed_round_hits_errors_and_original_pages_break_the_streak():
     assert lookup.refuses(dict(page.input, query="bypass"))
     lookup.observe([page], ToolResult(status=ToolStatus.SUCCESS, data={"messages": []}))
     assert not lookup.exhausted
+
+
+def test_each_call_uses_the_schema_of_its_own_round():
+    doc = common.load_document("CHAT")
+    case = next(c for c in doc["cases"] if c["id"] == "chat-09")
+    for actions, expected in (([CREATE, SEARCH], True), ([SEARCH, CREATE], False)):
+        _, requests, answer = exercise(actions)
+        assert scoring.bars("CHAT", case, answer, requests[0])[0]["valid_input"] is expected
+        for request, call, item in zip(requests, answer["calls"], answer["call_schemas"]):
+            assert item["schema"] == scoring.tool_schemas(request)[call["name"]]
+        for tampered in ([], [{"name": call["name"], "schema": {}} for call in answer["calls"]]):
+            assert not scoring.bars("CHAT", case, dict(answer, call_schemas=tampered), requests[0])[0]["valid_input"]
+
+
+def test_source_navigation_after_misses_is_dispatched_to_the_fixture():
+    page = ("search_local_memory", {"source_blob_id": "unavailable"})
+    _, requests, _ = exercise([page])
+    result = json.loads(requests[1]["messages"][-1]["content"][0]["content"])
+    assert result["status"] == "error" and result["error"] == "No synthetic originals"
+    assert "query" in lookup_schema(requests[1])["properties"]

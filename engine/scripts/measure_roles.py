@@ -137,6 +137,7 @@ def run_cell(
                 answer = {"calls": outcome["calls"], "text": turn["text"], "stop_reason": None}
                 if run.role == "CHAT":
                     answer["approval_trace"] = outcome.get("approval_trace", {})
+                    answer["call_schemas"] = outcome["call_schemas"]
                 answer.update(first=turn["first"], later=turn["later"])
             else:
                 clock = clock_for(ctx, entry["capture_now"])

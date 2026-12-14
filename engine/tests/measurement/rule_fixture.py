@@ -18,7 +18,7 @@ def install(mp, tools, owner, trace):
 
     async def lookup(**kwargs):
         if kwargs.get("source_blob_id"):
-            return ToolResult(status=ToolStatus.ERROR, error="No synthetic originals")
+            return ToolResult(status=ToolStatus.ERROR, data=None, error="No synthetic originals")
         return await search.execute(**kwargs)
 
     def save(owner_id, content, *, writer):
@@ -28,7 +28,7 @@ def install(mp, tools, owner, trace):
         return {"action": "created", "blob_id": "b0d4e6f8-1a2b-4c3d-8e9f-0a1b2c3d4e5f"}
 
     def refuse_entity(*args, **kwargs):
-        return ToolResult(status=ToolStatus.ERROR, error="No synthetic contact store")
+        return ToolResult(status=ToolStatus.ERROR, data=None, error="No synthetic contact store")
 
     mp.setattr(prefs_store, "store_rule", save)
     mp.setattr(create, "_submit_event", refuse_entity)

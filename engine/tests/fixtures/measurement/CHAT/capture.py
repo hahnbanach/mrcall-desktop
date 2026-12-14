@@ -116,6 +116,7 @@ def run_case(case: Dict[str, Any], client: Any, *, approve: bool = True) -> Dict
         "answer": answer,
         "approval_trace": trace,
         "calls": replay.calls,
+        "call_schemas": replay.call_schemas,
         "replayed": replay.replayed,
         "turn": replay.turn(),
     }

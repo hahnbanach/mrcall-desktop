@@ -469,6 +469,32 @@ def _form(label_: dict, text: str, stop_reason: str | None) -> dict:
     return bars
 
 
+def _chat_inputs(answer, initial):
+    """Use the schema offered for each call. Only card navigation can vary."""
+    calls = answer["calls"]
+    rounds = answer.get("call_schemas")
+    first = answer.get("first") or []
+    if not isinstance(rounds, list) or len(rounds) != len(calls) or calls != first + (answer.get("later") or []):
+        return False
+    for i, (call, offered) in enumerate(zip(calls, rounds)):
+        name, args = call.get("name"), call.get("input")
+        if not isinstance(offered, dict) or offered.get("name") != name or name not in initial:
+            return False
+        schema = offered.get("schema")
+        if not isinstance(schema, dict) or not isinstance(args, dict) or schema_errors(schema, args):
+            return False
+        if schema != initial[name]:
+            if i < len(first) or name != "search_local_memory":
+                return False
+            from zylch.assistant.memory_lookup import MemoryLookup
+            from zylch.tools.contact_tools import SearchLocalMemoryTool
+
+            native = SearchLocalMemoryTool().get_schema()
+            if schema not in (native["input_schema"], MemoryLookup.originals_only(native)["input_schema"]):
+                return False
+    return True
+
+
 def bars(role: str, case: dict, answer: dict, request: dict) -> tuple[dict, dict]:
     """The mechanical bars (``None`` where one does not apply) and the language reading."""
     schemas, calls = tool_schemas(request), answer.get("calls") or []
@@ -482,7 +508,9 @@ def bars(role: str, case: dict, answer: dict, request: dict) -> tuple[dict, dict
         out["non_empty"] = bool(calls) or bool((answer.get("text") or "").strip())
     else:
         out["non_empty"] = bool(_as_given(role, answer)[0])
-    if calls and schemas:
+    if calls and role == "CHAT":
+        out["valid_input"] = _chat_inputs(answer, schemas)
+    elif calls and schemas:
         out["valid_input"] = all(
             call.get("name") in schemas
             and isinstance(call.get("input"), dict)
