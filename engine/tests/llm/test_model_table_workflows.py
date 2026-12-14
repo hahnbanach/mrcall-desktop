@@ -70,8 +70,14 @@ def test_the_daily_job_checks_out_the_data_branch_and_uploads_its_report():
     run = next(s for s in steps if s.get("name") == "Resolve, verify and publish")["run"]
     assert "engine/scripts/model_table_job.py" in run and "--data model-table" in run
     assert "--dry-run" not in run
-    upload = next(s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact"))
-    assert upload["if"] == "always()" and upload["with"]["path"] == "model-table-report.md"
+    uploads = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact")]
+    for name, path in (
+        ("model-table-report", "model-table-report.md"),
+        ("chat-case-outcomes", "chat-case-outcomes.json"),
+        ("corpus-case-outcomes", "corpus-case-outcomes.json"),
+    ):
+        (upload,) = [step for step in uploads if step["with"]["name"] == name]
+        assert upload["if"] == "always()" and upload["with"]["path"] == path
     # The memory roles' measurement is the M9 corpus runner: a pytest module.
     install = next(s for s in steps if s.get("name") == "Install the engine")["run"]
     assert "pip install -e engine pytest pytest-asyncio" in install

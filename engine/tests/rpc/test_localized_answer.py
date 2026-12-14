@@ -1884,6 +1884,11 @@ def exercise_comparison_status(journey, ask, mode, model):
             assert not checked and not receipt.get("support") and all(line not in text for line in claims)
             assert_settled(provider)
             return {"text":text,"grammar":proof,"review":receipt}
+        if volume:
+            from zylch.assistant.unit_entailment import MAX_CALLS
+            assert provider.current_review.unit_call_count == provider.current_review.status_call_count == MAX_CALLS
+            assert [r["check"] for r in receipt["reviews"] if r["purpose"] == "compact_ground"] == [
+                "grounding", "status"] * MAX_CALLS
         expected=set(range(len(claims)))
         if mode=="thirteen":
             expected-={1,12}
@@ -2067,6 +2072,8 @@ def exercise_minimum_answer(journey, ask, mode, model):
                 return {"U3":"supported"}
             assert items["U5"]["statement"]==broad and parts[items["U5"]["cited"][0]]==special
             assert items["U6"]["statement"]==guaranteed and parts[items["U6"]["cited"][0]]==plausible
+            return {u:"insufficient" if u in ("U5","U6") else "supported" for u in items}
+        def status(fields,wire):
             if mode=="budget":
                 import os
                 from pathlib import Path
@@ -2074,7 +2081,8 @@ def exercise_minimum_answer(journey, ask, mode, model):
                 atomic_rewrite(profile, profile.read_text().replace("LLM_DAILY_BUDGET_USD=20","LLM_DAILY_BUDGET_USD=0.001"))
             if mode=="late":
                 provider.current_review.started=time.monotonic()-(provider.current_review.final_seconds-4)
-            return {u:"insufficient" if u in ("U5","U6") else "supported" for u in items}
+            return dict.fromkeys(fields["propositions"], "supported")
+        provider.status=status
         provider.ground=ground
         selections=[]
         def select(fields,wire):
@@ -3158,8 +3166,11 @@ def exercise_paired_proof(journey, ask, mode, model):
             # One hold at a time: the pair is not asked together, or the ledger refuses the second hold and it is asked again alone.
             assert set(pairs)=={1} and bool(refused)==(mode=="tight_budget") and set(refused)<={"compact_audit","compact_proof"}
         elif mode in ("audit_first","proof_first"):
-            # Both reservations were open at once when the later of the two requests arrived.
-            assert pairs==[1,2]
+            # Both transactions can commit before either provider callback reads the ledger.
+            # Require the same two overlapping holds across both snapshots.
+            assert sorted(stage for stage, _ in provider.concurrent_holds) == ["compact_audit", "compact_proof"]
+            assert pairs in ([1, 2], [2, 2])
+            assert len(set().union(*provider.paired_reservations.values())) == 2
         if mode in ("audit_first","proof_first","slow_proof"):
             audit,proof=timed["compact_audit"],timed["compact_proof"]
             assert [s["stage"] for s in stages if s["stage"] in ("compact_audit","compact_proof")]==["compact_audit","compact_proof"]

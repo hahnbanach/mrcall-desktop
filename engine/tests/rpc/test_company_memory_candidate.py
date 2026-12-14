@@ -221,6 +221,7 @@ class ScriptedProvider:
         # A proof may be asked beside its audit: it is answered after that audit has been handled here,
         # and `delays` holds a reply back by stage so a test can decide which of the two returns first.
         self.audit_turn, self.audits_handled, self.advance_proofs, self.delays, self.concurrent_holds = threading.Condition(), {}, {}, {}, []
+        self.paired_reservations = {}
         self.audit_pair = threading.local()
         self.requirements = lambda question: {"requirements":[{"phrase":question,"target":question,"families":[]}]}
         self.coverage = lambda fields, checks: [{"id":oid,"state":"answered" if kept else "missing",
@@ -537,6 +538,7 @@ class ScriptedProvider:
         self.requests.append(body)
         if paired:
             self.concurrent_holds.append((stage, len(active)))
+            self.paired_reservations[stage] = frozenset(row["id"] for row in active)
             pair = json.dumps({k: v for k, v in fields.items() if k != "narrowings"}, sort_keys=True)
             if stage == "compact_audit":
                 self.audit_pair.key = pair
@@ -571,7 +573,22 @@ class ScriptedProvider:
                     result=self.prove(fields,result)
             elif stage == "compact_ground":
                 assert set(fields) == {"question", "requirements", "documents", "propositions", "basic_answer"}
-                result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
+                system = body["messages"][0]["content"] if model == MODELS[1] else body["system"]
+                if compact_answer.STATUS[:80] in json.dumps(system, ensure_ascii=False):
+                    assert fields == compact_answer.status_packet(fields)
+                    if hasattr(self, "status"):
+                        result = self.status(fields, body)
+                    else:
+                        voices = {
+                            row["id"]: [{"role": w["role"], "name": w["name"]} for w in row["witnesses"]
+                                        if w["role"] != "fact"]
+                            for row in self.compact_proof["proofs"]
+                        }
+                        result = {uid: {"decision": "supported", "voices": voices.get(uid, []), "essential": []}
+                                  for uid in fields["propositions"]}
+                else:
+                    assert compact_answer.GROUND[:80] in json.dumps(system, ensure_ascii=False)
+                    result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
                 if isinstance(result,dict):
                     result={u:{"decision":v,"voices":[{"role":w["role"],"name":w["name"]} for w in fields["propositions"][u]["witnesses"] if w["role"]!="fact"],"essential":list(dict.fromkeys(c["need"] for c in fields["propositions"][u]["contributions"])) if v=="supported" else []}
                             if isinstance(v,str) and u in fields["propositions"] else v for u,v in result.items()}

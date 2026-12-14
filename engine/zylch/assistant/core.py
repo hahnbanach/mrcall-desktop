@@ -602,15 +602,18 @@ class ZylchAIAgent(BaseConversationalAgent):
         review.assessments.clear()
         review.narrowed_gaps.clear()
         review.obligation_links.clear()
-        if review.session and review.has_original():
+        if review.requires_compact():
             from . import compact_answer
             from .compact_sources import Originals
 
+            review.compact_started = True
             originals = Originals(review)
-            if not originals.documents and review.explicit_scope:
+            if not originals.documents:
+                review.discard_previous_answer()
+                review.stages.append({"stage": "compact_admission", "stop": "incomplete_context"})
                 return json.dumps(answer_coverage.finish(review, {"kind":"company","language":review.language,
                     "claims":[],"gaps":[],"follow_up":""}, self.tool_map, final))
-            if originals.documents:
+            else:
                 review.audit_until = None
                 async def compact_call(fields, policy, purpose):
                     return await self._review_json(review, fields, policy, clock, purpose)
@@ -618,13 +621,14 @@ class ZylchAIAgent(BaseConversationalAgent):
                 chain = await self._chain_model(review)
                 from ..llm.openrouter_pricing import pinned
 
-                async def decision_bound(stage, fields):
+                async def decision_bound(stage, fields, policy=None):
                     cap, controls = self._compact_decision_controls(stage, fields, chain)
                     # Bound for the body the stage sends: the same model and the same endpoint pin.
                     with pinned(self._chain_endpoint(chain)):
                         return await asyncio.to_thread(self.client.message_cost_bound,
                             messages=[{"role":"user","content":json.dumps(fields,ensure_ascii=False)}],
-                            system={"compact_select":compact_answer.SELECT,"compact_link":compact_answer.LINK,"compact_ground":compact_answer.GROUND}[stage], run_clock=clock, max_tokens=cap,
+                            system=policy or {"compact_select": compact_answer.SELECT, "compact_link": compact_answer.LINK}[stage],
+                            run_clock=clock, max_tokens=cap,
                             model=chain, **controls, **self._source_policy(review))
 
                 checked, coverage = await compact_answer.answer(review, originals, compact_call, self.client, decision_bound)
@@ -920,6 +924,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                     controls["output_config"]["effort"]="low"
         from . import compact_answer
         compact = purpose in ("compact_write", "compact_audit", "compact_proof", "compact_repair", "compact_ground", "compact_select", "compact_link")
+        check = {"check": "status" if policy == compact_answer.STATUS else "grounding"} if purpose == "compact_ground" else {}
         if purpose in ("compact_ground", "compact_select", "compact_link"):
             cap, controls = self._compact_decision_controls(purpose, json.loads(messages[0]["content"]), model)
         elif compact:
@@ -978,7 +983,7 @@ class ZylchAIAgent(BaseConversationalAgent):
                 rejection = provider_rejection(error)
                 if rejection is None:
                     raise
-                review.reject(purpose, rejection, model=model, **({"endpoint_pin": pin} if pin else {}))
+                review.reject(purpose, rejection, model=model, **check, **({"endpoint_pin": pin} if pin else {}))
                 raise ProviderRejected(purpose, rejection) from error
             finished = time.monotonic()
             earlier = RECORD_AFTER.get()
@@ -989,7 +994,7 @@ class ZylchAIAgent(BaseConversationalAgent):
             if (localized or compact or entailment) and response.stop_reason != "end_turn":
                 text = ""
             review.record_check(messages[0]["content"], text, self.last_usage, purpose, response.stop_reason, started)
-            review.review_calls[-1].update(model=model, **({"endpoint_pin": pin} if pin else {}),
+            review.review_calls[-1].update(model=model, **check, **({"endpoint_pin": pin} if pin else {}),
                                            **self._served_endpoint(model, pin, response))
             if earlier is not None:
                 review.review_calls[-1]["duration_seconds"] = round(finished - started, 3)

@@ -35,10 +35,10 @@ pytest_plugins = ["tests.rpc.test_company_memory_candidate"]
 @pytest.fixture
 def coverage_case(journey, monkeypatch):
     async def run(scenario, ask, baseline=False):
-        from zylch.assistant import compact_sources
+        from zylch.assistant.source_review import SourceReview
         mixed=scenario in ("mixed_card","mixed_absent","mixed_changed")
         if not scenario.startswith("unopened_") and not mixed:
-            monkeypatch.setattr(compact_sources, "SOURCE_BYTES", 0)
+            monkeypatch.setattr(SourceReview, "requires_compact", lambda self: False)
         owner = OWNER + "@example.test"
         expiry = int(time.time()) + 600
         token = "local-control"
@@ -63,8 +63,6 @@ def coverage_case(journey, monkeypatch):
             MODELS[1] if terminal or scenario in ("early_conflict","material_scope_retry","material_scope_exhausted","material_scope_partial","material_scope_invalid","material_scope_late") else MODELS[-1]
         )
         if scenario == "audit_deadline":
-            from zylch.assistant.source_review import SourceReview
-
             monkeypatch.setattr(SourceReview, "final_seconds", 45)
         question = "Which berth did the buoy inspection team assign?"
         statement = "The inspection team assigned berth Q11."
@@ -153,8 +151,6 @@ def coverage_case(journey, monkeypatch):
                 project_text = partial
             mail_text = second if scenario in ("material_partial","material_scope_partial") else actual
             if scenario in ("material_final_window", "material_final_gap", "material_scope_late"):
-                from zylch.assistant.source_review import SourceReview
-
                 observe = SourceReview.observe
                 def end_discovery(review, blocks, results):
                     observe(review, blocks, results)
@@ -314,7 +310,6 @@ def coverage_case(journey, monkeypatch):
             if scenario == "unopened_locators":
                 hits = []
             if scenario == "unopened_exhausted":
-                from zylch.assistant.source_review import SourceReview
                 original = SourceReview.observe
                 def expire(review, blocks, results):
                     original(review,blocks,results)

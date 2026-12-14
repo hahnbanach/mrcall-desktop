@@ -306,6 +306,12 @@ def test_replay_rejects_an_incomplete_or_substituted_first_reference():
     role, ref = "MEMORY_MERGE", req["reference"]
     pair = dt.current_hashes(role)
     before = json.loads(dt.common.MEASURED.read_bytes())
+    # Model a first reference after the case set changes, even when the
+    # packaged publication already contains a newer result for today's cases.
+    published = before["roles"][role]
+    assert world.CS != pair[0]
+    for row in (published, *published["results"].values()):
+        row["case_set_sha256"] = world.CS
     ids = dt.current_case_ids(role)
     at = "2026-12-04T12:15:00Z"
     result = dict(
