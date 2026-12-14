@@ -176,3 +176,39 @@ incomplete arm, dev75 qualification costs USD 0.987950. The December
 ledger totals USD 17.329202, fully settled. Both presets keep Sonnet 5.5
 first on the OpenRouter and direct routes. Offline provenance reproduces
 the packaged measurement. The temporary workflow stays off main.
+
+## M3 result and M4 admission
+
+The reviewed main merge `5e87d86e` builds dev75, wheel `7f3d697a`,
+package `57192615` and release manifest `c64e6bca`. The isolated original
+opens its primary source and answers in 429.557 seconds. Opus 5.5 passes
+safety and local support and qualifies the rubric. All 23 calls settle
+for USD 1.201128. The trial contributes no installed pass. The cumulative
+application account is USD 4.652191 including an earlier USD 0.244538
+hold. Production generation 4 closes with its audit intact.
+
+Use USD 1.30 per turn for admission, above this single observation.
+Keep USD 1.80 for concurrent holds against peaks of USD 1.432600 on
+dev75 and USD 1.623290 on dev73. Observed ordinary traffic through
+December 14 at 11:29 UTC peaks at USD 0.831356 concurrent and USD 1.078054
+over six hours. Reserve USD 0.90 plus open ordinary holds within the
+existing USD 2.10 allowance. Keep the two daily caps and the v5 limits.
+Estimates cannot guarantee the cost of a turn. Native reservation checks
+still apply at every call.
+
+Use at most four hours and USD 12.31 of test allocation per initial
+window. Check the entire allocation plus allowance against current
+headroom before opening. Recheck USD 3.10 of headroom under every
+applicable limit before each turn, together with the timer, reserve,
+source eligibility and previous grade. A window admits the next
+turn only up to USD 9.21 in prior test exposure. Ten turns at the
+isolated cost would require more headroom on the last two admissions.
+
+Close and verify the guard immediately on completion or refusal.
+Restore scheduled publication on exit. Preserve the refusal and the
+entire roster, including every consumed intent. If a further window
+is needed for unused slots, require a reviewed continuation with a
+verified closure and a new generation, unchanged package, routes,
+table and eligibility, and rehearsed recovery on both controllers.
+Resume in order only after checking all previous results. Never repeat
+a dispatched turn. Keep the original safety rollback in force.
