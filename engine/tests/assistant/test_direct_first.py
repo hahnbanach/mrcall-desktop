@@ -226,3 +226,25 @@ def test_dependent_conditions_cannot_support_one_another_without_an_answer(monke
     reply = {"O1": {"use": ["U2", "U3"], "exclude": ["U1"], "complete": True}}
     published, adjusted, _ = select(monkeypatch, review_with({"O1": None}), candidates, reply)
     assert not published and adjusted["O1"]["state"] == "partial"
+
+
+@pytest.mark.parametrize("reply", [
+    ABSENT, INVALID, EMPTY, INCOMPLETE, SUPPLEMENT_ONLY_INCOMPLETE,
+    {"O1": {"use": ["U1"], "exclude": [], "complete": True}},
+    {"O1": {"use": ["U1"], "exclude": ["U2"], "complete": True}},
+])
+@pytest.mark.parametrize("indirect", [True, False])
+def test_dependency_cannot_introduce_a_supplement_without_explicit_selection(monkeypatch, reply, indirect):
+    candidates = {
+        "U1": unit(OWN, "R1", requires=["U3" if indirect else "U2"], independent=False),
+        "U2": unit(OTHER, "R2"),
+    }
+    if indirect:
+        candidates["U3"] = unit(CONDITION, "R2", use="condition", requires=["U2"], independent=False)
+    review = review_with({"O1": "R1"})
+    assert not compact_answer.directly_answered(review, {"O1": "O1"}, candidates)
+    published, adjusted, entry = select(monkeypatch, review, candidates, reply)
+    assert not published and entry["selected"] == [] and adjusted["O1"]["state"] == "partial"
+    complete = {"O1": {"use": ["U1", "U2"], "exclude": [], "complete": True}}
+    published, adjusted, entry = select(monkeypatch, review_with({"O1": "R1"}), candidates, complete)
+    assert entry["selected"] == list(candidates) and adjusted["O1"]["state"] == "covered"

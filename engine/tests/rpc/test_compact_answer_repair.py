@@ -413,3 +413,53 @@ def exercise_nested_condition(journey, ask, exclude, model):
 @pytest.mark.parametrize("exclude", [True, False])
 def test_nested_condition_stays_only_with_the_answer_that_requires_it(journey, exclude):
     exercise_nested_condition(journey, journey.ask, exclude, MODELS[-1])
+
+
+def exercise_supplement(journey, ask, mode, model):
+    provider = journey.configure(model, chain="published")
+    question = TOPICS[0] + "?"
+    provider.replies = [calls(["read_email", "read_document"]), "I checked the notes."]
+    journey.documents["read_email"] = {"id": "club-note", "headers": {"from_name": "Kit", "subject": "Access"},
+                                       "body_plain": ACCESS}
+    journey.documents["read_document"] = {"path": "duration.md", "text": DURATION}
+
+    def requirements(fields):
+        mail = next((h for h, row in fields["originals"].items() if row["tool"] == "read_email"), "")
+        return {"requirements": [{"phrase": question, "target": question, "families": [], "need": "practice",
+                                   "direct": {"id": mail, "quote": ACCESS if mail else ""}}]}
+
+    def respond(stage, packet):
+        if stage == "compact_write":
+            refs = {r["text"].strip(): k for d in packet["documents"] for k, r in d["passages"].items()}
+            return {"statements": [compact.written_proposition(s, [refs[s]]) for s in (ACCESS, DURATION)]}
+        if stage == "compact_repair":
+            return ""
+        result = audit(packet)
+        result["units"]["U1"].update(independent=False, requires_units=["U2"])
+        result["units"]["U2"].update(contributions=[])
+        return result
+
+    provider.compact = respond
+    provider.assess_originals = requirements
+    provider.link_requirements = lambda packet, wire: {"links": [{"id": "O1", "use": ["U2"]}]}
+    provider.ground = lambda fields, wire: {uid: "supported" for uid in fields["propositions"]}
+    provider.choose_certified = lambda fields, wire: "" if mode == "absent" else {
+        "O1": {"use": ["U1"] if mode == "unnamed" else ["U1", "U2"], "complete": mode != "partial"}}
+    set_session(uid=OWNER, email=OWNER + "@example.test", id_token="local-control",
+                expires_at_ms=int(time.time() * 1000) + 600000)
+    try:
+        result = asyncio.run(ask(question))
+        assert_settled(provider)
+        report = result["metadata"]["source_review"]
+        entry = next(s for s in report["stages"] if s["stage"] == "publication_selection")
+        assert entry["supplements"] == {"O1": ["U2"]}
+        assert entry["selected"] == (["U1", "U2"] if mode == "complete" else [])
+        assert all((s in result["response"]) == (mode == "complete") for s in (ACCESS, DURATION))
+        return report
+    finally:
+        clear_session()
+
+
+@pytest.mark.parametrize("mode", ["absent", "partial", "unnamed", "complete"])
+def test_requirement_link_does_not_authorize_an_unselected_supplement(journey, mode):
+    exercise_supplement(journey, journey.ask, mode, MODELS[-1])

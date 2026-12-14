@@ -852,9 +852,10 @@ def kept_units(oid, chosen, available, excluded=()):
 
 def directly_answered(review, needs, candidates):
     """Whether the basic answer of every requirement keeps a unit bound to its own direct evidence."""
-    available, fallback, _ = basic_selection(review, needs, candidates)
+    available, fallback, supplements = basic_selection(review, needs, candidates)
     return bool(needs) and all(
-        kept_units(oid, fallback[oid], available) & set(direct_answers(review, oid, fallback[oid], available))
+        kept_units(oid, fallback[oid], available, supplements.get(oid, ()))
+        & set(direct_answers(review, oid, fallback[oid], available))
         for oid in needs)
 
 
@@ -925,7 +926,9 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
             adjusted[oid] = dict(prior)
             if (not choices[oid] or oid in result) and prior["state"] == "covered":
                 adjusted[oid] = {"state":"partial","gap":""}
-        excluded = exclude if valid else set()
+        # A dependency may bring a condition along. Another document's answer still needs explicit selection.
+        unselected = set(supplements.get(oid, ())) - set(choices[oid])
+        excluded = unselected.union(exclude) if valid else unselected
         linked = kept_units(oid, choices[oid], available, excluded)
         if supplements.get(oid) and not linked.intersection(direct_answers(review, oid, fallback[oid], available)):
             linked = kept_units(oid, choices[oid], available, excluded.union(supplements[oid]))
