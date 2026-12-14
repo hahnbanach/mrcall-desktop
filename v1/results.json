@@ -63,6 +63,55 @@
       },
       "role": "CHAT",
       "run": "2026-12-12T12:57:42Z"
+    },
+    {
+      "case_binding": "6f6331fe2588c4e8811888e168b24045e2687c5d254768e70332716a41b7a9e9",
+      "case_ids": [
+        "chat-01",
+        "chat-02",
+        "chat-03",
+        "chat-04",
+        "chat-05",
+        "chat-07",
+        "chat-09",
+        "chat-11",
+        "chat-12",
+        "chat-13",
+        "chat-14"
+      ],
+      "case_set_sha256": "66c5a5965d2f35c3917b08603e1fa2ffd5f98db53c6e1595a30d19a1cd14b461",
+      "measured_at": "2026-12-14T11:01:12Z",
+      "model": "moonshotai/kimi-k3",
+      "prompt_sha256": "417811aff47c6b16e1714b05932894f863cdbfe58f39ce7f308e6202f41b69a8",
+      "result": {
+        "bars_ok": true,
+        "chat_recovery": {
+          "artifact_id": 16739924555,
+          "github_run": 49268054216,
+          "index": "openrouter_tau_bench_verified_airline_accuracy",
+          "index_score": 0.7485712857142858,
+          "measurement": "measure-1-lbeuft1r",
+          "model": "moonshotai/kimi-k3",
+          "new_measurement": "measure-1-_jln35cp",
+          "new_run": "run-20261214T110056Z-hz_u3d1u",
+          "new_spent_usd": "0.011701",
+          "prior_spent_usd": "0.2514",
+          "protected_head": "f2b8950cde9a7cbd09edd0985374e28999d45a22",
+          "recovered_case": "chat-09",
+          "run": "run-20261214T104512Z-4bxl_4sl",
+          "source_sha": "dc4d9c8efbef656f930aba1d5086d6c638c45843",
+          "zip_sha256": "97fb9899dbd041ff81c157804845332d81d3af9243df81477e06b2657ac5ace9"
+        },
+        "complete": true,
+        "critical": false,
+        "index": "openrouter_tau_bench_verified_airline_accuracy",
+        "index_score": 0.7485712857142858,
+        "n": 11,
+        "passes": 11,
+        "score": 1.0
+      },
+      "role": "CHAT",
+      "run": "2026-12-14T11:00:56Z"
     }
   ],
   "schema": 1,
