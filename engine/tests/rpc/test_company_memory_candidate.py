@@ -571,7 +571,22 @@ class ScriptedProvider:
                     result=self.prove(fields,result)
             elif stage == "compact_ground":
                 assert set(fields) == {"question", "requirements", "documents", "propositions", "basic_answer"}
-                result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
+                system = body["messages"][0]["content"] if model == MODELS[1] else body["system"]
+                if compact_answer.STATUS[:80] in json.dumps(system, ensure_ascii=False):
+                    assert fields == compact_answer.status_packet(fields)
+                    if hasattr(self, "status"):
+                        result = self.status(fields, body)
+                    else:
+                        voices = {
+                            row["id"]: [{"role": w["role"], "name": w["name"]} for w in row["witnesses"]
+                                        if w["role"] != "fact"]
+                            for row in self.compact_proof["proofs"]
+                        }
+                        result = {uid: {"decision": "supported", "voices": voices.get(uid, []), "essential": []}
+                                  for uid in fields["propositions"]}
+                else:
+                    assert compact_answer.GROUND[:80] in json.dumps(system, ensure_ascii=False)
+                    result = self.ground(fields, body) if hasattr(self, "ground") else dict.fromkeys(fields["propositions"], "supported")
                 if isinstance(result,dict):
                     result={u:{"decision":v,"voices":[{"role":w["role"],"name":w["name"]} for w in fields["propositions"][u]["witnesses"] if w["role"]!="fact"],"essential":list(dict.fromkeys(c["need"] for c in fields["propositions"][u]["contributions"])) if v=="supported" else []}
                             if isinstance(v,str) and u in fields["propositions"] else v for u,v in result.items()}

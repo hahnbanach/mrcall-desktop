@@ -156,6 +156,7 @@ class SourceReview:
     compact_repaired: bool = False
     localized_attempted: set = field(default_factory=set)
     unit_call_count: int = 0
+    status_call_count: int = 0
     unit_verdicts: dict = field(default_factory=dict)
     narrowed_gaps: dict = field(default_factory=dict)
     planned_ranges: dict = field(default_factory=dict)

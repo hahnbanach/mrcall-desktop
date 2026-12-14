@@ -57,10 +57,15 @@ def confirm(monkeypatch, statement, witnessed, voices, decision="supported"):
     )
 
     async def dispatch(stage, fields, policy, until):
-        assert stage == "compact_ground" and fields["propositions"] == {"U1": item}
+        assert stage == "compact_ground"
+        if policy == compact_answer.STATUS:
+            assert fields == compact_answer.status_packet(fields)
+            row = json.loads(reply)["verdicts"][0]
+            return json.dumps({"verdicts": [{**row, "decision": "supported", "essential": []}]})
+        assert policy == compact_answer.GROUND and fields["propositions"] == {"U1": item}
         return reply
 
-    async def bound(stage, fields):
+    async def bound(stage, fields, policy):
         return 0
 
     packet = {"question": "q", "requirements": {"O1": "q"}, "documents": []}

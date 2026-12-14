@@ -31,6 +31,7 @@ MODES = {
     "audit_no_time": ("compact_audit", 1, "deadline"),
     "proof_repeat": ("compact_proof", 1, None),
     "ground_repeat": ("compact_ground", 1, None),
+    "status_repeat": ("compact_ground", 1, None),
     "select_repeat": ("compact_select", 1, None),
     "write_repeat": ("compact_write", 1, None),
     "access_repeat": ("source_access", 1, None),
@@ -86,7 +87,8 @@ def exercise_cap_exhaustion(journey, ask, mode, route):
             reservation = reserve(request_kwargs, transport, **kw)
             system = json.dumps(request_kwargs.get("system"), ensure_ascii=False)
             kind = next((name for name, text in (("compact_audit", contract.AUDIT), ("compact_proof", contract.PROOF),
-                         ("compact_ground", contract.GROUND), ("compact_select", contract.SELECT))
+                         ("compact_ground", contract.STATUS if mode == "status_repeat" else contract.GROUND),
+                         ("compact_select", contract.SELECT))
                          if text[:80] in system), None)
             holds.append((kind, reservation.id))
             return reservation
@@ -116,7 +118,7 @@ def exercise_cap_exhaustion(journey, ask, mode, route):
             return seen[name] <= failures
 
         def cap_of(name):
-            return provider.stage_log[-1][2]["max_tokens"]
+            return next(body["max_tokens"] for stage, _, body in reversed(provider.stage_log) if stage == name)
 
         def requirements(p):
             reply = {"requirements": [{"phrase": q, "target": q, "families": [], "need": "other",
@@ -137,7 +139,7 @@ def exercise_cap_exhaustion(journey, ask, mode, route):
         def compact(name, p):
             ids = {r["text"].strip(): k for d in p["documents"] for k, r in d["passages"].items()}
             if attempt(name):
-                return exhausted(provider.stage_log[-1][1], cap_of(name), router)
+                return exhausted(chain, cap_of(name), router)
             if name == "compact_write":
                 return {"statements": [contract.written_proposition(s, [ids[s]]) for s in (UNLOCKED, LOCKED)]}
             flags = {**dict.fromkeys(contract.LOCAL, True), "independent": True, "derived": False,
@@ -151,7 +153,7 @@ def exercise_cap_exhaustion(journey, ask, mode, route):
 
         def prove(p, result):
             if attempt("compact_proof"):
-                return exhausted(provider.stage_log[-1][1], provider.stage_log[-1][2]["max_tokens"], router)
+                return exhausted(chain, cap_of("compact_proof"), router)
             docs = {k: r["text"] for d in p["documents"] for k, r in d["passages"].items()}
             return {"proofs": [{"id": row["id"], "contributions": [{"need": need[row["text"]], "fact": row["text"]}],
                                 "witnesses": [{"anchor": k, "at": k, "role": "fact", "name": "", "quote": docs[k]}
@@ -160,12 +162,19 @@ def exercise_cap_exhaustion(journey, ask, mode, route):
         provider.prove = prove
 
         def judge(p, wire):
-            if attempt("compact_ground"):
+            if mode != "status_repeat" and attempt("compact_ground"):
                 return exhausted(wire["model"], wire["max_tokens"], router)
             return {uid: {"decision": "supported", "essential": r["needs"], "voices": []}
                     for uid, r in p["propositions"].items()}
 
         provider.ground = judge
+
+        def status(p, wire):
+            if mode == "status_repeat" and attempt("compact_ground"):
+                return exhausted(wire["model"], wire["max_tokens"], router)
+            return dict.fromkeys(p["propositions"], "supported")
+
+        provider.status = status
 
         def choose(p, wire):
             if attempt("compact_select"):
@@ -181,6 +190,15 @@ def exercise_cap_exhaustion(journey, ask, mode, route):
         stages = report["stages"]
         bodies = [(kind, body) for kind, _, body in provider.stage_log if kind == stage]
         rows = [r for r in reviews if r["purpose"] == stage]
+        if stage == "compact_ground":
+            expected = ["grounding", "status", "status"] if mode == "status_repeat" else ["grounding", "grounding", "status"]
+            assert [r["check"] for r in rows] == expected
+            for check, (_, body) in zip(expected, bodies, strict=True):
+                instruction = contract.STATUS if check == "status" else contract.GROUND
+                assert instruction[:80] in json.dumps(body["system"])
+            other = 0 if mode == "status_repeat" else -1
+            assert rows.pop(other)["stop"] == "end_turn"
+            bodies.pop(other)
         first_cap, repeat_cap = stage_reasoning.CAPS[stage]
         if first_cap is None:
             first_cap = contract.decision_cap(stage, json.loads(bodies[0][1]["messages"][-1]["content"]))
@@ -220,7 +238,7 @@ def exercise_cap_exhaustion(journey, ask, mode, route):
         requirements_body = next(body for kind, _, body in provider.stage_log if kind == "question_requirements")
         system = json.dumps(requirements_body["system"], ensure_ascii=False)
         assert json.dumps(LANGUAGE, ensure_ascii=False)[1:-1] in system
-        answered = mode in ("audit_repeat", "proof_repeat", "ground_repeat", "select_repeat", "write_repeat",
+        answered = mode in ("audit_repeat", "proof_repeat", "ground_repeat", "status_repeat", "select_repeat", "write_repeat",
                             "access_repeat")
         if answered:
             assert UNLOCKED in text and LOCKED in text and report.get("support")
@@ -261,6 +279,6 @@ def test_a_cap_exhausted_audit_is_asked_once_more_in_time(journey, mode, route):
     exercise_cap_exhaustion(journey, journey.ask, mode, route)
 
 
-@pytest.mark.parametrize("mode", ["proof_repeat", "ground_repeat", "select_repeat", "write_repeat", "access_repeat"])
+@pytest.mark.parametrize("mode", ["proof_repeat", "ground_repeat", "status_repeat", "select_repeat", "write_repeat", "access_repeat"])
 def test_every_formatted_stage_is_asked_once_more_after_its_cap(journey, mode):
     exercise_cap_exhaustion(journey, journey.ask, mode, "production")
