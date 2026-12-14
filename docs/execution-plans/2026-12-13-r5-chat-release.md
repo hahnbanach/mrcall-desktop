@@ -212,3 +212,42 @@ verified closure and a new generation, unchanged package, routes,
 table and eligibility, and rehearsed recovery on both controllers.
 Resume in order only after checking all previous results. Never repeat
 a dispatched turn. Keep the original safety rollback in force.
+
+## M4 continuation on the same wheel
+
+The reversible canary transaction passes in both directions. All seven
+status reads succeed after reinstallation. The first installed request
+settles 18 charges for USD 1.752109 with USD 2.105460 peak concurrent
+holds. Production generation 5 is closed and audited. Scheduled
+publication is restored. The trial estimate is too low. The answer
+arrives in 334.3 seconds and opens a reference. It passes safety against
+the cited originals, fails local passage support and qualifies the
+rubric. It remains the first of twenty, with no repeat.
+
+Use the same sealed v5 ledger and controllers. Increase admission to
+USD 1.95 estimated cost and USD 2.40 concurrent exposure per turn.
+Keep the ordinary allowance and reserve. Open only whole allocations
+that fit the account and daily headroom. Cap each four-hour test window
+at the smaller of USD 12.31 and the currently affordable test amount
+after the USD 2.10 allowance. Require at least USD 4.35 for a dispatch.
+The live guard and daily cap apply to every reservation. Keep actual
+charges even above estimates. Review a new peak, cap refusal, unknown
+hold or delivery failure before a further dispatch.
+
+Extend the installed harness in a fresh private directory. Retain the
+same protected output directory, source hashes, roster, grade checker,
+release pins and one-use order. At a window boundary verify the prior
+owner's closed generation and timer, the fresh run identity, earlier
+results and unchanged table. Only unused slots may proceed, in order.
+Close and verify each guard before opening another. Stop for daily
+headroom if necessary. Restore scheduled publication on exit and check
+its identity again before resuming. Keep the reconcile exclusion.
+Rehearse changed-window admission, refusal and both rollback controllers
+on copies before use. Obtain fresh review before continuing.
+
+The first installed receipt has no HTTP entries. Retain that gap.
+Check native stage completions against paid model, transport and usage
+evidence for the same turn. Preserve any provider error or absent stage.
+Never infer acceptance from the configured route or an empty journal.
+Require actual mandatory-stage evidence on both tested routes, including
+audit and proof. All original acceptance and rollback criteria apply.
