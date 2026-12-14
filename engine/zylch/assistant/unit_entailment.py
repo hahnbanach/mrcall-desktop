@@ -4,7 +4,7 @@ import json
 import time
 from collections import defaultdict
 
-from .assessment_choices import can_cover, decode
+from .assessment_choices import can_cover, decode_assessment
 from .claim_scope import identity
 from .localized_answer import valid_text
 
@@ -197,7 +197,7 @@ async def verify(
     from ..llm.budget import DailyBudgetExceeded
     from .source_review import SourceDeadline
 
-    checked = decode(selection, raw, candidates)
+    checked = decode_assessment(selection, raw, candidates)
     if checked is None:
         withdrawn = raw.get("withdraw", []) if isinstance(raw, dict) else []
         withdrawals = [
@@ -205,6 +205,7 @@ async def verify(
         ]
         checked = [], [], withdrawals, False
     decisions, complete, withdrawals, valid = checked
+    withdrawn = catalog.withdrawn_evidence(candidates, withdrawals)
     required = {row["id"]: set(row["units"]) for row in complete}
     pending = []
     for d in decisions:
@@ -250,6 +251,8 @@ async def verify(
             attempts[oid] += 1
         packet = evidence_packet(review, catalog, claim, ids)
         if not packet:
+            continue
+        if withdrawn and catalog.evidence_key(claim, ids) in withdrawn:
             continue
         positions = sorted(
             (review.reads[h]["sha256"], identity(review.source_calls.get(h)), a, b)

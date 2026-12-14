@@ -82,7 +82,7 @@ def localized_format(purpose, packet=None):
         }
     else:
         from zylch.assistant.assessment_choices import response_schema
-        return {"type":"json_schema","schema":response_schema(packet, record, array)}
+        return {"type":"json_schema","schema":response_schema(record, array)}
     return {"type": "json_schema", "schema": record(properties)}
 
 

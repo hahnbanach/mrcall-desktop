@@ -78,18 +78,11 @@ def test_the_audit_grammar_is_the_one_direct_sonnet_accepted():
     assert len(data) == 5530 and hashlib.sha256(data).hexdigest().startswith("9feeb7a0")
 
 
-# The answer path without opened originals runs the same chain model after the discovery tool loop, so its
-# grammars reach Sonnet 5.5 as well. Three depend on the request: the assessment and the verified selection on
-# the choices issued for its units, the narrowed coverage on its requirement IDs. They are pinned for one fixed
-# request; `localized_generate` is sent to K3 alone, and pinned with the rest. The digests are those of the
-# dev71 wheel.
+ASSESSMENT = (681, "29dcc52e9d356649446b4283b22e2cf1969bdb8ebee3d8ae21dfe7e40c979cd2")
 NO_ORIGINALS = {
     "localized_generate": (321, "de57caae9461b4066ca2b262bd2f9930aec02b64c62c477d5dff26910b22d49d"),
-    "localized_assess": (3687, "7610d67c6dbdbcfda778ca3c3dfe8caa99618d9cca1cbfa543c2a912c2c1eed7"),
-    "localized_assess_prior": (
-        3766,
-        "615f38a95199bae5d7ca932ff8f82655c02e1db41c5dca9740df9d97a0b43157",
-    ),
+    "localized_assess": ASSESSMENT,
+    "localized_assess_prior": ASSESSMENT,
     "unit_entailment": (223, "c3df2ed620870f1dc3e1cbae139d86f82419361318ba10d51be659b71ec3e45c"),
     "narrowed_coverage": (430, "931989386a02d126873ca0740f22be2a930f1fc6ab61157668125a403d8b86f1"),
     "verified_selection": (

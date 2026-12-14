@@ -62,7 +62,7 @@ def witness_span(rows,locations,bodies,cited,statement,proof):
     start=max(0,a-len(quote)+1)
     end=min(len(body),b+len(quote)-1)
     at=body.find(quote,start,end)
-    if (at<0 or body.find(quote,at+1,end)>=0
+    if (at<0 or not body[max(at,a):min(at+len(quote),b)].strip() or body.find(quote,at+1,end)>=0
             or (at and body[at-1].isalnum() and quote[0].isalnum())
             or (at+len(quote)<len(body) and body[at+len(quote)].isalnum() and quote[-1].isalnum())):
         return None
@@ -284,15 +284,20 @@ class Originals:
             return "".join(self.rows[k]["text"] for k in sequence[start : end + 1])
         return ""
 
-    def witnesses(self, review, row, evidence):
-        if not evidence or len(evidence)>24:
+    def witnesses(self, review, row, evidence, losses=None):
+        def reject(reason):
+            if losses is not None:
+                losses.append(reason)
             return []
+
+        if not evidence or len(evidence)>24:
+            return reject("witness_count")
         bound = set()
         receipts = []
         for proof in evidence:
             span=witness_span(self.rows,self.locations,self.bodies,row["passages"],row["text"],proof)
             if span is None:
-                return []
+                return reject("invalid_fact_span" if proof["role"]=="fact" else "invalid_voice_span")
             owner,field,at=span
             quote=proof["quote"]
             body,pages=self.bodies[owner] if field=="body" else (self.rows[proof["at"]]["text"],{0:owner})
@@ -306,12 +311,13 @@ class Originals:
                      "source_sha256":digest(source),"byte_start":len(source[:left].encode()),
                      "byte_end":len(source[:right].encode())}
                 if not review._citation(ref):
-                    return []
+                    return reject("invalid_citation")
                 if ref not in receipts:
                     receipts.append(ref)
-            bound.add(proof["anchor"])
-        if bound!=set(row["passages"]) or not any(p["role"]=="fact" for p in evidence):
-            return []
+            if proof["role"] == "fact" and proof["at"] == proof["anchor"]:
+                bound.add(proof["anchor"])
+        if bound!=set(row["passages"]):
+            return reject("missing_fact_witness")
         return receipts
 
     def resolve(self, review, ids):

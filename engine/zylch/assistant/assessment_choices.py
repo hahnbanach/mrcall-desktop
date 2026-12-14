@@ -1,7 +1,5 @@
 """Issue local choices for one independent evaluation of a company answer."""
 
-from collections import defaultdict
-
 
 def issue(packet):
     options = {}
@@ -52,48 +50,62 @@ def can_cover(packet, oid, choice):
     uid, anchor = packet["options"][oid][choice]
     if packet["needs"][oid] == "practice" and anchor == "scoped":
         return False
-    ids = packet["units"][uid]["spans"]
+    return established_voice(packet, packet["units"][uid]["spans"])
+
+
+def established_voice(packet, ids):
     voices = {(packet["passages"][p]["voice"], packet["passages"][p].get("speaker")) for p in ids}
     return len(voices) == 1 and next(iter(voices))[0] != "unestablished"
 
 
-def response_schema(packet, record, array):
-    def enum(values):
-        return {"type": "string", "enum": list(values)}
+def response_schema(record, array):
+    string = {"type": "string"}
+    repair = record({"choice": string, "text": string, "anchor": string, "support": array(string)})
+    decision = record(
+        {
+            "id": string,
+            "state": {"type": "string", "enum": ["missing", "partial", "covered"]},
+            "choices": array({"anyOf": [string, repair]}),
+        }
+    )
+    return record({"decisions": array(decision), "withdraw": array(string)})
 
-    rows, definitions = {}, {}
-    for oid, choices in packet["options"].items():
-        variants = [record({"state": enum(["missing"])})]
-        registered = {}
-        for state in ("partial", "covered"):
-            eligible = tuple(k for k in choices if state == "partial" or can_cover(packet, oid, k))
-            if not eligible:
-                continue
-            if eligible not in registered:
-                key = f"{oid}_{state}"
-                registered[eligible] = {"$ref": f"#/$defs/{key}"}
-                domains = defaultdict(list)
-                for k in eligible:
-                    domains[allowed_passages(packet, *choices[k])].append(k)
-                alternatives = [enum(eligible)]
-                for evidence, keys in domains.items():
-                    alternatives.append(
-                        record(
-                            {
-                                "choice": enum(keys),
-                                "text": {"type": "string"},
-                                "anchor": enum(evidence),
-                                "support": array(enum(evidence)),
-                            }
-                        )
-                    )
-                definitions[key] = {"anyOf": alternatives}
-            item = registered[eligible]
-            variants.append(record({"state": enum([state]), "first": item, "also": array(item)}))
-        rows[oid] = {"anyOf": variants}
+
+def decode_assessment(packet, raw, candidates):
+    if not isinstance(raw, dict) or set(raw) != {"decisions", "withdraw"}:
+        return None
+    rows = raw["decisions"]
+    if not isinstance(rows, list) or len(rows) != len(packet["options"]):
+        return None
+    indexed = {}
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"id", "state", "choices"}:
+            return None
+        oid, state, choices = row["id"], row["state"], row["choices"]
+        if (
+            not isinstance(oid, str)
+            or oid not in packet["options"]
+            or oid in indexed
+            or state not in ("missing", "partial", "covered")
+            or not isinstance(choices, list)
+            or len(choices) > len(candidates)
+            or (state == "missing") != (not choices)
+        ):
+            return None
+        indexed[oid] = {"state": state}
+        if choices:
+            indexed[oid].update(first=choices[0], also=choices[1:])
     if packet.get("prior"):
-        rows["withdraw"] = array(enum(packet["prior"]))
-    return {**record(rows), "$defs": definitions}
+        indexed["withdraw"] = raw["withdraw"]
+    elif raw["withdraw"] != []:
+        return None
+    return decode(packet, indexed, candidates)
+
+
+def unit_key(candidates, uid, text="", spans=None):
+    unit = candidates[uid]
+    original = candidates[unit.get("same_text_as", uid)]
+    return text or original.get("text"), frozenset(spans or unit["spans"])
 
 
 def decode(packet, raw, candidates):
@@ -102,10 +114,15 @@ def decode(packet, raw, candidates):
     ):
         return None
     withdrawals = raw.get("withdraw", [])
-    if not isinstance(withdrawals, list) or not all(
-        isinstance(k, str) and k in packet.get("prior", []) for k in withdrawals
+    prior = packet.get("prior", [])
+    if (
+        not isinstance(withdrawals, list)
+        or len(withdrawals) > len(prior)
+        or not all(isinstance(k, str) and k in prior for k in withdrawals)
+        or len(set(withdrawals)) != len(withdrawals)
     ):
         return None
+    withdrawn = {unit_key(candidates, uid) for uid in withdrawals}
     decisions = {}
     complete = []
     usable = False
@@ -161,12 +178,18 @@ def decode(packet, raw, candidates):
                 ) != len(ids):
                     invalid = True
                     continue
+                if row["state"] == "covered" and not established_voice(packet, ids):
+                    invalid = True
+                    continue
                 if anchor != "scoped":
                     anchor = ids[0]
                     if packet["passages"][anchor]["voice"] == "unestablished":
                         invalid = True
                         continue
                 text = repair["text"].strip()
+            if withdrawn and unit_key(candidates, uid, text, ids) in withdrawn:
+                invalid = True
+                continue
             action = "keep" if repair is None else "replace"
             spans = [] if repair is None else ids
             decision = decisions.setdefault(
