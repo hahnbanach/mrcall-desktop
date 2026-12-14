@@ -221,6 +221,7 @@ class ScriptedProvider:
         # A proof may be asked beside its audit: it is answered after that audit has been handled here,
         # and `delays` holds a reply back by stage so a test can decide which of the two returns first.
         self.audit_turn, self.audits_handled, self.advance_proofs, self.delays, self.concurrent_holds = threading.Condition(), {}, {}, {}, []
+        self.paired_reservations = {}
         self.audit_pair = threading.local()
         self.requirements = lambda question: {"requirements":[{"phrase":question,"target":question,"families":[]}]}
         self.coverage = lambda fields, checks: [{"id":oid,"state":"answered" if kept else "missing",
@@ -537,6 +538,7 @@ class ScriptedProvider:
         self.requests.append(body)
         if paired:
             self.concurrent_holds.append((stage, len(active)))
+            self.paired_reservations[stage] = frozenset(row["id"] for row in active)
             pair = json.dumps({k: v for k, v in fields.items() if k != "narrowings"}, sort_keys=True)
             if stage == "compact_audit":
                 self.audit_pair.key = pair
