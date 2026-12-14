@@ -7,7 +7,7 @@ import time
 import httpx
 import pytest
 
-from tests.rpc.test_company_memory_candidate import MODELS, OWNER, assert_settled, calls, journey
+from tests.rpc.test_company_memory_candidate import MODELS, OWNER, FixtureTool, assert_settled, calls, journey, review_json
 from zylch.assistant import compact_answer as compact
 from zylch.auth import clear_session, set_session
 
@@ -372,3 +372,102 @@ def test_answer_reuse_and_exhaustion_across_source_reads(monkeypatch, counter, a
     assert policies.count(compact.GROUND) == (1 if counter == "unit_call_count" else 2)
     assert review.stages[-1]["stage"] == admission and review.stages[-1]["stop"] == "not_admitted"
     assert getattr(review, counter) == MAX_CALLS
+
+
+@pytest.mark.parametrize("mode", ["initial_overflow", "veto_overflow", "prior_overflow",
+                                  "veto_again", "prior_revoked", "prior_renewed"])
+def test_status_after_discovery(journey, monkeypatch, mode):
+    execute = FixtureTool.execute
+
+    async def lookup(tool, query="", **kwargs):
+        return await execute(tool, query or kwargs.get("email_id", ""), **kwargs)
+
+    monkeypatch.setattr(FixtureTool, "execute", lookup)
+    provider = journey.configure(MODELS[-1], chain="published")
+    prior = mode.startswith("prior_")
+    initial = mode == "initial_overflow"
+    overflow = mode.endswith("_overflow")
+    claim = OPEN if prior else RULE
+    journey.documents = {
+        "read_document": {"path": "schedule.md", "text": "\n\n".join([claim, FILLER, LIMIT])},
+        "search_local_emails": {"matches": [{"id": "hours", "subject": "Hours"}]},
+        "search_local_memory": {"results": []},
+        "read_email": {"id": "hours", "headers": {"subject": "Hours"},
+                       "body_plain": "Unrelated inventory.\n" * (1620 if overflow else 3)},
+    }
+    previous = []
+
+    def search(body):
+        previous.extend(provider.current_review.prior_selections)
+        return json.dumps({"kind": "retrieve", "queries": {"mail": "hours"}})
+
+    provider.replies = [calls(["read_document", "read_email"] if initial else ["read_document"]),
+                        "Here is the report.", search, json.dumps({"open": ["C1"]})]
+    provider.assess_originals = lambda f: {"requirements": [{
+        "phrase": QUESTION, "target": QUESTION, "families": [] if initial else ["mail"],
+        "need": "other", "direct": {"id": "", "quote": ""},
+    }]}
+
+    def write_or_audit(stage, fields):
+        if stage == "compact_repair":
+            return ""
+        if stage == "compact_write":
+            pid = next(k for k, row in fields["documents"][0]["passages"].items() if row["text"].strip() == claim)
+            return {"statements": [compact.written_proposition(claim, [pid])]}
+        flags = {**dict.fromkeys(compact.LOCAL, True), "comparison": "not_applicable",
+                 "independent": True, "derived": False, "calculations": [], "needs": ["O1"]}
+        return {"language": "en", "overall": dict.fromkeys(compact.GLOBAL, True), "units": {"U1": flags},
+                "coverage": {"O1": {"state": "covered", "gap": ""}}}
+
+    def localized(fields, body):
+        if prior:
+            return ""
+        if "units" not in fields:
+            pid = next(k for k, row in fields["passages"].items() if row["text"].strip() == claim)
+            return {"language": "en", "units": [{"text": claim, "spans": [pid]}]}
+        return {"decisions": [{"id": "U1", "action": "keep", "text": "", "spans": [], "requirements": ["O1"]}],
+                "complete": ["O1"]}
+
+    provider.compact = write_or_audit
+    provider.localized = localized
+    provider.choose_certified = lambda f, b: {"O1": {"use": ["U1"], "complete": False}}
+    provider.status = lambda f, b: {
+        "U1": "supported" if prior and (len(f["documents"]) == 1 or mode == "prior_renewed") else "insufficient"
+    }
+    set_session(uid=OWNER, email=OWNER + "@example.test", id_token="local-control",
+                expires_at_ms=int(time.time() * 1000) + 600000)
+    try:
+        result = asyncio.run(journey.ask(QUESTION))
+        report = result["metadata"]["source_review"]
+        assert any(row["tool"] == "read_email" and row["complete"] for row in report["reads"])
+        assert bool(previous) == prior
+        assert (claim in result["response"]) == (mode == "prior_renewed")
+        assert bool(report.get("support")) == (mode == "prior_renewed")
+        assert not {"localized_generate", "localized_assess", "unit_entailment"}.intersection(
+            row["purpose"] for row in report["reviews"])
+        assert [r["check"] for r in report["reviews"] if r["purpose"] == "compact_ground"] == [
+            "grounding", "status"] * (0 if initial else 1 if overflow else 2)
+        assert any(s["stage"] == "compact_admission" and s["stop"] == "incomplete_context"
+                   for s in report["stages"]) == overflow
+        assert_settled(provider)
+    finally:
+        clear_session()
+
+
+def test_authenticated_memory_card_without_original_keeps_localized_review(journey):
+    provider = journey.configure(MODELS[-1], chain="published")
+    journey.documents = {"search_local_memory": {
+        "found": True, "results": [{"blob_id": "hours-card", "content": OPEN}],
+    }}
+    provider.replies = [calls(["search_local_memory"]), OPEN, review_json([(OPEN, "R1.1", OPEN)])]
+    set_session(uid=OWNER, email=OWNER + "@example.test", id_token="local-control",
+                expires_at_ms=int(time.time() * 1000) + 600000)
+    try:
+        result = asyncio.run(journey.ask("Which hours are recorded on the market card?"))
+        report = result["metadata"]["source_review"]
+        assert OPEN in result["response"] and "Company memory card" in result["response"]
+        assert report["support"][0]["citations"][0]["id"] == "R1.1"
+        assert any(r["purpose"] == "localized_generate" for r in report["reviews"])
+        assert_settled(provider)
+    finally:
+        clear_session()

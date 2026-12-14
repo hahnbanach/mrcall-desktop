@@ -602,15 +602,18 @@ class ZylchAIAgent(BaseConversationalAgent):
         review.assessments.clear()
         review.narrowed_gaps.clear()
         review.obligation_links.clear()
-        if review.session and review.has_original():
+        if review.requires_compact():
             from . import compact_answer
             from .compact_sources import Originals
 
+            review.compact_started = True
             originals = Originals(review)
-            if not originals.documents and review.explicit_scope:
+            if not originals.documents:
+                review.discard_previous_answer()
+                review.stages.append({"stage": "compact_admission", "stop": "incomplete_context"})
                 return json.dumps(answer_coverage.finish(review, {"kind":"company","language":review.language,
                     "claims":[],"gaps":[],"follow_up":""}, self.tool_map, final))
-            if originals.documents:
+            else:
                 review.audit_until = None
                 async def compact_call(fields, policy, purpose):
                     return await self._review_json(review, fields, policy, clock, purpose)

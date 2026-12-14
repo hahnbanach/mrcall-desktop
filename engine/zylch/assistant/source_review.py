@@ -152,6 +152,7 @@ class SourceReview:
     prior_selections: list = field(default_factory=list)
     localized_approved: dict = field(default_factory=dict)
     localized_hypotheses: dict = field(default_factory=dict)
+    compact_started: bool = False
     compact_results: dict = field(default_factory=dict)
     compact_repaired: bool = False
     localized_attempted: set = field(default_factory=set)
@@ -228,6 +229,9 @@ class SourceReview:
             and r["tool"] in {"read_email", "read_document", "read_company_project"}
             for r in self.reads.values()
         )
+
+    def requires_compact(self):
+        return self.compact_started or (self.session is not None and self.has_original())
 
     def recovery_limit(self):
         from .source_coverage import ROUND_LIMIT
@@ -358,6 +362,8 @@ class SourceReview:
             elif block.name == "read_document" and data.get("text"):
                 item.update(complete=True, path=data.get("path"), text=data["text"])
 
+        if any(item["complete"] for item in entries) and self.requires_compact():
+            self.discard_previous_answer()
         self.coverage.add_round(entries)
 
     def _email_page(self,handle,item,data,params):
@@ -470,6 +476,13 @@ class SourceReview:
         self.partial = ""
         self.support.clear()
         self.recheck_partial = False
+
+    def discard_previous_answer(self):
+        self._discard_partial()
+        self.prior_selections.clear()
+        self.partial_candidates.clear()
+        self.partial_gaps.clear()
+        self.partial_coverage_unknown = False
 
     @staticmethod
     def _new_evidence(tool, data):
