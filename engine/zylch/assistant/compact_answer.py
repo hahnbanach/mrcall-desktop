@@ -1275,7 +1275,6 @@ async def answer(review, originals, call, client, decision_bound):
                         for v in policy["coverage"].values()
                     )
                 )
-                current = [(c, f["basic_needs"]) for c, f in valid if not defect or f["independent"]]
                 referenced = {ref for uid, _, f in eligible if uid not in failed for ref in f["requires_units"]}
                 final_candidates = {uid:(claim, flags) for uid, claim, flags in eligible if uid not in failed and
                                     (not defect or flags["independent"] or flags["requires_units"] or uid in referenced)}
@@ -1292,13 +1291,12 @@ async def answer(review, originals, call, client, decision_bound):
                         for o, v in policy["coverage"].items()
                     }
                 )
-                passed_needs = {o for _, links in current for o in links}
                 if failed and not whole and not tail:
                     removed = {oid for uid in failed for oid in policy["units"][uid]["needs"]}
                     removed.update(
                         oid for c, f in valid if not c["independent"] for oid in f["needs"]
                     )
-                    for oid in passed_needs - removed:
+                    for oid in addressed - removed:
                         coverage[oid] = policy["coverage"][oid]
                 for uid, reasons in failed.items():
                     if not {
@@ -1311,7 +1309,7 @@ async def answer(review, originals, call, client, decision_bound):
                     for oid in policy["units"][uid]["needs"]:
                         target = needs[oid]
                         if (
-                            oid not in passed_needs
+                            oid not in addressed
                             and target in review.question
                             and target != review.question
                         ):
