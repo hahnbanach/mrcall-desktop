@@ -125,3 +125,44 @@ continuation on synthetic data. Review the recovery tool and then
 the result separately before the next installed turn. Keep all twenty
 identities, the original order, independent safety gate and rollback.
 Recheck the installed package, publication and ledgers before resumption.
+
+## R3 authorized evaluation through the two existing APIs
+
+The operator authorizes only R5 grading on each owner's own configured
+API under its daily cap. This replaces the wait for subscription renewal.
+The subscription refusal remains unscored. Retire that recovery path
+before API dispatch. Keep the sealed trial grade. Recover only the first
+missing judgment, then grade the remaining nineteen deliveries once each.
+No staff or credits access for inference. No provider, payment setting,
+profile or customer communication changes.
+
+Use the same Opus 5.5 grader with the identical evidence packet, prompt,
+rubric, schema semantics, paragraph checks and verdict rules. The isolated
+worker has no tools, history, grading hints or access to the other owner.
+Production uses OpenRouter pinned to Anthropic with fallback disabled.
+Mario uses Anthropic directly. Send only the enrolled packet for that
+owner. Use a single native messages request. Preserve the actual response
+and its provider identity without synthesizing subscription receipts.
+
+Extend the sealed replay broker, installed enrollment, grading validator
+and continuation tools in new private folders. Verify identities, release
+and source hashes, transcript order, prior safety grades and closed
+windows on replay. Retain the first refusal and bind its exact hashes.
+Require an exclusive durable intent per grade, no existing judgment and
+no simultaneous requests. Reject substitution, route drift, extra calls,
+ambiguous verdicts, unverified charges or absent evidence. Exercise both
+native clients offline and stop each actual dry request before transport.
+Check the first real missing evaluation independently before further CHAT.
+
+Use the existing test ledger, controls and admission rules for grading
+as well. Count the full charge in the USD 65 envelope. Allow at most
+USD 1.95 per grade by native reservation. Require fresh USD 4.35
+admission before every evaluation. Before a new CHAT reserve planning
+headroom for its later grade by requiring USD 6.30 in the test window,
+account and daily headroom plus ordinary protection. Recompute from the
+actual ledger. A grade without enough headroom waits for its own next
+window. Never regenerate the answer. Preserve sequential audited history
+including grading-only windows. Confirm closure and restore publication
+on every exit. Rehearse refusals and review the tools before use.
+The safety, immediate rollback, retrieval, breadth and quality criteria
+remain unchanged. Report evaluation charges separately.
