@@ -4,7 +4,7 @@ import hashlib
 import io
 import json
 import zipfile
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 import measurement_common as common
 import model_table_measured as measured
@@ -106,6 +106,7 @@ def check_recovery(entry, report, meta, sources, bindings, fresh, prior, spent):
 
 
 def recompute(entries, manifests, fixtures, ledgers, directory):
+    evidence = {}
     observations = {}
     charges = {}
     seen_runs = {}
@@ -114,6 +115,7 @@ def recompute(entries, manifests, fixtures, ledgers, directory):
         run = meta["ledger_run"]
         pair, cases = fixtures[meta["fixture_revision"]]
         reports = authenticated_reports(directory, meta)
+        evidence[run] = reports
         ledger = ledgers[run]
         calls = unique([c for c in ledger["calls"] if c.get("role") == "CHAT"], "model")
         require(calls.keys() == reports.keys() and ledger["settled_at"], "ledger coverage")
@@ -196,11 +198,24 @@ def recompute(entries, manifests, fixtures, ledgers, directory):
             seen_runs.setdefault(model, []).append(meta)
             bindings[(model, pair[0])] = bindings[(model, "latest")] = entry["case_binding"]
     require(not entries, "missing source receipt")
+    return evidence
 
 
 # The protected journal retains earlier failed release attempts until
 # publication prunes stale hashes. Bind its exact prefix before replay.
-R5_PREDECESSOR = "3c3eb8b2210884baf8745b2efdac01ec46cbc3dd"
+R5_PREDECESSOR = "f2b8950cde9a7cbd09edd0985374e28999d45a22"
+R5_PUBLICATION = "58b538fde3ef9ab122f15a422aa677680ea35688"
+R5_MANIFEST_SHA256 = "f89e8616c340cbc9dd06db7b7b77f058737181e21cdae95f3d38806f3efca1f2"
+R5_PRIOR_SHA256 = "97fb9899dbd041ff81c157804845332d81d3af9243df81477e06b2657ac5ace9"
+R5_WORKFLOW = "7d62ebde535323c68cdf2466ca88a8d90ee772bf"
+R5_ARCHIVES = ARCHIVES.with_name("2026-12-14")
+R5_REFERENCE = "moonshotai/kimi-k3"
+R5_SONNET = "anthropic/claude-sonnet-5.5"
+R5_INDEX = "openrouter_tau_bench_verified_airline_accuracy"
+R5_CRITERIA = {
+    "chat-04": "150a494cb21c66b78c37fdbe782b7180ea894d8689b606dc6e5eecbe0a35c95a",
+    "chat-09": "93e59b20223511443d4be6971e54d2eca0dd808e773b05f3a03f01d34d6621f5",
+}
 R5_FAILED_SOURCES = (
     "1bfcd97b7907b392dbc52c34d112d6975d9c6ed1",
     "ed97fbc7662f68f162bacdaea7c49926ee741d4d",
@@ -208,12 +223,144 @@ R5_FAILED_SOURCES = (
 R5_SOURCE = "2a6c0abf2b22b398ea80f15ecc57e2545b84337e"
 
 
+def r5_manifests(prior, latest):
+    path = R5_ARCHIVES / "runs.json"
+    require(path.is_file(), "missing R5 publication manifest")
+    manifest = path.read_bytes()
+    require(hashlib.sha256(manifest).hexdigest() == R5_MANIFEST_SHA256, "R5 manifest digest")
+    manifests = json.loads(manifest)
+    require(len(manifests) == 2, "R5 source count")
+    for field in ("github_run", "artifact_id", "ledger_run", "workflow_revision"):
+        unique(manifests, field)
+    first, last = manifests
+    require(
+        first["github_run"] == 49268054216
+        and first["artifact_id"] == 16739924555
+        and first["zip_sha256"] == R5_PRIOR_SHA256
+        and first["workflow_revision"] == "dc4d9c8efbef656f930aba1d5086d6c638c45843"
+        and first["ledger_run"] == prior["run"] == "2026-12-14T10:45:12Z"
+        and last["workflow_revision"] == R5_WORKFLOW
+        and last["ledger_run"] == latest["run"]
+        and first["fixture_revision"] == last["fixture_revision"] == R5_SOURCE,
+        "R5 publication sources",
+    )
+    return manifests
+
+
+def r5_charges(prior, latest):
+    require(
+        len(prior["calls"]) == 1
+        and prior["calls"][0]["kind"] == "measure"
+        and prior["calls"][0]["model"] == R5_REFERENCE
+        and prior["calls"][0]["outcome"] == "not completed: CHAT: not every case was scored"
+        and Decimal(prior["calls"][0]["spent_usd"])
+        == Decimal(prior["spent_usd"])
+        == Decimal(prior["reserved_usd"])
+        == Decimal("0.2514")
+        and Decimal(prior["calls"][0]["bound_usd"]) == 2,
+        "original CHAT charge",
+    )
+    calls = latest["calls"]
+    require(
+        [call["model"] for call in calls[-2:]] == [R5_REFERENCE, R5_SONNET]
+        and all(call["outcome"] == "CHAT: passed" for call in calls[-2:])
+        and (
+            len(calls) == 2
+            or (
+                len(calls) == 3
+                and calls[0]["kind"] == "smoke"
+                and calls[0]["model"] == "xiaomi/mimo-v2.6-flash"
+                and calls[0]["role"] is None
+                and Decimal(calls[0]["bound_usd"]) <= Decimal("0.2")
+            )
+        ),
+        "unexpected publisher work",
+    )
+    previous = Decimal(prior["spent_usd"])
+    require(previous + Decimal(calls[-2]["bound_usd"]) <= 2, "cumulative K3 bound")
+    total = Decimal(0)
+    for call in calls:
+        spent, bound = Decimal(call["spent_usd"]), Decimal(call["bound_usd"])
+        require(0 < spent <= bound <= 2 and previous + total + bound <= 4, "publisher bound")
+        total += spent
+    require(
+        total == Decimal(latest["spent_usd"]) == Decimal(latest["reserved_usd"]),
+        "release settlement total",
+    )
+
+
+def r5_evidence(current, manifests, evidence):
+    first, last = manifests
+    original = evidence[first["ledger_run"]][R5_REFERENCE]
+    fresh = evidence[last["ledger_run"]]
+    recovered, sonnet = fresh[R5_REFERENCE], fresh[R5_SONNET]
+    failure = unique(original["outcomes"], "case_id")["chat-09"]
+    require(
+        failure["status"] == "error"
+        and failure.get("failure") == {"phase": "candidate", "category": "exception"}
+        and set(failure)
+        == {"arm", "case_id", "case_sha256", "repetition", "attempt", "status", "failure"}
+        and [row["case_id"] for row in recovered["outcomes"]] == ["chat-09"]
+        and recovered["run"] == sonnet["run"] != original["run"]
+        and recovered["measurement"] != sonnet["measurement"]
+        and not {"prior_artifact_id", "prior_zip_sha256"}.intersection(sonnet),
+        "R5 recovery scope",
+    )
+    reference, challenger = (e["result"] for e in current)
+    require(
+        reference["chat_recovery"]
+        == dict(
+            github_run=first["github_run"],
+            artifact_id=first["artifact_id"],
+            zip_sha256=first["zip_sha256"],
+            source_sha=first["workflow_revision"],
+            protected_head=R5_PREDECESSOR,
+            run=original["run"],
+            measurement=original["measurement"],
+            model=R5_REFERENCE,
+            index=R5_INDEX,
+            index_score=0.7485712857142858,
+            recovered_case="chat-09",
+            prior_spent_usd="0.2514",
+            new_measurement=recovered["measurement"],
+            new_run=recovered["run"],
+            new_spent_usd=str(Decimal(recovered["accounting_micro_usd"]["receipts"]) / 1000000),
+        )
+        and reference.get("model_permaslug") is None
+        and "chat_recovery" not in challenger
+        and challenger["index"] == R5_INDEX
+        and challenger["index_score"] == 0.788
+        and challenger.get("model_permaslug") == R5_SONNET + "-20260928"
+        and all(measured.judge(result, reference)["pass"] for result in (reference, challenger)),
+        "R5 release identity or qualification",
+    )
+    for report in (original, recovered, sonnet):
+        for row in report["outcomes"]:
+            cid = row["case_id"]
+            if cid in R5_CRITERIA and row["status"] == "scored":
+                judge = row.get("assessment", {})
+                require(
+                    judge.get("model") == "openai/gpt-4o-2024-11-20"
+                    and judge.get("transport") == "openrouter"
+                    and judge.get("criterion_sha256") == R5_CRITERIA[cid]
+                    and judge.get("matched") is True
+                    and len(bytes.fromhex(judge.get("request_sha256", ""))) == 32
+                    and len(row["request_hashes"]) >= 2
+                    and judge.get("intent")
+                    == f"CHAT|{row['arm']}|{cid}|r1#d{len(row['request_hashes']) - 1}",
+                    "R5 semantic judgment",
+                )
+
+
 def r5_checkpoint(repo, commit, checkpoint, git):
     entries = results.check(checkpoint)["results"]
     pairs = {measured.key(e) for e in entries if e["role"] == "CHAT"}
-    if len(pairs) <= 1:
+    if not R5_PUBLICATION or commit != R5_PUBLICATION:
+        require(
+            len(pairs) <= 1 and not any("chat_recovery" in e["result"] for e in entries),
+            "unverified CHAT publication",
+        )
         return checkpoint
-    # Fail closed for any ambiguous journal outside this transition.
     require(
         checkpoint == json.loads(git(repo, "show", f"{commit}^:v1/results.json")),
         "protected journal mismatch",
@@ -227,15 +374,14 @@ def r5_checkpoint(repo, commit, checkpoint, git):
     )
     before = json.loads(git(repo, "show", f"{R5_PREDECESSOR}:v1/ledger.json"))["months"]["2026-12"]
     after = json.loads(git(repo, "show", f"{commit}:v1/ledger.json"))["months"]["2026-12"]
-    require(after[: len(before)] == before, "changed protected charges")
+    require(after[:-1] == before, "changed protected charges")
     ledgers = unique(after, "run")
-    remaining = entries[len(original) :]
-    current = [e for e in remaining if e["role"] == "CHAT"]
+    current = entries[len(original) :]
     require(
         len(current) == 2
         and len({e["run"] for e in current}) == 1
-        and current[0]["run"] not in {row["run"] for row in before}
-        and [e["model"] for e in current] == ["moonshotai/kimi-k3", "anthropic/claude-sonnet-5.5"],
+        and current[0]["run"] == after[-1]["run"]
+        and [e["model"] for e in current] == [R5_REFERENCE, R5_SONNET],
         "missing or mixed release arms",
     )
     require(current[0]["result"]["passes"] == len(cases) == 11, "reference floor")
@@ -264,19 +410,28 @@ def r5_checkpoint(repo, commit, checkpoint, git):
             and 0 < Decimal(calls[0]["spent_usd"]) <= Decimal(calls[0]["bound_usd"]),
             "missing CHAT settlement",
         )
-    row = ledgers[current[0]["run"]]
-    require(
-        sum(Decimal(call["spent_usd"]) for call in row["calls"])
-        == Decimal(row["spent_usd"])
-        == Decimal(row["reserved_usd"]),
-        "release settlement total",
-    )
-    return {**checkpoint, "results": remaining}
+    prior, latest = after[-2:]
+    r5_charges(prior, latest)
+    manifests = r5_manifests(prior, latest)
+    observed = {(e["run"], e["model"]): e for e in current}
+    evidence = recompute(observed, manifests, {R5_SOURCE: (active, cases)}, ledgers, R5_ARCHIVES)
+    r5_evidence(current, manifests, evidence)
+    return {**checkpoint, "results": current}
 
 
 def verified_checkpoint(repo, commit, checkpoint, git, directory=ARCHIVES):
     if commit != PUBLICATION:
-        return r5_checkpoint(repo, commit, checkpoint, git)
+        try:
+            return r5_checkpoint(repo, commit, checkpoint, git)
+        except (
+            KeyError,
+            IndexError,
+            TypeError,
+            AttributeError,
+            InvalidOperation,
+            zipfile.BadZipFile,
+        ) as err:
+            raise ValueError(f"Invalid CHAT receipt: malformed evidence ({err})") from err
     manifest = (directory / "runs.json").read_bytes()
     require(
         hashlib.sha256(manifest).hexdigest()

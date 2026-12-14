@@ -260,9 +260,11 @@ For the R5 transition the protected journal at `3c3eb8b2` retains two
 failed reference scores under different case and prompt identities.
 `measurement_publication_receipts.py` checks the exact journal prefix,
 its ledger history and the case bindings from `1bfcd97b` and `ed97fbc7`.
-Only the two new CHAT measurements from one settled run under the
-`2a6c0abf` fixture enter replay. The reference must pass all eleven cases.
-The older results and charges stay in the protected history.
+The [December 14 receipts](publications/2026-12-14/README.md) bind ten
+scored K3 observations, one recovered error and a full Sonnet measurement
+under the `2a6c0abf` fixture. Only the complete verified pair enters replay.
+The reference must pass all eleven cases. Earlier results and charges stay
+in the protected history.
 
 The verifier reconstructs the bootstrap in a temporary checkout of the original
 source at `08858d1f4b83e822eca35094834ad88961715fc5`. It runs that revision's

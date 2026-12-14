@@ -158,3 +158,21 @@ Use the same gate, including all eleven reference passes. Reconstruct
 the combined result from both artifacts and ledger entries in the
 offline publication proof. Bind the release toolkit to the verified
 lineage. Recheck package, provenance, all routes and CI before merge.
+
+Recovery window `7d62ebde` requires a fully qualified staged reference
+before admitting Sonnet. The review reproduces a candidate with eleven
+label matches and invalid tool arguments and confirms refusal before
+reservation. Preview 49270201961 and all four checks pass. The original
+exception is not identifiable from its exported category. A round limit
+and a tool authorization error reproduce the same category offline.
+The protected baseline, two prior reference scores and live benchmark
+agree. The original case ZIP omits the numeric benchmark.
+
+[Publication 58b538fd](../../engine/tests/fixtures/measurement/publications/2026-12-14/README.md)
+combines the ten observed passes with chat-09 from 49270715859. K3 and
+Sonnet pass all eleven cases each with no critical failures. The new
+K3 charge is USD 0.011701 and Sonnet costs USD 0.724849. Including the
+incomplete arm, dev75 qualification costs USD 0.987950. The December
+ledger totals USD 17.329202, fully settled. Both presets keep Sonnet 5.5
+first on the OpenRouter and direct routes. Offline provenance reproduces
+the packaged measurement. The temporary workflow stays off main.
