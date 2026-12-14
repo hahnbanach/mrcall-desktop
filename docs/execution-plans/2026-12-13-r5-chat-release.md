@@ -124,3 +124,37 @@ identities at their source commits and replays the complete new pair.
 The synthetic replay and substitution tests pass. No selection policy
 changes. Preview 49265063342 identifies one required metadata probe for
 MiMo v2.6 Flash before the CHAT pair.
+
+## M2 amendment — Recover the unscored reference case
+
+Window review found an out-of-scope fallback could reserve money before
+refusal. The verification branch checks exact native projections and
+approved work before reservation. Invocation 49267262290 exited before
+inference when a catalog probe became unnecessary. The successor permits
+only the exact subset selected from the same metadata during preview,
+either no probe or the one MiMo probe.
+
+Run 49268054216 at `dc4d9c8e` scores ten K3 cases successfully, including
+the deadline. The rule case ends with a candidate exception and no
+recorded answer or judgment. The encrypted trace has no exception type.
+The data branch at `f2b8950c` changes the ledger only. USD 0.251400
+settles with no open intents. Sonnet has no dispatch. Keep the error in
+the published evidence. A failed score is never recoverable this way.
+
+Use the existing native CHAT recovery path for the missing case only.
+Bind GitHub artifact 16739924555, its SHA-256, source, full case set,
+request identities, benchmark, original charge, all ten scored outcomes
+and the exact single error. Reject alterations, partial receipts,
+overlaps and other cases. Do not recover after changing the effective
+inputs to a scored case. Require a demonstrated correction for any
+reproduced deterministic failure. Improve private diagnostics for
+unclassified failures without capturing secrets or publishing answer
+text. A new failure requires fresh investigation.
+
+Retain the same USD 4 cumulative publisher window. The residual K3
+admission is USD 1.748600 at most. Project only its missing case, keep
+Sonnet's full arm and review the exact projections and live preview.
+Use the same gate, including all eleven reference passes. Reconstruct
+the combined result from both artifacts and ledger entries in the
+offline publication proof. Bind the release toolkit to the verified
+lineage. Recheck package, provenance, all routes and CI before merge.
