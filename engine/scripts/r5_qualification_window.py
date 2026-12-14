@@ -23,6 +23,7 @@ MODELS = ("moonshotai/kimi-k3", "anthropic/claude-sonnet-5.5")
 # Simulated settlements include margin over December 7 receipts. The publisher
 # separately requires each native projection to fit the actual remaining cap.
 ESTIMATES = dict(zip(MODELS, (Decimal("0.30"), Decimal("1.05"))))
+PROJECTIONS = dict(zip(MODELS, (Decimal("1.60704385"), Decimal("1.304003"))))
 SMOKES = ("xiaomi/mimo-v2.6-flash",)
 EXPECTED_HASHES = {
     "MNEMONIC": [
@@ -50,7 +51,11 @@ def release_hashes():
     sys.path.insert(0, str(engine))
     for name in ("tests", "zylch"):
         spec = importlib.util.find_spec(name)
-        if not spec or not spec.origin or Path(spec.origin).resolve() != engine / name / "__init__.py":
+        if (
+            not spec
+            or not spec.origin
+            or Path(spec.origin).resolve() != engine / name / "__init__.py"
+        ):
             raise SystemExit(f"The qualification reader {name} is outside this checkout.")
     roles = (*job.edges_of.common.CORPUS_ROLES, "CHAT")
     return {role: job.edges_of.dt.current_hashes(role) for role in roles}
@@ -148,7 +153,7 @@ def preview(files, raw, work, start, hashes):
         verify_requests=job.edges_of.verify_requests,
         now=lambda: start,
     )
-    summary = job.Run(edges, job.rm.ROLES, CAP, False, 90)()
+    summary = ReviewedWindow(edges, job.rm.ROLES, CAP, False, 90)()
     reference_count = sum(
         entry["role"] in roles and entry["model"] == reference for entry in attempted
     )
@@ -186,6 +191,45 @@ def preview(files, raw, work, start, hashes):
         )
 
 
+class ReviewedWindow(job.Run):
+    """Refuse unexpected work before the native ledger can reserve it."""
+
+    def _blocked(self, check):
+        sequence = {
+            "smoke": [job.decide.Check("smoke", model) for model in SMOKES],
+            "measure": [job.decide.Check("measure", model, "CHAT") for model in MODELS],
+        }.get(check.kind, [])
+        done = sum(call["kind"] == check.kind for call in self.s["calls"])
+        if done >= len(sequence) or check != sequence[done]:
+            raise job.Failed(f"Outside the reviewed window: {check}")
+        if check.kind == "measure":
+            if self.edges.measure_bounded is None:
+                raise job.Failed("Unbounded measurements are disabled")
+            key = (check.role, check.model)
+            if key not in self.state["projected"]:
+                self._project(check)
+            if self.state["projected"].get(key) != PROJECTIONS[check.model]:
+                raise job.Failed(f"Projection changed for {check}")
+        return super()._blocked(check)
+
+    def _files(self, rec, snap, d):
+        calls = self.s["calls"]
+        for kind, expected in (("smoke", SMOKES), ("measure", MODELS)):
+            if tuple(c["model"] for c in calls if c["kind"] == kind) != expected:
+                raise job.Failed("Incomplete reviewed sequence")
+        chat = self.ctx["measured"]["roles"]["CHAT"]
+        if job.measured_of.key(chat) != tuple(EXPECTED_HASHES["CHAT"]) or not all(
+            chat["results"].get(model, {}).get("pass") for model in MODELS
+        ):
+            raise job.Failed("The reviewed CHAT pair did not qualify")
+        for preset in d["presets"].values():
+            for column in job.decide.COLUMNS:
+                ranking = preset["roles"]["CHAT"][column]
+                if not ranking or ranking[0]["id"] != MODELS[-1]:
+                    raise job.Failed("The reviewed CHAT selection changed")
+        return super()._files(rec, snap, d)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("preview", "paid"), required=True)
@@ -218,39 +262,11 @@ def main():
     edges = job.edges_of.default(args.data, None, args.work, CAP)
     edges.hashes = bind_hashes(edges.hashes, hashes)
     edges.sources = lambda _: raw
-    bounded = edges.measure_bounded
-    allowed = iter(MODELS)
-    allowed_smokes = iter(SMOKES)
-
-    def scoped(role, model, scores, cap):
-        if role != "CHAT" or model != next(allowed, None) or cap > MAXIMUM:
-            raise RuntimeError("The live measurement is outside the reviewed CHAT sequence")
-        return bounded(role, model, scores, cap)
-
-    edges.measure_bounded = scoped
-    original_smoke = edges.smoke
-
-    def scoped_smoke(model):
-        if model != next(allowed_smokes, None):
-            raise RuntimeError("The live smoke is outside the reviewed model set")
-        return original_smoke(model)
-
-    edges.smoke = scoped_smoke
-    edges.measure = lambda *_: sys.exit("Unbounded measurements are disabled")
-    job.MONTHLY_CAP_USD = CAP
-    return job.main(
-        [
-            "--data",
-            str(args.data),
-            "--work",
-            str(args.work),
-            "--monthly-cap-usd",
-            str(CAP),
-            "--deadline-minutes",
-            "90",
-        ],
-        edges=edges,
-    )
+    summary = ReviewedWindow(edges, job.rm.ROLES, CAP, False, 90)()
+    report = job.records.report(summary)
+    Path("model-table-report.md").write_text(report, encoding="utf-8")
+    print(report)
+    return summary["code"]
 
 
 if __name__ == "__main__":
