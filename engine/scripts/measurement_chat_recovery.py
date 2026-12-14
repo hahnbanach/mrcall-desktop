@@ -52,7 +52,11 @@ class Recovery:
         return [*self.rows, *fresh]
 
 
-def load(path: Path, sha256, source, model, hashes, benchmark, call, *, mode="live"):
+def load(
+    path: Path, sha256, source, model, hashes, benchmark, call, *, mode="live", missing="chat-04"
+):
+    if missing not in {"chat-04", "chat-09"}:
+        raise ValueError("Unsupported incomplete CHAT case")
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != sha256:
         raise ValueError("Unverified CHAT recovery artifact")
@@ -101,9 +105,15 @@ def load(path: Path, sha256, source, model, hashes, benchmark, call, *, mode="li
             or a["attempt"] != 1
         ):
             raise ValueError("Prior CHAT case identity mismatch")
-        if cid == "chat-04" and a["status"] == "error":
+        if cid == missing and a["status"] == "error":
+            if missing == "chat-09" and (
+                a.get("failure") != {"phase": "candidate", "category": "exception"}
+                or set(a)
+                != {"arm", "case_id", "repetition", "attempt", "status", "case_sha256", "failure"}
+            ):
+                raise ValueError("Expected an unscored candidate exception")
             continue
-        if cid == "chat-04" or a["status"] != "scored":
+        if cid == missing or a["status"] != "scored":
             raise ValueError("Unexpected set of incomplete CHAT cases")
         digests = [a["answer_sha256"], *a["request_hashes"]]
         if len(digests) < 2 or any(len(bytes.fromhex(d)) != 32 for d in digests):
@@ -133,6 +143,6 @@ def load(path: Path, sha256, source, model, hashes, benchmark, call, *, mode="li
         "index": benchmark[0],
         "index_score": benchmark[1],
         "prior_spent_usd": str(paid),
-        "recovered_case": "chat-04",
+        "recovered_case": missing,
     }
-    return Recovery(model, tuple(hashes), mode, *benchmark, "chat-04", paid, rows, binding)
+    return Recovery(model, tuple(hashes), mode, *benchmark, missing, paid, rows, binding)
