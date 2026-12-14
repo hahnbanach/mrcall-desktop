@@ -17,13 +17,13 @@ TOPICS = ["Who may borrow the telescope and for how long", "where must it be ret
 QUESTION = ", and ".join(TOPICS) + "?"
 
 
-def invoke(journey, provider, ask):
+def invoke(journey, provider, ask, prefix=""):
     set_session(uid=OWNER, email=OWNER + "@example.test", id_token="local-control",
                 expires_at_ms=int(time.time() * 1000) + 600000)
     try:
         provider.replies = [calls(["read_document"]), "I read the loan rules."]
         journey.documents["read_document"] = {
-            "path": "loans.md", "text": "\n\n".join((ACCESS, CONDITION, DURATION, RETURN))
+            "path": "loans.md", "text": prefix + "\n\n".join((ACCESS, CONDITION, DURATION, RETURN))
         }
         provider.assess_originals = lambda packet: {"requirements": [
             {"phrase": q, "target": q, "families": [], "need": "scoped", "direct": {"id": "", "quote": ""}}
@@ -271,3 +271,105 @@ def test_unresolved_repair_preserves_first_audit_restrictions(journey, route, ou
 
 def test_repaired_condition_cannot_be_narrowed_away(journey):
     exercise_unresolved_repair(journey, journey.ask, "keep", "replace", MODELS[1])
+
+
+def exercise_evidence_identity(journey, ask, mode, model):
+    provider = journey.configure(model, chain="published")
+    heading = "## Weekdays"
+    displayed = heading + "\n" + ACCESS
+    duplicate = mode.startswith("duplicate")
+    required = mode in ("dropped", "retained", "duplicate_condition", "contradicted_with_condition")
+    observed = []
+
+    def respond(stage, packet):
+        refs = passages(packet)
+        if stage == "compact_write":
+            if mode == "second_pass":
+                return {"statements": [compact.written_proposition(FALSE, [refs[RETURN]])]}
+            first = displayed if mode == "reverse" else ACCESS
+            rows = [compact.written_proposition(first, [refs[ACCESS]])]
+            if duplicate:
+                duplicate_text = displayed if mode == "duplicate_heading" else ACCESS
+                rows.append(compact.written_proposition(duplicate_text, [refs[ACCESS]]))
+            if required:
+                rows.append(compact.written_proposition(CONDITION, [refs[CONDITION]]))
+            if mode == "orphan":
+                rows.append(compact.written_proposition(FALSE, [refs[RETURN]]))
+            return {"statements": rows}
+        if stage == "compact_repair":
+            observed.append("repair")
+            if mode == "second_pass":
+                return {"keep": [], "changes": [
+                    {"for": target, "text": ACCESS, "passages": [refs[ACCESS]]} for target in ("U1", "O1")
+                ]}
+            if duplicate:
+                return ""
+            if mode == "orphan":
+                return {"keep": [{"unit": "U1", "passages": [refs[ACCESS]]}],
+                        "changes": [{"for": "U2", "text": RETURN, "passages": [refs[RETURN]]}]}
+            keep = [{"unit": "U2", "passages": [refs[CONDITION]]}] if mode == "retained" else []
+            replacement = ACCESS if mode == "reverse" else displayed
+            return {"keep": keep, "changes": [{"for": "O1", "text": replacement, "passages": [refs[ACCESS]]}]}
+        result = audit(packet)
+        flags = result["units"]
+        if "repair" not in observed:
+            if required:
+                dep = "U3" if duplicate else "U2"
+                flags["U1"].update(independent=False, requires_units=[dep])
+                flags[dep].update(answer_use="condition", independent=False)
+            if mode in ("dropped", "retained"):
+                flags["U1"]["needs"] = []
+            if mode == "unissued":
+                flags["U1"]["requires_units"] = ["U999"]
+            if mode == "orphan":
+                flags["U1"]["independent"] = False
+            if mode == "duplicate_audit":
+                flags["U1"]["supported"] = False
+        return result
+
+    def ground(packet, wire):
+        items = packet["propositions"]
+        observed.append("ground")
+        assert all(item["statement"] != ACCESS for item in items.values())
+        verdicts = dict.fromkeys(items, "supported")
+        if mode == "second_pass":
+            verdicts["U1"] = "contradicted"
+        elif "repair" not in observed:
+            if mode == "orphan":
+                verdicts["U2"] = "contradicted"
+            elif mode in ("contradicted", "contradicted_with_condition", "reverse",
+                          "duplicate", "duplicate_heading", "duplicate_last"):
+                verdicts["U2" if mode == "duplicate_last" else "U1"] = "contradicted"
+        return verdicts
+
+    def choose(packet, wire):
+        observed.append("select")
+        matching = [uid for uid, item in packet["certified"].items() if item["text"] == displayed]
+        answers = matching[:1] if mode == "duplicate_last" else matching[-1:]
+        return {"O1": {"use": answers, "complete": bool(answers)},
+                "O2": {"use": [], "complete": False}}
+
+    provider.compact = respond
+    provider.link_requirements = lambda packet, wire: {"links": "invalid"}
+    provider.ground = ground
+    provider.choose_certified = choose
+    text, report = invoke(journey, provider, ask, heading + "\n\n")
+    expected = mode in ("retained", "duplicate_condition")
+    assert (ACCESS in text) == (CONDITION in text) == expected
+    assert (RETURN in text) == (mode == "orphan")
+    if mode == "unissued":
+        assert not observed and not report.get("support")
+    elif mode == "second_pass":
+        assert observed == ["ground", "repair", "ground"]
+    elif expected:
+        assert "select" in observed
+    else:
+        assert "repair" in observed
+    return report
+
+
+@pytest.mark.parametrize("mode", ["contradicted", "contradicted_with_condition", "reverse", "dropped", "retained",
+                                  "duplicate", "duplicate_heading", "duplicate_last", "duplicate_audit",
+                                  "duplicate_condition", "orphan", "unissued", "second_pass"])
+def test_negative_decisions_and_conditions_follow_raw_and_displayed_evidence(journey, mode):
+    exercise_evidence_identity(journey, journey.ask, mode, MODELS[-1])

@@ -577,7 +577,9 @@ async def confirm_propositions(review, packet, items, dispatch, latest, bound):
                     entry.setdefault("losses", {})[uid] = "invalid_essential_links"
                 elif not essential and proposed and verdict["decision"] == "supported":
                     entry.setdefault("losses", {})[uid] = "not_essential"
-                review.grounding_decisions[key]=verdict
+                cached = review.grounding_decisions.get(key)
+                if not cached or cached["decision"] == "supported":
+                    review.grounding_decisions[key]=verdict
                 if verdict["decision"]=="supported":
                     accepted[uid]=verdict["essential"]
         except (TimeoutError, SourceDeadline, DailyBudgetExceeded, LLMPromptTooLargeError) as error:
@@ -625,18 +627,32 @@ def evidence_key(row):
     return identity([row["text"], sorted(row["passages"])])
 
 
-def repair_restrictions(rows, previous):
-    current = {}
-    for row in rows:
-        current.setdefault(evidence_key(row), []).append(row["id"])
+def evidence_keys(originals, row):
+    keys = {evidence_key(row)}
+    if row["bound"]:
+        shown = attested_text(originals, row)
+        if shown and shown != row["text"]:
+            keys.add(evidence_key({**row, "text": shown}))
+    return frozenset(keys)
+
+
+def repair_restrictions(keys, previous, checks=None):
     restrictions = {}
-    for key, checks in previous.items():
-        for uid in current.get(key, ()):
-            for flags, dependencies in checks:
-                if any(len(current.get(dep, ())) != 1 for dep in dependencies):
+    for uid, aliases in keys.items():
+        for prior, decisions in previous.items():
+            if aliases.isdisjoint(prior):
+                continue
+            for flags, dependencies in decisions:
+                matches = [[other for other, values in keys.items() if not dep.isdisjoint(values)]
+                           for dep in dependencies]
+                if any(len(ids) != 1 for ids in matches):
                     return None
-                mapped = [current[dep][0] for dep in dependencies]
-                restrictions.setdefault(uid, []).append((flags, mapped))
+                restrictions.setdefault(uid, []).append((flags, [ids[0] for ids in matches]))
+        if checks:
+            for other, values in keys.items():
+                if uid != other and not aliases.isdisjoint(values):
+                    flags = checks[other]
+                    restrictions.setdefault(uid, []).append((flags, flags["requires_units"]))
     return restrictions
 
 
@@ -644,7 +660,7 @@ def local_evidence(review, originals, row, flags, retained, restrictions, reject
     uid = row["id"]
     losses = []
     failed = [k for k in LOCAL if not flags[k]]
-    if evidence_key(row) in rejected:
+    if not evidence_keys(originals, row).isdisjoint(rejected):
         failed.append("previously_rejected")
     for previous, dependencies in restrictions:
         flags["requires_units"] = list(dict.fromkeys([*flags["requires_units"], *dependencies]))
@@ -1186,19 +1202,20 @@ async def answer(review, originals, call, client, decision_bound):
         if not conforms(result,local_schema("compact_repair",fix)["schema"]):
             return ""
         retained = {v["unit"]:v["passages"] for v in result["keep"]}
-        if any(retained.get(uid) != item["cited"] for uid, item in required.items()):
+        if any(retained.get(uid) != item["cited"] for uid, (item, _) in required.items()):
             review.stages.append({"stage":"repair_validation","stop":"lost_required_unit"})
             return ""
         revised = repair(rows,result,failed,missing,originals)
         if revised:
             proposed, _ = units(revised, originals.rows, catalog)
-            if repair_restrictions(proposed, previous_checks) is None:
+            aliases = {row["id"]: evidence_keys(originals, row) for row in proposed}
+            if repair_restrictions(aliases, previous_checks) is None:
                 review.stages.append({"stage":"repair_validation","stop":"lost_dependency"})
                 return ""
             for i, item in enumerate(result["keep"], 1):
                 uid = item["unit"]
                 if uid in required:
-                    retained_proofs[f"U{i}"] = (required[uid], final_candidates[uid][1]["basic_needs"])
+                    retained_proofs[f"U{i}"] = required[uid]
         return revised
 
     try:
@@ -1235,7 +1252,8 @@ async def answer(review, originals, call, client, decision_bound):
                 publication = narrowed_rows(rows, policy["narrowings"])
                 if not publication:
                     break
-                restrictions = repair_restrictions(publication, previous_checks)
+                keys = {row["id"]: evidence_keys(originals, row) for row in publication}
+                restrictions = repair_restrictions(keys, previous_checks, policy["units"])
                 if restrictions is None:
                     review.stages.append({"stage":"repair_validation","stop":"lost_dependency"})
                     break
@@ -1273,6 +1291,18 @@ async def answer(review, originals, call, client, decision_bound):
                 for uid in pending.keys() - approved:
                     failed[uid] = ["unverified_calculation_basis" if pending[uid]["calculations"]
                                    else "unverified_direct_statement"]
+                for original in rows:
+                    uid = original["id"]
+                    raw = evidence_keys(originals, original)
+                    if keys[uid].isdisjoint(raw):
+                        rejected.update(raw)
+                    if uid in failed and failed[uid] != ["unresolved_requirement"]:
+                        rejected.update(keys[uid])
+                for uid, aliases in keys.items():
+                    if uid not in failed and not aliases.isdisjoint(rejected):
+                        approved.pop(uid, None)
+                        failed[uid] = ["duplicate_veto"]
+                        validation["losses"].setdefault(uid, []).append("duplicate_veto")
                 for uid,_,flags in eligible:
                     flags["basic_needs"]=approved.get(uid,[])
                 valid = [(claim, flags) for uid, claim, flags in eligible if uid not in failed]
@@ -1344,17 +1374,11 @@ async def answer(review, originals, call, client, decision_bound):
                     # defect is a unit that is not needed, and a repair could only widen the answer.
                     review.stages.append({"stage":"compact_repair","stop":"basic_answer_sufficient"})
                     break
-                keys = {row["id"]: evidence_key(row) for row in publication}
-                for original in rows:
-                    uid = original["id"]
+                for uid in keys:
                     flags = policy["units"][uid]
                     dependencies = [keys[dep] for dep in flags["requires_units"]]
                     previous_checks.setdefault(keys[uid], []).append((flags, dependencies))
-                    if keys[uid] != evidence_key(original):
-                        rejected.add(evidence_key(original))
-                    if uid in failed and failed[uid] != ["unresolved_requirement"]:
-                        rejected.add(keys[uid])
-                required = {uid: pending[uid] for ids in retained.values() for uid in ids}
+                required = {uid: (pending[uid], approved[uid]) for ids in retained.values() for uid in ids}
                 revised = await revise(fields,publication,failed,missing,whole,required)
                 if not revised or revised == draft:
                     break
