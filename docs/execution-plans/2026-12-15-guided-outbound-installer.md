@@ -18,11 +18,14 @@ status: active
    Silicon candidate. Compare the package with the source and verify native
    execution if a runner is available. Perform doc-end and a separate fresh
    final review of the candidate and closure evidence before public tagging.
-3. Tag exactly the reviewed commit, watch its installer build and verify
-   the public release points at that commit and serves a nonempty Apple
-   Silicon DMG. Check signing and notarization separately. Record any
-   unavailable production telephone check without originating a call to a
-   customer. Production StarChat and hosted engine deployments stay in place.
+3. Tag exactly the reviewed release commit and promote the inspected
+   artifact-only build to GitHub Releases. Prove that the artifact's runtime
+   source and app manifests match the tagged commit. If the tag also dispatches
+   a redundant installer workflow, cancel that owned run before its publication
+   job can replace the verified asset. Download the public DMG and compare its
+   digest with the accepted candidate. Check signing and notarization separately.
+   Record any unavailable production telephone check. Production StarChat and
+   hosted engine deployments stay in place.
 4. Keep v0.1.57 downloadable as the rollback installer. If the patch has
    a production defect, withdraw the v0.1.58 installer without rewriting a
    published tag and restore the previous download recommendation.
