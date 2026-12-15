@@ -351,7 +351,7 @@ jobs:
         run: |
           bundle="dist/mac-arm64/MrCall Desktop.app"
           codesign --verify --deep --strict "$bundle"
-          lipo -verify_arch arm64 "$bundle/Contents/Resources/bin/zylch"
+          lipo "$bundle/Contents/Resources/bin/zylch" -verify_arch arm64
           smoke_home=$(mktemp -d)
           trap 'rm -rf "$smoke_home"' EXIT
           HOME="$smoke_home" "$bundle/Contents/Resources/bin/zylch" --help > "$smoke_home/help.txt"
@@ -362,6 +362,7 @@ jobs:
         run: ls -la dist/
 
       - name: Upload installer artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.platform }}-${{ matrix.arch }}
