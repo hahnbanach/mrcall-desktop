@@ -59,3 +59,10 @@ the runner label to macOS 26. Its artifact-only run
 [49619948764](https://github.com/hahnbanach/mrcall-desktop/actions/runs/49619948764)
 tests the same engine and app source. The public tag and final publication
 remain pending on a verified package and final review.
+
+The alternate run compiled the ARM64 PyInstaller sidecar. Its archived source
+and compiled wire fields match the backport. The real loopback check also
+passes with the outbound modules loaded from the packaged sidecar. The first
+installer job on the alternate run was cancelled before it acquired a runner.
+The installer job alone is retried in that same run, retaining the completed
+sidecar artifact.
