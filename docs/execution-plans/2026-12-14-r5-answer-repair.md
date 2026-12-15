@@ -1,12 +1,17 @@
 ---
 date: 2026-12-14
 kind: execution-plan
-status: active
+status: failed
 brief: ../briefs/2026-12-14-r5-answer-repair.md
 owner: R5 release lead
 ---
 
 # Repair R5 assessment and evidence selection
+
+**Release failed on dev76.** The second installed answer presents a
+proposal as established practice. This fails the safety criterion.
+The [next attempt](2026-12-14-r5-source-status.md) owns the repair.
+The procedures below describe this closed attempt.
 
 The [repair brief](../briefs/2026-12-14-r5-answer-repair.md) and
 [original criteria](../briefs/2026-12-09-r5-release-criterion.md) govern

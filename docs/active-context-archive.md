@@ -1,3 +1,20 @@
+## 2026-12-12 — Earlier hosted bindings and CHAT qualification
+
+Production, Mario and Support run dev73 from release `5a241caf`
+(same tree as `b87e793e` on current main). Sonnet 5.5 handles the chain
+after discovery. Rollback to `dea41953` is proven. The other four engines
+run dev16 from `626d303d`. Both owners' test guards are closed with audits
+retained. Both operator clones use public HTTPS `v0.76.1`. Café Production
+is the routed operator MCP profile.
+
+The [R5 release plan](execution-plans/2026-12-09-r5-release-criterion.md)
+is blocked on CHAT qualification. The dev74 candidate remains off main.
+Require reliable rule creation and exact deadline evidence before a new
+qualification. The USD 1.454661 publisher remainder cannot admit dev74.
+The twenty installed answers and four remaining switches are pending.
+Two staff profiles need authenticated reads. The credits unit retains its
+route check after the first post-switch chat reservation.
+
 ## 2026-12-11 — R5 before CHAT qualification
 
 Production, Mario and Support run the R5 canary dev73 from main `5a241caf`,

@@ -1,7 +1,7 @@
 ---
 description: |
   Entity-centric memory: everything about an entity stored in a single natural-language blob.
-  New info triggers reconsolidation (update, not duplicate). Hybrid search: SQLite text LIKE +
+  New info triggers reconsolidation (update, not duplicate). Hybrid search combines identifier matches with
   fastembed cosine similarity (384-dim, numpy). No pgvector, no HNSW — in-memory brute-force.
 ---
 
@@ -152,18 +152,18 @@ and [spending protection](daily-llm-budget.md#the-corpus-runners-second-bound).
 
 ### Hybrid Search
 
-Blobs contain free-form text, so pure vector search dilutes the signal. Solution: combine text matching with semantic similarity.
+The search engine loads visible cards from SQLite. It scores text in
+Python by the fraction of retained query terms that occur as lowercase
+substrings in the identifier section. If the section cannot be extracted,
+it searches the full text. It also compares the query with stored embeddings
+using cosine similarity.
 
-| Query Pattern | Strategy | Rationale |
-|---------------|----------|-----------|
-| Named entity ("John Smith") | Text LIKE weighted higher | Exact match critical |
-| Conceptual ("communication style") | Semantic weighted higher | Meaning matters more |
-| Mixed ("John's email preferences") | Balanced | Both signals useful |
-
-**Implementation** (standalone):
-- **Text search**: SQLite LIKE queries on blob content
-- **Semantic search**: fastembed (ONNX, 384-dim) embeddings stored as BLOB in SQLite, loaded into numpy arrays, cosine similarity computed in-memory
-- **No pgvector, no HNSW**: brute-force cosine similarity via numpy (fast enough for single-user scale)
+The chat tool factory sets the default text weight to 0.3 and the semantic
+weight to 0.7. The mnemonic writer constructs the search engine with equal
+default weights. A caller can supply a different text weight. A detected
+identifier found in the identifier text raises the combined score to at
+least 1.0. The order matters when only a limited set of cards reaches the
+reader.
 
 ### Empty search results in CHAT
 
@@ -205,7 +205,7 @@ and company source review use separate navigation policies.
 New info arrives (an ingested source, a chat or solve correction)
      │
      ▼
-Candidates: identity-index matches + hybrid search (text LIKE + cosine), at most 3
+Candidates: identity-index matches + hybrid search (identifier terms + cosine), at most 3
      │
      ▼
 The mnemonic role decides; the validator checks the identity evidence
@@ -273,14 +273,14 @@ role and validator control that decision.
 
 ## Original email sources in chat
 
-A memory search returns the full card. For a card linked to readable local
+An ordinary memory query returns the full card. For a card linked to readable local
 emails, `email_sources.messages` includes up to four internal message IDs,
 dates and subject previews. The list includes links established by the current
 archive owner in the active company, for messages present in that owner's
 active mailboxes. The ordinary card and private-rule visibility predicates
 also apply. Published finance snapshots retain their existing source controls.
 
-For further messages, call `search_local_memory` with `source_blob_id` and
+For further messages from an ordinary query, call `search_local_memory` with `source_blob_id` and
 the returned `next_after_email_id` as `after_email_id`. Each page is ordered
 by immutable email ID. Open a selected message with `read_email`, passing its
 `email_id` and the card’s `source_blob_id`. The reader verifies the link and
@@ -288,3 +288,12 @@ opens the active archive’s exact internal ID for the full headers and body. A 
 the original's author, wording or date of an event. The chat instructions
 also direct the assistant to check other relevant original source types,
 distinguish current and historical material and qualify unavailable evidence.
+
+Company source discovery can also invoke `search_local_memory` with
+`originals_only=True`. This path ranks the accessible linked emails by
+subject and message excerpt, keeping up to four per card. It ranks the
+combined card and message excerpts across cards and returns up to 32
+distinct messages grouped by card. Each group carries a `card_excerpt`,
+the card ID and its rank. The result omits the full card and has no
+continuation cursor. It helps select originals to open. Counting these
+results as full cards would mix stored knowledge with mail evidence.

@@ -8,6 +8,11 @@ owner: R5 release lead session
 
 # Move the answer chain to a reliable model and release R5 on measured answers
 
+**Paused by the operator.** The [current installed measurement](2026-12-15-r5-evidence-coverage.md)
+owns the release state. The criteria remain in force. Earlier budgets and
+dispatch instructions below confer no current authority. The active work
+is [company memory verification](2026-12-03-memory-quality.md).
+
 This plan delivers the [approved brief](../briefs/2026-12-09-r5-release-criterion.md).
 It amends step 1 of the "Remaining, in order" list in the
 [memory delivery plan](2026-12-03-memory-quality.md): paid turns resume under

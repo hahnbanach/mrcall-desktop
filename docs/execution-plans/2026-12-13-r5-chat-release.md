@@ -1,12 +1,17 @@
 ---
 date: 2026-12-13
 kind: execution-plan
-status: active
+status: failed
 brief: ../briefs/2026-12-13-r5-chat-release.md
 owner: R5 release lead
 ---
 
 # Publish and install R5 on verified CHAT decisions
+
+**Release failed on dev75.** The provider rejects a required assessment
+grammar on the tenth installed turn. The model publication remains valid.
+The [next attempt](2026-12-14-r5-answer-repair.md) owns the repair.
+The procedures below describe this closed attempt.
 
 The [brief](../briefs/2026-12-13-r5-chat-release.md) extends the
 [R5 plan](2026-12-09-r5-release-criterion.md). The lead owns integration,

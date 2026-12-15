@@ -8,6 +8,100 @@ owner: Product memory implementation session
 
 # Deliver reliable company memory on the installed engine
 
+## Current work — verify what the company remembers
+
+This is the operating plan for [product memory](../briefs/2026-12-03-memory-quality.md).
+Start here. The first deliverable is a measurement of what the stored cards
+retain and what a fresh client can recover from those cards alone. The R5
+answer release is paused by the operator. Its installed state and remaining
+obligations are in the [paused measurement](2026-12-15-r5-evidence-coverage.md).
+Earlier handoffs, budgets and dispatch instructions in the historical record
+below are inactive. No live operation follows from this documentation update.
+
+### What the evidence establishes
+
+- The December 3 sample has 2,725 rows, including 11 empty or truncated
+  fragments. Six inspected cards describe the same person. A shared
+  identifier alone cannot establish that the other matches are duplicates.
+  These are baseline observations. Current prevalence is unknown.
+- The installed client tests on earlier builds demonstrate a correction on
+  the same card, prior version retention, unchanged replay, fresh readback,
+  sharing and isolation. Two synthetic chat observations converge on one
+  person. A separate email exercise tests correction, replay, namesakes
+  and exclusion. Keep controlled transport cases separate from live replies.
+- The retained K3 benchmark scores 9/10 for memory decisions, 6/6 for
+  extraction and 13/13 for merge and verification. These test sets overlap.
+  Price correction fails one case. None estimates accuracy on the existing
+  company store. The writer under `engine/zylch/memory/mnemonic/` and
+  `engine/zylch/workers/memory.py` match between `dea41953` and `62eceb08`.
+  The surrounding retrieval and answer paths differ.
+- In the ten installed dev78 turns, eight return complete cards. Fourteen
+  of 30 email openings explicitly carry a card link. Four answers cite
+  project documents and two cite mail opened without that explicit link.
+  Four turns abstain. A missing link in a citation tells us nothing certain
+  about the influence of a card on an earlier search decision.
+
+### Next verification, in order
+
+1. **Establish a baseline before changing data.** The lead starts offline
+   with the December 3 audit, the two-source correction receipts, the failed
+   price case and existing installed observations. Identify the exact build,
+   eligible company store, owner, source dates and card versions for each.
+   Mark missing evidence unknown. Keep private records outside Git. Start with
+   independent synthetic companies and use authorized evidence for the
+   operational sample. Include unseen examples alongside known regressions.
+2. **Check the content before ranking it.** Freeze expected facts from
+   authorized source evidence independently of the cards. For each fact
+   record whether the source was processed, which entity was selected, the
+   write decision and the value actually committed. Inspect versions, source
+   links and any later consolidation. Distinguish an absent fact, an incorrect
+   value, a duplicate, a wrong subject, an obsolete value presented as current
+   and a fact intentionally excluded by policy. Check quantities, dates,
+   negation, corrections and planned versus completed work.
+3. **Measure retrieval separately.** Use a fresh authorized client with
+   only card and fact lookup available. Expose only stored card content and
+   facts to the answerer. Strip `email_sources` including IDs, subjects,
+   snippets and pagination. Exclude excerpt-only discovery results
+   (`card_excerpt`), original-document tools, project text and the answer key.
+   Keep source identities and links available only to the independent checker.
+   Record the query, ordered card IDs, rank of the first adequate card and
+   whether the returned content supports the expected answer. Compare with
+   the stored version and with a separate run allowing original sources.
+   Preserve the same question, scope and snapshot. Report changes in recall,
+   wrong answers and abstentions. Do not weaken production citation checks.
+4. **Repair the first demonstrated loss.** Extend the existing
+   [writer, indexes and consolidation](../../engine/docs/features/entity-memory-system.md).
+   Reproduce each failure before fixing it. Compare model decisions on the
+   same inputs if the evidence points to model selection. Review any change
+   to acceptance or implementation scope before coding. Recheck the affected
+   cases and independent controls through the normal installed client.
+5. **Prove prevention before historical repair.** Verify creation, correction
+   on the same ID, retained history, unchanged replay without duplicate
+   effects or charges, two-source convergence, namesake separation and
+   company isolation. Require independent readback and review on the target
+   build. For legacy data, rehearse a reversible disposition on a copy first.
+   Preserve owners, links, aliases and downstream references. Never combine
+   records solely because they share an address or phone number.
+
+### Completion evidence
+
+Report counts and denominators separately for eligible source facts retained,
+wrong or missing facts, cross-entity contamination, duplicate cards, correct
+retrieval when the fact is present, and complete card-only answers. Separate
+current and historical values, synthetic and operational samples, unknowns
+and tool failures. Compare before and after on the same cases. Retain every
+failure and identify the earliest observed divergence. The lead owns the
+comparison and independent reviews. No overall success percentage follows
+from the ten R5 turns or from the model benchmark.
+
+Memory acceptance remains open until the brief's installed checks and the
+legacy disposition have evidence. The separate answer release retains all
+[seven criteria](../briefs/2026-12-09-r5-release-criterion.md), rollback,
+billing and final-review obligations. Neither result closes the other.
+
+<details>
+<summary>Historical delivery record through December 9, including earlier operational instructions</summary>
+
 ## Protected historical replay before staging
 
 The approved repair verifies all recorded CHAT case revisions before selecting
@@ -2807,3 +2901,5 @@ release path. Retain source/artifact/installed bindings, native receipts,
 spend/holds, remaining limitations and test-data cleanup evidence. Rollback uses
 verified version/control restoration; never discard uncertain liabilities or
 replace a company corpus to hide failures. The operator’s explicit EUR 40 ceiling governs all probes.
+
+</details>

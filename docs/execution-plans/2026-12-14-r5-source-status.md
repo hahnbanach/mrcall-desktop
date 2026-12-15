@@ -1,12 +1,17 @@
 ---
 date: 2026-12-14
 kind: execution-plan
-status: active
+status: failed
 brief: ../briefs/2026-12-14-r5-source-status.md
 owner: R5 release lead
 ---
 
 # Check source status before certifying an R5 answer
+
+**Release failed on dev77.** Seven reference openings in ten installed
+turns leave a maximum of 17/20. The release requires 18. The
+[next attempt](2026-12-15-r5-evidence-coverage.md) owns the repair.
+The procedures below describe this closed attempt.
 
 The [brief](../briefs/2026-12-14-r5-source-status.md) starts a separate
 candidate after the [dev76 failure](2026-12-14-r5-answer-repair.md).

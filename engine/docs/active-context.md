@@ -9,8 +9,8 @@ are preserved verbatim in [active-context-archive.md](active-context-archive.md)
 ## State now
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
-all seven engines. Three use dev73 and four use dev16. The
-[R5 plan](../../docs/execution-plans/2026-12-09-r5-release-criterion.md)
+all seven engines. Three use dev78 and four use dev16. The
+[paused R5 measurement](../../docs/execution-plans/2026-12-15-r5-evidence-coverage.md)
 owns live bindings, rollback and spending windows. IMAP and SMTP use
 existing app passwords. Firebase and Calendar OAuth remain separate.
 
@@ -105,17 +105,17 @@ owns gateway, free quote and ordinary operator evidence.
   recurrent reanalysis budget-window refusals; one staff IMAP login fails.
 - The production voice-admission cause remains unknown. Wider voice detail,
   adverse cases, caller-history uniqueness and measured latency remain open.
-- R5 installed measurement requires a qualified CHAT publication. The
-  candidate dev74 remains uninstalled. Two staff sessions are unavailable
-  for authenticated verification. Billing recovery and historical
-  maintenance remain with the memory plan.
+- R5 is paused after ten installed observations. The owner windows are
+  closed. The [memory plan](../../docs/execution-plans/2026-12-03-memory-quality.md)
+  owns card accuracy, retrieval, prevention and historical maintenance.
 - Fresh-account installed Desktop and Windows, Calendar, WhatsApp isolation,
   product chat and broad security review remain separate obligations. Refused
   company joins still show only the reason, without settling detail in the app.
 
 ## Next
 
-1. Preserve Gmail A/B/C terminal evidence and absent original operations.
+1. Measure stored facts and card retrieval separately before changing data.
+   Preserve Gmail A/B/C terminal evidence and absent original operations.
 2. Retain verified public installer evidence under the primary delivery plan.
    Keep historical service pull receipts separate from current bindings.
 3. Preserve saved budgets and pending receipt state. Compatible rollback

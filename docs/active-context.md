@@ -1,6 +1,6 @@
 ---
-doc_baseline_commit: 255bc5f730c37197daf25f9b9ec14fda94e0f8f2
-doc_baseline_date: 2026-12-07
+doc_baseline_commit: 62eceb0807557db5798cb50a8a28c22f07982a39
+doc_baseline_date: 2026-12-15
 ---
 
 # Active Context — Cross-cutting
@@ -19,12 +19,11 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Production, Mario and Support run dev73 from release `5a241caf`
-(same tree as `b87e793e` on current main). Sonnet 5.5 handles the chain
-after discovery. Rollback to `dea41953` is proven. The other four engines
-run dev16 from `626d303d`. Both owners' test guards are closed with audits
-retained. Both operator clones use public HTTPS `v0.76.1`. Café Production
-is the routed operator MCP profile.
+Production, Mario and Support run dev78 from `4d1526fe` on the
+[paused R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md).
+Four engines retain dev16. The owner test windows are closed and the
+original daily limits are restored. Both operator clones use public HTTPS
+`v0.76.1`. Café Production is the routed operator MCP profile.
 
 The [mailbox implementation](mailbox-drafts.md) uses existing primary IMAP/SMTP
 app passwords. The engine owns the current mailbox draft, SMTP transmission and
@@ -101,13 +100,12 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-The [R5 release plan](execution-plans/2026-12-09-r5-release-criterion.md)
-is blocked on CHAT qualification. The dev74 candidate remains off main.
-Require reliable rule creation and exact deadline evidence before a new
-qualification. The USD 1.454661 publisher remainder cannot admit dev74.
-The twenty installed answers and four remaining switches are pending.
-Two staff profiles need authenticated reads. The credits unit retains its
-route check after the first post-switch chat reservation.
+Start with the [company memory plan](execution-plans/2026-12-03-memory-quality.md).
+Measure what the cards retain and what the client can retrieve from them
+alone. Prove prevention before repairing historical duplicates or fragments.
+R5 remains paused after ten Production turns and no Mario turns on dev78.
+The credits unit retains its route check after the first post-switch chat
+reservation with account-holder agreement.
 The private credits test needs a funded business, and the public Mac installer
 needs an accepted Apple agreement. The host retains the prior packages and
 the allocated rollback reserve.

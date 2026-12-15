@@ -1,3 +1,16 @@
+## 2026-12-12 — Earlier hosted bindings and CHAT qualification
+
+The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
+all seven engines. Three use dev73 and four use dev16. The
+[R5 plan](../../docs/execution-plans/2026-12-09-r5-release-criterion.md)
+owns live bindings, rollback and spending windows. IMAP and SMTP use
+existing app passwords. Firebase and Calendar OAuth remain separate.
+
+- R5 installed measurement requires a qualified CHAT publication. The
+  candidate dev74 remains uninstalled. Two staff sessions are unavailable
+  for authenticated verification. Billing recovery and historical
+  maintenance remain with the memory plan.
+
 ## 2026-12-04 — Prior hosted bindings and mailbox evidence
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) is installed as

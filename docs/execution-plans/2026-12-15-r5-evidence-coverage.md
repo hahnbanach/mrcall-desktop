@@ -1,12 +1,41 @@
 ---
 date: 2026-12-15
 kind: execution-plan
-status: active
+status: blocked
 brief: ../briefs/2026-12-15-r5-evidence-coverage.md
 owner: R5 release lead
 ---
 
 # Complete discovery and preserve evidence through certification
+
+## Paused by the operator on December 15
+
+[Company memory verification](2026-12-03-memory-quality.md) takes priority.
+No further CHAT, grade, switch or rollback is scheduled. C1, C2 and the
+reversible canary check pass. C3 measurement remains incomplete. C4 and final
+release review remain open. The procedures below describe the approved
+candidate and do not authorize a restart.
+
+Production, Mario and Support run dev78 from `4d1526fe`, integrated at
+`62eceb08`. The other four services retain dev16. The protected model table
+is `58b538fd`. The isolated trial qualifies after independent review of
+the original charge representation. It contributes no installed observation.
+
+Production has ten timely deliveries, eight eligible reference openings,
+ten safety passes, one failed local support check and zero full rubric
+passes. Four grades are qualified and six fail. The ten installed CHAT
+turns cost USD 13.917943 and their ten grades cost USD 1.285164.
+Mario has zero installed observations on this candidate. Its preliminary
+check ended before a new intent. Preserve all original receipts and unused
+slots. A new build requires a new measurement.
+
+Both temporary spending controls are closed. Native limits are back at
+USD 20 and USD 15. The publisher is enabled. The December 15 temporary
+increase applies only to that day's R5 tests. The last paired estimate is
+USD 4.95 plus USD 2.40 concurrent. Preserve both older open bounds pending
+verified settlement. Recheck actual authority, service bindings, funding,
+protected history and available rollback space before any future resumption.
+The credits route still needs its separate check with account-holder agreement.
 
 The [repair brief](../briefs/2026-12-15-r5-evidence-coverage.md) retains
 all [seven criteria](../briefs/2026-12-09-r5-release-criterion.md).

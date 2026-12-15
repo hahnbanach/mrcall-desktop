@@ -22,7 +22,11 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 
 ## Index
 
-- [Product memory quality](briefs/2026-12-03-memory-quality.md) — [verification and repair plan](execution-plans/2026-12-03-memory-quality.md); generic memory correctness, with Cafe124 as an operational fixture.
+- [Product memory quality](briefs/2026-12-03-memory-quality.md) — start with the
+  [verification and repair plan](execution-plans/2026-12-03-memory-quality.md)
+  for stored knowledge, retrieval from cards alone, correction and consolidation.
+  The [paused R5 measurement](execution-plans/2026-12-15-r5-evidence-coverage.md)
+  covers answers that can also use original documents.
 - [R5 release criterion and judging model](briefs/2026-12-09-r5-release-criterion.md) — the judging stages of the company-answer chain move to a reliable model, and the fleet release gate is no unsupported statement, primary-source retrieval and twenty installed answers measured against the installed baseline. The [release plan](execution-plans/2026-12-09-r5-release-criterion.md) names the stage models, milestones and spend.
 
 - [CHAT rule creation after local search](briefs/2026-12-12-chat-rule-replay.md)
