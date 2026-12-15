@@ -1159,12 +1159,9 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
             entry.setdefault("losses", {})[oid] = "incomplete_dependencies" if choices[oid] else "no_essential_selection"
         elif not valid:
             entry.setdefault("losses", {})[oid] = "unusable_selection"
-        lost = [
-            uid for uid, (_, flags) in candidates.items()
-            if oid in flags["basic_needs"] and uid not in linked
-            and (uid not in available or flags["answer_use"] == "condition"
-                 or valid and (uid in exclude or uid in fallback[oid]))
-        ]
+        # Direct evidence controls what may appear. Coverage still counts every
+        # contribution independently judged essential, including held supplements.
+        lost = [uid for uid, (_, flags) in candidates.items() if oid in flags["basic_needs"] and uid not in linked]
         if lost:
             entry.setdefault("omitted", {})[oid] = lost
         if (lost or not linked or not set(choices[oid]) <= linked) and adjusted[oid]["state"]=="covered":

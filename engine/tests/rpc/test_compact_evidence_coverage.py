@@ -219,21 +219,26 @@ def test_corrected_attribution_requires_full_recertification(journey, mode):
 
 
 @pytest.mark.parametrize("model", [MODELS[1], MODELS[-1]])
-def test_selector_silently_omitting_an_essential_answer_is_partial(journey, model):
+@pytest.mark.parametrize("separate", [False, True])
+def test_selector_silently_omitting_an_essential_answer_is_partial(journey, model, separate):
     question = "Which galleries were restored?"
     facts = ["The east gallery was restored.", "The west gallery was restored."]
     provider = journey.configure(model, chain="published")
     journey.documents["read_email"] = {
         "id": "restoration", "headers": {"subject": "Restoration report"}, "body_plain": "\n\n".join(facts),
     }
-    provider.replies = [calls(["read_email"]), "I checked the report."]
+    if separate:
+        journey.documents["read_email"]["body_plain"] = facts[0]
+        journey.documents["read_document"] = {"path": "west.md", "text": facts[1]}
+    provider.replies = [calls(["read_email", "read_document"] if separate else ["read_email"]), "I checked the report."]
     provider.assess_originals = lambda fields: {"requirements": [
-        {"phrase": question, "target": question, "families": [], "need": "scoped", "direct": {"id": "", "quote": ""}}
+        {"phrase": question, "target": question, "families": [], "need": "practice" if separate else "scoped",
+         "direct": {"id": "R1", "quote": facts[0]} if separate else {"id": "", "quote": ""}}
     ]}
 
     def respond(stage, packet):
         if stage == "compact_write":
-            refs = {row["text"].strip(): key for key, row in packet["documents"][0]["passages"].items()}
+            refs = {row["text"].strip(): key for doc in packet["documents"] for key, row in doc["passages"].items()}
             return {"statements": [compact.written_proposition(fact, [refs[fact]]) for fact in facts]}
         flags = {**dict.fromkeys(compact.LOCAL, True), "comparison": "not_applicable",
                  "independent": True, "derived": False, "calculations": [], "needs": ["O1"]}
@@ -250,6 +255,7 @@ def test_selector_silently_omitting_an_essential_answer_is_partial(journey, mode
         assert facts[0] in result["response"] and facts[1] not in result["response"]
         assert report["coverage_checks"][-1]["obligations"][0]["state"] == "partial"
         selection = next(row for row in report["stages"] if row["stage"] == "publication_selection")
+        assert selection.get("supplements", {}) == ({"O1": ["U2"]} if separate else {})
         assert selection["omitted"] == {"O1": ["U2"]}
         assert_settled(provider)
     finally:
