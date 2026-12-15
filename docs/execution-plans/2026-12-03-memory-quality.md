@@ -154,6 +154,48 @@ billing and final-review obligations. Neither result closes the other.
    isolated copy with digest rollback proof, and pass independent review before
    any installed-build verification.
 
+#### Offline repair results (`bf5fafa1`, 2026-12-15)
+
+- **Consolidation key-grouped multi-anchor pairing**: on the 2,725-row
+  operational snapshot copy (2,182 `user:` rows), reachable eligible pairs rise
+  from 5/436 to 436/436 across 367 direct-key sub-groups (323 sharing `Name:`
+  and an external personal email; 106 duplicate donors folded in simulated merge
+  replay). On the 3-node synthetic switchboard cluster, genuine duplicate
+  reachability rises from `0/2` (`False`) to `1/2` (`True`).
+- **Dual-field tokenized IDF lexical search (`default_alpha=0.5`)**:
+  `engine/zylch/tools/factory.py` aligns chat search `default_alpha` from `0.3`
+  to `0.5` matching `HybridSearchEngine` and the mnemonic writer;
+  `lexical_search.py` masks emails and non-date 7+ digit phones atomically and
+  preserves dates, while `_exact_match_score` normalizes phone formatting within
+  single lines. On the 2,725-row card-only benchmark (`N=65`, real `fastembed`,
+  no `email_sources`, no `originals_only`):
+  - At `alpha=0.5` (chat default): `R@1=47/65` (was 33/65), `R@5=59/65` (was
+    39/65), `R@10=62/65` (was 41/65), `R@25=63/65` (was 44/65), `MRR=0.8056`
+    (was 0.5524); `exact_name=15/15`, `punctuated_question_name` `R@5=15/15`
+    (`MRR=0.9056`), `fact_topic_phrase` `R@25=10/10` (was 5/10),
+    `about_only_phrase` `R@5=13/15` (was 9/15), and `long_card_tail` `R@5=8/10` /
+    `R@25=9/10` (was `0/10`).
+  - At `alpha=0.3`: `R@1=42/65`, `R@5=51/65`, `R@10=54/65`, `R@25=54/65`,
+    `MRR=0.7084` (was 0.5485).
+  - Synthetic two-company suite (`n=24`): `R@1=22/24`, `MRR=0.919` (at both
+    `alpha=0.3` and `alpha=0.5`), zero foreign-company or peer-private leaks.
+- **Duplicate facts newest-row preference**: `facts_store.exact_fact(...,
+  require_unique=False)` returns the newest `updated_at` row (synthetic
+  `exact_fact_picks_oldest_stale_row`: `True` -> `False`), keeping
+  `require_unique=True` fail-closed.
+- **Reversible legacy disposition rehearsal**: dry-run + apply + rollback on
+  an isolated snapshot copy produced identical pre/post-rollback SHA-256 digests
+  (`96d73f84da616ee209c7b0597e68627e1707e9384219ec56e5aed0d394150d60` vs
+  changed apply digest `ccae434a18974e9990efeb7275f782b1192403160c2a3fc3b930219fdbe279f7`)
+  across 11 empty/truncated fragments, 57 partial/headerless `user:` rows, 220
+  legacy `STYLE`/`TEMPLATE` rows in `user:`, and 4 duplicate `(Category, Key)`
+  fact groups (6 losing rows folded and restored).
+- **Test and installed-client checks (`bf5fafa1`, zero paid calls)**: `ruff check`
+  clean, 284 passed across 15 focused memory/service/worker test files, and
+  17/17 passed on the installed `cs-kernel` end-to-end WebSocket journey. Live
+  hosted acceptance of `bf5fafa1` and authorized legacy maintenance remain open
+  while paused R5 stays untouched.
+
 <details>
 <summary>Historical delivery record through December 9, including earlier operational instructions</summary>
 

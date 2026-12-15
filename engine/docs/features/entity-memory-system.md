@@ -152,18 +152,26 @@ and [spending protection](daily-llm-budget.md#the-corpus-runners-second-bound).
 
 ### Hybrid Search
 
-The search engine loads visible cards from SQLite. It scores text in
-Python by the fraction of retained query terms that occur as lowercase
-substrings in the identifier section. If the section cannot be extracted,
-it searches the full text. It also compares the query with stored embeddings
-using cosine similarity.
+The search engine loads visible cards from SQLite (excluding ineligible or
+restricted fact rows) and scores lexical relevance via
+`zylch/memory/lexical_search.py` over two separate fields: structured identifier
+values extracted from `#IDENTIFIERS` (omitting `Entity type:` and `Scope:`
+scaffolding labels, or falling back to `Category:`/`Key:` on flat legacy facts)
+and body prose (`#ABOUT`/`#HISTORY` or headerless content). Tokenization uses
+Unicode word boundaries, masks email addresses and non-date 7+ digit phone
+numbers as atomic tokens so domain TLDs or dial codes do not match unrelated
+cards, strips scaffolding and IT/EN question stopwords from query tokens, and
+combines inverse-document-frequency weighted identifier and body coverage. It
+also compares the query with stored embeddings using cosine similarity.
 
-The chat tool factory sets the default text weight to 0.3 and the semantic
-weight to 0.7. The mnemonic writer constructs the search engine with equal
-default weights. A caller can supply a different text weight. A detected
-identifier found in the identifier text raises the combined score to at
-least 1.0. The order matters when only a limited set of cards reaches the
-reader.
+Both the chat tool factory (`zylch/tools/factory.py`) and the mnemonic writer
+construct the search engine with equal default weights (`default_alpha = 0.5`:
+0.5 lexical weight and 0.5 semantic weight). A caller can supply a different
+text weight. Exact pattern matching (`_exact_match_score`) checks detected
+identifier patterns against extracted identifier values (plus single-line
+compact phone normalization without crossing line breaks), raising the combined
+score to at least 1.0. The order matters when only a limited set of cards
+reaches the reader.
 
 ### Empty search results in CHAT
 
@@ -224,10 +232,15 @@ operation that merges and removes duplicate memory. It runs from the Settings
 button (`memory.reconsolidate_now`),
 `zylch memory-sweep` and after every update. Each run replays this account's
 pending task-reference follow-ups, applies the version-retention policy and
-reports the sinks, then clusters the entity family by shared identity-index
-rows and the stated `Name:` (`zylch/memory/clusters.py`). A shared
-switchboard or team mailbox can bring two records into that search. The
-pair must also pass the identity check on the records themselves. A
+reports the sinks, then groups the entity family into connected clusters by shared
+identity-index rows and the stated `Name:` (`zylch/memory/clusters.py`). Inside
+each cluster, consolidation partitions rows into direct shared-key sub-groups
+(preventing a shared internal or switchboard address in union-find from hiding
+separate direct-key pairs), iterates sub-groups smallest-first with
+multi-anchor tracking, donor-redirect resolution (`merged_into`), and tried-pair
+deduplication. A shared switchboard or team mailbox can still bring two records
+into clustering, and every candidate pair must pass the identity check on the
+records themselves. A
 successful MERGE keeps the keeper's replaced text and the donor's final
 text as versions
 ([a merge](mnemonic-commit.md#a-merge), [retention](mnemonic-commit.md#retention),
@@ -259,12 +272,13 @@ role and validator control that decision.
 | `zylch/memory/blob_commits.py` | The permit-guarded `semantic_create` / `semantic_update` / `semantic_merge` |
 | `zylch/memory/blob_versions.py` | Retained versions, the restore, the retention policy and the sink report |
 | `zylch/memory/consolidation.py` | Consolidation, the one removing operation, and its summary |
-| `zylch/memory/clusters.py` | The entity family clustered by identity, sinks and restricted rows left out |
+| `zylch/memory/clusters.py` | Entity-family clustering, direct-key sub-group partitioning, and sink exclusion |
 | `zylch/memory/commit_permit.py` | The single-use authority for one semantic write |
 | `zylch/memory/associations.py` | Identifier, source-link and alias writes, inside the caller's transaction |
 | `zylch/memory/mnemonic/` | The semantic write boundary: events, role, validator, admission, journal, commit |
 | `zylch/memory/embeddings.py` | fastembed wrapper (ONNX, 384-dim) |
-| `zylch/memory/hybrid_search.py` | InMemoryVectorIndex + text search |
+| `zylch/memory/lexical_search.py` | Dual-field tokenized IDF lexical scorer over identifier values and card bodies |
+| `zylch/memory/hybrid_search.py` | InMemoryVectorIndex + lexical/exact hybrid search |
 | `zylch/memory/llm_merge.py` | The merge-routed client consolidation decides pairs with, and the merge-gate canary |
 | `zylch/memory/text_processing.py` | Sentence splitting, text normalization |
 | `zylch/memory/pattern_detection.py` | Pattern extraction |

@@ -114,8 +114,10 @@ owns gateway, free quote and ordinary operator evidence.
 
 ## Next
 
-1. Measure stored facts and card retrieval separately before changing data.
-   Preserve Gmail A/B/C terminal evidence and absent original operations.
+1. Verify memory prevention fixes (`bf5fafa1`: key-grouped consolidation,
+   dual-field IDF search at default `alpha=0.5`, newest duplicate-fact lookup)
+   on an authorized hosted unit before historical repair; preserve Gmail A/B/C
+   terminal evidence and absent original operations.
 2. Retain verified public installer evidence under the primary delivery plan.
    Keep historical service pull receipts separate from current bindings.
 3. Preserve saved budgets and pending receipt state. Compatible rollback

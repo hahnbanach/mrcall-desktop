@@ -1,5 +1,5 @@
 ---
-doc_baseline_commit: 62eceb0807557db5798cb50a8a28c22f07982a39
+doc_baseline_commit: bf5fafa12e4685a81e0211340767e3d1cf4820e0
 doc_baseline_date: 2026-12-15
 ---
 
@@ -100,9 +100,12 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-Start with the [company memory plan](execution-plans/2026-12-03-memory-quality.md).
-Measure what the cards retain and what the client can retrieve from them
-alone. Prove prevention before repairing historical duplicates or fragments.
+Offline measurement, prevention repairs (key-grouped consolidation, dual-field
+IDF lexical search at default `alpha=0.5`, newest duplicate-fact lookup),
+17-case installed-client journey and reversible legacy rehearsal are landed on
+`main` under the [company memory plan](execution-plans/2026-12-03-memory-quality.md);
+authorized live hosted acceptance and historical cleanup remain next without
+modifying paused R5.
 R5 remains paused after ten Production turns and no Mario turns on dev78.
 The credits unit retains its route check after the first post-switch chat
 reservation with account-holder agreement.
