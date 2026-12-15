@@ -9,7 +9,8 @@ are preserved verbatim in [active-context-archive.md](active-context-archive.md)
 ## State now
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
-all seven engines. Three use dev78 and four use dev16. The
+all seven engines. Two use dev78 (Production and Support), one runs
+dev79-bf5fafa12e46 (Mario canary), and four use dev16. The
 [paused R5 measurement](../../docs/execution-plans/2026-12-15-r5-evidence-coverage.md)
 owns live bindings, rollback and spending windows. IMAP and SMTP use
 existing app passwords. Firebase and Calendar OAuth remain separate.
@@ -114,10 +115,10 @@ owns gateway, free quote and ordinary operator evidence.
 
 ## Next
 
-1. Verify memory prevention fixes (`bf5fafa1`: key-grouped consolidation,
-   dual-field IDF search at default `alpha=0.5`, newest duplicate-fact lookup)
-   on an authorized hosted unit before historical repair; preserve Gmail A/B/C
-   terminal evidence and absent original operations.
+1. Live canary acceptance (`dev79-bf5fafa12e46` on Mario) and reversible
+   historical cleanup + consolidation (102 merges, USD 2.81 new spend) passed
+   with `bf5fafa1`; promoting `dev79` to Production and Support remains open while
+   preserving Gmail A/B/C terminal evidence and absent original operations.
 2. Retain verified public installer evidence under the primary delivery plan.
    Keep historical service pull receipts separate from current bindings.
 3. Preserve saved budgets and pending receipt state. Compatible rollback

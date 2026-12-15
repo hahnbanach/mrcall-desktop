@@ -192,9 +192,51 @@ billing and final-review obligations. Neither result closes the other.
   fact groups (6 losing rows folded and restored).
 - **Test and installed-client checks (`bf5fafa1`, zero paid calls)**: `ruff check`
   clean, 284 passed across 15 focused memory/service/worker test files, and
-  17/17 passed on the installed `cs-kernel` end-to-end WebSocket journey. Live
-  hosted acceptance of `bf5fafa1` and authorized legacy maintenance remain open
-  while paused R5 stays untouched.
+  17/17 passed on the installed `cs-kernel` end-to-end WebSocket journey.
+
+#### Live canary acceptance and controlled cleanup (`dev79-bf5fafa12e46`, 2026-12-15)
+
+- **Canary activation**: immutable release `hosted-engine-0.1.57.dev79-bf5fafa12e46`
+  (hardlinked, `18.47 MB` unique delta, byte-identical `engine/zylch` to `bf5fafa1`)
+  is active on one canary account (`C06xHKoRcfdz94FaLPKuJuo0xVo1`), with full
+  pre-switch SQLite and systemd drop-in backups saved outside Git under
+  `/home/mal/.local/state/codex-evidence/memory-quality-20261215-live/backups/`.
+  The other two dev78 accounts, four dev16 accounts, and paused R5 remain untouched.
+- **Authenticated live client acceptance (`124-cs`, synthetic marker)**:
+  - **Create + same-ID correction + unchanged replay**: committed 1 synthetic
+    company card with email and phone indexed, updated that exact card ID in
+    place (`74 EUR`, retaining prior `120 EUR` version in `blob_versions`), and
+    replayed the unchanged correction without adding a duplicate blob or history
+    paragraph. Synthetic test rows were removed afterward (`0` remaining).
+  - **Fresh retrieval & isolation**: `cs ask` returned the updated `74 EUR` value
+    from company memory (qualifying non-mail-verified fields), and `0` synthetic
+    rows exist in the separate company store.
+- **Controlled reversible historical cleanup & live consolidation**:
+  - **Deterministic cleanup (`USD 0`, transactional with rollback manifest)**:
+    removed `13` empty/truncated `#IDENTIFIERS` skeletons (`13 -> 0`), folded
+    `6` losing duplicate `(Category, Key)` fact rows across `4` groups into
+    `blob_versions` + `fact_history` (`4 -> 0`), and moved `218` legacy
+    `STYLE`/`TEMPLATE` rows out of `user:<key>` into `template:<owner_id>`
+    (`218 -> 0` in `user:`, preserving contents and owner visibility).
+  - **Live consolidation sweeps (`dev79` canary)**: 1 automatic post-update pass
+    (`24` merges) plus 4 sequential `memory.reconsolidate_now` passes (`25`, `25`,
+    `25`, `3` merges) folded **102 duplicate entities** with `0` failures and
+    `0` review holds (`stopped=''` convergence at `2,771 -> 2,650` total blobs:
+    `1,894` `user`, `538` `facts`, `218` `template`; `3,593` retained versions;
+    `6` remaining unsettled eligible intra-cluster pairs).
+  - **Post-cleanup retrieval check (`N=65` frozen queries, real `fastembed`,
+    `alpha=0.5`, alias-resolved)**: `R@1=47/65`, `R@5=57/65`, `R@10=60/65`,
+    `R@25=61/65`, `MRR=0.7920`, and `STYLE/TEMPLATE@1=0` (was `33/65` R@1,
+    `0.5524` MRR on Dec 3).
+  - **Total canary spend**: `USD 2.8052` new spend (`USD 3.2378` total day on
+    canary, well under its `USD 15/day` cap; `0` open reservations).
+- **Operational follow-up & remaining obligations**: during the final sweep's
+  `16,426`-pair scan over large internal-address sub-groups, synchronous CPU
+  loops inside `_decide_pairs` timed out the client WebSocket keepalive ping
+  (1011 at 71s) while the server completed convergence cleanly; periodic
+  `await asyncio.sleep(0)` yielding in `_decide_pairs` stays as a small
+  non-blocking improvement. Promoting `dev79` to the remaining active units stays
+  gated on operator sign-off while paused R5 stays untouched.
 
 <details>
 <summary>Historical delivery record through December 9, including earlier operational instructions</summary>

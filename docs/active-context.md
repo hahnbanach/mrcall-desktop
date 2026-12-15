@@ -1,5 +1,5 @@
 ---
-doc_baseline_commit: bf5fafa12e4685a81e0211340767e3d1cf4820e0
+doc_baseline_commit: 05143f047a65033328493663f54a3c6547e70eab
 doc_baseline_date: 2026-12-15
 ---
 
@@ -19,8 +19,9 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Production, Mario and Support run dev78 from `4d1526fe` on the
-[paused R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md).
+Production and Support run dev78 from `4d1526fe` on the
+[paused R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md); Mario
+canary runs `dev79-bf5fafa12e46` under the memory delivery plan.
 Four engines retain dev16. The owner test windows are closed and the
 original daily limits are restored. Both operator clones use public HTTPS
 `v0.76.1`. Café Production is the routed operator MCP profile.
@@ -100,12 +101,11 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-Offline measurement, prevention repairs (key-grouped consolidation, dual-field
-IDF lexical search at default `alpha=0.5`, newest duplicate-fact lookup),
-17-case installed-client journey and reversible legacy rehearsal are landed on
-`main` under the [company memory plan](execution-plans/2026-12-03-memory-quality.md);
-authorized live hosted acceptance and historical cleanup remain next without
-modifying paused R5.
+Live canary acceptance on Mario (`dev79-bf5fafa12e46`), reversible historical
+cleanup (13 empty skeletons removed, 6 duplicate facts folded, 218 legacy rules
+reclassified) and 102 live duplicate merges converged at USD 2.81 new spend
+under the [company memory plan](execution-plans/2026-12-03-memory-quality.md);
+promoting `dev79` to Production and Support remains open without modifying paused R5.
 R5 remains paused after ten Production turns and no Mario turns on dev78.
 The credits unit retains its route check after the first post-switch chat
 reservation with account-holder agreement.
