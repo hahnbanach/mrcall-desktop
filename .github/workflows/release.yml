@@ -88,7 +88,7 @@ jobs:
           echo "Building with include_win=$INCLUDE_WIN"
 
           ENGINE_BASE='[
-            {"os":"macos-15","platform":"mac","arch":"arm64","sidecar_name":"zylch"}
+            {"os":"macos-26","platform":"mac","arch":"arm64","sidecar_name":"zylch"}
           ]'
           WIN_ENTRY='{"os":"windows-latest","platform":"win","arch":"x64","sidecar_name":"zylch.exe"}'
           INTEL_ENTRY='{"os":"macos-13-large","platform":"mac","arch":"x64","sidecar_name":"zylch"}'
