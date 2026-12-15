@@ -66,3 +66,14 @@ passes with the outbound modules loaded from the packaged sidecar. The first
 installer job on the alternate run was cancelled before it acquired a runner.
 The installer job alone is retried in that same run, retaining the completed
 sidecar artifact.
+
+## Signing recovery
+
+Attempt 2 compiled and packaged the Electron app but could not sign it.
+Electron Builder 24.13.3 passes the certificate export password to
+`set-key-partition-list`, which expects the temporary keychain password.
+Use the upstream fix on the artifact-only workflow without changing
+application dependencies. Apply its narrow argument change to the pinned
+packager, reuse the retained ARM64 sidecar from run 49619948764, and verify
+the native signed app before artifact upload. The package source must still
+match the release branch. The signing secret and certificate stay unchanged.
