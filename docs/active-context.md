@@ -1,5 +1,5 @@
 ---
-doc_baseline_commit: 6bdb74131251d117ec0a6bd64f57f1d9b7ed5a01
+doc_baseline_commit: 3b8fdee468e312cc2145e5e48c7e30c0efc33d9f
 doc_baseline_date: 2026-12-15
 ---
 
@@ -19,11 +19,12 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-The guided outbound Apple Silicon candidate uses the public 0.1.57
-line and carries the scoped Desktop 0.1.58 backport. The
-[delivery plan](execution-plans/2026-12-15-guided-outbound-installer.md) owns
-publication evidence. Production StarChat serves the same guided call actions
-and application image as TEST.
+[Desktop 0.1.58](https://github.com/hahnbanach/mrcall-desktop/releases/tag/v0.1.58)
+adds guided outbound calling to the Apple Silicon installer. The
+[delivery plan](execution-plans/2026-12-15-guided-outbound-installer.md)
+records the download verification and the Apple notarization limit.
+Production StarChat serves the same guided call actions and application
+image as TEST.
 
 Hosted engine state is tracked on main. This installer branch retains the
 v0.1.57 runtime base and changes only the guided outbound client contract.

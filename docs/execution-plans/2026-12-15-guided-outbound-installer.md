@@ -1,5 +1,5 @@
 ---
-status: active
+status: completed
 ---
 
 # Deliver the guided outbound Desktop patch
@@ -93,3 +93,11 @@ Inspection confirms the Developer ID signatures, app version 0.1.58, six exact
 runtime source blobs and the guided contract in frozen code. The loopback check
 passes with the modules extracted from the installer. No production telephone
 call is part of this candidate check.
+
+## Public release
+
+[Desktop v0.1.58](https://github.com/hahnbanach/mrcall-desktop/releases/tag/v0.1.58)
+is the latest public release. The tag points to `3b8fdee4`. The
+automatic duplicate build was cancelled before publishing the inspected DMG.
+The uploaded draft and the published download both match the accepted SHA-256.
+The previous installer remains available for rollback.
