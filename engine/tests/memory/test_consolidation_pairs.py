@@ -271,3 +271,101 @@ def test_an_invalid_threshold_decides_no_pair(store, monkeypatch):
     assert summary["retention_refused"] == ["version_sink_threshold=0 is below 1"]
     assert summary["pairs_decided"] == 0 and summary["groups_examined"] == 0
     assert transport.call_count == 0 and live(store, first, second) == {first, second}
+
+
+def test_switchboard_cluster_with_longer_unrelated_anchor_still_merges_duplicates(store, monkeypatch):
+    """An unrelated longer contact sharing a switchboard never blocks a genuine duplicate pair."""
+    switchboard = ("phone", "+3902777000")
+    unrelated_long = seed(
+        store,
+        person(
+            name="Marco Neri",
+            ids="Email: marco.neri@delta.example\nPhone: +39 02 777000\n",
+            about="Director of Operations. " + ("Detailed historical notes. " * 20),
+        ),
+        ("email", "marco.neri@delta.example"),
+        switchboard,
+    )
+    dup_one = seed(
+        store,
+        person(
+            name="Elena Conti",
+            ids="Email: elena.conti@delta.example\nPhone: +39 02 777000\n",
+            about="Handles procurement for Delta.",
+        ),
+        ("email", "elena.conti@delta.example"),
+        switchboard,
+    )
+    dup_two = seed(
+        store,
+        person(
+            name="Elena Conti",
+            ids="Email: elena.conti@delta.example\n",
+            about="Procurement contact.",
+        ),
+        ("email", "elena.conti@delta.example"),
+    )
+    healthy(monkeypatch)
+    transport = scripted(monkeypatch, merge_answer(store, dup_one, dup_two))
+
+    summary = sweep()
+
+    assert summary["blobs_merged"] == 1 and summary["pairs_decided"] == 1
+    assert transport.call_count == 1
+    assert live(store, unrelated_long, dup_one, dup_two) == {unrelated_long, dup_one}
+
+
+def test_contaminated_cluster_folds_nested_duplicates_without_merging_strangers(store, monkeypatch):
+    """A cluster joined by a shared address still pairs nested genuine duplicates cleanly."""
+    shared_route = ("email", "inbox@team.example")
+    long_stranger = seed(
+        store,
+        person(
+            name="Ada Rossi",
+            ids="Email: ada.rossi@team.example\nEmail: inbox@team.example\n",
+            about="Senior partner. " + ("Long background summary. " * 18),
+        ),
+        ("email", "ada.rossi@team.example"),
+        shared_route,
+    )
+    mid_stranger = seed(
+        store,
+        person(
+            name="Bruno Gallo",
+            ids="Email: bruno.gallo@team.example\nEmail: inbox@team.example\n",
+            about="Logistics lead with extensive regional coverage.",
+        ),
+        ("email", "bruno.gallo@team.example"),
+        shared_route,
+    )
+    dup_a = seed(
+        store,
+        person(
+            name="Chiara Blu",
+            ids="Email: chiara.blu@team.example\nEmail: inbox@team.example\n",
+            about="Buyer.",
+        ),
+        ("email", "chiara.blu@team.example"),
+        shared_route,
+    )
+    dup_b = seed(
+        store,
+        person(
+            name="Chiara Blu",
+            ids="Email: chiara.blu@team.example\n",
+            about="Note.",
+        ),
+        ("email", "chiara.blu@team.example"),
+    )
+    healthy(monkeypatch)
+    transport = scripted(monkeypatch, merge_answer(store, dup_a, dup_b))
+
+    summary = sweep()
+
+    assert summary["blobs_merged"] == 1 and summary["pairs_decided"] == 1
+    assert transport.call_count == 1
+    assert live(store, long_stranger, mid_stranger, dup_a, dup_b) == {
+        long_stranger,
+        mid_stranger,
+        dup_a,
+    }

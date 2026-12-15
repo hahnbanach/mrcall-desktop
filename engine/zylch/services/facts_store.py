@@ -129,22 +129,25 @@ def exact_fact(
     The exact candidate lookup facts have always used, kept as a read API: the
     ingestion pins a FACT child's row through it and the fact adapter names it
     as the requested target. Case-insensitive on both fields, as dedup was.
+    When duplicate rows exist and ``require_unique`` is False, returns the most
+    recently updated row rather than the oldest stale row.
     """
     want_cat, want_key = (category or "").strip().lower(), (key or "").strip().lower()
     if not want_cat or not want_key:
         return None
-    match = None
-    for blob in _all_fact_blobs(owner_id, session=session):
+    matches = [
+        blob
+        for blob in _all_fact_blobs(owner_id, session=session)
         if (
             parse_category(blob["content"]).lower() == want_cat
             and parse_key(blob["content"]).lower() == want_key
-        ):
-            if not require_unique:
-                return blob
-            if match is not None:
-                return None
-            match = blob
-    return match
+        )
+    ]
+    if not matches:
+        return None
+    if require_unique and len(matches) > 1:
+        return None
+    return max(matches, key=lambda b: (b.get("updated_at") or "", b.get("blob_id") or ""))
 
 
 def list_categories(owner_id: str) -> List[Dict[str, object]]:

@@ -62,7 +62,14 @@ from .blob_versions import (
     retention_policy,
     sink_report,
 )
-from .clusters import _build_dedup_clusters, entity_family
+from .clusters import (
+    _build_dedup_clusters,
+    cluster_key_groups,
+    entity_family,
+    ordered_group_ids,
+    pair_has_evidence,
+    resolve_redirect,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -114,35 +121,21 @@ def failed(summary: Dict[str, Any]) -> Optional[str]:
     return str(summary.get("reason") or "consolidation could not run")
 
 
+_ZERO_KEYS = (
+    "groups_examined", "blobs_examined", "blobs_merged", "blobs_kept_distinct",
+    "pairs_decided", "pairs_settled_before", "pairs_review", "pairs_failed",
+    "pairs_changed", "pairs_without_evidence", "pairs_deferred", "pairs_pending_review",
+    "references_resolved", "references_pending", "versions_pruned",
+    "blobs_versions_max", "version_sinks_total",
+)
+
+
 def empty_summary(**values: Any) -> Dict[str, Any]:
     """The summary's whole shape, zeroed, with ``values`` set on it."""
     summary: Dict[str, Any] = {
-        "skipped": False,
-        "reason": "",
-        "no_llm": False,
-        "groups_examined": 0,
-        "blobs_examined": 0,
-        "blobs_merged": 0,
-        "blobs_kept_distinct": 0,
-        "pair_cap_hit": False,
-        "aborted_overload": False,
-        "pairs_decided": 0,
-        "pairs_settled_before": 0,
-        "pairs_review": 0,
-        "pairs_failed": 0,
-        "pairs_changed": 0,
-        "pairs_without_evidence": 0,
-        "pairs_deferred": 0,
-        "stopped": "",
-        "merge_suspended": False,
-        "pairs_pending_review": 0,
-        "references_resolved": 0,
-        "references_pending": 0,
-        "versions_pruned": 0,
-        "retention_refused": [],
-        "blobs_versions_max": 0,
-        "version_sinks_total": 0,
-        "version_sinks": [],
+        "skipped": False, "reason": "", "no_llm": False, "pair_cap_hit": False,
+        "aborted_overload": False, "stopped": "", "merge_suspended": False,
+        "retention_refused": [], "version_sinks": [], **dict.fromkeys(_ZERO_KEYS, 0),
     }
     summary.update(values)
     return summary
@@ -222,7 +215,9 @@ async def _locked(
     summary["blobs_examined"] = len(blobs)
     summary["groups_examined"] = len(clusters)
     if clusters:
-        await _decide_pairs(owner_id, company_key, clusters, merge_enabled, summary)
+        await _decide_pairs(
+            owner_id, company_key, clusters, merge_enabled, summary, identifiers=identifiers
+        )
     logger.info(
         "[consolidate] run complete: "
         + ", ".join(f"{k}={v}" for k, v in summary.items() if k != "version_sinks")
@@ -284,18 +279,14 @@ async def _decide_pairs(
     clusters: List[List[Dict[str, Any]]],
     merge_enabled: Optional[bool],
     summary: Dict[str, Any],
+    *,
+    identifiers: Optional[Dict[str, set]] = None,
 ) -> None:
-    """Each cluster's pairs, survivor against the next member, one admitted item each.
-
-    The survivor is the longest member until a merge commits, then whichever
-    blob the role kept; it is re-read before every pair, so the next pair is
-    formed from the text and version the last merge left.
-    """
+    """Decide pairs per shared-key sub-group using multi-anchor tracking."""
     from zylch.memory import BlobStorage, EmbeddingEngine, MemoryConfig
     from zylch.memory.llm_merge import LLMMergeService
-    from zylch.memory.mnemonic.candidates import pinned
     from zylch.memory.mnemonic.fence import CompanyFenced
-    from zylch.memory.mnemonic.pairs import PairItem, has_evidence, pair, settled
+    from zylch.memory.mnemonic.pairs import PairItem, pair, pair_key, settled
     from zylch.memory.mnemonic.session import JournalError
     from zylch.services.preparation import current_run
     from zylch.storage.database import get_session
@@ -308,65 +299,99 @@ async def _decide_pairs(
     item = PairItem(owner_id, service.decide_pair)
     gate: Optional[bool] = None
     overloads = 0
+    merged_into: Dict[str, str] = {}
+    tried_pairs: Set[str] = set()
+    blob_cache: Dict[str, Optional[Dict[str, Any]]] = {}
+
+    def cached_blob(bid: str) -> Optional[Dict[str, Any]]:
+        if bid not in blob_cache:
+            blob_cache[bid] = storage.get_blob(bid, owner_id)
+        return blob_cache[bid]
+
     for cluster in clusters:
-        cluster.sort(key=lambda b: len(b["content"]), reverse=True)
-        survivor = cluster[0]["id"]
-        for other in cluster[1:]:
-            first = storage.get_blob(survivor, owner_id)
-            if first is None:
-                logger.info(f"[consolidate] {survivor[:12]} vanished; its cluster waits")
-                break
-            second = storage.get_blob(other["id"], owner_id)
-            if second is None:
+        for group in cluster_key_groups(cluster, identifiers):
+            group_ids = ordered_group_ids(
+                group, merged_into, lambda bid: len((cached_blob(bid) or {}).get("content", ""))
+            )
+            if len(group_ids) < 2:
                 continue
-            pair_ = pair(storage, owner_id, company_key, first, second)
-            event = pair_["event"]
-            shown = {first["id"]: first, second["id"]: second}
-            members = pinned(event, shown.get, list(shown))
-            if len(members) != 2 or not has_evidence(event, *members):
-                summary["pairs_without_evidence"] += 1
-                continue
-            try:
-                answered = settled(event)
-            except JournalError as exc:
-                # Retention and any merges before this pair are committed and
-                # counted; the run ends here and says why.
-                logger.warning(f"[consolidate] the journal cannot answer: {exc}")
-                summary["stopped"] = f"{JOURNAL_UNAVAILABLE}: {exc}"
-                return
-            if answered is not None:
-                summary["pairs_settled_before"] += 1
-                continue
-            if gate is None:
-                gate = merge_enabled
-                if gate is None:
-                    gate = await _merge_gate(owner_id, service)
-                summary["merge_suspended"] = not gate
-            if not gate:
-                summary["pairs_pending_review"] += 1
-                continue
-            if summary["pairs_decided"] >= PAIR_CAP:
-                summary["pair_cap_hit"] = True
-                return
-            try:
-                admitted = await item.run(pair_)
-            except (BudgetError, CompanyFenced) as exc:
-                summary["stopped"] = str(exc)
-                return
-            if admitted is None:
-                if _batch_exhausted(owner_id):
-                    summary["stopped"] = BATCH_EXHAUSTED
-                    return
-                summary["pairs_deferred"] += 1
-                continue
-            result = item.results[pair_["id"]]
-            summary["pairs_decided"] += 1
-            survivor = _tally(summary, result) or survivor
-            overloads = overloads + 1 if _overloaded(result) else 0
-            if overloads >= OVERLOAD_STOP:
-                logger.warning("[consolidate] stopped: the provider is overloaded")
-                summary["aborted_overload"] = True
-                return
+            anchors: List[str] = [group_ids[0]]
+            for raw_other in group_ids[1:]:
+                other_id = resolve_redirect(merged_into, raw_other)
+                if other_id in anchors:
+                    continue
+                merged_other = False
+                for idx in range(len(anchors)):
+                    anchor_id = resolve_redirect(merged_into, anchors[idx])
+                    anchors[idx] = anchor_id
+                    if anchor_id == other_id:
+                        merged_other = True
+                        break
+                    pk = pair_key(anchor_id, other_id)
+                    if pk in tried_pairs:
+                        continue
+                    tried_pairs.add(pk)
+                    first, second = cached_blob(anchor_id), cached_blob(other_id)
+                    if first is None or second is None:
+                        continue
+                    if not pair_has_evidence(storage, owner_id, company_key, first, second):
+                        summary["pairs_without_evidence"] += 1
+                        continue
+                    blob_cache.pop(anchor_id, None)
+                    blob_cache.pop(other_id, None)
+                    first, second = cached_blob(anchor_id), cached_blob(other_id)
+                    if first is None or second is None:
+                        continue
+                    pair_ = pair(storage, owner_id, company_key, first, second)
+                    try:
+                        answered = settled(pair_["event"])
+                    except JournalError as exc:
+                        logger.warning(f"[consolidate] the journal cannot answer: {exc}")
+                        summary["stopped"] = f"{JOURNAL_UNAVAILABLE}: {exc}"
+                        return
+                    if answered is not None:
+                        summary["pairs_settled_before"] += 1
+                        continue
+                    if gate is None:
+                        gate = merge_enabled if merge_enabled is not None else await _merge_gate(owner_id, service)
+                        summary["merge_suspended"] = not gate
+                    if not gate:
+                        summary["pairs_pending_review"] += 1
+                        continue
+                    if summary["pairs_decided"] >= PAIR_CAP:
+                        summary["pair_cap_hit"] = True
+                        return
+                    try:
+                        admitted = await item.run(pair_)
+                    except (BudgetError, CompanyFenced) as exc:
+                        summary["stopped"] = str(exc)
+                        return
+                    if admitted is None:
+                        if _batch_exhausted(owner_id):
+                            summary["stopped"] = BATCH_EXHAUSTED
+                            return
+                        summary["pairs_deferred"] += 1
+                        continue
+                    result = item.results[pair_["id"]]
+                    summary["pairs_decided"] += 1
+                    keeper = _tally(summary, result)
+                    overloads = overloads + 1 if _overloaded(result) else 0
+                    if keeper:
+                        loser = other_id if keeper == anchor_id else anchor_id
+                        merged_into[loser] = keeper
+                        anchors[idx] = keeper
+                        blob_cache.pop(keeper, None)
+                        blob_cache.pop(loser, None)
+                        merged_other = True
+                        break
+                    if overloads >= OVERLOAD_STOP:
+                        logger.warning("[consolidate] stopped: the provider is overloaded")
+                        summary["aborted_overload"] = True
+                        return
+                if not merged_other:
+                    cur_other = resolve_redirect(merged_into, other_id)
+                    if cur_other not in anchors:
+                        anchors.append(cur_other)
 
 
 def _batch_exhausted(owner_id: str) -> bool:

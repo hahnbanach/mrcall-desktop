@@ -286,3 +286,36 @@ def test_a_restriction_on_a_settled_row_still_excludes_the_fact(
     assert facts_store.exact_fact(OWNER_A, "pricing", "list") is None
     with get_session() as session:
         assert ineligible_fact_ids(session, COMPANY_A) == {price["id"]}
+
+
+def test_exact_fact_prefers_newest_updated_row_while_require_unique_remains_strict(profile_a, embedder):
+    from datetime import datetime, timedelta
+    from zylch.storage.models import Blob
+
+    storage = BlobStorage(get_session, embedder)
+    old_fact = seeding.store_blob(
+        storage,
+        OWNER_A,
+        FACTS,
+        "#IDENTIFIERS\nEntity type: FACT\nCategory: production\nKey: moq\n#ABOUT\nValue: 100 units.",
+        "old",
+    )
+    new_fact = seeding.store_blob(
+        storage,
+        OWNER_A,
+        FACTS,
+        "#IDENTIFIERS\nEntity type: FACT\nCategory: production\nKey: moq\n#ABOUT\nValue: 250 units.",
+        "new",
+    )
+    with get_session() as session:
+        old_row = session.query(Blob).filter(Blob.id == old_fact["id"]).one()
+        new_row = session.query(Blob).filter(Blob.id == new_fact["id"]).one()
+        base = datetime(2026, 10, 1, 12, 0, 0)
+        old_row.created_at = base
+        old_row.updated_at = base
+        new_row.created_at = base + timedelta(days=5)
+        new_row.updated_at = base + timedelta(days=5)
+
+    picked = facts_store.exact_fact(OWNER_A, "production", "moq", require_unique=False)
+    assert picked is not None and picked["blob_id"] == new_fact["id"]
+    assert facts_store.exact_fact(OWNER_A, "production", "moq", require_unique=True) is None

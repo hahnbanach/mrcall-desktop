@@ -146,4 +146,90 @@ def _build_dedup_clusters(
     return [c for c in clusters_by_root.values() if len(c) >= 2]
 
 
-__all__ = ["entity_family"]
+def cluster_key_groups(
+    cluster: List[Dict[str, Any]],
+    blob_identifiers: Optional[Dict[str, set]] = None,
+) -> List[List[Dict[str, Any]]]:
+    """Split a union-find cluster into its direct shared-key sub-groups.
+
+    Union-find can collapse unrelated records into one large component through a
+    shared internal or switchboard address. Grouping by each individual key
+    (typed identifier or canonical Name) keeps genuine duplicate pairs together
+    and processes smallest, highest-specificity groups first.
+    """
+    if len(cluster) <= 2:
+        return [list(cluster)]
+
+    from zylch.memory.mnemonic.wiring import parse_identifiers_block
+
+    by_id = {b["id"]: b for b in cluster}
+    key_to_ids: Dict[tuple, List[str]] = {}
+    for b in cluster:
+        bid = b["id"]
+        name = _extract_canonical_name(b["content"])
+        if name:
+            key_to_ids.setdefault(("name", name), []).append(bid)
+        idents = (
+            blob_identifiers.get(bid, set())
+            if blob_identifiers is not None
+            else set(parse_identifiers_block(b["content"]))
+        )
+        for kind, value in idents:
+            clean_kind = kind.removeprefix("shared_")
+            key_to_ids.setdefault(("id", *discovery_key(clean_kind, value)), []).append(bid)
+
+    seen_sets: set[frozenset[str]] = set()
+    groups: List[List[Dict[str, Any]]] = []
+    for bids in key_to_ids.values():
+        unique_ids = frozenset(bids)
+        if len(unique_ids) < 2 or unique_ids in seen_sets:
+            continue
+        seen_sets.add(unique_ids)
+        groups.append([by_id[bid] for bid in sorted(unique_ids)])
+
+    if not groups:
+        return [list(cluster)]
+    groups.sort(key=lambda g: (len(g), min(b["id"] for b in g)))
+    return groups
+
+
+def resolve_redirect(merged_into: Dict[str, str], blob_id: str) -> str:
+    """Follow donor->keeper redirects with a cycle guard."""
+    seen: set[str] = set()
+    cur = blob_id
+    while cur in merged_into and cur not in seen:
+        seen.add(cur)
+        cur = merged_into[cur]
+    return cur
+
+
+def ordered_group_ids(
+    group: List[Dict[str, Any]],
+    merged_into: Dict[str, str],
+    get_length,
+) -> List[str]:
+    """Deduplicated resolved member IDs in a group, longest content first."""
+    len_by_id = {b["id"]: len(b["content"]) for b in group}
+    ids = list(dict.fromkeys(resolve_redirect(merged_into, b["id"]) for b in group))
+    ids.sort(key=lambda bid: get_length(bid) or len_by_id.get(bid, 0), reverse=True)
+    return ids
+
+
+def pair_has_evidence(storage: Any, owner_id: str, company_key: str, first: Dict[str, Any], second: Dict[str, Any]) -> bool:
+    """True when the two blobs pass the mnemonic pair identity rule."""
+    from zylch.memory.mnemonic.candidates import pinned
+    from zylch.memory.mnemonic.pairs import has_evidence, pair
+
+    pair_ = pair(storage, owner_id, company_key, first, second)
+    shown = {first["id"]: first, second["id"]: second}
+    members = pinned(pair_["event"], shown.get, [first["id"], second["id"]])
+    return len(members) == 2 and has_evidence(pair_["event"], *members)
+
+
+__all__ = [
+    "cluster_key_groups",
+    "entity_family",
+    "ordered_group_ids",
+    "pair_has_evidence",
+    "resolve_redirect",
+]

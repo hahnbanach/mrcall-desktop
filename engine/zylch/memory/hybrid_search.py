@@ -9,6 +9,7 @@ import numpy as np
 
 from .eligibility import ineligible_fact_ids
 from .embeddings import EmbeddingEngine
+from .lexical_search import identifier_values_text, score_blobs
 from .pattern_detection import detect_pattern
 from .vector_index import InMemoryVectorIndex  # noqa: F401 - re-exported under its old name
 from .company_key import require_company_key
@@ -102,26 +103,14 @@ class HybridSearchEngine:
         query: str,
         namespace: Optional[str] = None,
     ) -> Dict[str, float]:
-        """LIKE-based text search on blob content.
+        """Tokenized dual-field IDF lexical search on visible blobs.
 
         Returns dict of blob_id -> normalized score (0-1).
         """
         if not query or not query.strip():
             return {}
 
-        # Strip scaffolding tokens that dilute real identifying terms
-        # (memory-entity-keys.md, item 4).
-        _scaffold_tokens = {
-            "entity", "type:", "name:", "email:", "phone:", "website:",
-            "address:", "vat:", "lid:", "---entity---", "(none)",
-            "identifiers", "#identifiers",
-        }
-        terms = [t.strip().lower() for t in query.split() if t.strip()]
-        terms = [t for t in terms if t not in _scaffold_tokens]
-        if not terms:
-            return {}
-
-        logger.debug(f"[HybridSearch] text_search: " f"terms={terms}, namespace={namespace}")
+        logger.debug(f"[HybridSearch] text_search: query_len={len(query)}, namespace={namespace}")
 
         key = require_company_key()
         with self._get_session() as session:
@@ -131,17 +120,9 @@ class HybridSearchEngine:
             rows = q.all()
             excluded = ineligible_fact_ids(session, key)
 
-        scores: Dict[str, float] = {}
-        for row in rows:
-            if str(row.id) in excluded:
-                continue
-            identifiers = extract_identifiers_section(row.content or "").lower()
-            matched = sum(1 for t in terms if t in identifiers)
-            if matched > 0:
-                score = matched / len(terms)
-                scores[str(row.id)] = score
-
-        logger.debug(f"[HybridSearch] text_search: " f"{len(scores)} matches")
+        visible_rows = [(str(row.id), row.content or "") for row in rows if str(row.id) not in excluded]
+        scores = score_blobs(query, visible_rows)
+        logger.debug(f"[HybridSearch] text_search: {len(scores)} matches")
         return scores
 
     def _exact_match_score(
@@ -155,8 +136,16 @@ class HybridSearchEngine:
         """
         if not pattern:
             return 0.0
-        identifiers = extract_identifiers_section(content).lower()
-        return 1.0 if pattern.lower() in identifiers else 0.0
+        identifiers = (identifier_values_text(content) or extract_identifiers_section(content)).lower()
+        target = pattern.lower()
+        if target in identifiers:
+            return 1.0
+        compact_target = re.sub(r"[ \t().\-/]", "", target)
+        if compact_target.lstrip("+").isdigit() and len(compact_target.lstrip("+")) >= 7:
+            compact_idents = re.sub(r"[ \t().\-/]", "", identifiers)
+            if compact_target in compact_idents:
+                return 1.0
+        return 0.0
 
     def search(
         self,
@@ -198,9 +187,8 @@ class HybridSearchEngine:
         vec_results = self._index.search(query_embedding, top_k=limit * 3)
         vec_scores = dict(vec_results)
 
-        # 3. Text search (on #IDENTIFIERS section)
-        fts_query = extract_identifiers_section(query)
-        fts_scores = self._text_search(owner_id, fts_query, namespace)
+        # 3. Text search (dual-field identifier values + body)
+        fts_scores = self._text_search(owner_id, query, namespace)
 
         # 4. Merge candidate IDs
         all_ids = set(vec_scores.keys()) | set(fts_scores.keys())

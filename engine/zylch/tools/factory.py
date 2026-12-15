@@ -172,7 +172,7 @@ class ToolFactory:
             search_engine = HybridSearchEngine(
                 get_session=get_session,
                 embedding_engine=embedding_engine,
-                default_alpha=0.3,
+                default_alpha=0.5,
             )
             logger.info("Hybrid search engine initialized")
 
