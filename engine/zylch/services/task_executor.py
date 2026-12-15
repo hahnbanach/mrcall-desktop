@@ -93,11 +93,18 @@ def format_approval_preview(tool_name: str, args: Dict) -> str:
     if tool_name == "send_sms":
         return f"**Send SMS**\nTo: {args.get('phone_number', '')}\n\n" f"{args.get('message', '')}"
     if tool_name == "initiate_call":
-        return (
+        caller = (
             f"**Call via MrCall**\nTo: {args.get('phone_number', '')}\n"
             f"Calling assistant: {args.get('business_id', '')}\n"
-            "Uses the calling assistant's saved configuration."
         )
+        if any(key in args for key in ("instructions", "objective", "end_condition", "max_duration_seconds")):
+            return (
+                f"{caller}Instructions: {args.get('instructions', '')}\n"
+                f"Objective: {args.get('objective', '')}\n"
+                f"End condition: {args.get('end_condition', '')}\n"
+                f"Maximum duration (seconds): {args.get('max_duration_seconds', '')}"
+            )
+        return caller + "Uses the calling assistant's saved configuration."
     if tool_name == "run_python":
         return (
             f"**Run Python**\n_{args.get('description', '')}_\n\n"
