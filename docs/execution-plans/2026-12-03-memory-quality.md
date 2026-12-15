@@ -99,6 +99,61 @@ legacy disposition have evidence. The separate answer release retains all
 [seven criteria](../briefs/2026-12-09-r5-release-criterion.md), rollback,
 billing and final-review obligations. Neither result closes the other.
 
+### Offline baseline and repair order (2026-12-15)
+
+- **Baseline test suite (`b27e6105`)**: `engine/tests/memory/` passes 685 and
+  fails 17 from pre-existing drift (`test_offboard.py` missing
+  `delete_account_rules`, `test_mnemonic_join_guards.py` missing
+  `AssignmentEnrollment`, `test_mnemonic_owner_identity.py` `StopIteration`,
+  `test_company_scope.py` incomplete observation identity, and
+  `test_mnemonic_kernel_inventory.py` sibling kernel drift).
+- **Consolidation baseline**: on the 2,725-row December 3 operational copy
+  (2,182 `user:` rows), union-find collapses 541 rows into one component via
+  shared internal-domain addresses, and star pairing (`cluster[0]` vs
+  `cluster[1:]`) checks 849 pairs and finds 5 of 436 eligible intra-cluster
+  pairs (431/436, 98.9% missed across 10 clusters; 323 sharing `Name:` and an
+  external personal address). A 3-node synthetic switchboard cluster reproduces
+  this (`0/2` eligible pairs found, genuine duplicate missed).
+- **Card-only retrieval baseline (`HybridSearchEngine`, real `fastembed`, no
+  `email_sources`, no `originals_only`)**:
+  - Operational snapshot copy (`N=65`, `alpha=0.3`): `R@1=32/65` (49.2%),
+    `R@5=40/65` (61.5%), `R@25=45/65` (69.2%), `MRR=0.5485` (`exact_name=15/15`,
+    `punctuated_question_name=11/15 R@1 / 13/15 R@25`,
+    `about_only_phrase=4/15 R@1 / 11/15 R@25`,
+    `fact_topic_phrase=2/10 R@1 / 6/10 R@25`, `long_card_tail=0/10 R@25`). At
+    `alpha=0.5`: `R@1=33/65`, `R@5=39/65`, `R@25=44/65`, `MRR=0.5524`. All
+    33/33 non-rank-1 misses at `alpha=0.3` were outranked by `top1_fts_score > 0`
+    from raw header substring matching (`Entity type: PERSON`, `Scope: entity`,
+    `Email:`), trailing punctuation breaking name tokens, 220 legacy
+    `STYLE`/`TEMPLATE` rows sitting in `user:`, and 256-token embedding truncation.
+  - Synthetic two-company suite (`n=24`, `alpha=0.3`): `R@1=19/24`,
+    `R@5=21/24`, `R@25=23/24`, `MRR=0.827`, zero cross-company or private-rule leaks.
+- **Duplicate facts baseline**: 4 duplicate `(Category, Key)` groups (10 rows)
+  appear in the December 3 snapshot copy; `facts_store.exact_fact(...,
+  require_unique=False)` returns the oldest stale row.
+
+**Ordered repair milestones (zero paid calls, offline first):**
+
+1. **Milestone A — Consolidation key-grouped multi-anchor pairing**: add
+   `cluster_key_groups` in `engine/zylch/memory/clusters.py` and multi-anchor
+   pairing with donor-redirect tracking in `engine/zylch/memory/consolidation.py`
+   while preserving `has_evidence`, `settled`, `PairItem`, `PAIR_CAP`, and
+   `admits_merge`.
+2. **Milestone B — Dual-field tokenized IDF lexical search**: add
+   `engine/zylch/memory/lexical_search.py` and wire it into
+   `engine/zylch/memory/hybrid_search.py` with Unicode word tokenization,
+   punctuation stripping, scaffolding-label removal, and IDF-weighted
+   `#IDENTIFIERS` + `#ABOUT`/`#HISTORY` scoring.
+3. **Milestone C — Newest-row preference for non-unique fact lookup**: update
+   `facts_store.exact_fact(..., require_unique=False)` in
+   `engine/zylch/services/facts_store.py` to return the latest `updated_at` row
+   while preserving `require_unique=True` fail-closed uniqueness.
+4. **Milestone D — Verification and reversible legacy rehearsal**: add focused
+   regression tests, re-measure Before vs After offline on the frozen synthetic
+   and 2,725-row snapshot suites, rehearse reversible legacy disposition on an
+   isolated copy with digest rollback proof, and pass independent review before
+   any installed-build verification.
+
 <details>
 <summary>Historical delivery record through December 9, including earlier operational instructions</summary>
 
