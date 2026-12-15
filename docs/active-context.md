@@ -19,10 +19,14 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-All seven hosted engines run immutable dev16 from source `626d303d`.
-Actual process identities, arguments, listeners and all 492 package files match.
-Both normal operator clones install the actual public HTTPS `v0.76.1` tag;
-164 files, complete retained dependencies and public provenance match. Café Production is the routed operator MCP profile.
+The guided outbound Apple Silicon candidate uses the public 0.1.57
+line and carries the scoped Desktop 0.1.58 backport. The
+[delivery plan](execution-plans/2026-12-15-guided-outbound-installer.md) owns
+publication evidence. Production StarChat serves the same guided call actions
+and application image as TEST.
+
+Hosted engine state is tracked on main. This installer branch retains the
+v0.1.57 runtime base and changes only the guided outbound client contract.
 
 The [mailbox implementation](mailbox-drafts.md) uses existing primary IMAP/SMTP
 app passwords. The engine owns the current mailbox draft, SMTP transmission and
@@ -45,7 +49,7 @@ Gmail external send C passes independent Sent/recipient and old-handle refusal.
 The old canonical send retains historical Sent/received proof and current exact
 recoverable Trash; its original identity is preserved. Source16 ARM64 CI and
 complete artifact checks pass with signing and the qualified Apple agreement
-refusal. Public installer v0.1.57 is not yet published. The
+refusal. Public installer v0.1.57 remains the rollback download. The
 [delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) binds distinct cases.
 
 The original 17-target order has zero remaining targets in Drafts at its first

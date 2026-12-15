@@ -26,3 +26,33 @@ status: active
 4. Keep v0.1.57 downloadable as the rollback installer. If the patch has
    a production defect, withdraw the v0.1.58 installer without rewriting a
    published tag and restore the previous download recommendation.
+
+## Source acceptance
+
+The v0.1.57 baseline is `50ee8316`. The client candidate is `1ae4ed08`.
+The eight scoped engine runtime, test and guide files match the reviewed
+guided outbound source. The app package version is 0.1.58. The existing
+Apple Silicon workflow is unchanged.
+
+All 40 outbound tests pass. The actual chat approval boundary sends zero
+requests after a denied approval and one authenticated HTTP POST after an
+approved assignment. The real loopback receiver confirms the guided path,
+all four fields and the returned conversation identifier. An adjacent run
+has 96 passes and nine failures. The same nine tests fail on v0.1.57
+with the same environment, in the mailbox fixture and Qonto task authority
+suites. No adjacent test that passes on v0.1.57 fails on this candidate.
+
+The production service reports all three nodes current for both guided
+actions. TEST and production have identical action bodies and use the same
+image digest. No public installer claim follows from source acceptance.
+
+## Installer build status
+
+Artifact-only run [49616854890](https://github.com/hahnbanach/mrcall-desktop/actions/runs/49616854890)
+targets macOS 15 and the client candidate. GitHub cancelled its arm64 sidecar
+job after fifteen minutes because a hosted runner could not acquire it.
+No product build step started. The isolated verification branch changes only
+the runner label to macOS 26. Its artifact-only run
+[49619948764](https://github.com/hahnbanach/mrcall-desktop/actions/runs/49619948764)
+tests the same engine and app source. The public tag and final publication
+remain pending on a verified package and final review.

@@ -1,3 +1,12 @@
+## 2026-11-25 — Hosted state at the 0.1.57 source cut
+
+All seven hosted engines run immutable dev16 from source `626d303d`.
+Actual process identities, arguments, listeners and all 492 package files match.
+Both normal operator clones install the actual public HTTPS `v0.76.1` tag;
+164 files, complete retained dependencies and public provenance match. Café Production is the routed operator MCP profile.
+
+Public installer v0.1.57 is not yet published.
+
 ## 2026-11-25 — Snapshot before explicit client fixture acceptance
 
 ``````markdown
