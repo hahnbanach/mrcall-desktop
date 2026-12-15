@@ -77,3 +77,19 @@ application dependencies. Apply its narrow argument change to the pinned
 packager, reuse the retained ARM64 sidecar from run 49619948764, and verify
 the native signed app before artifact upload. The package source must still
 match the release branch. The signing secret and certificate stay unchanged.
+
+[Recovery run 49629197066](https://github.com/hahnbanach/mrcall-desktop/actions/runs/49629197066)
+built and signed the app. A verification command supplied Apple's `lipo` input
+in the wrong position and prevented upload. The corrected verification run
+[49631344099](https://github.com/hahnbanach/mrcall-desktop/actions/runs/49631344099)
+passed strict native code signature verification, the arm64 check, and the
+packaged sidecar's native startup command. Apple returned HTTP 403 because its
+agreement is missing or expired. This is a Developer ID signed build without
+notarization, the established installer fallback.
+
+The artifact is a 248,036,417-byte Apple Silicon DMG. Its SHA-256 is
+`c00fe300fe915a23b65b1dfa6454036e9b3600b04b7aff449f74e95dd013bc9f`.
+Inspection confirms the Developer ID signatures, app version 0.1.58, six exact
+runtime source blobs and the guided contract in frozen code. The loopback check
+passes with the modules extracted from the installer. No production telephone
+call is part of this candidate check.
