@@ -107,6 +107,7 @@ jobs:
           echo "Engine matrix: $ENGINE_MATRIX"
 
   build-engine:
+    if: ${{ false }}
     name: Sidecar ${{ matrix.platform }}-${{ matrix.arch }}
     needs: setup
     # Windows is BUILT BUT NOT BLOCKING: a Windows leg must never redden a
@@ -195,7 +196,10 @@ jobs:
 
   build-app:
     name: Installer ${{ matrix.platform }}-${{ matrix.arch }}
-    needs: [setup, build-engine]
+    needs: setup
+    permissions:
+      contents: read
+      actions: read
     # Same rule as build-engine above: without a Windows sidecar this job
     # cannot succeed, and it must not block the macOS release.
     continue-on-error: ${{ matrix.platform == 'win' }}
@@ -220,6 +224,13 @@ jobs:
         with:
           name: sidecar-${{ matrix.platform }}-${{ matrix.arch }}
           path: app/bin
+          run-id: 49619948764
+          github-token: ${{ github.token }}
+
+      - name: Verify the retained sidecar
+        shell: bash
+        run: |
+          echo '1b8ffdac4c1854e4256bf76bd2a81390e54c88098906c9fbbf6d3dd34c9b41d2  bin/zylch' | shasum -a 256 -c
 
       - name: Make sidecar executable (posix)
         if: runner.os != 'Windows'
@@ -228,6 +239,27 @@ jobs:
 
       - name: Install npm deps
         run: npm ci
+
+      - name: Backport the Electron Builder keychain password fix
+        shell: bash
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const metadata = require('app-builder-lib/package.json');
+          if (metadata.version !== '24.13.3') throw new Error('Review the pinned signing patch');
+          const file = require.resolve('app-builder-lib/out/codeSign/macCodeSign.js');
+          let source = fs.readFileSync(file, 'utf8');
+          // Upstream PR 10172: use the temporary keychain password for its ACL.
+          for (const [from, to] of [
+            ['return await importCerts(keychainFile, certPaths,', 'return await importCerts(keychainFile, keychainPassword, certPaths,'],
+            ['async function importCerts(keychainFile, paths, keyPasswords)', 'async function importCerts(keychainFile, keychainPassword, paths, keyPasswords)'],
+            ['"-s", "-k", password, keychainFile]', '"-s", "-k", keychainPassword, keychainFile]'],
+          ]) {
+            if (source.split(from).length !== 2) throw new Error('Unexpected signing code');
+            source = source.replace(from, to);
+          }
+          fs.writeFileSync(file, source);
+          JS
 
       - name: Materialise Google OAuth client_secret
         # Writes app/src/main/oauthSecrets.ts from the GOOGLE_SIGNIN_CLIENT_SECRET
@@ -313,6 +345,17 @@ jobs:
         # download whenever GitHub's DNS hiccuped. v0.1.27 is the
         # incident this comment exists for.
         run: npm run dist:${{ matrix.platform }} -- --${{ matrix.arch }}
+
+      - name: Verify the signed app and start its native sidecar
+        shell: bash
+        run: |
+          bundle="dist/mac-arm64/MrCall Desktop.app"
+          codesign --verify --deep --strict "$bundle"
+          lipo -verify_arch arm64 "$bundle/Contents/Resources/bin/zylch"
+          smoke_home=$(mktemp -d)
+          trap 'rm -rf "$smoke_home"' EXIT
+          HOME="$smoke_home" "$bundle/Contents/Resources/bin/zylch" --help > "$smoke_home/help.txt"
+          test -s "$smoke_home/help.txt"
 
       - name: List installer output
         shell: bash
