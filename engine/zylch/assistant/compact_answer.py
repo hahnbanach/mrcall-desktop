@@ -6,6 +6,7 @@ import re
 import time
 import unicodedata
 import os
+from collections import Counter
 from decimal import Decimal, InvalidOperation
 
 from zylch.llm.budget_pricing import DailyBudgetExceeded
@@ -80,6 +81,50 @@ STATUS = (
     "and uncertain for unresolved status, authority or ambiguity. Enumerate in voices only named speakers, "
     "reported parties and recipients in the displayed statement with their exact displayed names and roles. "
     "Use [] when none are named. Return essential=[] for every ID. Do not judge relevance or select answers."
+)
+ACTORS = (
+    " Classify actors from the exact displayed statement in any language. A speaker is the named "
+    "source of a statement, proposal, account or quoted words. A reported_party is a named actor "
+    "whose conduct or position is reported by someone else. A recipient is a named addressee of "
+    "the communication. For 'A told B that C approved', A is speaker, B recipient, C reported_party. "
+    "For 'A proposed', A is speaker. In 'A reported a proposal by C', C is reported_party. "
+    "A named performer of an act stated directly as fact is not a "
+    "voice by that alone. Include named organizations in these roles. Never infer a voice from a "
+    "header alone. Use each distinct role and exact displayed name once, without translating, "
+    "expanding or shortening it. Require evidence distinguishing similarly named actors."
+)
+SCOPE = (
+    " Account separately for each requested aspect even within one requirement. Include the "
+    "governing time, actor, scope, status and conditions in the displayed proposition itself and "
+    "locally in its evidence. Cite the passage that establishes each limit. Preserve distinctions "
+    "between similar arrangements and between a decision, its effective period and its execution."
+)
+WRITE += ACTORS + SCOPE
+AUDIT += ACTORS + SCOPE + (
+    " If an independently useful qualification answers a requested aspect in its own right, mark "
+    "it independent. For a dependent condition, list it in requires_units on each answer that "
+    "needs it and link it to each corresponding requirement. Report every partial or missing need "
+    "even when another part of the same question is answered."
+)
+PROOF += ACTORS + SCOPE + (
+    " Prefer copying a whole short passage exactly to avoid cutting off its governing terms. "
+    "Use the source's exact spelling even for a translated answer. Cite the original sender field "
+    "for an outer speaker and an explicit attribution in the body for a quoted speaker."
+)
+GROUND += ACTORS + SCOPE
+STATUS += ACTORS + SCOPE
+SELECT += (
+    " Check each subquestion, date, restriction and distinction separately. Include every "
+    "complementary answer and its required units in use. Mark complete false if any part is lost."
+)
+REPAIR += ACTORS + SCOPE + (
+    " Copy every retained unit ID and its exact passages array in the given order from units. "
+    "Keep all accepted responsive units, even if a different unit failed. Return at most three "
+    "changes, each for a different rejected unit ID or missing requirement ID. Prioritize missing "
+    "answers over details. Never target a kept ID. For missing_voice, extra_voice or duplicate_voice "
+    "the named roles disagree with their witnesses. Restate the attribution unambiguously using "
+    "the exact names and cite the reporting passage. For a grounding or status veto replace the "
+    "unsupported wording or omit it. For invalid spans identify the exact local source passage."
 )
 GROUND_CAP = 2048
 GROUP_SIZE = 6
@@ -621,11 +666,25 @@ def checked_verdict(item, verdict, entry, uid, proposed):
     from .compact_sources import displays_person
 
     attested = {(w["role"], w["name"].casefold()) for w in item["witnesses"] if w["role"] != "fact"}
-    voiced = {(v["role"], v["name"].casefold()) for v in verdict["voices"]}
-    unwitnessed = any(not any(c.isalpha() for c in name) or displays_person(item["statement"], name)
-                      for _, name in voiced - attested)
+    counts = Counter((v["role"], v["name"].casefold()) for v in verdict["voices"])
+    voiced = counts.keys()
+    unwitnessed = {role for role, name in voiced - attested
+                   if not any(c.isalpha() for c in name) or displays_person(item["statement"], name)}
+    diagnostics = []
+    if attested - voiced:
+        diagnostics.append("missing_voice")
+    if unwitnessed:
+        diagnostics.append("extra_voice")
+    if len(voiced) != len(verdict["voices"]):
+        diagnostics.append("duplicate_voice")
     essential = verdict["essential"]
-    if attested - voiced or unwitnessed or len(voiced) != len(verdict["voices"]):
+    if diagnostics:
+        entry.setdefault("attribution", {})[uid] = diagnostics
+        entry.setdefault("roles", {})[uid] = {
+            "missing": sorted({role for role, _ in attested - voiced}),
+            "extra": sorted(unwitnessed),
+            "duplicate": sorted({role for (role, _), count in counts.items() if count > 1}),
+        }
         loss = "voice_mismatch"
     elif len(essential) != len(set(essential)) or set(essential) - proposed:
         loss = "invalid_essential_links"
@@ -642,9 +701,11 @@ def checked_verdict(item, verdict, entry, uid, proposed):
     return {**verdict, "decision": decision, "essential": []}
 
 
-async def confirm_propositions(review, packet, items, dispatch, latest, bound, status_veto=None):
-    if status_veto is None:
-        status_veto = set()
+async def confirm_propositions(review, packet, items, dispatch, latest, bound, veto=None, reasons=None):
+    if veto is None:
+        veto = set()
+    if reasons is None:
+        reasons = {}
     accepted = {}
     basic = {uid: {"statement": item["statement"], "contributions": item["contributions"]}
              for uid, item in items.items() if item["contributions"]}
@@ -663,7 +724,7 @@ async def confirm_propositions(review, packet, items, dispatch, latest, bound, s
                 break
             status_entry, status = await grounding_check(review, status_packet(fields), STATUS, dispatch, latest, bound)
             if status is None:
-                status_veto.update(group)
+                veto.update(group)
                 if status_entry["stop"] in ("input_limit", "unusable_decision"):
                     continue
                 break
@@ -673,11 +734,23 @@ async def confirm_propositions(review, packet, items, dispatch, latest, bound, s
                 primary = checked_verdict(item, local[uid], primary_entry, uid, proposed)
                 challenge = checked_verdict(item, status[uid], status_entry, uid, set())
                 verdict = primary if challenge["decision"] == "supported" else challenge
-                review.grounding_decisions[key] = {**verdict, "status": challenge["decision"]}
+                diagnostics = [
+                    f"{stage}_{reason}"
+                    for stage, entry in (("grounding", primary_entry), ("status", status_entry))
+                    for reason in entry.get("attribution", {}).get(uid, ())
+                ]
+                review.grounding_decisions[key] = {
+                    **verdict, "status": challenge["decision"], "grounding": local[uid]["decision"],
+                    "attribution": diagnostics,
+                }
         for uid, key in keys.items():
             verdict = review.grounding_decisions[key]
-            if verdict["status"] != "supported":
-                status_veto.add(uid)
+            if verdict["attribution"]:
+                reasons[uid] = verdict["attribution"]
+            if verdict["status"] != "supported" or verdict["grounding"] != "supported":
+                veto.add(uid)
+                if verdict["grounding"] != "supported":
+                    reasons[uid] = [*reasons.get(uid, ()), "grounding_" + verdict["grounding"]]
             elif verdict["decision"] == "supported":
                 accepted[uid] = verdict["essential"]
     return accepted
@@ -693,7 +766,7 @@ def wording_keys(originals, row):
     }
 
 
-def apply_status_veto(veto, publication, originals, rejected_words, checks, validation):
+def apply_wording_veto(veto, publication, originals, rejected_words, checks, validation, reasons):
     if not veto and not rejected_words:
         return
     words = {row["id"]: wording_keys(originals, row) for row in publication}
@@ -707,7 +780,7 @@ def apply_status_veto(veto, publication, originals, rejected_words, checks, vali
         if len(veto) == previous:
             break
     for uid in veto:
-        validation["losses"].setdefault(uid, []).append("source_status")
+        validation["losses"].setdefault(uid, []).extend(reasons.get(uid, ["source_status"]))
 
 
 async def link_requirements(review, packet, candidates, dispatch, bound, latest):
@@ -805,8 +878,9 @@ def local_evidence(review, originals, row, flags, retained, restrictions, reject
             prior, basic_needs = retained
             if (text == prior["statement"] and row["passages"] == prior["cited"]
                     and flags["answer_use"] != "incidental"):
-                flags["witnesses"] = prior["witnesses"]
+                flags["witnesses"] = [dict(w) for w in prior["witnesses"]]
                 prior_facts = [c for c in prior["contributions"] if c["need"] in basic_needs]
+                flags["needs"] = list(dict.fromkeys([*flags["needs"], *basic_needs]))
                 validation["retained"].append(uid)
         if flags["witnesses"]:
             for anchor in row["passages"]:
@@ -1022,7 +1096,8 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
     row_spec = local_schema("compact_select", fields)["schema"]["properties"]["decisions"]["items"]
     accepted_rows = []
     for oid in needs:
-        prior = coverage.get(oid, {"state":"partial","gap":""})
+        prior = dict(coverage.get(oid, {"state":"partial","gap":""}))
+        audit_covered = prior.pop("audit_covered", False) or prior["state"] == "covered"
         row = result.get(oid)
         valid = conforms(row, row_spec)
         if valid:
@@ -1037,7 +1112,7 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
             choices[oid] = named if named else [uid for uid in fallback[oid] if uid not in exclude]
             if row["complete"] and choices[oid]:
                 choices[oid] = choices[oid] + [uid for uid in row["use"] if uid in extra]
-            if row["complete"] and not prior.get("gap"):
+            if row["complete"] and not prior.get("gap") and audit_covered:
                 adjusted[oid] = {"state":"covered","gap":""}
             else:
                 adjusted[oid] = {"state":"partial","gap":prior.get("gap","")}
@@ -1057,7 +1132,14 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
             entry.setdefault("losses", {})[oid] = "incomplete_dependencies" if choices[oid] else "no_essential_selection"
         elif not valid:
             entry.setdefault("losses", {})[oid] = "unusable_selection"
-        if (not linked or not set(choices[oid]) <= linked) and adjusted[oid]["state"]=="covered":
+        lost = [
+            uid for uid, (_, flags) in candidates.items()
+            if oid in flags["basic_needs"] and uid not in linked
+            and (uid not in available or flags["answer_use"] == "condition" or valid and uid in exclude)
+        ]
+        if lost:
+            entry.setdefault("omitted", {})[oid] = lost
+        if (lost or not linked or not set(choices[oid]) <= linked) and adjusted[oid]["state"]=="covered":
             adjusted[oid]={"state":"partial","gap":""}
         choices[oid] = linked
         selected.update(linked)
@@ -1067,7 +1149,12 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
     return checked, adjusted
 
 
-def repair(rows, reply, failed, missing, originals):
+def repair(rows, reply, failed, missing, originals, stages=None):
+    def reject(reason):
+        if stages is not None:
+            stages.append({"stage": "repair_validation", "stop": reason})
+        return ""
+
     lookup = {r["id"]: r for r in rows}
     previous = -1
     statements = []
@@ -1077,12 +1164,12 @@ def repair(rows, reply, failed, missing, originals):
         idx = next(i for i, r in enumerate(rows) if r["id"] == uid)
         if (idx <= previous or item["passages"] != lookup[uid]["passages"] or not lookup[uid]["bound"]
                 or "irrelevant" in failed.get(uid,())):
-            return ""
+            return reject("invalid_keep")
         previous = idx
         kept.add(uid)
         statements.append({"parts":lookup[uid]["parts"]})
     if len(reply["changes"]) > 3:
-        return ""
+        return reject("change_limit")
     for item in reply["changes"]:
         target = item["for"]
         if (
@@ -1091,12 +1178,14 @@ def repair(rows, reply, failed, missing, originals):
             or not item["text"].strip()
             or any(c in item["text"] for c in "[]")
         ):
-            return ""
+            return reject("invalid_change")
         refs = item["passages"]
         if not refs or len(refs) > 16 or len(set(refs)) != len(refs) or set(refs) - originals.rows.keys():
-            return ""
+            return reject("invalid_passages")
         kept.add(target)
         statements.append(written_proposition(item["text"], refs))
+    if not statements or len(statements) > 32:
+        return reject("invalid_statement_count")
     return json.dumps({"statements":statements}, ensure_ascii=False)
 
 
@@ -1319,17 +1408,33 @@ async def answer(review, originals, call, client, decision_bound):
             review.stages.append({"stage":"compact_repair","stop":"insufficient_repair_and_audit_budget"})
             return ""
         review.compact_repaired = True
+        if rows != fields["units"]:
+            statements = [{"parts": row["parts"]} for row in rows]
+            if fields["unbound_remainder"]:
+                statements.append(written_proposition(fields["unbound_remainder"], []))
+            draft = json.dumps({"statements": statements}, ensure_ascii=False)
+            if units(draft, originals.rows, catalog) != (rows, fields["unbound_remainder"]):
+                review.stages.append({"stage": "repair_validation", "stop": "invalid_narrowing"})
+                return ""
+            fields = {
+                **fields, "answer": draft, "units": rows,
+                "unit_evidence": {r["id"]: originals.group(r["passages"]) for r in rows},
+            }
         fix = {**fields,"rejections":{"units":failed,"whole_answer":whole,"missing":missing}}
         result = catalog.normalize(parse(await dispatch("compact_repair",fix,REPAIR,latest-150)))
         if not conforms(result,local_schema("compact_repair",fix)["schema"]):
+            review.stages.append({"stage":"repair_validation","stop":"invalid_response"})
             return ""
         retained = {v["unit"]:v["passages"] for v in result["keep"]}
         if any(retained.get(uid) != item["cited"] for uid, (item, _) in required.items()):
             review.stages.append({"stage":"repair_validation","stop":"lost_required_unit"})
             return ""
-        revised = repair(rows,result,failed,missing,originals)
+        revised = repair(rows,result,failed,missing,originals,review.stages)
         if revised:
             proposed, _ = units(revised, originals.rows, catalog)
+            if not proposed:
+                review.stages.append({"stage": "repair_validation", "stop": "invalid_draft"})
+                return ""
             aliases = {row["id"]: evidence_keys(originals, row) for row in proposed}
             if repair_restrictions(aliases, previous_checks) is None:
                 review.stages.append({"stage":"repair_validation","stop":"lost_dependency"})
@@ -1399,7 +1504,7 @@ async def answer(review, originals, call, client, decision_bound):
                         if not flags["relevant"] or (not flags["needs"] and (uid in omitted or flags["answer_use"]=="incidental")):
                             failed[uid] = ["irrelevant"]
                         else:
-                            failed[uid] = flags_failed or ["unresolved_requirement"]
+                            failed[uid] = validation["losses"][uid] if flags_failed else ["unresolved_requirement"]
                     else:
                         claim = {
                             "text": pending[uid]["statement"],
@@ -1410,14 +1515,21 @@ async def answer(review, originals, call, client, decision_bound):
                 remaining = latest - (time.monotonic() - review.started)
                 reserve = min(40, max(0, (remaining - 20) / 6)) if len(pending)>1 else 0
                 veto = set()
-                approved = await confirm_propositions(review, packet, pending, dispatch, latest-reserve, decision_bound, veto)
-                apply_status_veto(veto, publication, originals, rejected_words, policy["units"], validation)
+                reasons = {}
+                for uid, flags in policy["units"].items():
+                    if not all(flags[k] for k in ("supported", "attribution", "timing_and_conditions")):
+                        veto.add(uid)
+                        reasons[uid] = ["audit_veto"]
+                approved = await confirm_propositions(
+                    review, packet, pending, dispatch, latest-reserve, decision_bound, veto, reasons
+                )
+                apply_wording_veto(veto, publication, originals, rejected_words, policy["units"], validation, reasons)
                 for uid in veto:
                     approved.pop(uid, None)
                 for uid in pending.keys() - approved:
-                    failed[uid] = ["source_status" if uid in veto else
-                                   "unverified_calculation_basis" if pending[uid]["calculations"]
-                                   else "unverified_direct_statement"]
+                    failed[uid] = reasons.get(uid) or ["source_status" if uid in veto else
+                                      "unverified_calculation_basis" if pending[uid]["calculations"]
+                                      else "unverified_direct_statement"]
                 for original in rows:
                     uid = original["id"]
                     raw = evidence_keys(originals, original)
@@ -1438,21 +1550,17 @@ async def answer(review, originals, call, client, decision_bound):
                 retained = {o: kept_units(o, list(available), available) for o in needs}
                 addressed = {o for o, ids in retained.items() if ids}
                 for uid, links in approved.items():
-                    if links and not any(uid in retained[o] for o in links):
+                    lost = [o for o in links if uid not in retained[o]]
+                    if lost:
                         validation["losses"].setdefault(uid, []).append("incomplete_dependencies")
+                        for oid in lost:
+                            if policy["coverage"][oid]["state"] == "covered":
+                                policy["coverage"][oid] = {"state": "partial", "gap": ""}
                 for oid in needs.keys()-addressed:
                     if policy["coverage"][oid]["state"]=="covered":
                         policy["coverage"][oid]={"state":"partial","gap":""}
                 missing = [o for o,v in policy["coverage"].items() if v["state"]!="covered"]
-                defect = bool(
-                    whole
-                    or failed
-                    or tail
-                    or any(
-                        v["state"] == "missing" and not v["gap"]
-                        for v in policy["coverage"].values()
-                    )
-                )
+                defect = bool(whole or failed or tail or missing)
                 referenced = {ref for uid, _, f in eligible if uid not in failed for ref in f["requires_units"]}
                 final_candidates = {uid:(claim, flags) for uid, claim, flags in eligible if uid not in failed and
                                     (not defect or flags["independent"] or flags["requires_units"] or uid in referenced)}
@@ -1471,11 +1579,19 @@ async def answer(review, originals, call, client, decision_bound):
                 )
                 if failed and not whole and not tail:
                     removed = {oid for uid in failed for oid in policy["units"][uid]["needs"]}
+                    material = set()
+                    for row in publication:
+                        flags = policy["units"][row["id"]]
+                        if row["bound"] and row["id"] in failed and flags["answer_use"] != "incidental":
+                            material.update(flags["needs"])
                     removed.update(
                         oid for c, f in valid if not c["independent"] for oid in f["needs"]
                     )
                     for oid in addressed - removed:
                         coverage[oid] = policy["coverage"][oid]
+                    for oid in addressed - material:
+                        if policy["coverage"][oid]["state"] == "covered" and coverage[oid]["state"] == "partial":
+                            coverage[oid]["audit_covered"] = True
                 for uid, reasons in failed.items():
                     if not {
                         "comparison",
@@ -1619,12 +1735,12 @@ def enrolled(request):
                         or uid in item["requires"] or set(item["requires"])-candidates.keys()):
                     return False
             return request["max_tokens"]==decision_cap("compact_select",p) and request["output_config"] == {"effort":"low","format":schema("compact_select",p)}
-        from .compact_sources import witness_span
+        from .compact_sources import SOURCE_DOCUMENTS, witness_span
         refs = {}
         context = {}
         locations = {}
         bodies = {}
-        if not isinstance(p["documents"], list) or not 1 <= len(p["documents"]) <= 16:
+        if not isinstance(p["documents"], list) or not 1 <= len(p["documents"]) <= SOURCE_DOCUMENTS:
             return False
         for d in p["documents"]:
             if (

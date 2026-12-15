@@ -396,12 +396,14 @@ def search_documents(query: str, limit: int, offset: int, *, exact_phrase=False)
     if query:
         excerpt_terms.add(query.lower())
     items = []
+    next_offset = None
     with connection() as (conn, space):
         ranked = _project_matches(conn, query, words, reserved_project, recovery).limit(limit + 1).offset(offset)
         with conn.execute(ranked) as rows:
             for row in rows.mappings():
                 if len(items) == limit:
-                    return {"space_id": space, "items": items, "next_offset": offset + limit}
+                    next_offset = offset + limit
+                    break
                 item = metadata(row)
                 if item["project"] == query.lower() and item["path"] == DEFAULT_DOCUMENT:
                     item["project_role"] = "entry_point"
@@ -418,4 +420,17 @@ def search_documents(query: str, limit: int, offset: int, *, exact_phrase=False)
                     if text and "\x00" not in text:
                         item["excerpt"] = passage(text, excerpt_terms)
                 items.append(item)
-    return {"space_id": space, "items": items, "next_offset": None}
+        if items and _search_question.get() and query.strip() and not exact_phrase:
+            projects = {row["project"]: row for row in reversed(items)}
+            entries = (
+                select(R.c.project, R.c.path, R.c.revision, R.c.sha256, R.c.size)
+                .join(D, and_(D.c.project == R.c.project, D.c.path == R.c.path,
+                              D.c.revision == R.c.revision))
+                .where(D.c.project.in_(projects), D.c.project != reserved_project,
+                       D.c.path == DEFAULT_DOCUMENT)
+            )
+            for entry in conn.execute(entries).mappings():
+                hit = projects[entry["project"]]
+                if hit.get("project_role") != "entry_point":
+                    hit["project_entry"] = dict(entry)
+    return {"space_id": space, "items": items, "next_offset": next_offset}

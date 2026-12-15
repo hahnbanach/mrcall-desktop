@@ -586,14 +586,17 @@ class ZylchAIAgent(BaseConversationalAgent):
 
         review.approved_claims.clear()
         can_open_originals = bool(review.coverage.candidates) and not review.recovery_limit()
-        if not review.obligations and (review.has_source_text() or can_open_originals):
+        if not review.obligations and (
+            review.has_source_text() or can_open_originals
+            or (review.coverage.can_reformulate() and not review.recovery_limit())
+        ):
             await initialize_requirements()
         if discovery := answer_coverage.preflight(review, self.tool_map):
             return json.dumps(discovery, ensure_ascii=False)
         if can_open_originals and not review.coverage.gap_selection_attempted:
             missing = {oid: review.discovery_hints.get(oid, row["target"]) for oid, row in review.obligations.items()
-                       if row["need"] in ("practice", "unspecified") and not row["direct"]
-                       and answer_coverage.eligible_families(review, row) and review.assessments.get(oid, {}).get("state") != "answered"}
+                       if answer_coverage.discovery_needed(review, oid)
+                       and answer_coverage.eligible_families(review, row)}
             if missing:
                 families = {f for oid in missing for f in answer_coverage.eligible_families(review, review.obligations[oid])}
                 await review.coverage.select_originals(

@@ -31,6 +31,9 @@ strings in direct. Never narrow a question about actual practice to a single ava
 # it, for instance after an audit that returns no usable decision.
 LANGUAGE = (
     ' Also return "language": the two-letter ISO 639-1 code of the language the question is written in.'
+    " Give each explicitly requested aspect its own requirement even when several share a clause."
+    " Use distinct exact question fragments where possible and interpret each in the context of"
+    " the full question, including shared limits on actor, source, time and applicability."
 )
 
 
@@ -69,34 +72,51 @@ def eligible_families(review, requirement, unresolved=False):
     return preferred & review.source_scope
 
 
+def discovery_needed(review, oid):
+    row = review.obligations[oid]
+    return (
+        row["need"] in ("practice", "unspecified", "scoped")
+        and not row["direct"]
+        and review.assessments.get(oid, {}).get("state") != "answered"
+    )
+
+
 def preflight(review, tools):
     if review.recovery_limit():
         return None
     tried = {FAMILY.get(r["tool"]) for group in review.coverage.rounds for r in group}
     enabled = {f for f, name in DISCOVERY.items() if name in tools}
-    missing = [
-        r
-        for r in review.obligations.values()
-        if r["need"] in ("practice", "unspecified") and not r["direct"]
-    ]
-    eligible = {f for r in missing for f in eligible_families(review, r)} & (enabled - tried)
+    missing = [row for oid, row in review.obligations.items() if discovery_needed(review, oid)]
+    preferred_families = {f for r in missing for f in eligible_families(review, r)}
+    eligible = preferred_families & (enabled - tried)
+    retry = (
+        review.coverage.can_reformulate()
+        and "projects" in preferred_families & enabled
+        and (not review.coverage.candidates or any(r["need"] == "scoped" for r in missing))
+        and not any(r["tool"] == "read_company_project" and r["complete"] for r in review.reads.values())
+    )
+    if retry:
+        eligible.add("projects")
     preferred = [f for r in missing for f in r["families"] if f in eligible]
     remaining = list(dict.fromkeys([*preferred, *sorted(eligible)]))
     if remaining:
         review.wanted_families = remaining
+        scoped = any(r["need"] == "scoped" for r in missing)
         review.coverage_checks.append(
             {
                 "obligations": [],
-                "decision": "seek_direct_operating_evidence",
+                "decision": "seek_scoped_original" if scoped else "seek_direct_operating_evidence",
                 "families_tried": sorted(tried & set(DISCOVERY)),
-                "untried": remaining,
+                "untried": [f for f in remaining if f not in tried],
+                **({"reformulate": ["projects"]} if retry else {}),
             }
         )
         return {
             "kind": "company",
             "claims": [],
             "gaps": [r["phrase"] for r in missing],
-            "follow_up": "Find the responsible actor’s original account or applicable operative record.",
+            "follow_up": ("Find the requested source or decision in the authorized originals."
+                          if scoped else "Find the responsible actor’s original account or applicable operative record."),
         }
 
 
@@ -214,11 +234,15 @@ def finish(review, verdict, tools, final):
         if review.source_scope is not None:
             relevant &= review.source_scope
         untried = relevant & (enabled - tried)
+        retry = (state != "answered" and "projects" in relevant & enabled
+                 and review.coverage.can_reformulate())
         uncertain = bool(linked and state != "answered" and oid in review.narrowed_gaps and review.narrowed_gaps[oid] is None)
         if state != "answered":
             if not uncertain:
                 gaps.append(review.narrowed_gaps.get(oid) or requirement["phrase"])
             remaining.update(untried)
+            if retry:
+                remaining.add("projects")
         rows.append(
             {
                 "id": oid,
@@ -229,12 +253,13 @@ def finish(review, verdict, tools, final):
                 "source_refs": sorted({r["id"] for i in linked for r in claims[i]["support"]}),
                 "reason": info.get("reason", "No responsive supported claim was verified."),
                 "untried": sorted(untried) if state != "answered" else [],
+                **({"reformulate": ["projects"]} if retry else {}),
                 **({"coverage_unknown": True} if uncertain else {}),
                 "disposition": (
                     "supported"
                     if state == "answered"
                     else "actionable"
-                    if untried
+                    if untried or retry
                     else "no_remaining_relevant_authorized_family"
                 ),
             }
@@ -245,7 +270,9 @@ def finish(review, verdict, tools, final):
         )
     review.wanted_families = sorted(remaining)
     reason = (
-        "untried_relevant_sources"
+        "reformulate_empty_project_search"
+        if any(row.get("reformulate") for row in rows)
+        else "untried_relevant_sources"
         if remaining
         else "no_untried_relevant_authorized_family"
         if gaps
