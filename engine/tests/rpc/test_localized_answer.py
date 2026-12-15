@@ -2139,10 +2139,15 @@ def exercise_minimum_answer(journey, ask, mode, model):
         assert all(s["citations"] and s["citations"][0]["source_sha256"] for s in review["support"])
         if mode=="partial":
             assert signer in text
-        if mode in ("incidental","requested","partial"):
+        if mode in ("incidental","agreed_incidental","requested","partial"):
             expected = "\n\n".join(s+"\ninstrument.md" for s in answers)
             if mode=="partial":
                 expected += "\n\nI could not verify the following from the records examined. "+signer
+            if mode=="incidental":
+                # The audit and grounder both misclassify the warranty as essential to calibration.
+                # The selector omits it. Keep the requested facts and surface the disagreement.
+                assert entry["omitted"] == {"O1": ["U3"]}
+                expected += "\n\nI could not confirm whether these findings answer every part of your question."
             assert text == expected
         if mode=="timeout":
             from zylch.llm.budget import budget_snapshot
@@ -2154,7 +2159,7 @@ def exercise_minimum_answer(journey, ask, mode, model):
         clear_session()
 
 
-@pytest.mark.parametrize("mode,model",[("incidental",MODELS[1]),("requested",MODELS[1]),("partial",MODELS[-1]),("incomplete",MODELS[0]),("late",MODELS[1]),("missing",MODELS[1]),("unknown",MODELS[-1]),("budget",MODELS[1]),("timeout",MODELS[1]),("sole_exclude",MODELS[1]),("sole_relevant",MODELS[-1])])
+@pytest.mark.parametrize("mode,model",[("incidental",MODELS[1]),("agreed_incidental",MODELS[1]),("requested",MODELS[1]),("partial",MODELS[-1]),("incomplete",MODELS[0]),("late",MODELS[1]),("missing",MODELS[1]),("unknown",MODELS[-1]),("budget",MODELS[1]),("timeout",MODELS[1]),("sole_exclude",MODELS[1]),("sole_relevant",MODELS[-1])])
 def test_select_minimum_certified_answer(journey,mode,model):
     exercise_minimum_answer(journey,journey.ask,mode,model)
 
@@ -2441,7 +2446,12 @@ def exercise_audit_links(journey, ask, mode, model):
         assert all(line not in text for line in lines[2:])
         assert grounded["U1"]==["O1"] and "U4" not in grounded and "U5" not in grounded
         if mode in ("full","restore"):
-            assert grounded["U2"]==["O2"] and text=="\n\n".join(line+"\noperations.md" for line in lines[:2])
+            expected = "\n\n".join(line+"\noperations.md" for line in lines[:2])
+            if mode == "full":
+                # The link stage and grounder include opening hours as essential. Selection drops them.
+                assert grounded["U3"] == ["O1"]
+                expected += "\n\nI could not confirm whether these findings answer every part of your question."
+            assert grounded["U2"]==["O2"] and text == expected
         if mode=="partial":
             assert "U2" not in grounded and repairs and "O2" in repairs[0]["missing"]
         if mode=="late":

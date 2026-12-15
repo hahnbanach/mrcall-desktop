@@ -216,3 +216,41 @@ def test_corrected_attribution_requires_full_recertification(journey, mode):
     assert not challenges[-1]["propositions"]["U3"]["witnesses"]
     reason = "status_missing_voice" if mode == "rewrite" else "grounding_extra_voice"
     assert reason in repairs[0]["rejections"]["units"]["U1"]
+
+
+@pytest.mark.parametrize("model", [MODELS[1], MODELS[-1]])
+def test_selector_silently_omitting_an_essential_answer_is_partial(journey, model):
+    question = "Which galleries were restored?"
+    facts = ["The east gallery was restored.", "The west gallery was restored."]
+    provider = journey.configure(model, chain="published")
+    journey.documents["read_email"] = {
+        "id": "restoration", "headers": {"subject": "Restoration report"}, "body_plain": "\n\n".join(facts),
+    }
+    provider.replies = [calls(["read_email"]), "I checked the report."]
+    provider.assess_originals = lambda fields: {"requirements": [
+        {"phrase": question, "target": question, "families": [], "need": "scoped", "direct": {"id": "", "quote": ""}}
+    ]}
+
+    def respond(stage, packet):
+        if stage == "compact_write":
+            refs = {row["text"].strip(): key for key, row in packet["documents"][0]["passages"].items()}
+            return {"statements": [compact.written_proposition(fact, [refs[fact]]) for fact in facts]}
+        flags = {**dict.fromkeys(compact.LOCAL, True), "comparison": "not_applicable",
+                 "independent": True, "derived": False, "calculations": [], "needs": ["O1"]}
+        return {"language": "en", "overall": dict.fromkeys(compact.GLOBAL, True),
+                "units": {"U1": dict(flags), "U2": dict(flags)}, "coverage": {"O1": {"state": "covered", "gap": ""}}}
+
+    provider.compact = respond
+    provider.choose_certified = lambda packet, wire: {"O1": {"use": ["U1"], "exclude": [], "complete": True}}
+    set_session(uid=OWNER, email=OWNER + "@example.test", id_token="local-control",
+                expires_at_ms=int(time.time() * 1000) + 600000)
+    try:
+        result = asyncio.run(journey.ask(question))
+        report = result["metadata"]["source_review"]
+        assert facts[0] in result["response"] and facts[1] not in result["response"]
+        assert report["coverage_checks"][-1]["obligations"][0]["state"] == "partial"
+        selection = next(row for row in report["stages"] if row["stage"] == "publication_selection")
+        assert selection["omitted"] == {"O1": ["U2"]}
+        assert_settled(provider)
+    finally:
+        clear_session()

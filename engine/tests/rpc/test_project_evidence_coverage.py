@@ -403,3 +403,69 @@ def test_historical_entry_requires_a_separate_selected_revision(authenticated):
     assert CURRENT in result["response"] and FORMER not in result["response"]
     assert report["support"][0]["citations"][0]["project_sha256"] == version["sha256"]
     assert_settled(provider)
+
+
+@pytest.mark.parametrize("sizes", [(120000,), (55000, 55000)])
+def test_native_entry_has_priority_over_selected_secondary_files(authenticated, sizes):
+    instruction = "Use project files only."
+    provider = setup(authenticated, MODELS[-1], instruction)
+    version = write(PROJECT_NAME, NATIVE, CURRENT)
+    paths = [f"catalogue-{i}.txt" for i in range(len(sizes))]
+    for path, size in zip(paths, sizes):
+        write(PROJECT_NAME, path, "Grating catalogue. " + "x" * size)
+    selections = []
+
+    def respond(body):
+        if body.get("tools"):
+            return calls([SEARCH], FIRST)
+        packet = json.loads(body["messages"][-1]["content"])
+        if "alternative_families" in packet:
+            return json.dumps({"kind": "retrieve", "queries": {"projects": SECOND}})
+        if "candidates" in packet:
+            selections.extend(row["params"]["path"] for row in packet["candidates"])
+            return json.dumps({"open": [row["id"] for row in packet["candidates"]]})
+        return review_json(gaps=[QUESTION])
+
+    provider.replies = [respond] * 16
+    result = asyncio.run(authenticated.ask(QUESTION + " " + instruction))
+    report = result["metadata"]["source_review"]
+    assert sorted(selections) == paths
+    pages = [r for r in report["reads"] if r["tool"] == "read_company_project"]
+    assert [r["path"] for r in pages] == [NATIVE] + ([selections[0]] * 7 if len(paths) == 2 else [])
+    assert all(r["requested_revision"] == 1 and r["complete"] for r in pages)
+    assert CURRENT in result["response"]
+    citation = report["support"][0]["citations"][0]
+    assert citation["project_sha256"] == version["sha256"] and citation["id"] == pages[0]["id"]
+    assert len(report["coverage"]["rounds"]) <= 10
+    assert_settled(provider)
+
+
+def test_empty_selection_after_reformulation_opens_no_unrelated_file(authenticated):
+    instruction = "Use project files only."
+    provider = setup(authenticated, MODELS[-1], instruction)
+    write(PROJECT_NAME, NATIVE, CURRENT)
+    write(PROJECT_NAME, SECONDARY, "Replacement grating catalogue.")
+    private = "Private gardening budget."
+    write("other", SECONDARY, "Grating in garden. " + "Garden tools. " * 300 + private)
+    offered = []
+
+    def respond(body):
+        if body.get("tools"):
+            return calls([SEARCH], FIRST)
+        packet = json.loads(body["messages"][-1]["content"])
+        if "alternative_families" in packet:
+            return json.dumps({"kind": "retrieve", "queries": {"projects": SECOND}})
+        if "candidates" in packet:
+            offered.extend(row["params"]["project"] for row in packet["candidates"])
+            return json.dumps({"open": []})
+        return review_json(gaps=[QUESTION])
+
+    provider.replies = [respond] * 16
+    result = asyncio.run(authenticated.ask(QUESTION + " " + instruction))
+    report = result["metadata"]["source_review"]
+    assert sorted(offered) == [PROJECT_NAME, "other"]
+    assert private not in json.dumps(provider.requests)
+    assert report["coverage"]["selection"] == "no_selection"
+    assert not report["coverage"]["opened"] and not report.get("support")
+    assert all(r["tool"] == SEARCH for r in report["reads"])
+    assert_settled(provider)

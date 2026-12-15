@@ -154,6 +154,7 @@ class SourceReview:
     localized_hypotheses: dict = field(default_factory=dict)
     compact_started: bool = False
     compact_results: dict = field(default_factory=dict)
+    compact_rejected_words: set = field(default_factory=set)
     compact_repaired: bool = False
     localized_attempted: set = field(default_factory=set)
     unit_call_count: int = 0

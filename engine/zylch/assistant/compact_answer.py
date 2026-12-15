@@ -766,7 +766,7 @@ def wording_keys(originals, row):
     }
 
 
-def apply_wording_veto(veto, publication, originals, rejected_words, checks, validation, reasons):
+def apply_wording_veto(veto, publication, originals, rejected_words, checks):
     if not veto and not rejected_words:
         return
     words = {row["id"]: wording_keys(originals, row) for row in publication}
@@ -779,8 +779,35 @@ def apply_wording_veto(veto, publication, originals, rejected_words, checks, val
                 veto.add(uid)
         if len(veto) == previous:
             break
-    for uid in veto:
-        validation["losses"].setdefault(uid, []).extend(reasons.get(uid, ["source_status"]))
+
+
+def audit_restricts_prior(verdict, rows, originals, rejected_words):
+    if verdict is None:
+        return False
+    if not isinstance(verdict, dict):
+        return True
+    overall = verdict.get("overall", {})
+    decisions = verdict.get("units", [])
+    if not isinstance(decisions, list):
+        return True
+    restricts = bool(verdict.get("narrowings")) or not isinstance(overall, dict) or any(
+        value is not True for value in overall.values()
+    )
+    issued = {row["id"]: row for row in rows}
+    for decision in decisions:
+        if not isinstance(decision, dict):
+            restricts = True
+            continue
+        uid = decision.get("id")
+        if any(decision.get(k) is False for k in ("supported", "attribution", "timing_and_conditions")):
+            if isinstance(uid, str) and uid in issued:
+                rejected_words.update(wording_keys(originals, issued[uid]))
+        if (any(decision.get(k, True) is not True for k in (*LOCAL, "independent"))
+                or decision.get("comparison", "not_applicable") not in ("not_applicable", "verified")
+                or decision.get("answer_use", "answer") != "answer"
+                or decision.get("requires_units") or decision.get("derived") or decision.get("calculations")):
+            restricts = True
+    return restricts
 
 
 async def link_requirements(review, packet, candidates, dispatch, bound, latest):
@@ -1135,7 +1162,8 @@ async def select_certified(review, question, needs, candidates, coverage, dispat
         lost = [
             uid for uid, (_, flags) in candidates.items()
             if oid in flags["basic_needs"] and uid not in linked
-            and (uid not in available or flags["answer_use"] == "condition" or valid and uid in exclude)
+            and (uid not in available or flags["answer_use"] == "condition"
+                 or valid and (uid in exclude or uid in fallback[oid]))
         ]
         if lost:
             entry.setdefault("omitted", {})[oid] = lost
@@ -1273,10 +1301,12 @@ async def answer(review, originals, call, client, decision_bound):
     retained_proofs = {}
     previous_checks = {}
     rejected = set()
-    rejected_words = set()
+    rejected_words = review.compact_rejected_words
     basis = identity(packet)
     if basis in review.compact_results:
         return review.compact_results[basis]
+    review.compact_results.clear()
+    review.discard_previous_answer()
 
     async def dispatch(stage, fields, policy, until, after=None):
         if len(json.dumps(fields, ensure_ascii=False).encode()) > MAX_BYTES - 12000:
@@ -1338,7 +1368,7 @@ async def answer(review, originals, call, client, decision_bound):
                 verdict = parse(await dispatch("compact_audit", fields, AUDIT, latest-min(45,max(0,remaining)/4)))
             finally:
                 audited.set()
-            if verdict is not None:
+            if audit_restricts_prior(verdict, rows, originals, rejected_words):
                 final_candidates = {}
             if not isinstance(verdict,dict) or not isinstance(verdict.get("units"),list):
                 return None
@@ -1352,7 +1382,17 @@ async def answer(review, originals, call, client, decision_bound):
             policy=audited_policy(json.dumps(verdict),fields)
             if policy is None:
                 return None
+            final_candidates = {}
             review.language = policy["language"]
+            publication = narrowed_rows(rows, policy["narrowings"])
+            for original, corrected in zip(rows, publication, strict=True):
+                if original["text"] != corrected["text"]:
+                    rejected_words.update(wording_keys(originals, original) - wording_keys(originals, corrected))
+            audit_veto = {
+                uid for uid, flags in policy["units"].items()
+                if not all(flags[k] for k in ("supported", "attribution", "timing_and_conditions"))
+            }
+            apply_wording_veto(audit_veto.copy(), publication, originals, rejected_words, policy["units"])
             proof_fields = {**fields,"narrowings":policy["narrowings"]}
             reply = None
             if advance is not None and not policy["narrowings"]:
@@ -1381,11 +1421,11 @@ async def answer(review, originals, call, client, decision_bound):
             if proofs is None:
                 if retained_proofs:
                     review.stages.append({"stage":"repair_validation","stop":"unusable_new_proof"})
-                    return policy
+                    return policy, publication, audit_veto
                 return None
             for uid,proof in proofs.items():
                 policy["units"][uid].update(contributions=proof["contributions"],witnesses=proof["witnesses"])
-            return policy
+            return policy, publication, audit_veto
         except asyncio.CancelledError as error:
             failing = error
             if advance is not None:
@@ -1469,14 +1509,14 @@ async def answer(review, originals, call, client, decision_bound):
                     if not draft:
                         break
                     continue
-                policy = await certify(fields, rows)
-                if policy is None:
+                certified = await certify(fields, rows)
+                if certified is None:
                     review.stages.append({"stage":"compact_validation","stop":"unusable_audit_or_proof"})
                     break
+                policy, publication, veto = certified
                 eligible = []
                 pending = {}
                 failed = {}
-                publication = narrowed_rows(rows, policy["narrowings"])
                 if not publication:
                     break
                 keys = {row["id"]: evidence_keys(originals, row) for row in publication}
@@ -1514,17 +1554,13 @@ async def answer(review, originals, call, client, decision_bound):
                         eligible.append((uid, claim, flags))
                 remaining = latest - (time.monotonic() - review.started)
                 reserve = min(40, max(0, (remaining - 20) / 6)) if len(pending)>1 else 0
-                veto = set()
-                reasons = {}
-                for uid, flags in policy["units"].items():
-                    if not all(flags[k] for k in ("supported", "attribution", "timing_and_conditions")):
-                        veto.add(uid)
-                        reasons[uid] = ["audit_veto"]
+                reasons = {uid: ["audit_veto"] for uid in veto}
                 approved = await confirm_propositions(
                     review, packet, pending, dispatch, latest-reserve, decision_bound, veto, reasons
                 )
-                apply_wording_veto(veto, publication, originals, rejected_words, policy["units"], validation, reasons)
+                apply_wording_veto(veto, publication, originals, rejected_words, policy["units"])
                 for uid in veto:
+                    validation["losses"].setdefault(uid, []).extend(reasons.get(uid, ["source_status"]))
                     approved.pop(uid, None)
                 for uid in pending.keys() - approved:
                     failed[uid] = reasons.get(uid) or ["source_status" if uid in veto else
