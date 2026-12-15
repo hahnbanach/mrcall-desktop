@@ -118,6 +118,8 @@ def coverage_case(journey, monkeypatch):
             model.direct_passages = {"O1":[statement]}
             from zylch.assistant import compact_answer
             def compact(stage, fields):
+                if stage == "compact_repair":
+                    return ""
                 refs = [p for d in fields["documents"] for p,row in d["passages"].items() if row["text"].strip()==statement]
                 if narrow and not refs:
                     refs=[p for d in fields["documents"] for p,row in d["passages"].items() if row["text"].strip()==project_text]
@@ -553,6 +555,10 @@ def coverage_case(journey, monkeypatch):
                 if scenario=="unopened_plan_denied":
                     monkeypatch.setattr(Storage,"get_email_by_supabase_id",lambda *a,**kw: None)
                 return json.dumps({"open":chosen[:1]})
+            if unopened and "alternative_families" in payload:
+                assert payload["alternative_families"] == ["projects"]
+                assert payload["empty_project_queries"] == ["inspection"]
+                return json.dumps({"kind":"retrieve","queries":{"projects":"mooring assignment"}})
             if unopened and "candidates" in payload:
                 assert payload["missing_requirements"] == {"O1":question}
                 options.extend(payload["candidates"])

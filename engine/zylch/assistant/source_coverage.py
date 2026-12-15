@@ -29,7 +29,9 @@ Choose one or more listed alternative families relevant to the specific missing 
 mail-linked original consider both company memory (which includes links) and local mail. Write a
 short distinctive search in the language of the expected record; local mail accepts Gmail-style
 predicates. For memory use short subject terms and the operation or attribute being sought.
-For mail search use a distinctive short subject or body phrase. Project search matches one literal phrase. Only the engine executes these searches.
+For mail search use a distinctive short subject or body phrase. Project search favors literal phrases.
+If empty_project_queries is present, offer one different, short distinctive term for the missing
+requirement in the source language. Avoid all previous project queries. Only the engine executes these searches.
 A miss, an inaccessible source and a source family never searched have different meanings.
 """
 
@@ -97,6 +99,18 @@ class SourceCoverage:
     gap_selection_attempted: bool = False
     histories: set = field(default_factory=set)
     searches: dict = field(default_factory=dict)
+    project_queries: set = field(default_factory=set)
+    project_entries: dict = field(default_factory=dict)
+    project_sizes: dict = field(default_factory=dict)
+    empty_project_queries: list = field(default_factory=list)
+    reformulation_attempted: bool = False
+
+    @staticmethod
+    def project_query(query):
+        return " ".join(query.casefold().split())
+
+    def can_reformulate(self):
+        return bool(self.empty_project_queries) and not self.reformulation_attempted
 
     @staticmethod
     def search_key(tool, params):
@@ -109,6 +123,8 @@ class SourceCoverage:
         return tool, json.dumps(values, sort_keys=True, ensure_ascii=False)
 
     def record_search(self, tool, params):
+        if tool == DISCOVERY["projects"] and isinstance(params.get("query"), str):
+            self.project_queries.add(self.project_query(params["query"]))
         key = self.search_key(tool, params)
         limit = params.get("limit", 10)
         if key and type(limit) is int:
@@ -144,10 +160,21 @@ class SourceCoverage:
                 if doc.get("id"):
                     self._add("mail", "read_email", {"email_id": doc["id"]}, doc, handle)
         elif tool in {"search_company_projects", "company_project_history"}:
+            if (tool == DISCOVERY["projects"] and data.get("items") == []
+                    and not params.get("offset") and not params.get("exact_phrase")):
+                query = params.get("query", "").strip()
+                if query and query not in self.empty_project_queries:
+                    self.empty_project_queries.append(query)
             if tool == "company_project_history" and params.get("offset", 0) == 0:
                 self.histories.add((params.get("project"), params.get("path")))
             for doc in data.get("items", []):
                 if all(doc.get(k) for k in PROJECT_LOCATOR):
+                    if type(doc.get("size")) is int:
+                        self.project_sizes[tuple(doc[k] for k in PROJECT_LOCATOR)] = doc["size"]
+                    if tool == DISCOVERY["projects"] and doc.get("project_entry"):
+                        entry = doc["project_entry"]
+                        if entry["project"] == doc["project"]:
+                            self.project_entries[doc["project"]] = entry
                     self._add(
                         "projects",
                         "read_company_project",
@@ -157,6 +184,8 @@ class SourceCoverage:
                     )
         elif tool == "read_company_project" and data.get("status") == "available":
             key = tuple(data.get(k) for k in PROJECT_LOCATOR)
+            if all(key) and type(data.get("size")) is int:
+                self.project_sizes[key] = data["size"]
             if data.get("next_read") and data.get("encoding") == "utf8":
                 if all(key):
                     self._add("projects", tool, dict(zip(PROJECT_LOCATOR, key)), data, handle)
@@ -254,9 +283,64 @@ class SourceCoverage:
         prioritize = project_rounds>=3 and (not review.has_original() or stalled or len(self.rounds)>=ROUND_LIMIT-4)
         return prioritize and any(DISCOVERY[f] not in searched for f in permitted-{"projects"})
 
+    def selected_entries(self, agent, review, selected):
+        tool = "read_company_project"
+        if not self.project_entries or tool not in agent.tool_map or not review.permits_source(tool):
+            return []
+        pending = []
+        for project, *_ in selected:
+            entry = self.project_entries.pop(project, None)
+            if not entry:
+                continue
+            key = tuple(entry[k] for k in PROJECT_LOCATOR)
+            self.project_sizes[key] = entry["size"]
+            if key not in review.pages:
+                pending.append((tool, dict(zip(PROJECT_LOCATOR, key))))
+            elif key in self.continuations:
+                pending.append((tool, self.continuations[key]))
+            if (entry["revision"] > 1 and "company_project_history" in agent.tool_map
+                    and key[:2] not in self.histories):
+                pending.append(("company_project_history", {"project": project, "path": key[1], "limit": 10}))
+        return pending
+
+    def bounded_project_reads(self, review, pending):
+        from .compact_sources import SOURCE_BYTES, SOURCE_DOCUMENTS
+
+        if not any(tool == "read_company_project" for tool, _ in pending):
+            return pending, set()
+        originals = [r["text"] for r in review.reads.values()
+                     if r.get("text") and r["tool"] in ("read_email", "read_document")]
+        seen = {key for key, pages in review.pages.items()
+                if all(review.reads[h]["complete"] for h in pages.values())}
+        total = sum(len(text.encode()) for text in originals)
+        total += sum(len(review.reads[h]["text"].encode())
+                     for key in seen for h in review.pages[key].values())
+        slots = SOURCE_DOCUMENTS - len(originals) - sum(tool == "read_email" for tool, _ in pending)
+        admitted = []
+        omitted = set()
+        for tool, params in pending:
+            if tool == "read_company_project":
+                key = tuple(params[k] for k in PROJECT_LOCATOR)
+                if key not in seen:
+                    size = self.project_sizes.get(key, 0)
+                    if total + size > SOURCE_BYTES or len(seen) >= slots:
+                        omitted.add(key)
+                        continue
+                    total += size
+                    seen.add(key)
+            elif tool == "company_project_history" and any(
+                key[:2] == (params["project"], params["path"]) for key in omitted
+            ):
+                continue
+            admitted.append((tool, params))
+        return admitted, omitted
+
     async def open_project_entries(self, agent, review, turn_id, include_history=False):
         if "read_company_project" not in agent.tool_map or (review.source_scope is not None and "projects" not in review.source_scope):
             return
+        pending = self.selected_entries(agent, review, review.pages)
+        if pending:
+            await self.open_pages(agent, review, pending, turn_id, reserve_discovery=not include_history)
         opened = set(review.pages)
         for entry in self.candidates.copy():
             if entry.get("project_role") != "entry_point":
@@ -283,11 +367,10 @@ class SourceCoverage:
                 candidate
                 for candidate in self.candidates
                 if candidate["tool"] in agent.tool_map
-                and (candidate["params"].get("project"), candidate["params"].get("path"))
-                != (project, entry["params"]["path"])
+                and candidate["params"].get("project") == project
+                and candidate["params"].get("path") != path
             ]
             if related:
-                related.sort(key=lambda c: c["params"].get("project") != project)
                 order = ranked_positions(
                     review.question,
                     [" ".join((c["title"], c["excerpt"], c["card_excerpt"])) for c in related],
@@ -311,8 +394,10 @@ class SourceCoverage:
             opened.update(review.pages)
 
     async def open_pages(self, agent, review, pending, turn_id, reserve_discovery=False):
+        pending, omitted = self.bounded_project_reads(review, pending)
         while pending and len(self.rounds) < ROUND_LIMIT:
-            if reserve_discovery and self.neglected_after_projects(review,agent.tool_map):
+            if (reserve_discovery and len(self.rounds) >= ROUND_LIMIT - 3
+                    and self.neglected_after_projects(review,agent.tool_map)):
                 break
             await self._run(agent, review, pending, turn_id)
             next_pages = list(review.mail_continuations.values())
@@ -323,6 +408,7 @@ class SourceCoverage:
                     if page and page["offset"] > params.get("offset", 0):
                         next_pages.append((tool, page))
             pending = next_pages
+        return omitted
 
     async def recover(self, agent, review, family, clock, turn_id, guidance=""):
         if review.session and not review.source_access_checked:
@@ -332,6 +418,9 @@ class SourceCoverage:
             available = [f for f in available if f in review.source_scope]
         if guidance and review.wanted_families:
             available = [f for f in review.wanted_families if f in available]
+        reformulate = "projects" in available and self.can_reformulate()
+        if reformulate:
+            self.reformulation_attempted = True
         self.decision = {
             "trigger": "missing_source" if guidance else "repeated_discovery",
             "family": family,
@@ -349,7 +438,9 @@ class SourceCoverage:
             "alternative_families": available,
             "requirements": {k:{**v,"discovery_hint":review.discovery_hints.get(k,"")} for k,v in review.obligations.items()},
         }
-        plan = await agent._review_json(review, fields, PLAN, clock, "coverage_plan")
+        if reformulate:
+            fields["empty_project_queries"] = self.empty_project_queries[-8:]
+        plan = await agent._review_json(review, fields, PLAN, clock, "coverage_plan") if available else ""
         verdict = object_reply(plan)
         if not guidance and verdict.get("kind") == "sufficient":
             audit = await agent._source_verdict(review, "", False, clock, turn_id)
@@ -368,6 +459,16 @@ class SourceCoverage:
             selected = list(
                 dict.fromkeys([*selected, *(f for f in ("memory", "mail") if f in available)])
             )
+        if reformulate:
+            query = queries.get("projects")
+            valid = (verdict.get("kind") == "retrieve" and isinstance(query, str)
+                     and 0 < len(query.strip()) <= 256
+                     and self.project_query(query) not in self.project_queries)
+            if valid:
+                queries["projects"] = query.strip()
+            else:
+                selected = [f for f in selected if f != "projects"]
+            self.decision["project_reformulation"] = "planned" if valid else "no_distinct_query"
         self.decision["selected"] = selected
         calls = [
             (
@@ -524,7 +625,8 @@ class SourceCoverage:
                 and all(isinstance(i, str) and i in allowed for i in ids)
             )
             chosen = [allowed[i] for i in dict.fromkeys(ids)] if valid else []
-            if not chosen and not missing:
+            declined = ids == []
+            if not chosen and not missing and not declined:
                 for group in selected:
                     match = next((c for c in shortlist if c["family"] == group), None)
                     if match:
@@ -533,7 +635,7 @@ class SourceCoverage:
                 chosen.extend(c for c in (alternatives or shortlist) if c not in chosen)
                 chosen = chosen[:3]
             completing_primary = any(c["tool"]=="read_company_project" and c["params"].get("offset",0)>0 for c in chosen)
-            if (family=="projects" and "memory" in selected and not completing_primary
+            if (not declined and family=="projects" and "memory" in selected and not completing_primary
                     and not any(c["family"]=="memory" for c in chosen)):
                 primary = next((c for c in shortlist if c["family"]=="memory" and c["params"].get("source_blob_id")),None)
                 if primary:
@@ -542,19 +644,30 @@ class SourceCoverage:
                 discovered=len(candidates),
                 unique=len(ranked),
                 offered=len(shortlist),
-                selection="valid" if valid else "no_selection" if missing else "ranked_fallback",
+                selection="valid" if valid else "no_selection" if missing or declined else "ranked_fallback",
                 opened=[c["id"] for c in chosen],
                 selected_positions=[shortlist.index(c) + 1 for c in chosen],
             )
             pending = []
             for candidate in chosen:
                 params = candidate["params"]
-                if self.opened_entries and candidate["tool"] == "read_company_project":
+                if candidate["tool"] == "read_company_project":
                     pages = review.pages.get(tuple(params[k] for k in PROJECT_LOCATOR))
                     if pages and all(review.reads[handle]["complete"] for handle in pages.values()):
                         continue
                 pending.append((candidate["tool"], params))
-            await self.open_pages(agent, review, pending, turn_id)
+            if valid:
+                selected_projects = [tuple(params[k] for k in PROJECT_LOCATOR)
+                                     for tool, params in pending if tool == "read_company_project"]
+                entries = self.selected_entries(agent, review, selected_projects)
+                pending = entries + [call for call in pending if call not in entries]
+            omitted = await self.open_pages(agent, review, pending, turn_id)
+            if omitted:
+                skipped = [c["id"] for c in chosen if c["tool"] == "read_company_project"
+                           and tuple(c["params"][k] for k in PROJECT_LOCATOR) in omitted]
+                self.decision["omitted_for_capacity"] = skipped
+                self.decision["opened"] = [c["id"] for c in chosen if c["id"] not in skipped]
+
     async def _run(self, agent, review, calls, turn_id):
         guard = agent._source_policy(review)["before_source_disclosure"]
         guard()

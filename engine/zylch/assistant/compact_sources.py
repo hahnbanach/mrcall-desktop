@@ -10,6 +10,7 @@ from .localized_answer import pinned_pages
 
 
 SOURCE_BYTES = 110000
+SOURCE_DOCUMENTS = 16
 
 
 def digest(text):
@@ -149,7 +150,7 @@ class Originals:
             if tool == "read_company_project":
                 key = tuple(read[k] for k in ("project", "path", "revision", "project_sha256"))
                 pages = pinned_pages(review, key)
-                if not pages:
+                if not pages or pages[0] in handled:
                     continue
             else:
                 pages = {0: handle}
@@ -158,7 +159,7 @@ class Originals:
             handled.update(pages.values())
             body = "".join(review.reads[h]["text"] for _, h in sorted(pages.items()))
             total += len(body.encode())
-            if total > SOURCE_BYTES or len(self.documents) >= 16:
+            if total > SOURCE_BYTES or len(self.documents) >= SOURCE_DOCUMENTS:
                 self.documents.clear()
                 return
             source = {
@@ -293,6 +294,7 @@ class Originals:
         if not evidence or len(evidence)>24:
             return reject("witness_count")
         bound = set()
+        voices = set()
         receipts = []
         for proof in evidence:
             span=witness_span(self.rows,self.locations,self.bodies,row["passages"],row["text"],proof)
@@ -301,6 +303,20 @@ class Originals:
             owner,field,at=span
             quote=proof["quote"]
             body,pages=self.bodies[owner] if field=="body" else (self.rows[proof["at"]]["text"],{0:owner})
+            if proof["role"] != "fact":
+                voice = proof["role"], proof["name"].casefold()
+                if voice in voices:
+                    return reject("duplicate_voice_witness")
+                voices.add(voice)
+            elif field == "body" and proof["at"] == proof["anchor"]:
+                _, start, end = self.locations[proof["at"]]
+                local = body[start:end].strip()
+                if local != quote and quote in local:
+                    expanded = {**proof, "quote": local}
+                    context = witness_span(self.rows, self.locations, self.bodies, row["passages"], row["text"], expanded)
+                    if context is not None:
+                        owner, field, at = context
+                        proof["quote"] = quote = local
             for offset,h in pages.items():
                 source=review.reads[h]["text"] if field=="body" else body
                 left=max(0,at-offset)

@@ -154,6 +154,7 @@ class SourceReview:
     localized_hypotheses: dict = field(default_factory=dict)
     compact_started: bool = False
     compact_results: dict = field(default_factory=dict)
+    compact_rejected_words: set = field(default_factory=set)
     compact_repaired: bool = False
     localized_attempted: set = field(default_factory=set)
     unit_call_count: int = 0
@@ -405,7 +406,7 @@ class SourceReview:
         for result in results:
             wire = result["content"]
             name = names.get(result["tool_use_id"])
-            if name not in DISCOVERY.values() or len(wire) < 5000:
+            if name not in DISCOVERY.values() or (len(wire) < 5000 and name != DISCOVERY["projects"]):
                 output.append(result)
                 continue
             try:
@@ -416,6 +417,11 @@ class SourceReview:
             data = reply.get("data") if isinstance(reply, dict) else None
             if not isinstance(data, dict):
                 output.append(result)
+                continue
+            if name == DISCOVERY["projects"] and len(wire) < 5000:
+                for row in data.get("items", []):
+                    row.pop("project_entry", None)
+                output.append({**result, "content": json.dumps(reply, ensure_ascii=False, separators=(",", ":"))})
                 continue
             field = next(
                 (
