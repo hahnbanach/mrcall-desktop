@@ -235,8 +235,40 @@ billing and final-review obligations. Neither result closes the other.
   loops inside `_decide_pairs` timed out the client WebSocket keepalive ping
   (1011 at 71s) while the server completed convergence cleanly; periodic
   `await asyncio.sleep(0)` yielding in `_decide_pairs` stays as a small
-  non-blocking improvement. Promoting `dev79` to the remaining active units stays
-  gated on operator sign-off while paused R5 stays untouched.
+  non-blocking improvement. Promoting `dev79` to the four remaining `dev16`
+  units stays gated on operator sign-off while paused R5 stays untouched.
+
+#### Fleet promotion to Production and Support (`dev79-bf5fafa12e46`, 2026-12-16)
+
+- **Rollout & service health**: Updated the systemd drop-ins for Production and
+  Support from `dev78-62eceb080755` to `hosted-engine-0.1.57.dev79-bf5fafa12e46`
+  (preserving Production `--operator-config`), reloaded systemd, and restarted
+  both units (`active (running)` alongside Mario on `dev79`). The four `dev16`
+  units and paused R5 remain untouched.
+- **Verification**: Both promoted units answered `system.capabilities` and
+  `memory.status` JSON-RPC calls cleanly. Production live `ask` smoke passed
+  under the current release (2026-12-16 spend: Production 9 calls / USD 0.152162;
+  Mario 9 calls / USD 0.340545; Support 0 calls / USD 0.00; zero open
+  reservations created today across all three). Free disk space on `/` stayed
+  above 2.0 GB (`2.2G` available).
+- **Support store structural cleanup (USD 0)**: Applied a reversible SQLite
+  migration preserving group ownership under `/home/mrcalld/.zylch/memory/`:
+  removed 19 bare `#IDENTIFIERS` skeletons (empty truncated rows) and moved 112
+  legacy `STYLE`/`TEMPLATE` blobs out of `user:` into per-owner `template:`
+  namespaces while dropping 8 stray `person_identifiers` links. Store totals
+  shifted from `2,413` blobs (`1,626` `user`, `777` `facts`, `10` `template`) to
+  `2,394` blobs (`1,495` `user`, `777` `facts`, `122` `template`) with `0`
+  empty skeletons, `0` remaining `STYLE`/`TEMPLATE` rows in `user:`, and `0`
+  exact duplicate `facts:` groups (`mutation_seq` `530 -> 531`).
+- **Remaining Support obligation**: Support's `.env` retains pre-existing
+  retired model `claude-sonnet-4-5` (absent from `budget_pricing.PRICES`),
+  which pauses LLM turns and consolidation (`AI paused: model pricing is not
+  configured for this model.`). Replacing `claude-sonnet-4-5` and triggering
+  Support's live LLM consolidation sweep awaits operator model selection.
+- **Evidence & rollback backups**: Saved outside Git under
+  `/home/mal/.local/state/codex-evidence/memory-quality-20261215-live/`
+  (pre-switch drop-in backups, Support pre-switch DB copy, cleanup manifest,
+  post-cleanup audit, and spend receipts).
 
 <details>
 <summary>Historical delivery record through December 9, including earlier operational instructions</summary>
