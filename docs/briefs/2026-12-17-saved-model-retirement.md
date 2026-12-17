@@ -39,8 +39,13 @@ from the hosted profiles so the table decides.
    `DEFAULT_MODEL` and always returns the CHAT role as `resolve_model`
    resolves it, apart from an explicit per-turn `force_model`. `DEFAULT_MODEL`
    then matters only as the documented last custom base model, gated by item 1.
-3. **Hosted profile cleanup** on `desktop.mrcall.ai`, for the seven live
-   profiles under `/home/mrcalld/.zylch/profiles/`. Every `MODEL_<ROLE>`,
+3. **Hosted profile cleanup** on `desktop.mrcall.ai`, for the three live
+   profiles under `/home/mrcalld/.zylch/profiles/` whose engine holds the role
+   table (Support, Production and Mario's Café profile, on `dev79`). The four
+   profiles on `dev16` are not cleaned here: that release has no role table,
+   so without saved models it falls back to hard-coded ids, and its chat to a
+   hard-coded dated id. They are cleaned with the same tool when their engine
+   moves to a release that holds the table, which is a separate promotion. Every `MODEL_<ROLE>`,
    `ANTHROPIC_MODEL`, `OPENROUTER_MODEL`, `MRCALL_CREDITS_MODEL` and
    `DEFAULT_MODEL` line is removed. The billing provider never changes: each
    profile's `LLM_PROVIDER` is written as the value it resolves to today. The

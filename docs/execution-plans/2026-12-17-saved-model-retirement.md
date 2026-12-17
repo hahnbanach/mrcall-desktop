@@ -13,14 +13,18 @@ brief: ../briefs/2026-12-17-saved-model-retirement.md
   has no role table: its `model_policy` falls back to hard-coded model ids and
   its chat to `DEFAULT_MODEL` or a hard-coded dated id. A `dev16` profile is
   therefore cleaned only together with its move to a release that holds the
-  table (M4).
+  table. That move is a release promotion outside this brief and is not part
+  of this plan; the four `dev16` `.env` files stay unchanged here.
 - No StarChat, billing-server or app change. `usage.today` already reports the
   effective role models and `llm.models` already marks a saved model that
   cannot run as unavailable.
 - Tool: one script, kept with the evidence, evaluates and applies the cleanup
-  (`~/.local/state/codex-evidence/saved-model-retirement-20261217/`). It
-  resolves every role before and after against the profile's own downloaded
-  table and snapshot. For the MrCall credits profile it assumes the billing
+  (`~/.local/state/codex-evidence/saved-model-retirement-20261217/model_cleanup.py`).
+  It resolves every role before and after against the profile's own downloaded
+  table and snapshot. `apply` takes explicit profile ids, refuses a profile
+  whose backup already exists or whose evaluation shows a regression, records
+  each file's uid, gid and mode before rewriting it, keeps the backup with the
+  original owner, and writes its JSON record after every profile. For the MrCall credits profile it assumes the billing
   server serves every ranked model, because no signed-in session is available
   to read the served set; the evaluation records that assumption.
 
@@ -31,32 +35,36 @@ brief: ../briefs/2026-12-17-saved-model-retirement.md
 | Support `9nXe…` | dev79 | anthropic | unset custom → balanced | six `MODEL_*` and `ANTHROPIC_MODEL` = `claude-sonnet-4-5`; `DEFAULT_MODEL`, `OPENROUTER_MODEL`, `MRCALL_CREDITS_MODEL` | all 16 → none |
 | Mario Café `C06x…` | dev79 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` (`claude-opus-5`) | NARRATION → NARRATION (pre-existing table gap) |
 | Production `Gn9I…` | dev79 | openrouter | custom → economy | six `MODEL_*`, `OPENROUTER_MODEL`, `MRCALL_CREDITS_MODEL` (`moonshotai/kimi-k3`, still priced); `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | none → none |
-| Mario gmail `HxiZ…` | dev16 | mrcall | unset custom → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | none → none (M4) |
-| Mario mrcall.ai `x59G…` | dev16 | anthropic | unset custom → balanced | `MODEL_MEMORY_EXTRACT` (`claude-sonnet-5`, still priced), `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | none → none (M4) |
-| Riccardo `YZNI…` | dev16 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | NARRATION → NARRATION (M4) |
-| Ivan `ZwpL…` | dev16 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | NARRATION → NARRATION (M4) |
+| Mario gmail `HxiZ…` | dev16 | mrcall | unset custom → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
+| Mario mrcall.ai `x59G…` | dev16 | anthropic | unset custom → balanced | `MODEL_MEMORY_EXTRACT` (`claude-sonnet-5`, still priced), `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
+| Riccardo `YZNI…` | dev16 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
+| Ivan `ZwpL…` | dev16 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
 
-No profile gains a role that cannot run. Support and `x59G…` move to
-`balanced` because `economy` has no Anthropic model for NARRATION.
+The dev16 rows record the files' current model lines only: those profiles
+have no downloaded table, so their evaluation is not meaningful until their
+engine holds one. Among the three cleaned profiles none gains a role that
+cannot run; Support moves to `balanced` because `economy` has no Anthropic
+model for NARRATION.
 
 ## Milestones
 
 ### M1 — clean the three dev79 profiles (unblocks Support now)
 
 1. Back up each `.env` byte for byte to the evidence directory (mode 700).
-2. Apply the script to Support, Mario Café and Production only: drop the model
+2. Apply the script with the explicit ids of Support, Mario Café and
+   Production: drop the model
    lines, write `LLM_PROVIDER` and `LLM_MODEL_PRESET`, keep owner, group and
    mode, write through a temporary file and `os.replace`. The script refuses a
    profile whose evaluation shows a regression.
 3. Verify: re-read each file (key names, provider and preset only); compare
-   owner and mode with the backup; re-run the evaluation and require zero
+   uid, gid and mode with the values the record took before the rewrite; re-run the evaluation and require zero
    roles that cannot run, except NARRATION on Mario Café.
 4. Support acceptance through its running daemon: trigger the daemon's own
    update cycle (or wait for its next tick), then require new memory
    processing and merge-gate requests that settle as paid usage, and no new
    "model pricing is not configured" line in Support's `zylch.log` after the
    cleanup time.
-5. Rollback: copy the backups back with the original owner and mode.
+5. Rollback: copy the backups back with the uid, gid and mode in the record.
 
 ### M2 — engine: one policy for every path
 
@@ -74,7 +82,8 @@ No profile gains a role that cannot run. Support and `x59G…` move to
    provider; a priced saved model still wins; the warning is logged; existing
    cases with placeholder ids that mean "a saved model wins" use priced fixture
    ids; a chat turn with `DEFAULT_MODEL` unpriced, and with a priced
-   `DEFAULT_MODEL` under `economy`, both use the CHAT role's model. Run
+   `DEFAULT_MODEL` under `economy`, both use the CHAT role's model.
+   The policy fingerprint changes when a skip changes a role's model. Run
    `pytest tests/llm`, the full engine suite, `black --check` and `ruff check`.
 5. Milestone review by a fresh reviewer.
 
@@ -92,21 +101,13 @@ No profile gains a role that cannot run. Support and `x59G…` move to
    settles without pricing refusals.
 5. Rollback: point the drop-ins back at `dev79` and restart.
 
-### M4 — move the four dev16 profiles and clean them
-
-1. For each of `HxiZ…`, `x59G…`, `YZNI…`, `ZwpL…`: back up the drop-in and
-   `.env`, point the drop-in at the M3 release, apply the cleanup script to
-   that profile, restart, confirm `active (running)`.
-2. Verify: the engine downloads its table into `model-table/`; re-run the
-   evaluation against it with no new role that cannot run; the log shows no
-   pricing refusal after the restart.
-3. Rollback: restore drop-in and `.env` backups and restart.
-
-### M5 — closure
+### M4 — closure
 
 `doc-end`: `engine/docs/features/daily-llm-budget.md` ("Explicit model
 policy"), `engine/CLAUDE.md` credits section, `docs/cross-cutting-contracts.md`,
-both active contexts, and the hosted release record. Final review through the
+both active contexts, and the hosted release record. The active contexts
+record that the four `dev16` profiles keep their saved models until their
+promotion. Final review through the
 final-user path.
 
 ## Verification evidence
