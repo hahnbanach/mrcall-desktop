@@ -302,8 +302,8 @@ this record keeps only counts and digests.
   readings (USD 1.379805). Some later readings ran while assistant chat
   turns were active on Support; the paid calls in those windows are at the
   untagged site, and the journal ties them to the assistant core and its
-  local email search tool, not to the reading's `memory.list`,
-  `system.capabilities` and `usage.today` calls.
+  email reading and search tools, during `chat.send` turns, not to the
+  reading's `memory.list`, `system.capabilities` and `usage.today` calls.
   The listing has no call site, and its M1 test fails if a model client is
   constructed.
 - The [saved-model retirement](2026-12-17-saved-model-retirement.md)
