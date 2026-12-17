@@ -68,6 +68,10 @@ TEMPLATE_IN_USER = (
     "#IDENTIFIERS\nEntity type: template\n"
     "#ABOUT\nBob's refund reply always quotes the order number.\n#HISTORY\n- taught"
 )
+LEGACY_STYLE_IN_USER = (
+    "#IDENTIFIERS\nEntity type: STYLE\n"
+    "#ABOUT\nAlice opens every reply with a thank-you line.\n#HISTORY\n- trained"
+)
 ACCOUNT_SCOPE_IN_USER = (
     "#IDENTIFIERS\nScope: account\nName: Private reminder\n"
     "#ABOUT\nOnly for Alice.\n#HISTORY\n- taught"
@@ -135,9 +139,16 @@ def planted(store):
             f"#ABOUT\nCopied the binding {key} into a note.\n#HISTORY\n- pasted",
         ),
     }
+    listed["protected_header"] = _plant(
+        store,
+        B,
+        entity,
+        f"#IDENTIFIERS\nEntity type: note {key}\n#ABOUT\nA pasted binding.\n#HISTORY\n- pasted",
+    )
     _mark_bank_derived(listed["bank_company"])
     hidden = {
         "style_in_user": _plant(store, A, entity, STYLE_IN_USER),
+        "legacy_style_in_user": _plant(store, A, entity, LEGACY_STYLE_IN_USER),
         "template_in_user": _plant(store, B, entity, TEMPLATE_IN_USER),
         "account_scope_in_user": _plant(store, A, entity, ACCOUNT_SCOPE_IN_USER),
         "fact": _plant(
@@ -189,15 +200,15 @@ def test_a_full_reading_returns_exactly_the_planted_people_and_companies(planted
     assert first["counts"] == {
         "person": 3,
         "company": 2,
-        "other": 1,
+        "other": 2,
         "unstated": 1,
-        "total": 7,
+        "total": 8,
     }
-    assert first["held_back_rules"] == 3
+    assert first["held_back_rules"] == 4
     assert len(ids) == first["counts"]["total"]
     for page in pages:
         assert page["counts"] == first["counts"]
-        assert page["held_back_rules"] == 3
+        assert page["held_back_rules"] == 4
         assert page["mutation_seq"] == first["mutation_seq"]
 
 
@@ -234,6 +245,10 @@ def test_a_record_holding_the_company_key_is_listed_without_its_text(planted):
     protected = records[listed["protected"]]
     assert protected["content"] is None
     assert protected["withheld"] == "protected binding data"
+    in_header = records[listed["protected_header"]]
+    assert in_header["kind"] == "other"
+    assert in_header["content"] is None and in_header["stated_type"] == ""
+    assert in_header["withheld"] == "protected binding data"
     assert key not in json.dumps(pages)
 
 
@@ -351,7 +366,7 @@ async def test_the_dispatcher_serves_a_page_and_its_capability(planted, as_b):
     result = response["result"]
     assert result["available"] is True and result["kind"] == "company"
     assert len(result["records"]) == 1 and result["next_cursor"] is not None
-    assert result["counts"]["total"] == 7
+    assert result["counts"]["total"] == 8
     capabilities = (await _call("system.capabilities"))["result"]
     assert capabilities["memory_list"] == 1
 

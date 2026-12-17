@@ -223,3 +223,32 @@ Filled in as each milestone completes, with exact commits, release names,
 commands, counts and costs. Evidence that names people stays outside Git,
 under `~/.local/state/codex-evidence/memory-list-20261217/` (mode 700);
 this record keeps only counts and digests.
+
+### M1 — engine method (commits `02b91fab`, `<repair>`)
+
+- `engine/tests/memory/test_memory_listing.py`: 23 tests pass on the
+  branch.
+- Deliberate breakages each fail at least one of them: no rule hold-back
+  (3 failures), no `user:` family filter (3), no key guard (1), the raw
+  error returned (1), counts following the filter (2), and a cursor that
+  does not advance, which now fails on the 50-page bound instead of
+  hanging.
+- The milestone review found that a key written in a card's `Entity type`
+  line still reached the caller through `stated_type`, and that no planted
+  rule exercised the `STYLE` marker without `Scope: account`, the shape the
+  legacy trainer writes. The repair blanks `stated_type` with the content
+  and plants both shapes; dropping the `STYLE` marker now fails 3 tests and
+  keeping the stated type fails 1.
+- Related suites `tests/memory/test_company_scope.py`,
+  `tests/rpc/test_contract_boundaries.py`, `tests/rpc/test_memory_readonly.py`
+  and `tests/qonto/test_join.py`: 96 pass. Two `test_company_scope.py`
+  cases (`test_model_supplied_namespace_is_rescoped_never_stored`,
+  `test_b_retrieves_a_entity_through_the_vector_half`) fail identically on
+  the base commit `f1ef3e8e`, so they predate this change.
+- `npm run test:rpc-contracts` passes with 171 engine methods; the
+  regenerated inventory declares `memory.list` with `cursor`, `kind` and
+  `limit` optional.
+- `black --check` passes on the changed files except `rpc/methods.py`, which
+  already failed it on the base. Ruff with this host's configuration adds
+  only annotation-style findings that match the existing files' style; the
+  new test file has none.

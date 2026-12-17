@@ -154,7 +154,9 @@ class BlobReads:
                     "updated_at": row.updated_at.isoformat() if row.updated_at else None,
                 }
                 if key in content:
+                    # Every field derived from the text goes, the stated type too.
                     record["content"] = None
+                    record["stated_type"] = ""
                     record["withheld"] = "protected binding data"
                 record.update(annotation(blob_id, excluded))
                 records.append(record)
