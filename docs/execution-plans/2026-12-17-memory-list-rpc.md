@@ -1,7 +1,7 @@
 ---
 date: 2026-12-17
 kind: execution-plan
-status: active
+status: completed
 brief: ../briefs/2026-12-17-memory-list-rpc.md
 owner: memory listing lead session (worktree `feat/memory-list-20261217`)
 ---
