@@ -1595,7 +1595,8 @@ other row comes back in ascending id order as `{id, kind, stated_type,
 content, created_at, updated_at}` plus the bank-provenance keys of a
 finance-derived row; `kind` is `person`, `company`, `other` (the stated
 text is in `stated_type`) or `unstated`. A row whose text contains the
-company key is listed with `content: null` and `withheld`.
+company key is listed and counted with `content: null`, an empty
+`stated_type` and `withheld`.
 
 `kind` (`person` or `company`) narrows the page; absent, the page holds every
 kind. `cursor` is the previous page's `next_cursor`, which is null on the last
