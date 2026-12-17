@@ -224,7 +224,7 @@ commands, counts and costs. Evidence that names people stays outside Git,
 under `~/.local/state/codex-evidence/memory-list-20261217/` (mode 700);
 this record keeps only counts and digests.
 
-### M1 — engine method (commits `02b91fab`, `<repair>`)
+### M1 — engine method (commits `02b91fab`, `d1150117`)
 
 - `engine/tests/memory/test_memory_listing.py`: 23 tests pass on the
   branch.
