@@ -1,6 +1,7 @@
 """routed_model() + per-worker model-routing wiring (P4 / FIX 3).
 
-routed_model() reads a MODEL_* knob LIVE from saved profile settings (blank/unset →
+routed_model() reads a MODEL_* knob LIVE from saved profile settings (blank/unset,
+or a model the price snapshot no longer lists →
 the role's table pick; under the default `custom` preset with no base model,
 the role under `economy`, never None). The wiring tests assert each worker passes the
 resolved value straight to its client factory, so flipping a knob in the
@@ -41,8 +42,13 @@ def saved_model(tmp_path, monkeypatch):
 
 # ── routed_model() unit behaviour ───────────────────────────────────────
 def test_routed_model_returns_value_when_set(monkeypatch, saved_model):
-    saved_model("MODEL_UNIT_TEST", "claude-sonnet-4-5")
-    assert routed_model("MODEL_UNIT_TEST") == "claude-sonnet-4-5"
+    saved_model("MODEL_UNIT_TEST", "claude-sonnet-5")
+    assert routed_model("MODEL_UNIT_TEST") == "claude-sonnet-5"
+
+
+def test_routed_model_skips_a_retired_saved_model(monkeypatch, saved_model):
+    saved_model("MODEL_DEDUP", "claude-sonnet-4-5")
+    assert routed_model("MODEL_DEDUP") == expected("economy", "DEDUP", "mrcall")
 
 
 def test_routed_model_strips_whitespace(monkeypatch, saved_model):
@@ -61,9 +67,9 @@ def test_routed_model_unset_is_the_role_default(monkeypatch, saved_model):
 
 
 def test_routed_model_is_isolated_per_key(monkeypatch, saved_model):
-    saved_model("MODEL_A", "model-a")
+    saved_model("MODEL_A", "claude-opus-5")
     saved_model("MODEL_INTENT")
-    assert routed_model("MODEL_A") == "model-a"
+    assert routed_model("MODEL_A") == "claude-opus-5"
     assert routed_model("MODEL_INTENT") == expected("economy", "INTENT", "mrcall")
 
 
@@ -89,9 +95,9 @@ def test_task_detection_knob_wired(monkeypatch, saved_model):
         lambda owner: [],
     )
 
-    saved_model("MODEL_TASK_DETECTION", "claude-detect-x")
+    saved_model("MODEL_TASK_DETECTION", "z-ai/glm-5.3-flash")
     tc.TaskWorker(MagicMock(), "owner@x.io", "owner@x.io")
-    assert captured["model"] == "claude-detect-x"
+    assert captured["model"] == "z-ai/glm-5.3-flash"
 
 
 def test_task_detection_knob_default_is_the_role_default(monkeypatch, saved_model):
@@ -128,11 +134,11 @@ def test_memory_extract_and_merge_knobs_wired(monkeypatch, saved_model):
     monkeypatch.setattr(mem, "LLMMergeService", _FakeMerge)
     _neuter_heavy_worker_deps(monkeypatch, mem)
 
-    saved_model("MODEL_MEMORY_EXTRACT", "claude-extract-x")
-    saved_model("MODEL_MEMORY_MERGE", "claude-merge-x")
+    saved_model("MODEL_MEMORY_EXTRACT", "qwen/qwen3.8-max-0902")
+    saved_model("MODEL_MEMORY_MERGE", "anthropic/claude-opus-5")
     mem.MemoryWorker(MagicMock(), "owner@x.io")
-    assert captured["extract"] == "claude-extract-x"
-    assert captured["merge"] == "claude-merge-x"
+    assert captured["extract"] == "qwen/qwen3.8-max-0902"
+    assert captured["merge"] == "anthropic/claude-opus-5"
 
 
 # ── wiring: MODEL_MEMORY_MERGE → merge_gate_selfcheck's own service ─────
@@ -152,8 +158,8 @@ def test_merge_gate_uses_memory_merge_knob(monkeypatch, saved_model):
         return client
 
     monkeypatch.setattr("zylch.memory.llm_merge.make_llm_client", _fake_factory)
-    saved_model("MODEL_MEMORY_MERGE", "claude-mergegate-x")
+    saved_model("MODEL_MEMORY_MERGE", "anthropic/claude-sonnet-5")
 
     res = merge_gate_selfcheck()  # merge_service=None → builds its own
-    assert captured["model"] == "claude-mergegate-x"
+    assert captured["model"] == "anthropic/claude-sonnet-5"
     assert res["healthy"] is True  # SKIP → the role did not fold the two

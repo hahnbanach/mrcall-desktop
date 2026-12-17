@@ -180,7 +180,8 @@ contract; an older server without that contract refuses paid work. OpenRouter
 uses the validated model snapshot with endpoint and price restrictions,
 through either personal keys or MrCall credits. Payment and model selection
 are separate; `llm.models` discovers available models. Economy, balanced and
-custom presets expose effective role models; a small synthetic comparison
+custom presets expose effective role models; a saved model the snapshot no
+longer prices is skipped and its role follows the table; a small synthetic comparison
 does not certify production quality. Automatic preparation is off by default and explicit runs have
 a saved batch limit (default 25 steps).
 

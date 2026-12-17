@@ -54,7 +54,7 @@ def test_a_production_like_profile_keeps_k3_for_the_loop_and_runs_the_chain_on_s
     assert chain_model(K3, "openrouter", values=values) == SONNET[0]
 
 
-@pytest.mark.parametrize("chat", ["claude-haiku-4-5", "claude-opus-5", "claude-sonnet-4-5"])
+@pytest.mark.parametrize("chat", ["claude-haiku-4-5", "claude-opus-5", "claude-sonnet-5"])
 @pytest.mark.parametrize("preset", ["custom", "economy", "balanced"])
 def test_a_direct_anthropic_profile_on_another_chat_model_runs_the_chain_on_sonnet(
     published, chat, preset

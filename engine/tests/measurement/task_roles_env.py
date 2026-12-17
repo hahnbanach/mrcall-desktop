@@ -148,8 +148,8 @@ def disposable_profile(personal: dict[str, str] | None = None) -> Iterator[Path]
     ``personal`` is the profile owner's identity as the running engine
     sees it in its environment (``EMAIL_ADDRESS``, ``USER_FULL_NAME``,
     ``USER_COMPANY``). The profile ``.env`` routes every task role key to
-    its :func:`routed_sentinel`, so model policy never consults the
-    resolved table. The storage singletons are disposed on entry and on
+    its :func:`routed_sentinel`, which counts as runnable inside the
+    profile, so model policy never consults the resolved table. The storage singletons are disposed on entry and on
     exit: call from synchronous code that holds no open engine.
     """
     from zylch.config import settings
@@ -181,7 +181,19 @@ def disposable_profile(personal: dict[str, str] | None = None) -> Iterator[Path]
         database.dispose_engine()
         database.init_db()
         _primary_mailbox(os.environ.get("EMAIL_ADDRESS", ""))
-        yield root
+        # The sentinels are saved on purpose, not a profile's stale choice:
+        # they route their roles although no price snapshot lists them
+        # (`model_policy.runs_on` would skip them otherwise).
+        from zylch.llm import model_policy
+
+        sentinels = {routed_sentinel(key) for key in ROLE_KEYS}
+        runs_on = model_policy.runs_on
+        with mock.patch.object(
+            model_policy,
+            "runs_on",
+            lambda model, provider: model in sentinels or runs_on(model, provider),
+        ):
+            yield root
     finally:
         database.dispose_engine()
         os.environ.clear()

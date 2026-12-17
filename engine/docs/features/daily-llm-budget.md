@@ -147,7 +147,14 @@ routing; an ambient key cannot override an active profile. `LLM_MODEL_PRESET`
 selects economy, balanced or custom. Each role can have a saved explicit model.
 Economy and balanced resolve a provider-specific ranked choice from the role
 table. Custom uses the saved base model when available and otherwise resolves
-the role under economy. Credit-funded requests also require a model served by
+the role under economy. A saved model (a role model, a custom base model or
+`DEFAULT_MODEL`) counts only while the price snapshot lets it run on the
+provider (`model_policy.runs_on`): on a personal key a price on that key's
+transport, on credits a price on either transport. A saved model the snapshot
+no longer lists, such as a retired one, is skipped with one warning per key and
+model, and the role resolves as if nothing were saved. Chat turns resolve the
+CHAT role through the same policy; `DEFAULT_MODEL` never selects a chat model
+directly. Credit-funded requests also require a model served by
 the billing gateway. A role without an eligible choice pauses. Long-lived clients refuse dispatch after relevant
 saved settings change; start a new run or conversation to create fresh clients.
 
@@ -201,5 +208,6 @@ the actual frozen sidecar for its model resources.
 Settings exposes `ANTHROPIC_MODEL`, `OPENROUTER_MODEL` and
 `MRCALL_CREDITS_MODEL` separately. Selecting a default model explicitly sets
 custom policy while preserving job overrides and other providers' keys/models.
-No migration changes existing models. The existing preset selector remains an
+No migration rewrites saved models; a saved model that can no longer run is
+skipped at resolution, not removed from the profile. The existing preset selector remains an
 explicit action which can replace job overrides as indicated before Save.

@@ -84,7 +84,7 @@ def _memory_store(tmp_path, monkeypatch) -> str:
         return space_id
 
 
-def save(profile: Path, source: str, model="model-one"):
+def save(profile: Path, source: str, model="z-ai/glm-5.3-flash"):
     """Store `phone.md` as the company minter would, and write the private settings."""
     import base64
 
@@ -157,7 +157,7 @@ def test_prepares_private_cached_view_and_exact_detail(tmp_path, monkeypatch):
     assert ("services", 0, len("Acme sells blue widgets.")) in first.included_spans
     assert len(first.included_spans) == 2
     assert len(calls) == 1
-    assert selected == ["model-one"]
+    assert selected == ["z-ai/glm-5.3-flash"]
     assert calls[0]["messages"][0]["content"] == "\n".join(
         f"{i}: {unit.text}" for i, unit in enumerate(notes._units(SOURCE))
     )
@@ -225,14 +225,14 @@ def test_source_model_and_version_drift_invalidate_before_refresh(tmp_path, monk
     assert notes.company_note_detail(profile, snapshot, "deliver").status == "unavailable"
     calls, selected = provider(monkeypatch, output(SOURCE + " Another sentence."))
     assert asyncio.run(notes.prepare_company_notes(profile, snapshot)).status == "supported"
-    assert len(calls) == 1 and selected == ["model-one"]
+    assert len(calls) == 1 and selected == ["z-ai/glm-5.3-flash"]
     assert (
         notes.company_note_detail(profile, snapshot, "deliver", original.source_hash).status
         == "unavailable"
     )
-    save(profile, SOURCE + " Another sentence.", model="model-two")
+    save(profile, SOURCE + " Another sentence.", model="qwen/qwen3.8-max-0902")
     assert notes.current_company_notes(profile, snapshot).status == "unavailable"
-    save(profile, SOURCE + " Another sentence.", model="model-one")
+    save(profile, SOURCE + " Another sentence.", model="z-ai/glm-5.3-flash")
     settings = profile / ".env"
     settings.write_text(
         settings.read_text().replace("LLM_PROVIDER=openrouter", "LLM_PROVIDER=anthropic")

@@ -61,9 +61,6 @@ class ToolConfig:
     user_email: str = ""
     user_display_name: str = ""
 
-    # LLM Model
-    default_model: str | None = None
-
     @classmethod
     def from_settings(cls) -> "ToolConfig":
         """Create ToolConfig from global settings (without BYOK credentials).
@@ -83,8 +80,6 @@ class ToolConfig:
             # User Identity (for sharing)
             user_email=settings.user_email,
             user_display_name=settings.user_display_name,
-            # LLM Model
-            default_model=settings.default_model,
             # BYOK credentials left empty - use from_settings_with_owner()
         )
 

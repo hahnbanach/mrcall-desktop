@@ -112,4 +112,33 @@ final-user path.
 
 ## Verification evidence
 
-Recorded below as each milestone completes.
+Evidence directory (outside Git, mode 700):
+`~/.local/state/codex-evidence/saved-model-retirement-20261217/`.
+
+### M1 — 2026-12-17, applied 14:47:40 UTC
+
+- `apply.json` records the three profiles applied with no regression; the
+  backups under `backups/<uid>/.env` keep the original owner and mode 600.
+  Each cleaned file holds no `MODEL_*`, `ANTHROPIC_MODEL`, `OPENROUTER_MODEL`,
+  `MRCALL_CREDITS_MODEL` or `DEFAULT_MODEL` line; every other line is
+  identical to its backup; uid, gid and mode match the record.
+- Through each running engine (`usage.today` `model_policy`): Support
+  `anthropic`/`balanced`, 12 roles on `claude-sonnet-5-5` and 4 on
+  `claude-opus-5-5`, none paused. Production `openrouter`/`economy`, every role
+  on its economy table pick, chat `anthropic/claude-sonnet-5.5`, none paused.
+  Mario Café `anthropic`/`economy`, chat `claude-sonnet-5-5`, NARRATION paused
+  as before.
+- Support has automatic processing off, so one explicit bounded run
+  (`preparation.resume`, 25 items) went through its daemon
+  (`support-preparation-resume.json`): 21 completed, 3 failed, 43 paid
+  requests on `claude-opus-5-5` (memory extraction, mnemonic decisions, source
+  fidelity, canary) for USD 1.38, consolidation merges committed, and no
+  "model pricing is not configured" line in the unit journal since the
+  cleanup. Support's previous paid request was on 2026-11-30.
+- The three failed items are memory responses that "did not finish normally"
+  in the source-fidelity check, and the task stage stopped at the run's
+  25-item batch limit; neither is a pricing refusal.
+- The run's summary also showed `'NoneType' object has no attribute 'strip'`.
+  Its cause was 14 open Support tasks with a NULL `suggested_action` (created
+  July–November), which the task listing could not render. The listing fix is
+  part of M2.

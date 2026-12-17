@@ -426,9 +426,7 @@ class ToolFactory:
         Returns:
             Configured ModelSelector instance
         """
-        return ModelSelector(
-            default_model=config.default_model,
-        )
+        return ModelSelector()
 
     @staticmethod
     def _create_email_tools(

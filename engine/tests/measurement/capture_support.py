@@ -177,6 +177,17 @@ def disposable_profile(env_key: str, model: str) -> Iterator[SimpleNamespace]:
         with env_file.open("a", encoding="utf-8") as fh:
             # The provider without its key: no real client can be built (see the docstring).
             fh.write(f"LLM_PROVIDER=openrouter\n{env_key}={model}\n")
+        # The saved model is an arm or the capture placeholder, chosen on purpose,
+        # not a profile's stale choice: it routes the role even where the price
+        # snapshot does not list it (`model_policy.runs_on` skips it otherwise).
+        from zylch.llm import model_policy
+
+        runs_on = model_policy.runs_on
+        mp.setattr(
+            model_policy,
+            "runs_on",
+            lambda candidate, provider: candidate == model or runs_on(candidate, provider),
+        )
         try:
             yield SimpleNamespace(
                 owner=owner, company_key=COMPANY_A, embedder=embedder, monkeypatch=mp

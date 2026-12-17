@@ -176,28 +176,24 @@ async def llm_models(params, notify):
 
 
 def _saved_models(values, provider, listed_ids):
-    """The models the profile saved that can run on `provider` and are not
-    listed yet: on a personal key those its transport prices (the price
-    source, `roles/prices.py`); on credits those the snapshot prices on either
-    transport, since the billing server accepts any model its snapshot prices."""
-    from zylch.llm.model_policy import BASE_KEYS, ROLES
-    from zylch.llm.roles import catalogue, label
-    from zylch.llm.roles.prices import price
+    """The models the profile saved that can run on `provider`
+    (`model_policy.runs_on`: on a personal key those its transport prices; on
+    credits those the snapshot prices on either transport) and are not listed
+    yet."""
+    from zylch.llm.model_policy import BASE_KEYS, ROLES, runs_on
+    from zylch.llm.roles import label
 
     found = []
     for key in (BASE_KEYS[provider], "DEFAULT_MODEL", *ROLES):
         model = str(values.get(key) or "").strip()
-        if not model or model in listed_ids:
+        if not model or model in listed_ids or not runs_on(model, provider):
             continue
         if provider == "mrcall":
-            runs = any(catalogue.pricing(model, t) for t in catalogue.TRANSPORTS)
             owner = "openrouter" if "/" in model else "anthropic"
         else:
-            runs = price(model, "direct" if provider == "anthropic" else "openrouter")
             owner = provider
-        if runs:
-            listed_ids.add(model)
-            found.append({"id": model, "label": label(model), "provider": owner})
+        listed_ids.add(model)
+        found.append({"id": model, "label": label(model), "provider": owner})
     return found
 
 

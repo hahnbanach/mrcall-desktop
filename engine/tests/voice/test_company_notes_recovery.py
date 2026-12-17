@@ -27,7 +27,7 @@ def ledger(tmp_path, monkeypatch, sites):
                     id=str(index),
                     owner_id="uid-test",
                     created_at=datetime(2026, 9, 28),
-                    model="model-one",
+                    model="z-ai/glm-5.3-flash",
                     transport="openrouter",
                     call_site=site,
                     reserved_micro_usd=100,
@@ -272,7 +272,7 @@ def test_same_source_new_model_changes_pinned_cache_key(tmp_path, monkeypatch):
     profile, snapshot = setup(tmp_path, monkeypatch)
     provider(monkeypatch, output())
     before = asyncio.run(notes.prepare_company_notes(profile, snapshot))
-    save(profile, SOURCE, model="model-two")
+    save(profile, SOURCE, model="qwen/qwen3.8-max-0902")
     after = asyncio.run(notes.prepare_company_notes(profile, snapshot))
     assert before.status == after.status == "supported"
     assert before.source_hash == after.source_hash

@@ -101,11 +101,6 @@
     {"file": "zylch/services/settings_schema.py", "line": 54, "name": "ANTHROPIC_MODEL", "note": "Settings field"},
     {"file": "zylch/services/settings_schema.py", "line": 56, "name": "MRCALL_CREDITS_MODEL", "note": "Settings field"},
     {"file": "zylch/services/settings_schema.py", "line": 87, "name": "OPENROUTER_MODEL", "note": "Settings field"},
-    {"file": "zylch/services/chat_service.py", "line": 826, "name": "default_model", "note": "status payload model_info.default_model (display only)"},
-    {"file": "zylch/tools/config.py", "line": 65, "name": "default_model", "note": "ToolConfig field (default claude-opus-4-6-20260205)"},
-    {"file": "zylch/tools/config.py", "line": 87, "name": "default_model", "note": "ToolConfig.from_settings copies settings.default_model"},
-    {"file": "zylch/tools/factory.py", "line": 400, "name": "default_model", "note": "ModelSelector(default_model=config.default_model)"},
-    {"file": "zylch/assistant/models.py", "line": 16, "name": "default_model", "note": "ModelSelector parameter (default claude-opus-4-6-20260205)"},
-    {"file": "zylch/assistant/models.py", "line": 28, "name": "default_model", "note": "select_model returns it; assistant/core.py:274 only logs it"}
+    {"file": "zylch/services/chat_service.py", "line": 826, "name": "default_model", "note": "status payload model_info.default_model (display only)"}
   ]
 }

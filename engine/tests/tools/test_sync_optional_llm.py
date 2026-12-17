@@ -36,7 +36,7 @@ def test_email_sync_still_routes_its_role(tmp_path, monkeypatch):
     import zylch.tools.email_sync as email_sync
 
     monkeypatch.setenv("ZYLCH_PROFILE_DIR", str(tmp_path))
-    (tmp_path / ".env").write_text("MODEL_SYNC_ANALYSIS=saved-sync-model\n")
+    (tmp_path / ".env").write_text("MODEL_SYNC_ANALYSIS=claude-opus-5\n")
     monkeypatch.setattr(email_sync, "try_make_llm_client", lambda model=None: model)
     manager = EmailSyncManager(object(), owner_id="owner", supabase_storage=object())
-    assert manager.llm_client == "saved-sync-model"
+    assert manager.llm_client == "claude-opus-5"

@@ -80,25 +80,135 @@ def test_the_roster_is_the_requirements_roster():
     assert "MODEL_REPLY_NEED" in ROLES and "MODEL_MNEMONIC" in ROLES
 
 
+# Saved ids the fixture snapshot prices on each provider's transport (credits
+# accept a price on either transport), distinct per key so each assertion
+# names which key won. `RETIRED` is in no snapshot layer.
+SAVED = {
+    "anthropic": {"role": "claude-haiku-4-5", "base": "claude-sonnet-5", "default": "claude-opus-5"},
+    "openrouter": {
+        "role": "z-ai/glm-5.3-flash",
+        "base": "qwen/qwen3.8-max-0902",
+        "default": "anthropic/claude-opus-5",
+    },
+    "mrcall": {
+        "role": "z-ai/glm-5.3-flash",
+        "base": "qwen/qwen3.8-max-0902",
+        "default": "claude-opus-5",
+    },
+}
+RETIRED = "claude-sonnet-4-5"
+
+
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.parametrize("preset", ("economy", "balanced", "custom"))
 def test_explicit_role_key_wins_under_every_preset(preset, provider):
-    values = saved(provider, preset, MODEL_DEDUP="saved-dedup-model")
-    values[BASE_KEYS[provider]] = "saved-base-model"
-    values["DEFAULT_MODEL"] = "saved-default-model"
-    assert resolve_model("MODEL_DEDUP", values=values) == "saved-dedup-model"
+    ids = SAVED[provider]
+    values = saved(provider, preset, MODEL_DEDUP=ids["role"])
+    values[BASE_KEYS[provider]] = ids["base"]
+    values["DEFAULT_MODEL"] = ids["default"]
+    assert resolve_model("MODEL_DEDUP", values=values) == ids["role"]
     assert resolve_model("MODEL_DEDUP", "call-model", values=values) == "call-model"
-    other = "MODEL_INTENT"
-    assert resolve_model(other, values=values) != "saved-dedup-model"
+    assert resolve_model("MODEL_INTENT", values={**values, "MODEL_DEDUP": RETIRED}) != RETIRED
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_custom_keeps_the_base_key_then_default_model(provider):
-    values = saved(provider, "custom", DEFAULT_MODEL="saved-default-model")
-    assert resolve_model("MODEL_TRAIN", values=values) == "saved-default-model"
-    values[BASE_KEYS[provider]] = "saved-base-model"
-    assert resolve_model("MODEL_TRAIN", values=values) == "saved-base-model"
-    assert resolve_model(values=values) == "saved-base-model"
+    ids = SAVED[provider]
+    values = saved(provider, "custom", DEFAULT_MODEL=ids["default"])
+    assert resolve_model("MODEL_TRAIN", values=values) == ids["default"]
+    values[BASE_KEYS[provider]] = ids["base"]
+    assert resolve_model("MODEL_TRAIN", values=values) == ids["base"]
+    assert resolve_model(values=values) == ids["base"]
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+@pytest.mark.parametrize("preset", ("economy", "balanced", "custom"))
+def test_a_retired_saved_role_model_gives_way_to_the_table(preset, provider, caplog):
+    """A saved MODEL_<ROLE> the snapshot no longer prices is skipped: the role
+    resolves as if nothing were saved (custom: under economy), with a warning
+    naming the key and the model, instead of pausing at the pricing check."""
+    table_preset = "economy" if preset == "custom" else preset
+    with caplog.at_level("WARNING", logger="zylch.llm.model_policy"):
+        model = resolve_model("MODEL_DEDUP", values=saved(provider, preset, MODEL_DEDUP=RETIRED))
+    assert model == expected(table_preset, "DEDUP", provider)
+    assert model_policy.runs_on(model, provider)
+    logged = [r.getMessage() for r in caplog.records]
+    assert any(f"MODEL_DEDUP={RETIRED}" in m and provider in m for m in logged) or (
+        ("MODEL_DEDUP", RETIRED, provider) in model_policy._skipped
+    )
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_a_retired_custom_base_or_default_model_gives_way_to_the_table(provider):
+    """Support's November profile: custom, every key on a retired model."""
+    values = saved(provider, "custom", DEFAULT_MODEL=RETIRED)
+    values[BASE_KEYS[provider]] = RETIRED
+    for role in ROSTER:
+        values["MODEL_" + role] = RETIRED
+    for role in ROSTER:
+        model = expected("economy", role, provider)
+        if model is None:
+            with pytest.raises(BudgetError, match=f"no Anthropic model for role {role}: "):
+                resolve_model("MODEL_" + role, values=values)
+            continue
+        assert resolve_model("MODEL_" + role, values=values) == model
+    # A retired base key falls through to a DEFAULT_MODEL that still runs.
+    values["DEFAULT_MODEL"] = SAVED[provider]["default"]
+    for role in ROSTER:
+        values.pop("MODEL_" + role)
+    assert resolve_model("MODEL_TRAIN", values=values) == SAVED[provider]["default"]
+
+
+def test_a_retired_model_warns_once_per_key(caplog):
+    values = saved("anthropic", "economy", MODEL_DEDUP="claude-retired-for-warning-test")
+    with caplog.at_level("DEBUG", logger="zylch.llm.model_policy"):
+        resolve_model("MODEL_DEDUP", values=values)
+        resolve_model("MODEL_DEDUP", values=values)
+    lines = [r for r in caplog.records if "claude-retired-for-warning-test" in r.getMessage()]
+    assert [r.levelname for r in lines] == ["WARNING", "DEBUG"]
+    assert "MODEL_DEDUP" in lines[0].getMessage() and "anthropic" in lines[0].getMessage()
+
+
+def test_a_model_priced_on_the_other_transport_does_not_run_on_a_personal_key():
+    """An OpenRouter catalogue id saved on an Anthropic key cannot run there;
+    on credits a price on either transport is enough."""
+    assert not model_policy.runs_on("moonshotai/kimi-k3", "anthropic")
+    assert model_policy.runs_on("moonshotai/kimi-k3", "openrouter")
+    assert model_policy.runs_on("moonshotai/kimi-k3", "mrcall")
+    assert model_policy.runs_on("claude-opus-5", "mrcall")
+    assert not model_policy.runs_on("claude-opus-5", "openrouter")
+    assert not any(model_policy.runs_on(RETIRED, p) for p in PROVIDERS)
+    values = saved("anthropic", "economy", MODEL_DEDUP="moonshotai/kimi-k3")
+    assert resolve_model("MODEL_DEDUP", values=values) == expected("economy", "DEDUP", "anthropic")
+
+
+def test_the_fingerprint_follows_a_skip_that_changes_the_model():
+    """A retired saved model resolves to the table, so a client built on the
+    priced model it replaced refuses dispatch when the saved model changes."""
+    retired = saved("anthropic", "economy", MODEL_DEDUP=RETIRED)
+    priced = saved("anthropic", "economy", MODEL_DEDUP="claude-haiku-4-5")
+    assert model_policy.resolved_models(retired)["MODEL_DEDUP"] == expected(
+        "economy", "DEDUP", "anthropic"
+    )
+    assert policy_fingerprint(retired) != policy_fingerprint(priced)
+    # The same saved text fingerprints differently once the snapshot retires
+    # it: the resolved model, not only the saved keys, is in the digest.
+    from zylch.llm.roles import catalogue
+
+    still_priced = saved("anthropic", "economy", MODEL_DEDUP="claude-haiku-4-5")
+    before = policy_fingerprint(still_priced)
+    real = catalogue.pricing
+    try:
+        catalogue.pricing = lambda m, t: None if m == "claude-haiku-4-5" else real(m, t)
+        import zylch.llm.roles.prices as prices
+
+        real_price = prices.price
+        prices.price = lambda m, t: None if m == "claude-haiku-4-5" else real_price(m, t)
+        after = policy_fingerprint(still_priced)
+    finally:
+        catalogue.pricing = real
+        prices.price = real_price
+    assert before != after
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
@@ -115,7 +225,8 @@ def test_no_role_is_the_chat_role(provider):
     for preset in ("economy", "balanced", "custom"):
         values = saved(provider, preset)
         assert resolve_model(values=values) == resolve_model("MODEL_CHAT", values=values)
-    assert resolve_model(values=saved(provider, "economy", MODEL_CHAT="chat-x")) == "chat-x"
+    chat = SAVED[provider]["role"]
+    assert resolve_model(values=saved(provider, "economy", MODEL_CHAT=chat)) == chat
 
 
 def test_routed_model_resolves_a_custom_profile(tmp_path, monkeypatch):
@@ -238,3 +349,21 @@ def test_llm_available_never_raises(tmp_path, monkeypatch, no_client):
     assert llm.llm_available() is False
     profile(tmp_path, monkeypatch, "LLM_PROVIDER='unterminated\n")
     assert llm.llm_available() is False
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+@pytest.mark.parametrize("default", (RETIRED, "claude-opus-5"))
+def test_a_chat_turn_runs_the_chat_role_not_default_model(provider, default, monkeypatch):
+    """Chat turns once ran the profile's DEFAULT_MODEL under every preset,
+    bypassing the policy. A turn now runs the CHAT role as resolved, whatever
+    DEFAULT_MODEL holds; only an explicit per-turn model overrides it."""
+    from zylch.assistant.models import ModelSelector
+    from zylch.tools.config import ToolConfig
+    from zylch.tools.factory import ToolFactory
+
+    values = saved(provider, "economy", DEFAULT_MODEL=default)
+    monkeypatch.setattr(model_policy, "profile_values", lambda: values)
+    selector = ToolFactory.create_model_selector(ToolConfig())
+    assert selector.select_model("hello") == expected("economy", "CHAT", provider)
+    assert selector.select_model("hello", force_model="turn-model") == "turn-model"
+    assert ModelSelector("pinned-model").select_model("hello") == "pinned-model"

@@ -198,14 +198,14 @@ def test_f4_reanalyze_tag(fresh_db, monkeypatch):
 
     owner = "owner@x.io"
     monkeypatch.setenv("EMAIL_ADDRESS", owner)
-    _save_role_model(monkeypatch, "MODEL_REANALYZE", "claude-reanalyze-x")
+    _save_role_model(monkeypatch, "MODEL_REANALYZE", "claude-opus-5")
     tid = _insert_task(owner, sources={"thread_id": "T1"})
     rec = _Rec()
     captured = _patch_client(monkeypatch, rec)
 
     asyncio.run(reanalyze_task(tid, owner))
     assert "f4.reanalyze" in rec.sites
-    assert captured["model"] == "claude-reanalyze-x"
+    assert captured["model"] == "claude-opus-5"
 
 
 # ── dedup.f8 (+ MODEL_DEDUP wiring) ─────────────────────────────────────
@@ -213,7 +213,7 @@ def test_dedup_f8_tag(fresh_db, monkeypatch):
     from zylch.workers.task_dedup_sweep import run_dedup_sweep
 
     owner = "owner@x.io"
-    _save_role_model(monkeypatch, "MODEL_DEDUP", "claude-dedup-x")
+    _save_role_model(monkeypatch, "MODEL_DEDUP", "claude-opus-5")
     # Two open tasks sharing a contact → one cluster → arbiter call fires.
     _insert_task(owner, contact_email="dup@acme.io")
     _insert_task(owner, contact_email="dup@acme.io")
@@ -222,7 +222,7 @@ def test_dedup_f8_tag(fresh_db, monkeypatch):
 
     asyncio.run(run_dedup_sweep(owner))
     assert "dedup.f8" in rec.sites
-    assert captured["model"] == "claude-dedup-x"
+    assert captured["model"] == "claude-opus-5"
 
 
 # ── dedup.f9 (+ MODEL_DEDUP wiring) ─────────────────────────────────────
@@ -230,7 +230,7 @@ def test_dedup_f9_tag(fresh_db, monkeypatch):
     from zylch.workers.task_topic_dedup import run_topic_dedup
 
     owner = "owner@x.io"
-    _save_role_model(monkeypatch, "MODEL_DEDUP", "claude-dedup-x")
+    _save_role_model(monkeypatch, "MODEL_DEDUP", "claude-opus-5")
     for _ in range(4):  # >= MIN_TASKS_FOR_TOPIC_DEDUP
         _insert_task(owner)
     rec = _Rec()
@@ -238,4 +238,4 @@ def test_dedup_f9_tag(fresh_db, monkeypatch):
 
     asyncio.run(run_topic_dedup(owner))
     assert "dedup.f9" in rec.sites
-    assert captured["model"] == "claude-dedup-x"
+    assert captured["model"] == "claude-opus-5"

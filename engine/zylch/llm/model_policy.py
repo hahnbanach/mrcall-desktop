@@ -1,5 +1,6 @@
 """Saved provider and role policy; credentials never choose an explicit policy."""
 
+import logging
 import os
 from pathlib import Path
 
@@ -8,6 +9,11 @@ from dotenv import dotenv_values
 from . import role_pause
 from .budget_pricing import BudgetError
 from .roles import served, table
+
+logger = logging.getLogger(__name__)
+# (key, model, provider) already warned about: the first skip is a warning,
+# repeats are debug, since every resolution and fingerprint re-reads them.
+_skipped: set[tuple[str, str, str]] = set()
 
 # One MODEL_<ROLE> profile key per role of the roster in roles/requirements.json.
 ROLES = tuple("MODEL_" + role for role in table.roles())
@@ -93,8 +99,10 @@ def resolve_model(role=None, model=None, *, values=None):
     under every preset, else the role's pick in the table for `economy` /
     `balanced` on the saved provider. `custom` keeps the provider's base key
     (or DEFAULT_MODEL) and, with none saved, resolves the role under
-    `economy`, so nobody is left model-less. No role means the base model,
-    resolved as role CHAT.
+    `economy`, so nobody is left model-less. A saved model counts only while
+    the price snapshot lets it run on the provider (`runs_on`); a retired one
+    is skipped and the table decides. No role means the base model, resolved
+    as role CHAT.
 
     The pick reads the role's rankings in the table in force (`roles/table.py`):
     on OpenRouter its first ranked id; on a personal Anthropic key the first
@@ -109,17 +117,53 @@ def resolve_model(role=None, model=None, *, values=None):
     return _resolve(role or "MODEL_CHAT", values, provider, online=True)
 
 
+def runs_on(model, provider):
+    """True when `model` can run on `provider`: on a personal key the price
+    snapshot prices it on that key's transport (`roles/prices.py`); on MrCall
+    credits it prices it on either transport, since the billing server accepts
+    any model its snapshot prices. A model the snapshot no longer lists, such
+    as a retired one, runs nowhere."""
+    from .roles import catalogue
+    from .roles.prices import price
+
+    if provider == "mrcall":
+        return any(catalogue.pricing(model, t) for t in catalogue.TRANSPORTS)
+    return bool(price(model, "direct" if provider == "anthropic" else "openrouter"))
+
+
+def _saved(key, values, provider):
+    """The model saved under `key` when it can run on `provider`, else None.
+    A saved model that cannot run is skipped with a warning, so the role falls
+    to the table instead of pausing on a model nobody can bill."""
+    model = str(values.get(key) or "").strip()
+    if not model:
+        return None
+    if runs_on(model, provider):
+        return model
+    first = (key, model, provider) not in _skipped
+    _skipped.add((key, model, provider))
+    (logger.warning if first else logger.debug)(
+        f"[model_policy] saved {key}={model} cannot run on {provider} "
+        "(not in the price snapshot); the role table decides instead"
+    )
+    return None
+
+
 def _choice(role, values, provider):
-    """The model saved for `role`, or None and the (preset, role) whose ranking decides."""
-    if str(values.get(role) or "").strip():
-        return str(values[role]).strip(), None
+    """The model saved for `role`, or None and the (preset, role) whose ranking
+    decides. A saved model counts only while it can run (`runs_on`)."""
+    saved = _saved(role, values, provider)
+    if saved:
+        return saved, None
     preset = str(values.get("LLM_MODEL_PRESET") or "custom").strip()
     if preset not in ("economy", "balanced", "custom"):
         raise BudgetError("AI paused: select a supported model preset.")
     if preset == "custom":
-        explicit = values.get(BASE_KEYS[provider]) or values.get("DEFAULT_MODEL")
-        if explicit and str(explicit).strip():
-            return str(explicit).strip(), None
+        explicit = _saved(BASE_KEYS[provider], values, provider) or _saved(
+            "DEFAULT_MODEL", values, provider
+        )
+        if explicit:
+            return explicit, None
         preset = "economy"
     return None, (preset, role.removeprefix("MODEL_"))
 

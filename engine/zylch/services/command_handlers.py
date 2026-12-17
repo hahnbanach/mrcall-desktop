@@ -108,8 +108,9 @@ def format_task_items(tasks: list) -> str:
     def format_task(task):
         nonlocal idx
         name = task.get("contact_name") or task.get("contact_email", "Unknown")
-        action = task.get("suggested_action", "").strip()
-        reason = task.get("reason", "").strip()
+        # A stored task may hold NULL in either column; it reads as empty.
+        action = (task.get("suggested_action") or "").strip()
+        reason = (task.get("reason") or "").strip()
         email_date = task.get("email_date", "")
         task_id = task.get("id", "")  # Full UUID
 

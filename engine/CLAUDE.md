@@ -95,9 +95,10 @@ that process or the kernel's direct classifiers. See
 Saved `LLM_PROVIDER` selects Anthropic BYOK, OpenRouter BYOK or MrCall credits.
 An unset selector preserves legacy saved-key routing. All paid calls go through
 `zylch/llm/client.py` and the durable daily reservation ledger. Role rankings supply defaults for the selected preset and billing route.
-Saved explicit models remain until changed deliberately.
+A saved explicit model stays in force while the price snapshot lets it run;
+a retired one is skipped and the role table decides.
 
-- `llm/model_policy.py`: saved provider, economy/balanced/custom role defaults.
+- `llm/model_policy.py`: saved provider, economy/balanced/custom role defaults, `runs_on` (a saved model must be priced to count); chat turns use its CHAT role.
 - `llm/bounded_proxy.py`: quoted maximum debit and actual receipt protocol;
   old unbounded proxy servers refuse. Firebase JWT remains in memory.
 - `llm/openrouter_client.py`: Claude/GLM Messages and K3 max Chat adapters with provider price caps; see
