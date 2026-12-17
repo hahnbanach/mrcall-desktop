@@ -75,7 +75,12 @@ next_cursor, counts, held_back_rules, mutation_seq}`
 - **Errors.** An unknown parameter is refused by the existing parameter
   registry. A `kind` other than `person`/`company`, a `limit` that is not an
   integer from 1 to 200 (booleans included), or a `cursor` that is not 1 to
-  64 characters of `[A-Za-z0-9_-]` raises `ValueError` with code `-32602`.
+  64 characters of `[A-Za-z0-9_-]` raises `ValueError` with code `-32602`
+  and a fixed message that echoes no argument. Every other failure is caught
+  in the handler, logged by exception type only, and re-raised as one error
+  with code `-32603` and a fixed message. The dispatcher's generic branch
+  otherwise returns and logs `str(exception)`, and SQLAlchemy messages carry
+  query parameters, which here include the company key.
 - **No cost, no write.** No model client, no reservation, no notification,
   no commit. The database work runs in `asyncio.to_thread`.
 - **Discovery.** `system.capabilities` adds `"memory_list": 1`. An engine
@@ -94,8 +99,11 @@ next_cursor, counts, held_back_rules, mutation_seq}`
    page's rows.
 2. `engine/zylch/rpc/memory_join.py` (the module that inspects company
    memory over RPC): add the `memory.list` handler with the signature
-   docstring above, argument validation, and a session-only reader so no
-   embedding model is loaded; register it in the module's `METHODS`.
+   docstring above, argument validation, the fixed-message error boundary,
+   and a session-only reader so no embedding model is loaded (constructing
+   `EmbeddingEngine` loads the ONNX model). The session is opened from the
+   session factory and closed without a commit. Register the handler in the
+   module's `METHODS`.
 3. `engine/zylch/rpc/methods.py`: add `"memory_list": 1` to
    `system.capabilities`.
 4. Tests, new file `engine/tests/memory/test_memory_listing.py`, on a real
@@ -120,18 +128,26 @@ next_cursor, counts, held_back_rules, mutation_seq}`
    - **protected text, bank annotation, unavailable memory, empty store**;
    - **through the dispatcher**: `dispatch_raw` JSON for a page, for an
      unknown parameter and for each invalid value (`-32602`), and
-     `system.capabilities` containing `memory_list`.
+     `system.capabilities` containing `memory_list`;
+   - **no key in errors**: a forced read failure whose exception text
+     contains the company key returns `-32603` with the fixed message, and
+     neither the response nor the captured log records contain the key.
 5. Contract artifacts: `docs/ipc-contract.md` (memory table row and a method
    section) and `docs/rpc-contract-inventory.json` regenerated with
    `npm run inventory:rpc` from `app/` (`npm ci --ignore-scripts`, engine
    interpreter from this worktree, `CS_KERNEL_ROOT=../../cs-kernel`), then
    `npm run test:rpc-contracts`.
-6. Checks: the new test file, `tests/memory/test_company_scope.py`,
+6. Checks, with an isolated Python 3.12 environment outside the repository
+   that holds the worktree's engine in editable mode plus pytest,
+   pytest-asyncio, ruff and black: the new test file,
+   `tests/memory/test_company_scope.py`,
    `tests/rpc/test_contract_boundaries.py`, `tests/rpc/test_memory_readonly.py`,
    `tests/qonto/test_join.py`, `black --check` and `ruff check` on the changed
    files, and the full engine suite compared with the same suite on the base
    commit: no test that passes on the base fails on the branch. Disk space
    is checked before each run; the host disk was full earlier today.
+   The committed RPC inventory already lags the base code; regenerating it
+   also records that earlier drift, which the commit message states.
 7. Milestone review by a fresh reviewer before any release step.
 
 ### M2 — hosted release to the three `dev79` units
@@ -144,12 +160,21 @@ next_cursor, counts, held_back_rules, mutation_seq}`
    procedure the preceding release used: hardlinked copy of the release
    the units run, `site-packages/zylch` replaced from `git archive` of the
    commit, no bytecode, root-owned, file-by-file byte comparison recorded,
-   and an import check with the release interpreter.
-3. Back up the three active release drop-ins (Support `9nXe…`, Production
-   `Gn9I…` with its `--operator-config` preserved, Mario Café `C06x…`),
-   point them at the new release, `systemctl daemon-reload`, restart the
-   three units, and confirm `active (running)` and a clean startup journal.
-   The four `dev16` units are not touched.
+   and an import check with the release interpreter. The copy's hardlinked
+   `zylch` tree is removed and recreated from the archive, never written in
+   place, because a write through a hardlink would change the running
+   release too. A digest of the running release (the rollback target) taken
+   before and after the build proves it unchanged.
+3. One unit at a time — Support `9nXe…`, then Mario Café `C06x…`, then
+   Production `Gn9I…`: add one new drop-in that sorts after every existing
+   one and sets `ExecStart` to the new release with the unit's current
+   arguments (Production keeps `--operator-config`), `systemctl
+   daemon-reload`, restart, and confirm `active (running)`, the new release
+   in `ExecStart` and a clean startup journal before the next unit. Restarts
+   avoid 23:30–00:15 UTC and any running tick of the unit's workspace
+   operator. Production restarts only while its telephone listener stays
+   parked (no `--voice-config` in its `ExecStart`), or else after it reports
+   `calls_available: true`. The four `dev16` units are not touched.
 4. Final-user verification from the MrCall workspace session
    (`/home/mal/hb/mrcall-cs`, `.venv/bin/python -m cs rpc …`):
    - `system.capabilities` contains `memory_list`;
@@ -158,20 +183,28 @@ next_cursor, counts, held_back_rules, mutation_seq}`
      records as `counts.total`, per-kind numbers equal to `counts`, and the
      same `mutation_seq` on its first and last page (otherwise the reading
      is repeated);
-   - the independent count: a read-only aggregate on the live Support store
-     (SQLite read-only, counts only, no row content) of the `user:` rows for
-     the bound key, taken at the same moment, equals the number of records
-     read plus `held_back_rules`. If this host's permission policy refuses
-     the aggregate to the agent, the operator runs the one-line command
-     himself;
-   - `usage.today` shows no new paid request and `memory.status` the same
-     `mutation_seq` before and after the reading;
+   - the independent count, taken right after the reading as the daemon's
+     own user (`mrcall-tenant names 9nXe…` prints it; a live store is never
+     opened as another user, read-only included, because the `-shm` file
+     it creates would block the daemon's writes): one `sqlite3` statement on
+     the live store that reads the company key and `mutation_seq` from
+     `memory_meta` inside SQL, so the key never appears on a command line,
+     and counts the `user`-family rows of that key and of any other key. It
+     passes when its `mutation_seq` equals the reading's, its count for the
+     key equals the records read plus `held_back_rules`, and its count for
+     other keys is reported. If this host's permission policy refuses the
+     statement to the agent, the operator runs the same command himself;
+   - no paid request: the M1 test that fails when a model client is
+     constructed is the proof; `usage.today` read before and after the
+     reading shows no change at any call site the reading could own, and any
+     change elsewhere is attributed to its call site;
    - Production: `system.capabilities` through the Café 124 workspace;
-     Mario Café: unit state and startup journal.
+     Mario Café: unit state, `ExecStart` and startup journal.
 5. Message the session preparing the outreach with the exact call.
-6. **Rollback**: restore the backed-up drop-ins, `daemon-reload`, restart
-   the three units. The release changes no data and no schema, so nothing
-   else needs reverting.
+6. **Rollback**: per unit, remove the drop-in this plan added,
+   `daemon-reload` and restart, which returns the unit to the release it ran
+   before. The release changes no data and no schema, so nothing else needs
+   reverting.
 
 ### M3 — closure
 
