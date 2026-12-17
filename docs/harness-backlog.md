@@ -6,6 +6,23 @@ materialises) `app/docs/harness-backlog.md`.
 
 ## Open
 
+- [ ] **The cs-kernel caller audit no longer matches the kernel checkout.**
+  Discovered: 2026-12-17.
+  `engine/tests/memory/test_mnemonic_kernel_inventory.py::test_kernel_rpc_chat_callers_and_transport_match_the_frozen_audit`
+  reads the sibling `cs-kernel` checkout. It fails because `cs/cli.py` no
+  longer has the frozen `cmd_draft_reply` and `cmd_draft_send` callers. The
+  test skips when the sibling is absent, so an archive copy hides the drift.
+  Recommendation: re-freeze the audit against the pinned kernel tag, not
+  whatever checkout sits beside the engine.
+
+- [ ] **The source-fidelity audit's output cap is fixed, whatever model runs it.**
+  Discovered: 2026-12-17. Support's balanced preset runs memory roles on
+  `claude-opus-5-5`. One of eight source-fidelity audits stopped at
+  `MNEMONIC_MAX_TOKENS` (3,072 output tokens), and its item stays pending and
+  is retried. Nothing sizes that cap for a reasoning model.
+  Recommendation: size memory output caps from the request shape the CHAT
+  chain already uses for reasoning models.
+
 - [ ] **A failing UI fixture assertion can exhaust host memory.**
   Discovered: 2026-10-09. On Node 22 a failing
   `assert.equal(<react-test-renderer instance>, undefined)` formats the instance

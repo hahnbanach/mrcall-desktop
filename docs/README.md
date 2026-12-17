@@ -22,6 +22,11 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 
 ## Index
 
+- [A retired saved model never blocks a profile](briefs/2026-12-17-saved-model-retirement.md)
+  — saved models give way to the role table once the price snapshot drops them,
+  and the hosted profiles hold no hand-written models;
+  [delivery plan](execution-plans/2026-12-17-saved-model-retirement.md).
+
 - [Reading who is in company memory](briefs/2026-12-17-memory-list-rpc.md) — a free,
   read-only, paged listing of the people and companies an operator can read from
   outside Desktop; [delivery plan](execution-plans/2026-12-17-memory-list-rpc.md).
