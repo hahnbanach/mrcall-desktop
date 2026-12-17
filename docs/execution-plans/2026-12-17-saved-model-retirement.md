@@ -1,5 +1,5 @@
 ---
-status: active
+status: completed
 brief: ../briefs/2026-12-17-saved-model-retirement.md
 ---
 
