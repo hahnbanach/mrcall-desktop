@@ -248,6 +248,14 @@ this record keeps only counts and digests.
 - `npm run test:rpc-contracts` passes with 171 engine methods; the
   regenerated inventory declares `memory.list` with `cursor`, `kind` and
   `limit` optional.
+- Full engine suite on the branch (`02b91fab`): 5,934 passed, 296 failed,
+  172 errors, 40 skipped. The 467 failing ids, rerun on the branch and on the
+  base commit `f1ef3e8e` side by side, fail identically (464 on each side, no
+  difference). The other three fail only inside the full run and pass in
+  isolation on both sides; their failure depends on test order. Among the
+  pre-existing failures: `tests/rpc/test_one_hosted_build.py` expects
+  capabilities `main` does not declare, and the kernel-inventory audit
+  compares a kernel checkout with a frozen manifest.
 - `black --check` passes on the changed files except `rpc/methods.py`, which
   already failed it on the base. Ruff with this host's configuration adds
   only annotation-style findings that match the existing files' style; the
