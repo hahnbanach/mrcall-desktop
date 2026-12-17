@@ -21,9 +21,11 @@ kernel's generic `cs rpc` verb.
   `feat/memory-list-20261217`. The primary checkout belongs to the
   [saved-model retirement](2026-12-17-saved-model-retirement.md) session
   and is not touched.
-- Release order: that session ships its engine change to the same three
-  `dev79` units first. This plan rebases on `origin/main` after its release
-  is installed and verified, and takes the next free release number.
+- Release order: both workstreams release to the same three `dev79` units,
+  one build at a time, each built from the release the units run and
+  rebased on `origin/main` first. The two sessions agreed that this plan
+  ships first (`dev80`) and the saved-model release builds the next number
+  on top of it (`dev81`).
 - No kernel, clone, app, StarChat or billing change. The kernel's
   `cmd_rpc` (`cs-kernel/cs/cli.py`) passes any method through, the MrCall
   workspace allows `cs rpc:*`, and the scheduled operator grammar exposes no
@@ -152,8 +154,8 @@ next_cursor, counts, held_back_rules, mutation_seq}`
 
 ### M2 — hosted release to the three `dev79` units
 
-1. After the saved-model release is reported installed: fetch, rebase the
-   branch on `origin/main`, rerun the M1 focused checks, push to
+1. With the release order agreed with the saved-model session: fetch,
+   rebase the branch on `origin/main`, rerun the M1 focused checks, push to
    `origin/main` as a fast-forward.
 2. Build the immutable release `/home/mrcalld/releases/
    hosted-engine-0.1.57.dev<N>-<first 12 hex of the commit>` with the
@@ -305,7 +307,8 @@ this record keeps only counts and digests.
   constructed.
 - The [saved-model retirement](2026-12-17-saved-model-retirement.md)
   then released `dev81-5c5ffe7b2ccf` on top of `dev80` (Support 17:53:31,
-  Mario Café 17:55:54, Production 17:56:18 UTC), each unit through one more
+  Mario Café 17:55:55, Production 17:56:19 UTC, as systemd records them),
+  each unit through one more
   drop-in named after this plan's plus `.saved-model-20261217.conf`. The
   readings recorded at closure ran on `dev81` and return the same 1,482
   records with `mutation_seq` 546.
