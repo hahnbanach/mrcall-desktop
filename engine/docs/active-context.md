@@ -70,7 +70,7 @@ funded credit acceptance and an isolated uncertain hold remain open.
 
 Engine budgets cover engine API requests; clone Claude reasoning and kernel
 classifiers have independent controls. Production's budget is USD 20/day and
-its preparation has been paused since 2026-10-21 on a budget/billing stop;
+its preparation is paused by an explicit pause;
 Mario's Café profile (USD 15/day) and the two staff profiles (USD 5/day) keep
 enabled, unpaused preparation.
 No release check authorizes backlog generation. Support outbound calls retain
