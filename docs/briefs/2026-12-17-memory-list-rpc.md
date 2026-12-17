@@ -1,6 +1,8 @@
 # Brief: let the operator read who is in company memory
 
-Date: 2026-12-17 · Owner repo: `mrcall-desktop` · Status: draft
+Date: 2026-12-17 · Owner repo: `mrcall-desktop` · Status: approved
+(fresh review, 2026-12-17) · Plan:
+[execution plan](../execution-plans/2026-12-17-memory-list-rpc.md)
 
 ## Intent
 
