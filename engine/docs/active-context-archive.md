@@ -3,11 +3,24 @@
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
 all seven engines. Three run dev79-bf5fafa12e46 (Production, Mario, and
 Support), and four use dev16. The
+[paused R5 measurement](../../docs/execution-plans/2026-12-15-r5-evidence-coverage.md)
+owns live bindings, rollback and spending windows. IMAP and SMTP use
+existing app passwords. Firebase and Calendar OAuth remain separate.
 
+All seven profiles use separate Unix users and enforced outbound allowlists.
+Company stores use hashed paths and company groups. Self-serve provisioning
 remains closed. Profile configuration, saved models, budgets and preparation
-controls remain preserved. Support retains
+controls remain preserved. Support retains authenticated Qonto banking and
+managed-answer acceptance; packaged GUI, provider comparison and live PEC
+acceptance remain with their own plans.
 
+Engine budgets cover engine API requests; clone Claude reasoning and kernel
 classifiers have independent controls. Production's saved K3 budget is USD 20/day;
+three other Café profiles retain USD 5/day and enabled, unpaused preparation.
+No release check authorizes backlog generation. Support outbound calls retain
+approval and prior authenticated conversation requirements.
+
+## Next
 
 1. Support LLM turns and consolidation remain paused on pre-existing
    unpriced `claude-sonnet-4-5` pending operator model choice; keep Gmail

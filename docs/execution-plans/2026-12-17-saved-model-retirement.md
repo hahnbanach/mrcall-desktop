@@ -135,15 +135,16 @@ Evidence directory (outside Git, mode 700):
   fidelity, canary) for USD 1.38, consolidation merges committed, and no
   "model pricing is not configured" line in the unit journal since the
   cleanup. Support's previous paid request was on 2026-11-30.
-- The three failed items are memory responses that "did not finish normally"
-  in the source-fidelity check, and the task stage stopped at the run's
-  25-item batch limit; neither is a pricing refusal.
+- Of the three failed items, one is a source-fidelity response that "did not
+  finish normally" at its 3,072-token request limit, and two ended as
+  `review_needed`; the task stage stopped at the run's 25-item batch limit.
+  None is a pricing refusal.
 - The run's summary also showed `'NoneType' object has no attribute 'strip'`.
   Its cause was 14 open Support tasks with a NULL `suggested_action` (created
   July–November), which the task listing could not render. The listing fix is
   part of M2.
 
-### M2 — engine change, commit `9c460c63`
+### M2 — engine change, commit `5c5ffe7b`
 
 - `model_policy.runs_on` gates every saved role, custom base and
   `DEFAULT_MODEL` value; `ModelSelector` resolves the CHAT role; `llm.models`
@@ -158,7 +159,8 @@ Evidence directory (outside Git, mode 700):
   failure is the cs-kernel caller audit, which reads the sibling cs-kernel
   checkout and fails on its current `cs/cli.py`, independent of this change.
 - Milestone review: REVISE (eight tests still saved placeholder ids), then
-  APPROVED after the repair by the same reviewer.
+  APPROVED after the repair by the same reviewer. The reviewed commit was
+  rebased onto the peer session's dev80 commits as `5c5ffe7b` without change.
 
 ### M3 — release `hosted-engine-0.1.57.dev81-5c5ffe7b2ccf`, 2026-12-17
 

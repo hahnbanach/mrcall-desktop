@@ -260,11 +260,15 @@ billing and final-review obligations. Neither result closes the other.
   `2,394` blobs (`1,495` `user`, `777` `facts`, `122` `template`) with `0`
   empty skeletons, `0` remaining `STYLE`/`TEMPLATE` rows in `user:`, and `0`
   exact duplicate `facts:` groups (`mutation_seq` `530 -> 531`).
-- **Remaining Support obligation**: Support's `.env` retains pre-existing
+- **Support obligation (resolved 2026-12-17, note below)**: Support's `.env` retains pre-existing
   retired model `claude-sonnet-4-5` (absent from `budget_pricing.PRICES`),
   which pauses LLM turns and consolidation (`AI paused: model pricing is not
   configured for this model.`). Replacing `claude-sonnet-4-5` and triggering
   Support's live LLM consolidation sweep awaits operator model selection.
+  Resolved 2026-12-17 by the
+  [saved-model retirement](2026-12-17-saved-model-retirement.md): Support's
+  `.env` holds no hand-written model, and its memory processing and
+  consolidation run paid on its balanced table models.
 - **Evidence & rollback backups**: Saved outside Git under
   `/home/mal/.local/state/codex-evidence/memory-quality-20261215-live/`
   (pre-switch drop-in backups, Support pre-switch DB copy, cleanup manifest,

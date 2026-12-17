@@ -15,13 +15,14 @@ materialises) `app/docs/harness-backlog.md`.
   Recommendation: re-freeze the audit against the pinned kernel tag, not
   whatever checkout sits beside the engine.
 
-- [ ] **The source-fidelity audit's output cap is fixed, whatever model runs it.**
+- [ ] **The source-fidelity audit's output limit is not sized per model.**
   Discovered: 2026-12-17. Support's balanced preset runs memory roles on
-  `claude-opus-5-5`. One of eight source-fidelity audits stopped at
-  `MNEMONIC_MAX_TOKENS` (3,072 output tokens), and its item stays pending and
-  is retried. Nothing sizes that cap for a reasoning model.
-  Recommendation: size memory output caps from the request shape the CHAT
-  chain already uses for reasoning models.
+  `claude-opus-5-5`. One of eight source-fidelity audits stopped at its
+  3,072-token request limit: `MNEMONIC_MAX_TOKENS` (2,048) plus the fixed
+  1,024-token reasoning headroom of `llm/request_shape.py`. Its item stays
+  pending and is retried. Nothing sizes that headroom per model or effort.
+  Recommendation: size memory output limits per model and effort, as the CHAT
+  chain already does for its reasoning stages.
 
 - [ ] **A failing UI fixture assertion can exhaust host memory.**
   Discovered: 2026-10-09. On Node 22 a failing
