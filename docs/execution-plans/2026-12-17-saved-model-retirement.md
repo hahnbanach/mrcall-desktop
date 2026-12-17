@@ -142,3 +142,20 @@ Evidence directory (outside Git, mode 700):
   Its cause was 14 open Support tasks with a NULL `suggested_action` (created
   July–November), which the task listing could not render. The listing fix is
   part of M2.
+
+### M2 — engine change, commit `9c460c63`
+
+- `model_policy.runs_on` gates every saved role, custom base and
+  `DEFAULT_MODEL` value; `ModelSelector` resolves the CHAT role; `llm.models`
+  shares the predicate. The task listing tolerates NULL
+  `suggested_action`/`reason`. The measurement capture harnesses accept their
+  own deliberately saved placeholder models inside their throwaway profiles,
+  so the committed requests stay unchanged.
+- Focused tests: 311 passed across the policy, routing, chain, call-site,
+  sync, company-notes, listing and catalogue files; `tests/measurement` 340
+  passed. The full suite under xdist was rerun for its failing set on the
+  working tree and on `git archive d246d688`: the only working-tree-only
+  failure is the cs-kernel caller audit, which reads the sibling cs-kernel
+  checkout and fails on its current `cs/cli.py`, independent of this change.
+- Milestone review: REVISE (eight tests still saved placeholder ids), then
+  APPROVED after the repair by the same reviewer.
