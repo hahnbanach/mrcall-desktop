@@ -107,10 +107,8 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-Support's AI runs again on its balanced table models; its remaining memory
-backlog and consolidation continue under the
-[company memory plan](execution-plans/2026-12-03-memory-quality.md).
-The four `dev16` engines keep their saved models until they are promoted.
+Support's memory backlog continues under the [memory plan](execution-plans/2026-12-03-memory-quality.md);
+the four `dev16` engines keep their saved models until promoted.
 The credits unit retains its route check after the first post-switch chat
 reservation with account-holder agreement.
 The private credits test needs a funded business, and the public Mac installer
