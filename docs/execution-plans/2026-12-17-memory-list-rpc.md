@@ -260,3 +260,43 @@ this record keeps only counts and digests.
   already failed it on the base. Ruff with this host's configuration adds
   only annotation-style findings that match the existing files' style; the
   new test file has none.
+
+### M2 — hosted release (`dev80-5638b1d4d9ea`, 2026-12-17)
+
+- The running `dev79` package is byte-identical to `engine/zylch` of
+  `bf5fafa1`; between that commit and `5638b1d4` the only engine change is
+  this listing (three files). `origin/main` advanced as a fast-forward to
+  `24000521`, whose engine tree equals `5638b1d4`'s.
+- Release `/home/mrcalld/releases/hosted-engine-0.1.57.dev80-5638b1d4d9ea`:
+  hardlinked copy of `dev79` with `site-packages/zylch` recreated from
+  `git archive 5638b1d4 engine/zylch`. Its 542 files match the archive byte
+  for byte, it holds no bytecode, it is root-owned and read-only, and the
+  release interpreter imports 171 methods including `memory.list`. The
+  digest of `dev79`, the rollback target, is the same before and after the
+  build (`6e72adba…`); the package digest is `3a3276da…`.
+- Units, one at a time (UTC): Support `9nXe…` 17:45:55, Mario Café `C06x…`
+  17:46:35, Production `Gn9I…` 17:47:04 with `--operator-config` kept and its
+  telephone listener parked. Each received one drop-in named after its
+  previous last drop-in plus `.memory-list-20261217.conf`, came back
+  `active`, logged no error at startup, and runs the new release in
+  `ExecStart`. Production serves its sockets about 23 seconds after a start.
+  The four `dev16` units are untouched.
+- Final-user path, from the MrCall workspace (`cs rpc …` as
+  `support@mrcall.ai`): `system.capabilities` declares `memory_list`, as it
+  does for Production through the Café 124 workspace. A full reading with
+  `limit` 200 takes 8 pages and returns 1,482 records, each once, in id
+  order: 766 person, 701 company, 3 other (2 `CASE ADDENDUM (dated)`, 1
+  `SUPPORT FACT / PRODUCT KNOWLEDGE`) and 12 unstated, equal to `counts`; no
+  working rule is held back, no record is withheld and none is
+  finance-derived. `mutation_seq` is 546 on the first and the last page. The
+  `person` and `company` readings return exactly 766 and 701 records.
+- Independent count, right after the reading, as Support's daemon user in
+  one read-only `sqlite3` statement that reads the key inside SQL:
+  `mutation_seq` 546, 1,482 `user`-family rows for the bound key (the
+  records read plus none held back), 0 for any other key, and 2,381 rows in
+  the store. The store's `-wal` and `-shm` files keep their owner.
+- Spend: Support's paid calls today are 43 before and after the readings
+  (USD 1.379805).
+- Rollback, unchanged: remove each unit's `.memory-list-20261217.conf`
+  drop-in, `daemon-reload` and restart, which returns it to `dev79`. The
+  saved-model release builds its next number on top of `dev80`.
