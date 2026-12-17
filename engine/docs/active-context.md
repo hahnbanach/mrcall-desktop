@@ -69,8 +69,9 @@ and corpus acceptance remain separate. K3 personal-key acceptance passes;
 funded credit acceptance and an isolated uncertain hold remain open.
 
 Engine budgets cover engine API requests; clone Claude reasoning and kernel
-classifiers have independent controls. Production's budget is USD 20/day;
-Mario's Café profile USD 15/day and the two staff profiles USD 5/day, all with
+classifiers have independent controls. Production's budget is USD 20/day and
+its preparation has been paused since 2026-10-21 on a budget/billing stop;
+Mario's Café profile (USD 15/day) and the two staff profiles (USD 5/day) keep
 enabled, unpaused preparation.
 No release check authorizes backlog generation. Support outbound calls retain
 approval and prior authenticated conversation requirements.
