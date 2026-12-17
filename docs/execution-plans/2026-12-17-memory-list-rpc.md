@@ -303,6 +303,13 @@ this record keeps only counts and digests.
   reading's `memory.list`, `system.capabilities` and `usage.today` calls.
   The listing has no call site, and its M1 test fails if a model client is
   constructed.
-- Rollback, unchanged: remove each unit's `.memory-list-20261217.conf`
-  drop-in, `daemon-reload` and restart, which returns it to `dev79`. The
-  saved-model release builds its next number on top of `dev80`.
+- The [saved-model retirement](2026-12-17-saved-model-retirement.md)
+  then released `dev81-5c5ffe7b2ccf` on top of `dev80` (Support 17:53:31,
+  Mario Café 17:55:54, Production 17:56:18 UTC), each unit through one more
+  drop-in named after this plan's plus `.saved-model-20261217.conf`. The
+  readings recorded at closure ran on `dev81` and return the same 1,482
+  records with `mutation_seq` 546.
+- Rollback: removing a unit's `.saved-model-20261217.conf` drop-in returns
+  it to `dev80`; removing that and this plan's `.memory-list-20261217.conf`
+  drop-in returns it to `dev79`; `daemon-reload` and a restart follow each
+  removal. Neither release changes data or schema.

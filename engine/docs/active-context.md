@@ -9,10 +9,11 @@ are preserved verbatim in [active-context-archive.md](active-context-archive.md)
 ## State now
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
-all seven engines. Three run dev80-5638b1d4d9ea (Production, Mario, and
+all seven engines. Three run dev81-5c5ffe7b2ccf (Production, Mario, and
 Support): dev79 plus the read-only `memory.list`
-([entity memory](features/entity-memory-system.md#listing-the-people-and-companies)),
-released under its [delivery plan](../../docs/execution-plans/2026-12-17-memory-list-rpc.md).
+([entity memory](features/entity-memory-system.md#listing-the-people-and-companies),
+[delivery plan](../../docs/execution-plans/2026-12-17-memory-list-rpc.md)) and the
+[saved-model retirement](../../docs/execution-plans/2026-12-17-saved-model-retirement.md).
 Four use dev16. The
 [paused R5 measurement](../../docs/execution-plans/2026-12-15-r5-evidence-coverage.md)
 owns live bindings, rollback and spending windows. IMAP and SMTP use

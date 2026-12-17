@@ -19,11 +19,12 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Production, Mario, and Support run `dev80-5638b1d4d9ea`: the
+Production, Mario, and Support run `dev81-5c5ffe7b2ccf`: the
 [company memory plan](execution-plans/2026-12-03-memory-quality.md)'s `dev79`
 plus the free, read-only [memory listing](execution-plans/2026-12-17-memory-list-rpc.md)
-an operator outside Desktop pages through with `cs rpc memory.list`. Read
-through the MrCall workspace, Support's memory lists 1,482 people and
+an operator outside Desktop pages through with `cs rpc memory.list`, and the
+[saved-model retirement](execution-plans/2026-12-17-saved-model-retirement.md).
+Read through the MrCall workspace, Support's memory lists 1,482 people and
 company records, matching an independent count of the store. The
 [R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
 Four engines retain dev16. The owner test windows are closed and the
