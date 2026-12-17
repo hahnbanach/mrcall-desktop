@@ -1,3 +1,18 @@
+## 2026-12-16 — Support paused on a retired saved model
+
+The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
+all seven engines. Three run dev79-bf5fafa12e46 (Production, Mario, and
+Support), and four use dev16. The
+
+remains closed. Profile configuration, saved models, budgets and preparation
+controls remain preserved. Support retains
+
+classifiers have independent controls. Production's saved K3 budget is USD 20/day;
+
+1. Support LLM turns and consolidation remain paused on pre-existing
+   unpriced `claude-sonnet-4-5` pending operator model choice; keep Gmail
+   A/B/C terminal evidence and absent original operations preserved.
+
 ## 2026-12-12 — Earlier hosted bindings and CHAT qualification
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on

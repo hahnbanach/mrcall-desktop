@@ -1,3 +1,14 @@
+## 2026-12-16 — Support paused on a retired saved model
+
+Production, Mario, and Support run `dev79-bf5fafa12e46` under the
+[company memory plan](execution-plans/2026-12-03-memory-quality.md); the
+[R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
+
+Support's live LLM consolidation sweep awaits replacing retired model
+`claude-sonnet-4-5` under the
+[company memory plan](execution-plans/2026-12-03-memory-quality.md);
+paused R5 and the four `dev16` engines remain untouched.
+
 ## 2026-12-12 — Earlier hosted bindings and CHAT qualification
 
 Production, Mario and Support run dev73 from release `5a241caf`

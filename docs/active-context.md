@@ -25,7 +25,8 @@ plus the free, read-only [memory listing](execution-plans/2026-12-17-memory-list
 an operator outside Desktop pages through with `cs rpc memory.list`, and the
 [saved-model retirement](execution-plans/2026-12-17-saved-model-retirement.md).
 Read through the MrCall workspace, Support's memory lists 1,482 people and
-company records, matching an independent count of the store. The
+company records, matching an independent count of the store. A saved model the price snapshot no longer lists gives way to the role
+table, and the three profiles' `.env` files hold no hand-written models. The
 [R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
 Four engines retain dev16. The owner test windows are closed and the
 original daily limits are restored. Both operator clones use public HTTPS
@@ -106,10 +107,10 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-Support's live LLM consolidation sweep awaits replacing retired model
-`claude-sonnet-4-5` under the
-[company memory plan](execution-plans/2026-12-03-memory-quality.md);
-paused R5 and the four `dev16` engines remain untouched.
+Support's AI runs again on its balanced table models; its remaining memory
+backlog and consolidation continue under the
+[company memory plan](execution-plans/2026-12-03-memory-quality.md).
+The four `dev16` engines keep their saved models until they are promoted.
 The credits unit retains its route check after the first post-switch chat
 reservation with account-holder agreement.
 The private credits test needs a funded business, and the public Mac installer

@@ -49,8 +49,8 @@ The contextual email/enrollment and typed Qonto candidates remain outside main;
 
 All seven profiles use separate Unix users and enforced outbound allowlists.
 Company stores use hashed paths and company groups. Self-serve provisioning
-remains closed. Profile configuration, saved models, budgets and preparation
-controls remain preserved. Support retains authenticated Qonto banking and
+remains closed. Profile configuration, budgets and preparation controls
+remain preserved. Support retains authenticated Qonto banking and
 managed-answer acceptance; packaged GUI, provider comparison and live PEC
 acceptance remain with their own plans.
 
@@ -69,7 +69,7 @@ and corpus acceptance remain separate. K3 personal-key acceptance passes;
 funded credit acceptance and an isolated uncertain hold remain open.
 
 Engine budgets cover engine API requests; clone Claude reasoning and kernel
-classifiers have independent controls. Production's saved K3 budget is USD 20/day;
+classifiers have independent controls. Production's budget is USD 20/day;
 three other Café profiles retain USD 5/day and enabled, unpaused preparation.
 No release check authorizes backlog generation. Support outbound calls retain
 approval and prior authenticated conversation requirements.
@@ -82,7 +82,15 @@ separate generation recovery are installed. The old failed support generation
 remains fenced. The [memory plan](../../docs/execution-plans/2026-12-03-memory-quality.md)
 owns gateway, free quote and ordinary operator evidence.
 
+A retired saved model gives way to the role table, chat included
+([model policy](features/daily-llm-budget.md#explicit-model-policy)). The dev81
+profiles hold no hand-written models; Support runs again on its table.
+
 ## Unresolved
+
+- dev16 profiles keep saved models and hard-coded fallbacks until promoted.
+  Anthropic economy ranks no NARRATION model. One Support opus-5-5 source
+  audit hit its 3,072-token output cap and is retried.
 
 - Kernel FULL and both public-tag installations pass. Gmail A/B/C terminal
   checks pass with the stated fixture, recipient and browser qualifications.
@@ -119,9 +127,8 @@ owns gateway, free quote and ordinary operator evidence.
 
 ## Next
 
-1. Support LLM turns and consolidation remain paused on pre-existing
-   unpriced `claude-sonnet-4-5` pending operator model choice; keep Gmail
-   A/B/C terminal evidence and absent original operations preserved.
+1. Keep Gmail A/B/C terminal evidence and absent original operations
+   preserved.
 2. Retain verified public installer evidence under the primary delivery plan.
    Keep historical service pull receipts separate from current bindings.
 3. Preserve saved budgets and pending receipt state. Compatible rollback

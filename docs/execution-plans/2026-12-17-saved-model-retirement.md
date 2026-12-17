@@ -159,3 +159,24 @@ Evidence directory (outside Git, mode 700):
   checkout and fails on its current `cs/cli.py`, independent of this change.
 - Milestone review: REVISE (eight tests still saved placeholder ids), then
   APPROVED after the repair by the same reviewer.
+
+### M3 — release `hosted-engine-0.1.57.dev81-5c5ffe7b2ccf`, 2026-12-17
+
+- Built on top of the session that shipped dev80 (`memory.list`, commit
+  `5638b1d4`): a hardlinked copy of dev80 with only the `zylch` package
+  replaced by a wheel from `git archive 5c5ffe7b engine`, without bytecode.
+  The dev80 tree digest is identical before and after the build, and the
+  installed package matches the archive. Tag `hosted-engine-0.1.57.dev81`.
+- Each unit has one new drop-in,
+  `<dev80 memory-list drop-in>.saved-model-20261217.conf`, which sorts last;
+  removing it returns the unit to dev80. Restarts (UTC): Support 17:53:31,
+  Mario Café 17:55:54, Production 17:56:18 (with `--operator-config`). All
+  three are `active (running)` and answer `usage.today` with the policies
+  recorded under M1.
+- Final-user check: a real Support chat turn through the `mrcall-cs` client
+  (`cs --account support ask`) answered from Support's documents. Its usage
+  receipts are on `claude-sonnet-5-5`, the CHAT pick of the balanced table on
+  a personal Anthropic key. Support's unit journal has no "model pricing is
+  not configured" line since the restart.
+- Rollback: remove the `*.saved-model-20261217.conf` drop-in, reload systemd
+  and restart the unit.
