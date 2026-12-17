@@ -70,7 +70,8 @@ funded credit acceptance and an isolated uncertain hold remain open.
 
 Engine budgets cover engine API requests; clone Claude reasoning and kernel
 classifiers have independent controls. Production's budget is USD 20/day;
-three other Café profiles retain USD 5/day and enabled, unpaused preparation.
+Mario's Café profile USD 15/day and the two staff profiles USD 5/day, all with
+enabled, unpaused preparation.
 No release check authorizes backlog generation. Support outbound calls retain
 approval and prior authenticated conversation requirements.
 
