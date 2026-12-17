@@ -295,8 +295,14 @@ this record keeps only counts and digests.
   `mutation_seq` 546, 1,482 `user`-family rows for the bound key (the
   records read plus none held back), 0 for any other key, and 2,381 rows in
   the store. The store's `-wal` and `-shm` files keep their owner.
-- Spend: Support's paid calls today are 43 before and after the readings
-  (USD 1.379805).
+- Spend: Support's paid calls today are 43 before and after the first
+  readings (USD 1.379805). The reading recorded at closure saw four paid
+  calls at the untagged site in its 16-second window; the journal shows they
+  belong to an assistant chat turn already running on Support (assistant
+  core with the local email search tool), while the only RPC methods in the
+  window are this reading's `memory.list`, `system.capabilities` and
+  `usage.today`. The listing has no call site, and its M1 test fails if a
+  model client is constructed.
 - Rollback, unchanged: remove each unit's `.memory-list-20261217.conf`
   drop-in, `daemon-reload` and restart, which returns it to `dev79`. The
   saved-model release builds its next number on top of `dev80`.
