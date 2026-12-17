@@ -22,6 +22,10 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 
 ## Index
 
+- [Reading who is in company memory](briefs/2026-12-17-memory-list-rpc.md) — a free,
+  read-only, paged listing of the people and companies an operator can read from
+  outside Desktop; [delivery plan](execution-plans/2026-12-17-memory-list-rpc.md).
+
 - [Product memory quality](briefs/2026-12-03-memory-quality.md) — start with the
   [verification and repair plan](execution-plans/2026-12-03-memory-quality.md)
   for stored knowledge, retrieval from cards alone, correction and consolidation.

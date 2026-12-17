@@ -268,6 +268,7 @@ role and validator control that decision.
 | `zylch/memory/join_import.py` | The join import: one mechanical transaction per store, idempotent by row |
 | `zylch/memory/join_recover.py` | The join's crash states, told apart at boot and at every join |
 | `zylch/memory/rebuilds.py` | The identifier reindex and the source-link rebuild, inside a digest guard |
+| `zylch/memory/blob_reads.py` | Read-only queries: visible rows, statistics and the paged people-and-companies listing behind `memory.list` |
 | `zylch/memory/blob_storage.py` | Blob CRUD (embeddings as BLOB in SQLite), compare-and-swap updates |
 | `zylch/memory/blob_commits.py` | The permit-guarded `semantic_create` / `semantic_update` / `semantic_merge` |
 | `zylch/memory/blob_versions.py` | Retained versions, the restore, the retention policy and the sink report |
@@ -284,6 +285,26 @@ role and validator control that decision.
 | `zylch/memory/pattern_detection.py` | Pattern extraction |
 | `zylch/memory/config.py` | Memory configuration |
 
+
+## Listing the people and companies
+
+`memory.list` ([IPC contract](../../../docs/ipc-contract.md#memorylistkind-cursor-limit))
+lets an operator outside Desktop read who is in the company memory, page by
+page, without a model and without writing. `BlobReads.list_entity_records`
+(`zylch/memory/blob_reads.py`) streams the bound company's entity family in
+ascending id order inside one read transaction and classifies each row by
+the `Entity type` and `Scope` its `#IDENTIFIERS` header states
+(`mnemonic/candidates.py:parse_header`). `PERSON` and `COMPANY`, in any case,
+are people and companies; any other stated type is listed as `other` with
+its text, and a row that states nothing as `unstated`. A stated `STYLE` or
+`TEMPLATE`, or `Scope: account`, marks a working rule: older stores still
+file such rules in `user:`, where `blob_visible` shows them to every key
+holder, so the listing holds them back and only counts them. The same
+transaction yields the counts for the whole population and the store's
+`mutation_seq`, which a reader compares across pages. The RPC opens a
+session that is closed without a commit and never constructs the embedding
+model. The chat's `/memory list` still shows only the newest rows of every
+family the account can see.
 
 ## Original email sources in chat
 

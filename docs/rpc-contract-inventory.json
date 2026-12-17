@@ -1,8 +1,8 @@
 {
   "version": 1,
   "source_sha256": {
-    "preload": "363c277b5dccdb194ef816fc6c30c400105c47957e41f04302ac9e4ef7bb156e",
-    "renderer": "061d86212103d2ea4c4fc3450aaf190adfa84fc0818a87d152bff7433afc18c7",
+    "preload": "e2d496d7ad26fa9683d52b179de6a90fbdd78bbce75ab37a78dd552258e6e238",
+    "renderer": "1d8483e55e627ad0226b5c03306038bd195633e34c16fded411e87d6872c0be4",
     "finance": "85643cf1d0e4848ca801c5d177ef50451ad043ea86e25c8c16039e2bf246db6e"
   },
   "command": "ENGINE_PYTHON=../engine/venv/bin/python CS_KERNEL_ROOT=../../cs-kernel npm run test:rpc-contracts",
@@ -663,6 +663,16 @@
       ],
       "required": [],
       "declared_return": "{well_formed, reason}.",
+      "open": false
+    },
+    "memory.list": {
+      "accepted": [
+        "cursor",
+        "kind",
+        "limit"
+      ],
+      "required": [],
+      "declared_return": "{available, reason, kind, records, next_cursor, counts, held_back_rules, mutation_seq}.",
       "open": false
     },
     "memory.reconsolidate_now": {
@@ -2056,7 +2066,7 @@
       "payload_keys": [],
       "guaranteed_keys": [],
       "dynamic_payload": false,
-      "declared_return": "Promise<{ spent_usd: number; budget_usd: number; reserved_usd: number; pricing_fault: boolean; billing_supported: boolean; billing_reason?: string | undefined; model_policy?: { provider: string; preset: string; model: string; roles: Record<string, string>; quality_status: string; credential_configured: boolean; } | undefined; remaining_usd: number; exceeded: boolean; paused: boolean; resets_at: string; calls_today: number; by_site: Record<string, { calls: number; est_usd: number; }>; }>"
+      "declared_return": "Promise<{ spent_usd: number; budget_usd: number; reserved_usd: number; pricing_fault: boolean; billing_supported: boolean; billing_reason?: string | undefined; model_policy?: { provider: string; preset: string; model: string | null; roles: Record<string, string | null>; paused?: Record<string, string> | undefined; quality_status: string; credential_configured: boolean; } | undefined; remaining_usd: number; exceeded: boolean; paused: boolean; resets_at: string; calls_today: number; by_site: Record<string, { calls: number; est_usd: number; }>; }>"
     },
     {
       "line": 227,
@@ -2581,7 +2591,7 @@
         "lines"
       ],
       "dynamic_payload": false,
-      "declared_return": "Promise<{ text: string; }>"
+      "declared_return": "Promise<{ text: string; paused?: string | undefined; }>"
     },
     {
       "line": 655,
@@ -2595,7 +2605,7 @@
         "message"
       ],
       "dynamic_payload": false,
-      "declared_return": "Promise<{ text: string; }>"
+      "declared_return": "Promise<{ text: string; paused?: string | undefined; }>"
     },
     {
       "line": 659,
@@ -3057,8 +3067,8 @@
     },
     {
       "api": "usage.today",
-      "renderer": "() => Promise<{ spent_usd: number; budget_usd: number; reserved_usd: number; pricing_fault: boolean; billing_supported: boolean; billing_reason?: string | undefined; model_policy?: { provider: string; preset: string; model: string; roles: Record<string, string>; quality_status: string; credential_configured: boolean; } | undefined; remaining_usd: number; exceeded: boolean; paused: boolean; resets_at: string; calls_today: number; by_site: Record<string, { calls: number; est_usd: number; }>; }>",
-      "preload": "() => Promise<{ spent_usd: number; budget_usd: number; reserved_usd: number; pricing_fault: boolean; billing_supported: boolean; billing_reason?: string | undefined; model_policy?: { provider: string; preset: string; model: string; roles: Record<string, string>; quality_status: string; credential_configured: boolean; } | undefined; remaining_usd: number; exceeded: boolean; paused: boolean; resets_at: string; calls_today: number; by_site: Record<string, { calls: number; est_usd: number; }>; }>",
+      "renderer": "() => Promise<{ spent_usd: number; budget_usd: number; reserved_usd: number; pricing_fault: boolean; billing_supported: boolean; billing_reason?: string | undefined; model_policy?: { provider: string; preset: string; model: string | null; roles: Record<string, string | null>; paused?: Record<string, string> | undefined; quality_status: string; credential_configured: boolean; } | undefined; remaining_usd: number; exceeded: boolean; paused: boolean; resets_at: string; calls_today: number; by_site: Record<string, { calls: number; est_usd: number; }>; }>",
+      "preload": "() => Promise<{ spent_usd: number; budget_usd: number; reserved_usd: number; pricing_fault: boolean; billing_supported: boolean; billing_reason?: string | undefined; model_policy?: { provider: string; preset: string; model: string | null; roles: Record<string, string | null>; paused?: Record<string, string> | undefined; quality_status: string; credential_configured: boolean; } | undefined; remaining_usd: number; exceeded: boolean; paused: boolean; resets_at: string; calls_today: number; by_site: Record<string, { calls: number; est_usd: number; }>; }>",
       "renderer_arguments_accepted": true,
       "declared_return_assignable": true
     },
@@ -3372,15 +3382,15 @@
     },
     {
       "api": "narration.summarize",
-      "renderer": "(lines: string[], context?: string | undefined) => Promise<{ text: string; }>",
-      "preload": "(lines: string[], context?: string) => Promise<{ text: string; }>",
+      "renderer": "(lines: string[], context?: string | undefined) => Promise<{ text: string; paused?: string | undefined; }>",
+      "preload": "(lines: string[], context?: string) => Promise<{ text: string; paused?: string | undefined; }>",
       "renderer_arguments_accepted": true,
       "declared_return_assignable": true
     },
     {
       "api": "narration.predict",
-      "renderer": "(message: string, context?: string | undefined) => Promise<{ text: string; }>",
-      "preload": "(message: string, context?: string) => Promise<{ text: string; }>",
+      "renderer": "(message: string, context?: string | undefined) => Promise<{ text: string; paused?: string | undefined; }>",
+      "preload": "(message: string, context?: string) => Promise<{ text: string; paused?: string | undefined; }>",
       "renderer_arguments_accepted": true,
       "declared_return_assignable": true
     },
@@ -3714,6 +3724,26 @@
       "callee": "rpc.call_sync",
       "method": "tasks.assignment.preview",
       "method_expression": "'tasks.assignment.preview'",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/bootstrap.py",
+      "line": 113,
+      "callee": "call",
+      "method": null,
+      "method_expression": "settings",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/bootstrap.py",
+      "line": 122,
+      "callee": "call",
+      "method": null,
+      "method_expression": "settings",
       "keys": [],
       "dynamic_payload": true,
       "return": "Any at EngineClient.call; no runtime return schema"
@@ -4056,6 +4086,245 @@
         "emailAddress"
       ],
       "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 119,
+      "callee": "client.call",
+      "method": "account.who_am_i",
+      "method_expression": "'account.who_am_i'",
+      "keys": [],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 194,
+      "callee": "client.call",
+      "method": "projects.list",
+      "method_expression": "'projects.list'",
+      "keys": [
+        "limit",
+        "offset"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 244,
+      "callee": "client.call",
+      "method": "setup.state",
+      "method_expression": "'setup.state'",
+      "keys": [],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 305,
+      "callee": "operator.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 313,
+      "callee": "operator.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 323,
+      "callee": "operator.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 328,
+      "callee": "operator.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 357,
+      "callee": "client.call",
+      "method": "projects.list",
+      "method_expression": "'projects.list'",
+      "keys": [
+        "limit",
+        "offset"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 76,
+      "callee": "client.call",
+      "method": null,
+      "method_expression": "method",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 91,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 109,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 121,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 126,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 128,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 132,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 134,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 142,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 145,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 157,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 175,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 182,
+      "callee": "client.call",
+      "method": "chat.approve",
+      "method_expression": "'chat.approve'",
+      "keys": [
+        "mode",
+        "tool_use_id"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 184,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 188,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
       "return": "Any at EngineClient.call; no runtime return schema"
     },
     {

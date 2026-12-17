@@ -399,6 +399,7 @@ auth | unreachable | tls | folder | invalid | secret | unknown | primary`;
 | `memory.key_mint` | — | {key, minted} — ensure this profile has a company memory key and return it in clear (the show-once moment after account creation); `minted` is false when the engine already minted one at first boot |
 | `memory.key_validate` | `key` | {well_formed, reason} — shape check (22 URL-safe base64 chars, 128 bits); never raises for a bad key |
 | `memory.status` | — | {has_key, available, reason, joining?, joining_reason?, self_notion?, blob_count?, fact_count?, contributors?} — whether this profile's memory is usable and why not; sizes when it is; `joining` when a join fence holds the company (its writes are refused meanwhile), never the destination. Never a path |
+| `memory.list` | `kind?, cursor?, limit?` | {available, reason, kind, records, next_cursor, counts, held_back_rules, mutation_seq} — one page of the people and companies in this profile's company memory, full text, ascending id; `kind` `person`/`company`, absent = every record; `counts` covers the whole population; working rules filed among them are held back and only counted; free and read-only. Capability `memory_list` |
 | `memory.join_preview` | `key?` | {well_formed, exists, reason, self_notion?, blob_count?, fact_count?, contributors?} — the echo before a join; creates nothing, an unknown key answers `exists: false` |
 | `memory.join` | `key?` | {ok, reason?, blocking?, already?, merged?, …summary} — import this profile's memory into the store the key names under a join fence, write the key, rebind the running engine. Refused with `blocking` (one `{event_id, state, source_ref, verb}` per operation, `verb` an engine CLI command) while this profile's memory work in its current company is unsettled; never drains or pays. The ONLY write path for `MEMORY_KEY` (`settings.update` refuses it) |
 | `memory.reconsolidate_now` | — | the consolidation summary; `skipped: true, reason: "another engine is sweeping"` when another daemon holds the company's sweep lock |
@@ -1580,6 +1581,35 @@ operation is `/memory restore <blob_id> <version_id>` in chat, with
 refuses it, and the scheduled operator's cron template denies the RPC by
 name. Engine detail: [mnemonic commit](../engine/docs/features/mnemonic-commit.md)
 ("Retention").
+
+### `memory.list(kind?, cursor?, limit?)`
+
+Reads who is in the company memory, one page at a time, for an operator
+outside Desktop (the kernel reaches it with `cs rpc memory.list '<json>'`).
+The population is every row of the bound company's entity family (`user:`)
+that the profile may see. A row whose `#IDENTIFIERS` header states
+`Entity type: STYLE` or `TEMPLATE`, or `Scope: account`, is a working rule:
+it is never returned and is counted in `held_back_rules`, so another
+member's legacy rule filed among people and companies stays private. Every
+other row comes back in ascending id order as `{id, kind, stated_type,
+content, created_at, updated_at}` plus the bank-provenance keys of a
+finance-derived row; `kind` is `person`, `company`, `other` (the stated
+text is in `stated_type`) or `unstated`. A row whose text contains the
+company key is listed with `content: null` and `withheld`.
+
+`kind` (`person` or `company`) narrows the page; absent, the page holds every
+kind. `cursor` is the previous page's `next_cursor`, which is null on the last
+page; `limit` is 1–200 (default 100). `counts` (`person`, `company`, `other`,
+`unstated`, `total`) and `held_back_rules` always describe the whole
+population, read in the same transaction as the page together with the
+store's `mutation_seq`: a different `mutation_seq` on a later page means
+memory changed during the reading, and records unchanged throughout still
+appear exactly once. Without a usable store the answer is `available:
+false` with the `memory.status` reason. A bad `kind`, `limit` or `cursor` is
+`-32602`; any other failure is `-32603` with a fixed message, never the
+database text, which would carry the company key. No model is asked and
+nothing is written. Engine detail: [entity memory](../engine/docs/features/entity-memory-system.md)
+("Listing the people and companies").
 
 ### `profiles.create(email, values)`
 
