@@ -73,6 +73,10 @@ Full-MIME source matching normalizes surrounding header whitespace and requires
 one nondefective Message-ID header on exactly one source message. Missing or
 ambiguous source identity refuses before generation.
 
+A reply a person asks for goes to the source's sender and keeps the source's Cc
+addresses, without the mailbox and its declared aliases. A scheduled or
+operator-MCP reply goes to the sender alone.
+
 ## Reply generation and recovery
 
 Reply generation requests one closed strict JSON-schema object with exactly

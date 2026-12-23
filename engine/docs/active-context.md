@@ -9,8 +9,9 @@ are preserved verbatim in [active-context-archive.md](active-context-archive.md)
 ## State now
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
-all seven engines. Support runs dev82-4320299ac29c: dev81 plus
-acceptance of the reply model's reasoning block. Production and Mario run
+all seven engines. Support runs dev83-3ba8d3b55876: dev81 plus
+acceptance of the reply model's reasoning block and the customer's Cc on a
+reply a person asks for. Production and Mario run
 dev81-5c5ffe7b2ccf, which still refuses every generated operator reply: dev79 plus the read-only `memory.list`
 ([entity memory](features/entity-memory-system.md#listing-the-people-and-companies),
 [delivery plan](../../docs/execution-plans/2026-12-17-memory-list-rpc.md)) and the
