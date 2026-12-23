@@ -457,3 +457,26 @@ def test_admitted_pre_writer_outcome_survives_reopen_with_its_paid_identity(
         assert conn.exec_driver_sql("SELECT COUNT(*) FROM mailbox_operation_receipts").scalar_one() == 0
     assert len(scheduled.calls) == 1 and NativeMailbox.transmissions == 0
     assert NativeMailbox.creates == int(incident == "human_draft")
+
+
+@pytest.mark.parametrize("scheduled_call", [False, True], ids=["person", "unattended"])
+def test_a_persons_draft_keeps_the_copied_people_and_an_unattended_reply_does_not(
+        env, scheduled, monkeypatch, scheduled_call):
+    from zylch.storage.models import Email
+
+    monkeypatch.setenv("EMAIL_ALIASES", "alias@example.test")
+    sender = "customer@example.test"
+    with db.get_session() as session:
+        session.query(Email).filter(Email.id == scheduled.params["source_email_id"]).update({
+            Email.cc_email: f'"Rossi, Ada" <ada@example.test>, Bo <bo@example.test>, ADA@example.test, '
+                            f'{sender}, alice@example.test, alias@example.test'})
+    scheduled.params["mode"] = "draft"
+    if not scheduled_call:
+        for key in ("operator_origin", "operator_origin_version"):
+            scheduled.params.pop(key)
+    result = asyncio.run(invoke(scheduled))
+    assert result["ok"] and result["state"] == "completed", result
+    draft = parsed(next(iter(NativeMailbox.drafts.values()))["raw"])
+    assert [a.addr_spec for a in draft["To"].addresses] == [sender]
+    copied = [a.addr_spec for a in draft["Cc"].addresses] if draft["Cc"] else []
+    assert copied == ([] if scheduled_call else ["ada@example.test", "bo@example.test"])

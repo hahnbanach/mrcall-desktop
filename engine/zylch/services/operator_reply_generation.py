@@ -116,8 +116,27 @@ def reply_fields(source, actor):
     if not subject.lower().startswith("re:"):
         subject = "Re: " + subject
     refs = list(dict.fromkeys([root, *references(source.get("references") or ""), target]))
-    return {"to": [recipients[0][1]], "subject": subject, "in_reply_to": target,
-            "references": refs, "thread_id": root, "source_id": source_id}
+    fields = {"to": [recipients[0][1]], "subject": subject, "in_reply_to": target,
+              "references": refs, "thread_id": root, "source_id": source_id}
+    if actor.client_id == "desktop":
+        # A person's draft keeps the people the customer copied; the person reviews it before
+        # sending. Unattended replies still go to the sender alone.
+        cc = copied(source, exclude={recipients[0][1], actor.mailbox_address})
+        if cc:
+            fields["cc"] = cc
+    return fields
+
+
+def copied(source, *, exclude):
+    """The source's Cc addresses, once each, without the sender or the owner's own addresses."""
+    from zylch.email.identity import declared_aliases
+    seen = {address.lower() for address in exclude} | declared_aliases()
+    kept = []
+    for _name, address in getaddresses([source.get("cc_email") or ""]):
+        if "@" in address and address.lower() not in seen:
+            seen.add(address.lower())
+            kept.append(address)
+    return kept
 
 
 def persist(fields, body, actor, *, request_key=None, mode="draft"):
