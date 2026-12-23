@@ -60,7 +60,8 @@ async def generate(context, request_text):
                        "When policy requires escalation and no facts are missing, return an empty missing_facts array. "
                        "No tools, sending, external retrieval or other effects are available.",
                 messages=[{"role": "user", "content": json.dumps({"context": prompt_context, "request": request_text}, ensure_ascii=False)}],
-                max_tokens=4096,
+                # Shared by mandatory reasoning and the reply: a formatted request gets no headroom.
+                max_tokens=8192,
                 output_config={"format": {"type": "json_schema", "schema": _REPLY_SCHEMA}},
             )
     except APIError:

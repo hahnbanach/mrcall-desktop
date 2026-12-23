@@ -224,11 +224,19 @@ class LLMResponse:
 
     @property
     def complete_text_only(self) -> bool:
+        """A finished turn whose answer is text: no tool call, refusal or cut-off.
+
+        Reasoning blocks are part of a finished turn, never of the answer: a model
+        whose reasoning is mandatory returns one before its text on every call.
+        """
         blocks = getattr(self._raw, "content", None)
-        return (self.original_stop_reason == "end_turn" and not getattr(self._raw, "refusal", None)
-                and isinstance(blocks, list)
-                and all(getattr(block, "type", None) == "text" and isinstance(getattr(block, "text", None), str)
-                        and not getattr(block, "refusal", None) for block in blocks))
+        if (self.original_stop_reason != "end_turn" or getattr(self._raw, "refusal", None)
+                or not isinstance(blocks, list)):
+            return False
+        answer = [block for block in blocks if not _well_formed_reasoning(block)]
+        return all(
+            getattr(block, "type", None) == "text" and isinstance(getattr(block, "text", None), str)
+            and not getattr(block, "refusal", None) for block in answer)
 
     @property
     def content(self) -> List[Union[TextBlock, ToolUseBlock]]:

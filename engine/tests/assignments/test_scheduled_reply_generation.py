@@ -40,6 +40,11 @@ def text_block(value):
     return {"type": "text", "text": text}
 
 
+# What the reply model really returns: its reasoning is mandatory, so a block of it precedes
+# every answer. Under the provider's default display its text is empty and only signed.
+REASONING = {"type": "thinking", "thinking": "", "signature": "fixture-signature"}
+
+
 @pytest.fixture
 def scheduled(env, journey, monkeypatch):
     Storage.get_instance()
@@ -54,7 +59,7 @@ def scheduled(env, journey, monkeypatch):
         self.delivered.append(raw)
 
     monkeypatch.setattr(NativeMailbox, "send_message", send, raising=False)
-    payload = {"id": "msg_fixture", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5",
+    payload = {"id": "msg_fixture", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
                "content": [text_block(DRAFT)], "stop_reason": "end_turn", "stop_sequence": None,
                "usage": {"input_tokens": 32, "output_tokens": 12, "cache_read_input_tokens": 0,
                          "cache_creation_input_tokens": 0}}
@@ -71,7 +76,8 @@ def scheduled(env, journey, monkeypatch):
         if fixture.status != 200:
             return sdk_http.Response(fixture.status, json={"type": "error", "error": {
                 "type": "api_error", "message": "Provider diagnostic that must stay private."}})
-        return sdk_http.Response(200, json=fixture.payload)
+        return sdk_http.Response(200, json={**fixture.payload,
+                                            "content": [REASONING, *fixture.payload["content"]]})
 
     client = LLMClient("direct", api_key="fixture", model=payload["model"])
     client._client.close()
@@ -138,7 +144,7 @@ def test_scheduled_decision_uses_exact_context_and_one_native_schema(env, schedu
     assert result["ok"], result
     assert len(scheduled.calls) == 1
     wire = scheduled.calls[0]
-    assert wire["model"] == "claude-sonnet-4-5" and wire["max_tokens"] == 4096
+    assert wire["model"] == "claude-sonnet-5-5" and wire["max_tokens"] == 8192
     assert "tools" not in wire and "tool_choice" not in wire
     form = wire["output_config"]["format"]
     assert form["type"] == "json_schema"
@@ -186,6 +192,19 @@ def test_scheduled_decision_uses_exact_context_and_one_native_schema(env, schedu
         assert receipt_count == NativeMailbox.transmissions == NativeMailbox.creates == 0
 
 
+def test_the_fixture_model_is_the_one_the_role_table_gives_and_it_always_reasons(monkeypatch):
+    """The refusal this file once required reached production when the table moved to a model
+    whose reasoning is mandatory. A new pick must be mirrored here, reply shape included."""
+    from zylch.llm.roles.catalogue import metadata
+
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    monkeypatch.setenv("LLM_MODEL_PRESET", "balanced")
+    for name in ("MODEL_TASK_SOLVE", "ANTHROPIC_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    model = import_module("zylch.llm").routed_model("MODEL_TASK_SOLVE")
+    assert model == "claude-sonnet-5-5" and metadata(model)["reasoning"]["mandatory"] is True
+
+
 @pytest.mark.parametrize("mode", ["draft", "send"])
 @pytest.mark.parametrize("content,stop,status,cause", [
     ([{"type": "text", "text": "Private malformed output."}], "end_turn", 200, "structured_draft_required"),
@@ -194,7 +213,7 @@ def test_scheduled_decision_uses_exact_context_and_one_native_schema(env, schedu
      "end_turn", 200, "structured_draft_required"),
     ([], "end_turn", 200, "structured_draft_required"),
     ([text_block(DRAFT)], "max_tokens", 200, "incomplete_or_tool_generation_refused"),
-    ([text_block(DRAFT), {"type": "thinking", "thinking": "Private thought", "signature": "fixture"}],
+    ([text_block(DRAFT), {"type": "redacted_thinking", "data": ""}],
      "end_turn", 200, "incomplete_or_tool_generation_refused"),
     ([text_block(DRAFT), {"type": "tool_use", "id": "call", "name": "send", "input": {}}],
      "end_turn", 200, "incomplete_or_tool_generation_refused"),
@@ -202,7 +221,7 @@ def test_scheduled_decision_uses_exact_context_and_one_native_schema(env, schedu
     ([{**text_block(DRAFT), "refusal": "provider refused"}], "end_turn", 200, "incomplete_or_tool_generation_refused"),
     ([{"type": "text", "text": " " * 70001}], "end_turn", 200, "generation_response_too_large"),
     ([], "end_turn", 500, "reply_generation_provider_error"),
-], ids=["malformed", "partial", "duplicate", "empty", "truncated", "thinking", "tool", "refusal",
+], ids=["malformed", "partial", "duplicate", "empty", "truncated", "malformed-reasoning", "tool", "refusal",
         "text-block-refusal", "oversize-envelope", "provider-error"])
 def test_reopen_preserves_body_free_generation_failure_and_original_paid_attempt(
         env, scheduled, monkeypatch, mode, content, stop, status, cause):
