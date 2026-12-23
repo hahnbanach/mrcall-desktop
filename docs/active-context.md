@@ -19,7 +19,10 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Production, Mario, and Support run `dev81-5c5ffe7b2ccf`: the
+Support runs `dev82-4320299ac29c`, which is `dev81` plus the acceptance of the
+reasoning block the reply model always returns. Production and Mario run
+`dev81-5c5ffe7b2ccf`, where every generated operator reply still refuses with
+`incomplete_or_tool_generation_refused`. `dev81` is the
 [company memory plan](execution-plans/2026-12-03-memory-quality.md)'s `dev79`
 plus the free, read-only [memory listing](execution-plans/2026-12-17-memory-list-rpc.md)
 an operator outside Desktop pages through with `cs rpc memory.list`, and the
