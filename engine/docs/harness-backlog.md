@@ -4,6 +4,15 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+### The engine ends at once when the log it has open is gone (2026-12-24)
+
+At each sync round the engine checks that the `-wal` file it holds open for each
+of its databases still exists on disk under the same inode. If it does not, the
+engine ends at once without an ordinary close, so that no checkpoint writes old
+pages into the good database, the service starts again on the good file, and the
+operator is told. This is a second line of defence for the rule that a live
+database is never opened as a plain file (`ARCHITECTURE.md`).
+
 - [ ] **HIGH PRIORITY: an unsent Gmail draft is stored as mail our side sent, and the customer's mail can disappear from the tasks (discovered 2026-12-24).**
   - Cause: in All Mail, Gmail marks a draft with the label `\Draft` and without the
     IMAP flag. The sync criterion `NOT DRAFT` in `zylch/tools/email_archive.py`

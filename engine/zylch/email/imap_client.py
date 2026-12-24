@@ -30,7 +30,12 @@ from datetime import datetime
 
 from . import provider_diagnostics
 from zylch.utils.msgid import clean_message_id, clean_references
-from zylch.utils.safe_paths import PathRefused, confine, safe_attachment_name
+from zylch.utils.safe_paths import (
+    PathRefused,
+    confine,
+    refuse_live_database,
+    safe_attachment_name,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -2275,6 +2280,7 @@ class IMAPClient:
                     maintype, subtype = "application", "octet-stream"
                 else:
                     maintype, subtype = ctype.split("/", 1)
+                refuse_live_database(path)
                 with open(path, "rb") as fh:
                     data = fh.read()
                 msg.add_attachment(
