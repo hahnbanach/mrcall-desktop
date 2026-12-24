@@ -9,25 +9,24 @@ Enforcement gaps, missing tooling, and documentation debt.
     IMAP flag. Before `hosted-engine-0.1.57.dev88` mail sync tested only the flag and
     stored such drafts as mail our side sent. It now
     [excludes the label](features/email-archive.md#key-features).
-  - On the six profiles whose mailbox answers, 1,750 stored rows that are proven drafts
-    are in `quarantined_draft_rows` of the same database and no longer in `emails`.
-    `restore DIGEST` of `scripts/repair_draft_rows.py` puts them back, with the digests in
-    the [plan](../../docs/execution-plans/2026-12-24-draft-not-sent.md).
-  - Still in `emails`: 1,175 rows of ours stored since 1 August that are in none of All
-    Mail, Sent and Trash. They are 538 on `x59G…`, 320 on `YZNI…`, 180 on `Gn9I…` (Café
-    124), 89 on `9nXe…` (Support), 36 on `C06x…` and 12 on `HxiZ…`. By the evidence in the
-    plan 1,008 of them are drafts, 134 were sent, and 33 cannot be told apart. The second
-    run of the script (`apply --second`) moves the drafts, and the five of the 33 that alone
-    make a conversation look answered. It has not run yet.
-  - Not repaired: `ZwpL…`, because its mailbox refuses the login.
+  - On the six profiles whose mailbox answers, 2,763 stored rows are in
+    `quarantined_draft_rows` of the same database and no longer in `emails`. 2,758 of them
+    are drafts. Nothing settles the other five, which alone made a conversation look
+    answered. `restore DIGEST` of `scripts/repair_draft_rows.py` puts them back, with the
+    digests in the [plan](../../docs/execution-plans/2026-12-24-draft-not-sent.md).
+  - Still in `emails`: 162 rows of ours stored since 1 August that are in none of All
+    Mail, Sent and Trash. By the evidence in the plan 134 of them were sent, and 28 cannot
+    be told apart. With or without those 28 the same conversations count as answered.
+  - Not repaired: `ZwpL…`, because its mailbox refuses the login; and drafts written under
+    an address of ours that the profile does not know as its own. Three of these carry the
+    draft label today: `97fad77c` on `x59G…`, `7ba14acc` and `0cd34fa6` on `Gn9I…` (Café
+    124). The engine takes them for mail from someone else. They close no task, but
+    `emails.needs_reply` judges the draft instead of the customer's mail before it.
   - Impact: when such a row is newer than the customer's mail,
     `zylch/workers/task_creation_email.py` takes it for our reply. It completes the open
     tasks of the thread and the open task of the contact, with actor
     `detect.email.user_replied`. It also marks the mails of the thread as processed, and
     `unprocessed_email_filters` in `zylch/storage/storage.py` never offers them again.
-  - Known cases: the customer mails `7ffa3c96` and `45ceb908` (`Gn9I…`) have no answer and
-    sit under two of these drafts. If preparation resumes there before the second run,
-    detection marks them as answered.
   - Smaller effects: the warning `already_answered` of a person's reply can be false, and
     does not refuse it; `emails.needs_reply` can take the row for an earlier answer of
     ours; the reply model reads the row as an outbound mail; the writing-style trainer
@@ -36,7 +35,8 @@ Enforcement gaps, missing tooling, and documentation debt.
     evidence behind an assignment read the live Sent folder. Memory extraction
     skips our own mail.
   - Action: before detection closes a task on a stored reply, confirm that the mailbox
-    holds that Message-ID as mail. Repair `ZwpL…` when its mailbox accepts the login.
+    holds that Message-ID as mail. Repair `ZwpL…` when its mailbox accepts the login, and
+    the three drafts once the engine knows their sender address (next entry).
   - Diagnosis, read-only: `repair_draft_rows.py preview --second` lists the rows that
     would move and counts the others as `not_proven`. `tasks ID` says whether a closed task
     was answered since. The head of the script shows how to run it on a hosted profile.

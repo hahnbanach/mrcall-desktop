@@ -130,10 +130,16 @@ a working login.
 
 **The engine is stopped for every command,** also for `preview` and `tasks`, until it runs the release of step 4 in
 section 5. An older one can lose its lock on `zylch.db`. The next process that closes the database then deletes the log
-into which the engine writes, even if that process only reads. Before the stop, check that the engine holds its lock
-and its log. `docs/known-issues/2026-12-24-engine-loses-database-lock.md` in the parent repository `hb` says how, and
-what to do if it does not. The tasks are checked last, because a detection run that had read a draft row before the
-move could still close one.
+into which the engine writes, even if that process only reads. So for each stop:
+
+- check from `/proc`, without SQLite, that the log which the engine has open is `zylch.db-wal` on disk: the same inode,
+  and not deleted. If it is not, do not stop the engine:
+  `docs/known-issues/2026-12-24-engine-loses-database-lock.md` in the parent repository `hb` says what to do. A lost
+  lock with an intact log is no reason to wait: a stop loses nothing then;
+- stop it at once after the check, with `systemctl stop`, because systemd starts a killed engine again after 3 seconds;
+- after the repair, start the engine and check its lock and its log again.
+
+The tasks are checked last, because a detection run that had read a draft row before the move could still close one.
 
 **Backup files** are `draft-rows-<first 16 digits of the digest>.db` in the profile folder. They hold customers' mail,
 so they are deleted after the final review of this delivery. `restore` does not need them: it reads
@@ -141,12 +147,19 @@ so they are deleted after the final review of this delivery. `restore` does not 
 
 **The second run** (`preview --second`, `apply --second DIGEST`) settles the rows that the first one leaves. It has its
 own digest and backup, uses the same table and `restore`, and refuses while a row of the first run is still in place.
-The three guards hold here too. It moves a row if one of these holds:
+
+**The review settled a list of rows and proofs for each profile. A profile is applied only if its preview, made in the
+same stop, equals that list or is a subset of it with the same proofs.** With one additional row or one changed proof
+the profile waits, whatever the explanation: these mailboxes do lose their copies of sent mails, and a row whose copy has
+disappeared since the review is no longer protected by the first guard. A row that only drops out is fine.
+
+The three guards hold here too. The second run moves a row if one of these holds:
 
 - **form:** the Message-ID has Gmail's web form, the message had no text part (the stored text is its converted HTML),
   and none of at least 50 mails really sent from that mailbox begins with the same HTML tag, attribute values aside;
-- **series:** it is one of at least five mails with Gmail's web form in one mailbox, each at most 60 seconds after the
-  one before, and none of them was sent. A program saved them;
+- **series:** it belongs to a batch of at least five mails with Gmail's web form in one mailbox, and not one mail of the
+  batch is in the mailbox as sent. That is the proof. The pace, each at most 60 seconds after the one before, only says
+  which mails belong to one batch: batches that were really sent are as fast;
 - **version:** a mail in Sent, or one that a guard proves sent, repeats at least 80% of the typed text's three-word
   runs, in the same conversation or to the same outside recipient with the same subject, within the time limits of the
   twin. The row is an earlier version of that mail;
@@ -180,13 +193,15 @@ Named for the second run, because the script cannot read their evidence:
   to that sender. Only then does it call `reopen_task_item`. A colleague's mail gives `written_by_someone_else`.
 - **To reopen: `a8a2d103`,** after the first run.
 - **Not to reopen: `814146b4`, `66f40443` and `5b4abf8d`,** which the paragraph on the harm explains. The row under
-  `814146b4`, `dc542b38`, is a draft by its form and moves in the second run. The row under `5b4abf8d`, `5499f91e`, stays
-  undecided: it is in no folder, and its text equals a draft of the engine. A newer task, `d1be7232`, is open for that
-  customer.
-- `7ffa3c96` and `45ceb908` sit under rows that the second run proves to be drafts, `38212e2f` and `da217246`. After it
-  they count as unanswered.
+  `814146b4`, `dc542b38`, is a draft by its form and moves in the second run. The row under `5b4abf8d`, `5499f91e`, moves
+  as `undecided`: it is in no folder, and its text equals a draft of the engine. A newer task, `d1be7232`, is open for
+  that customer.
+- The second run uncovered twelve conversations: two on Support, five on Café 124, one on C06x, two on YZNI and two on
+  HxiZ. `emails.needs_reply` counts those on Support and Café 124 as unanswered again. All twelve were checked, one by
+  one: no customer is waiting there who was not known before.
 - Of the four conversations behind an undecided row, three contacts were written to later in another conversation. The
-  one on Support, row `418d01a7`, was not: a person looks at it.
+  one on Support, row `418d01a7`, was not. Its whole conversation is gone from the mailbox, also our first answer, which
+  certainly left, so the absence of the row says nothing. The operator decides.
 - **Cost:** a reopening triggers one paid dedup sweep. The paid daily reanalysis runs only where preparation runs.
   The Café 124 operator reads open tasks even under `CS_PAUSE`, so it sees the reopened one.
 - Clear no `task_processed_at`: no marked mail is both present and unanswered.
@@ -208,7 +223,10 @@ Named for the second run, because the script cannot read their evidence:
 
 1. dev88 on all seven engines: done on 24 December.
 2. After two sync rounds, repeat the comparison: no draft stored since the release, and **every mail in Sent since the
-   release stored**.
+   release stored**. Done in the stops of the second run: all 16 mails in Sent since the release are stored, and none of
+   the 321 drafts in the six mailboxes was stored since then. Three older rows still carry the draft label: `97fad77c` on
+   x59G, `7ba14acc` and `0cd34fa6` on Café 124. Their sender is an address of ours that the profile does not know as its
+   own. So the repair does not consider them, and the engine does not take them for our reply.
 3. First run on Support and Café 124, then on the others: done on 24 December, 1,750 rows. Reopen `a8a2d103`: done.
 
    | Profile | Rows | `restore` digest |
@@ -225,10 +243,24 @@ Named for the second run, because the script cannot read their evidence:
    closing that file dropped its locks (`_archive_binding`, `services/task_assignment_sent_index.py`). When another
    process then closed the database, it deleted the log. **Accepted when** all seven engines run the release and still
    hold their lock and their log after such a check and after a read of the WhatsApp contacts.
-5. Second run in the order of the first, then repeat the comparison.
+5. Second run: done on 24 December, 1,013 rows, five of them `undecided`. The script ran as reviewed (commit `6cd9c654`);
+   after the review only the driver outside the repository changed. In every stop the preview named exactly the rows of
+   the settled list with the same proofs, also on HxiZ, where the accepted change to `named` was not needed.
+
+   | Profile | Rows | `restore` digest |
+   |---|---|---|
+   | Support (9nXe) | 17 | `4c75a602d86ce21ee99acd59769d98be9bbc2c75ccb938b1f4baccd694e45b91` |
+   | x59G | 537 | `b93723316d9e03e2129a9efcd9fb7333fa5f38208bdb5dc8ccb97f66d3f68566` |
+   | Café 124 (Gn9I) | 102 | `7c60b36b5ae016c1aa0d2501b988920ddd485482f7bd8d27b52a7802eba7c359` |
+   | C06x | 35 | `6b108559f6420cdc70b11a845e8eb6a3c51ad5ec146f64057886603721082999` |
+   | YZNI | 312 | `8bbc91e343d7637880ed51987511c66125f8f30b7afa20bbbf56c76cb22f1c53` |
+   | HxiZ | 10 | `c4ffed806e20bcf96c194e0b23753f755e707374d09919283b58d37527020aec` |
+
+   Each time `quick_check` was clean, no task changed, and the engine started with its lock and its log. The sync rounds
+   after it put no moved row back.
 6. Final proof, only on a conversation between our own addresses. A draft leaves the task open and the mail in
-   `emails.needs_reply` after a sync. Then the draft is sent to our own address; after the next sync the sent mail is
-   stored and the task closed.
+   `emails.needs_reply` after a sync and an analysis run. Then the draft is sent to our own address: the next sync stores
+   the sent mail, and the next analysis run closes the task. `cs catchup` does both.
 
 **Rollback:** previous release, then `restore`. **Documents:** `engine/docs/features/email-archive.md`,
 `docs/mailbox-drafts.md`, and the open entry in `engine/docs/harness-backlog.md` that arrives with branch `person-reply`.
