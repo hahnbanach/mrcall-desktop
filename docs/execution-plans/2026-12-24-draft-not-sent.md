@@ -85,8 +85,10 @@ All of them read `emails`, so the repair is at the entrance and in the stored ro
 
 ### 2. Rows already stored — a separate change, after dev88 and two sync rounds
 
-`zylch/storage/draft_row_repair.py` runs as the engine's own user: `preview` (counts, IDs, digest), `apply DIGEST`,
-`restore`. It considers only our own rows stored since 1 August. It **never** moves a row whose Message-ID:
+`engine/scripts/repair_draft_rows.py` is fed to the Python of the installed release, as the engine's own user and with
+the engine's own resolver. It needs dev88 for the label question, but no further release and no restart. Commands:
+`preview` (counts, IDs, digest), `apply DIGEST`, `restore DIGEST`, `tasks ID…` (check only), `reopen ID…`.
+It considers only our own rows stored since 1 August. It **never** moves a row whose Message-ID:
 
 - is in the mailbox without the draft label (All Mail, Sent, Trash);
 - is named in `In-Reply-To` or `References` of a stored mail from someone else;
@@ -105,9 +107,16 @@ digest over the selected rows and refuses if anything changed; then it copies th
 `quarantined_draft_rows` and deletes them from `emails`. `restore` puts them back unless their Message-ID is stored
 again. ZwpL waits for a working login.
 
+**Safe while the engine writes.** `BEGIN IMMEDIATE` holds SQLite's single write lock: the engine reads on, and its own
+writes wait for the short transaction. `preview` and `tasks` open the database with `query_only`. If a draft is sent
+under its own Message-ID in the meantime, the next sync finds it in Sent through the seven-day window and stores it.
+A detection run that read a draft row before the move can still close a task, so the tasks are checked last.
+
 ### 3. Tasks and marks
 
-- Reopen the four named tasks with `reopen_task_item`, after checking again that no answer was sent. The rows under
+- `reopen` checks each of the four named tasks again: closed as `user_replied`, and nothing in the Sent folder of any
+  mailbox of the profile after the customer's mail, in its conversation or to its sender. Only then does it call
+  `reopen_task_item`. The rows under
   `814146b4` and `5b4abf8d` are not proven and stay, so the daily reanalysis may close those two again.
 - `7ffa3c96` and `45ceb908` also sit under unproven rows. They go to a person as a list, with the other waiting mails.
 - **Cost:** a reopening triggers one paid dedup sweep. The paid daily reanalysis runs only where preparation runs.
