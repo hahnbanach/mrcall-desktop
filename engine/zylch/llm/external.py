@@ -197,6 +197,13 @@ def matches(value, schema) -> bool:
     return True
 
 
+def unusable_answer():
+    """The engine could not read an answer that has no schema: the form was wrong."""
+    item = preparation.external_item()
+    if item and item["asked"]:
+        item["wrong"] = item["wrong"] or "format"
+
+
 def dispatch(request: dict):
     """Send one Messages-API request to the job; return an Anthropic-shaped answer."""
     from zylch.memory.mnemonic.authorization import note_dispatch
