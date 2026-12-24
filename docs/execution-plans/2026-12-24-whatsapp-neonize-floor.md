@@ -27,15 +27,21 @@ interface shows connected and new messages arrive; the WhatsApp tests pass.
 
 ## Plan
 
-1. `engine/pyproject.toml`: `neonize>=0.12.4`, no ceiling. `uv pip check` then
-   rejects a copied environment that still holds 0.5.2.
+1. `engine/pyproject.toml`: `neonize>=0.12.4`, no ceiling. This protects a fresh
+   installation and the installers, not a hosted build: that build copies the
+   previous environment, whose package record for `zylch` is still the one of dev78
+   and requires only `neonize`, so `uv pip check` accepts 0.5.2. The gate for a
+   hosted build is a check in the release build, on the built environment: the
+   installed `neonize` version meets the limit, and the compiled library itself
+   (`gocode.GetVersion()` in `neonize._binder`) reports 0.12.4.
 2. A refusal is logged as `[whatsapp] refused by WhatsApp: client outdated (405),
    update neonize`; `whatsapp.status` reports `refused: "client_outdated"` until a
    connection succeeds.
 3. Build of tonight's release (release owner): install `neonize==0.12.4` by name,
    which adds `pycryptodome` and changes nothing else on dev88. A plain install
    would take the newest version that meets the floor. Every environment built from
-   this tree gets it; the personal profile switches first.
+   this tree gets it, and passes the check of step 1 before its engine switches to
+   it; the personal profile switches first.
 4. Proof after the switch: `whatsapp.status` shows connected, the journal has no
    405 after the restart, new messages arrive. A request for a new QR code means:
    return that engine to dev88 and tell the operator.
