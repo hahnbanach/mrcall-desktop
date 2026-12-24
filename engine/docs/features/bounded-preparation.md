@@ -138,7 +138,9 @@ accepted `external_start` clears.
 `job_last_success`, `agent_stop_code`, `pending_new`, `pending_backlog`,
 `oldest_new_waiting`, `backlog_state`, which the job reports, and
 `failed_since_success`: the number of mails, without a cap, that got no usable
-result since the last accepted answer about a mail.
+result since the last accepted answer about a mail, with
+`first_failure_since_success`, the time of the first of those failures (null when
+the count is 0).
 
 ## RPC contract
 

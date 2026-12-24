@@ -551,9 +551,11 @@ def _finish(owner, stage, source, run_id, result, *, refused=False, preserve_aft
                 (time.time(), owner, stage, source, run_id),
             )
             if external.current():
+                # ``unanswered`` is the time of the item's first such failure, 0 if none.
                 conn.exec_driver_sql(
-                    "UPDATE preparation_attempts SET unanswered=1 WHERE owner=? AND stage=? AND source=?",
-                    (owner, stage, source),
+                    "UPDATE preparation_attempts SET unanswered=CASE WHEN unanswered>0 "
+                    "THEN unanswered ELSE ? END WHERE owner=? AND stage=? AND source=?",
+                    (time.time(), owner, stage, source),
                 )
         field = "completed" if result else "failed"
         if not refused:
@@ -707,10 +709,13 @@ def status(owner):
         row["suspended"] = conn.exec_driver_sql(
             "SELECT count(*) FROM preparation_attempts WHERE owner=? AND failures>=3", (owner,)
         ).scalar_one()
-        row["failed_since_success"] = conn.exec_driver_sql(
-            "SELECT count(DISTINCT source) FROM preparation_attempts WHERE owner=? AND unanswered=1",
+        count, first = conn.exec_driver_sql(
+            "SELECT count(DISTINCT source), min(unanswered) FROM preparation_attempts "
+            "WHERE owner=? AND unanswered>0",
             (owner,),
-        ).scalar_one()
+        ).one()
+        row["failed_since_success"] = count
+        row["first_failure_since_success"] = _iso(first)
         row["retry_waiting"] = conn.exec_driver_sql(
             "SELECT count(*) FROM preparation_attempts WHERE owner=? AND failures<3 AND retry_at>?",
             (owner, time.time()),
@@ -928,9 +933,10 @@ def _agent_wrong(owner, stage, source, run_id, kind):
     owner = _account(owner)
     with _db() as conn:
         conn.exec_driver_sql(
-            """UPDATE preparation_attempts SET inflight=0, wrong=wrong+1, unanswered=1,
+            """UPDATE preparation_attempts SET inflight=0, wrong=wrong+1,
+            unanswered=CASE WHEN unanswered>0 THEN unanswered ELSE ? END,
             retry_at=? + 60 * (wrong+1) WHERE owner=? AND stage=? AND source=? AND run_id=?""",
-            (time.time(), owner, stage, source, run_id),
+            (time.time(), time.time(), owner, stage, source, run_id),
         )
         streak = json.loads(
             conn.exec_driver_sql(

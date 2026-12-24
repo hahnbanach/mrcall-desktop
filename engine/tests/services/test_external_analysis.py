@@ -437,6 +437,39 @@ def test_mails_failed_since_the_last_accepted_answer_are_counted_past_the_list_l
     assert preparation.status(OWNER)["failed_since_success"] == 0
 
 
+def test_the_first_failure_time_stands_until_an_accepted_answer(monkeypatch):
+    now = [1_800_000_000.0]
+    monkeypatch.setattr(preparation.time, "time", lambda: now[0])
+
+    def first():
+        return preparation.status(OWNER)["first_failure_since_success"]
+
+    assert first() is None
+    batch(["a"], lambda item: ("answer", "not json"))
+    at_first = first()
+    assert at_first == "2027-01-15T08:00:00Z"
+    now[0] += 3600
+    batch(["a", "b"], lambda item: ("answer", "not json"))
+    assert preparation.status(OWNER)["failed_since_success"] == 2 and first() == at_first
+    batch(["c"], lambda item: ("answer", RIGHT))
+    assert first() is None
+
+
+def test_a_paid_run_sets_no_first_failure_time():
+    class Paid:
+        owner_id = OWNER
+
+        @preparation.bounded_item("memory:email")
+        async def process(self, data):
+            return False
+
+    with preparation.preparation_run(OWNER):
+        asyncio.run(Paid().process({"id": "a"}))
+    status = preparation.status(OWNER)
+    assert rows()["a"]["failures"] == 1
+    assert status["failed_since_success"] == 0 and status["first_failure_since_success"] is None
+
+
 def test_an_empty_result_that_is_not_the_models_fault_is_not_a_wrong_format():
     ids = [f"deferred{i}" for i in range(6)]
     results, asked = batch(ids, lambda item: ("answer", RIGHT))
