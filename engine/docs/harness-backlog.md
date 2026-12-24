@@ -4,6 +4,17 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **No mail on Support has become a task since 21 November (discovered 2026-12-24).** The memory stage runs first and
+  uses up the 25 attempts of a run (`PREPARATION_BATCH_SIZE`), so the task detection gets none while more than 25 mails
+  wait for the memory. On 24 December 927 mails waited for the memory and 1,064 for the detection; the run of 17 December
+  spent 25 attempts and USD 1.38, all on the memory. A share of the attempts reserved for the detection would end it. It
+  touches the protection of the spending, so it needs its own plan and review.
+- [ ] **`tasks.reanalyze` is always refused in the hosted engines (discovered 2026-12-24).** Since 11 September
+  `check_dispatch` in `zylch/services/preparation.py` allows paid `task.` calls only inside a preparation run, and this RPC
+  opens none, unlike `tasks.dedup_now` with its `@bounded_operation`. The answer is "Use bounded preparation to run paid
+  analysis or maintenance."; the analysis after `tasks.solve` calls the same function. Same reason for a review of its own.
+- [ ] **The warnings on unreadable sources of a task cannot be read in the journal (discovered 2026-12-24).** The lines
+  `[assignment-mail]` and `[task-roots]` appear there only as `[finance] … event=processing`, without the ID.
 - [ ] **An engine error after a request can be reported as a wrong answer.** Discovered: 2026-12-24.
   In a subscription analysis run, a `ValueError` raised by the engine's own code
   while it extracts memory, after the agent was asked, counts as `format`.

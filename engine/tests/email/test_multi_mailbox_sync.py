@@ -351,3 +351,41 @@ def test_get_emails_since_skips_a_removed_mailbox(env):
             (env["second"].id,),
         )
     assert {e["gmail_id"] for e in store.get_emails_since(OWNER, since)} == {"<p@x>"}
+
+
+# ─── a reply closes the task of its conversation ──────────────
+
+
+def test_a_reply_that_the_assistant_sent_closes_the_task_at_the_next_sync(env, monkeypatch):
+    """Its row is stored when it leaves, so no sync ever finds it as a new mail."""
+    from zylch.services.solve_tools import _mirror_sent_email_locally
+
+    store, asked = env["store"], "<asked@client.test>"
+    when = datetime.now(timezone.utc) - timedelta(hours=1)
+    raw = build_raw_message(asked, from_addr="a@client.test", to_addr=OWNER, date=when)
+    folders = {OWNER: _inbox({41: raw}), SECOND: _inbox({})}
+
+    def connect(mailbox):  # a sync closes its connection, so each one gets its own
+        return make_client({"INBOX": folders[mailbox.address]}, email_addr=mailbox.address)
+
+    _servers(monkeypatch, {OWNER: connect, SECOND: connect})
+    assert _sync(store)["errors"] == []
+    (mail,) = store.get_thread_emails(OWNER, asked)
+    task = {"event_type": "email", "event_id": mail["id"], "title": "Answer"}
+    task |= {"action_required": True, "sources": {"emails": [mail["id"]]}}
+    assert store.store_task_item(OWNER, task)
+
+    _mirror_sent_email_locally(
+        store=store,
+        owner_id=OWNER,
+        sent_id="<sent@company.test>",
+        from_email=OWNER,
+        to="a@client.test",
+        subject="Re: Subject",
+        body="Our reply",
+        in_reply_to=asked,
+    )
+    assert _sync(store)["errors"] == []
+
+    (stored,) = store.get_tasks_by_thread(OWNER, mail["thread_id"], open_only=False)
+    assert stored["close_actor"] == "sync.email.user_replied"

@@ -294,29 +294,27 @@ runs only inside a paid run, and it reads the replies after the conversations th
 whether the reply left through the engine or from Gmail; no model call and no person is needed for it, and a pause of
 preparation does not stop it; an unsent draft closes nothing; used-up attempts no longer stop the detection.
 
-**Design.** `workers/task_answered.py` runs at the end of `SyncService.sync_emails`, which every sync goes through.
+**Design.** `workers/task_answered.py` runs at the end of `SyncService.sync_emails`, which every sync goes through. It
+looks at the conversations of the mail that this sync has stored.
 
 - **"Answered" keeps its meaning:** the newest mail of the conversation is ours and goes to somebody else. Our automatic
   replies do not count, and a mail only to ourselves answers nobody. Both places use one function for the recipients.
-- **One more condition, because the step repeats at every sync:** the reply is newer than everything the task stands for.
-  That is its source mails and WhatsApp messages, its last closing, snooze and reopening, and its creation, unless the
-  detection made the task from a mail. So a task that a person creates, snoozes or reopens after the reply stays open.
-- The closing goes through `complete_task_item` with the actor `sync.email.user_replied`. Its reason names the reply, its
-  date and the conversation, so that the closings can be found and undone with `tasks.reopen`.
+- **Each reply is looked at once, when it is stored.** A task that a person reopens, snoozes or creates after the reply
+  stays open. There is no first pass over old conversations either.
+- The closing goes through `complete_task_item` with the actor `sync.email.user_replied`. Its reason names the reply and
+  the conversation, so that the closings can be found and undone with `tasks.reopen`.
 - The step marks no mail as read. The paid detection still reads the reply and closes the other tasks of its recipients.
-  This closing by contact does not move: repeated at every sync, it would close other matters of the same person.
-- A failure of the step is logged and recorded as an event. It never fails the sync.
+- The number of closed tasks and a failure are recorded as the event `answered-tasks`. A failure never fails the sync.
 - The detection of mail and of WhatsApp goes on after conversations without a decision. All calls are made before the
   first decision is applied, so stopping only threw paid answers away.
-- `repair_draft_rows.py reopen` accepts both actors.
 
-**Tests.** A draft in the mailbox and one sync: the task is open. The reply sent and one sync: the task is closed. The same
-while preparation is paused, and without any LLM client. A task that is reopened, snoozed or created after the reply, a
-newer mail of the customer, our automatic reply and a mail to ourselves: open. With all attempts used up and more than
-three conversations waiting, the detection still closes an answered one and applies the paid answers.
+**Tests.** From the mailbox to the task, without any LLM client: a draft and one sync leave the task open, the sent reply
+and one sync close it, and a task reopened afterwards stays open. A newer mail of the customer, our automatic reply and a
+mail to ourselves close nothing. With refused calls for four conversations, both detections apply the paid decision, and
+the mail detection closes the answered conversation.
 
-**Before the release** the step's own selection runs read-only on all seven engines. It gives the number of tasks that the
-first pass closes, a few are read by eye, and the list of their ids is kept for the way back.
+**Left to a person:** ten open tasks stand on a conversation that we answered before this release (24 December, 20:38 UTC:
+Support 5, Café 124 3, x59G 1, HxiZ 1).
 
 **Not in this release:** `tasks.reanalyze`, which the hosted engines refuse, and a share of the attempts reserved for the
 task detection. Both concern the protection of the spending and stand in `engine/docs/harness-backlog.md`.

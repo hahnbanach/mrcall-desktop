@@ -10,6 +10,7 @@ old floor (`newest stored - 1 day`, day granularity) sat above the
 missed message, so every run reported success and found nothing.
 """
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -490,3 +491,95 @@ def test_empty_folder_anchors_the_cursor_at_uidnext(storage):
     cursor = _cursor()
     assert cursor is not None
     assert cursor.last_uid == 0
+
+
+# ─── A stored reply closes the task of its conversation ──────────────────
+
+CUSTOMER = "<customer@example.com>"
+
+
+def _in_conversation(message_id, sender=OWNER, to="customer@example.com", hours_ago=0.0, header=""):
+    when = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+    raw = build_raw_message(message_id, from_addr=sender, to_addr=to, date=when)
+    return raw.replace(b"Subject:", f"References: {CUSTOMER}\r\n{header}Subject:".encode(), 1)
+
+
+def _sync(client, storage):
+    from zylch.services.sync_service import SyncService
+
+    service = SyncService(
+        email_archive=_manager(client, storage), owner_id=OWNER, supabase_storage=storage
+    )
+    assert asyncio.run(service.sync_emails())["success"]
+
+
+@pytest.fixture
+def waiting(storage, monkeypatch):
+    """A customer's stored mail with an open task, and the mailbox it came from."""
+    monkeypatch.setenv("EMAIL_ADDRESS", OWNER)
+    archive, sent = FakeFolder(uidvalidity=303), FakeFolder(uidvalidity=202)
+    archive.add(90, _in_conversation(CUSTOMER, "customer@example.com", OWNER, hours_ago=3))
+    client = _gmail(archive=archive, sent=sent)
+    _sync(client, storage)
+    (mail,) = storage.get_thread_emails(OWNER, CUSTOMER)
+    task = {
+        "event_type": "email",
+        "event_id": mail["id"],
+        "contact_email": mail["from_email"],
+        "title": "Answer the customer",
+        "action_required": True,
+        "sources": {"emails": [mail["id"]], "thread_id": mail["thread_id"]},
+    }
+    assert storage.store_task_item(OWNER, task)
+
+    def closed_by():
+        (stored,) = storage.get_tasks_by_thread(OWNER, mail["thread_id"], open_only=False)
+        return stored["id"], stored["completed_at"] and stored["close_actor"]
+
+    return client, archive, sent, closed_by
+
+
+def test_a_draft_keeps_the_task_open_and_the_sent_reply_closes_it(storage, waiting):
+    """The sync alone does it: no detection runs and no model is configured."""
+    client, archive, sent, closed_by = waiting
+    archive.add(91, _in_conversation("<draft@example.com>"))
+    archive.labels = {91: {"\\Draft"}}
+    _sync(client, storage)
+    task_id, actor = closed_by()
+    assert actor is None
+
+    sent.add(7, _in_conversation("<sent@example.com>"))
+    _sync(client, storage)
+    assert closed_by() == (task_id, "sync.email.user_replied")
+
+    storage.reopen_task_item(OWNER, task_id)
+    _sync(client, storage)
+    assert closed_by() == (task_id, None)
+
+
+@pytest.mark.parametrize(
+    "last",
+    [
+        {"sender": "customer@example.com", "to": OWNER},
+        {"header": "Auto-Submitted: auto-replied\r\n"},
+        {"to": f"Support <{OWNER}>"},
+    ],
+    ids=["the customer wrote again", "our automatic reply", "a mail to ourselves"],
+)
+def test_a_mail_that_answers_nobody_keeps_the_task_open(storage, waiting, last):
+    client, archive, sent, closed_by = waiting
+    if "sender" in last:
+        sent.add(7, _in_conversation("<sent@example.com>", hours_ago=1))
+    archive.add(92, _in_conversation("<last@example.com>", **last))
+    _sync(client, storage)
+    assert "<last@example.com>" in _stored_ids(storage)
+    assert closed_by()[1] is None
+
+
+def test_a_failure_to_close_tasks_does_not_fail_the_sync(storage, waiting, monkeypatch, caplog):
+    client, _archive, sent, closed_by = waiting
+    monkeypatch.setattr(storage, "complete_task_item", lambda *args, **kwargs: False)
+    sent.add(7, _in_conversation("<sent@example.com>"))
+    _sync(client, storage)
+    assert "<sent@example.com>" in _stored_ids(storage)
+    assert "could not close the tasks of answered conversations" in caplog.text

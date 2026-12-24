@@ -6,6 +6,7 @@ mailbox of the owner in turn — one client and one archive manager per
 mailbox, one mailbox's failure never stopping the others.
 """
 
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, TYPE_CHECKING
 import logging
 
@@ -113,8 +114,9 @@ class SyncService:
     ) -> Dict[str, Any]:
         """Sync emails via IMAP into the archive, one mailbox at a time.
 
-        This method ONLY fetches emails into archive. AI analysis is done
-        separately via /tasks.
+        It fetches emails into the archive and closes the tasks of the
+        conversations that a stored reply of ours has answered. AI analysis is
+        done separately via /tasks.
 
         With an explicit ``email_client`` / ``email_archive`` the service
         syncs that one archive (its mailbox, or the primary). Otherwise it
@@ -137,6 +139,7 @@ class SyncService:
             and the ``exception`` for classification — strip it before
             serialising), ``error`` when nothing synced.
         """
+        started = datetime.now(timezone.utc).replace(tzinfo=None)  # as Email.created_at
         logger.info(
             f"[email_sync] Starting archive sync"
             f" (days_back={days_back},"
@@ -148,6 +151,7 @@ class SyncService:
                 self.email_client, "email_addr", "primary"
             )
             entry = self._sync_archive(archive, address, days_back, force_full, on_progress)
+            self._close_answered(started)
             return self._aggregate([entry])
 
         from zylch.email import mailboxes as mailbox_rows
@@ -155,6 +159,8 @@ class SyncService:
         boxes = mailbox_rows.for_owner(self.owner_id)
         if not boxes:
             return {"success": False, "error": "No mailbox configured.", "new_messages": 0}
+        # The engine stores a mail that its assistant sends at once, before any sync sees it.
+        since = max((box.last_sync_at for box in boxes if box.last_sync_at), default=started)
         entries: List[Dict[str, Any]] = []
         span = 100.0 / len(boxes)
         for index, box in enumerate(boxes):
@@ -196,7 +202,29 @@ class SyncService:
                         client.disconnect()
                     except Exception as e:
                         logger.debug(f"[email_sync] {box.address}: disconnect failed: {e}")
+        self._close_answered(since)
         return self._aggregate(entries)
+
+    def _close_answered(self, since: datetime) -> None:
+        """Close the tasks answered by the mail stored since ``since``.
+
+        A failure is logged and recorded, and never fails the sync: the mail is in
+        the archive, and the task detection still reads the reply.
+        """
+        if not self._use_supabase:
+            return
+        from zylch.observability_producers import failure, observe
+        from zylch.workers.task_answered import close_answered_tasks
+
+        event = {"method": "sync.run", "command": "answered-tasks"}
+        try:
+            closed = close_answered_tasks(self.owner_id, self.supabase, since)
+        except Exception as error:
+            logger.exception("[email_sync] could not close the tasks of answered conversations")
+            failure("job", error, **event)
+        else:
+            if closed:
+                observe("job", "result", reason="none", count=closed, **event)
 
     @staticmethod
     def _failed(mailbox_id: Optional[str], address: str, exc: BaseException) -> Dict[str, Any]:

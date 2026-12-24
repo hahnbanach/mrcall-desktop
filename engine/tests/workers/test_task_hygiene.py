@@ -381,3 +381,33 @@ async def test_long_task_decision_capacity_preserves_tool_and_checkpoint(fresh_d
     assert kwargs["tool_choice"] == {"type": "auto"}
     assert "calling the task_decision tool" in kwargs["messages"][-1]["content"]
     assert (_task_processed_at(owner, eid) is not None) == (stop_reason == "tool_use")
+
+
+@pytest.mark.asyncio
+async def test_refused_calls_stop_neither_paid_decisions_nor_replies(fresh_db):
+    """A run whose attempts are used up refuses every further call. The decisions it
+    has paid for and the replies of ours, which come last, still count."""
+    from zylch.storage import Storage
+    from zylch.workers.task_creation_email import analyze_recent_email_events
+
+    owner = "owner-used-up"
+    refused = [_insert_email(owner, from_email=f"c{n}@example.org", age_days=1) for n in range(4)]
+    paid = _insert_email(owner, from_email="paid@example.org", age_days=2)
+    asked = _insert_email(owner, from_email="a@example.org", thread_id="answered", age_days=4)
+    task = {"event_type": "email", "event_id": asked, "title": "Answer", "action_required": True}
+    Storage().store_task_item(owner, {**task, "sources": {"emails": [asked]}})
+    _insert_email(
+        owner,
+        from_email="alice@example.com",
+        to_email="a@example.org",
+        thread_id="answered",
+        age_days=3,
+    )
+    nothing_to_do = {"action_required": False, "task_action": "none", "reason": "Nothing to do."}
+    worker = _make_email_worker(owner, "alice@example.com", [None] * 4 + [nothing_to_do])
+
+    await analyze_recent_email_events(worker)
+
+    assert [_task_processed_at(owner, mail) for mail in refused] == [None] * 4
+    assert _task_processed_at(owner, paid) is not None
+    assert Storage().get_tasks_by_thread(owner, "answered", open_only=True) == []

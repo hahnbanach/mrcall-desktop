@@ -402,3 +402,18 @@ async def test_create_on_same_chat_is_force_updated(fresh_db):
     assert len(tasks) == 1
     sources = tasks[0].sources or {}
     assert msg2 in (sources.get("whatsapp_messages") or [])
+
+
+@pytest.mark.asyncio
+async def test_refused_calls_do_not_stop_paid_decisions(fresh_db):
+    """The run's attempts are used up for four chats; the fifth was paid for."""
+    from zylch.workers.task_creation_whatsapp import analyze_recent_whatsapp_events
+
+    owner = "owner-used-up"
+    for n in range(5):
+        _insert_wa_message(owner, chat_jid=f"39333000000{n}@s.whatsapp.net")
+    worker = _make_worker(owner, analyze_returns=[None] * 4 + [_decision()])
+
+    await analyze_recent_whatsapp_events(worker)
+
+    assert len(worker.storage.get_task_items(owner)) == 1

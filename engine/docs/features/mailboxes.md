@@ -109,6 +109,12 @@ first mailbox's exception, so the error classifier still names an IMAP,
 DNS, TLS or timeout cause. `sync.run` `errors[]` entries and
 `sync.progress` messages carry the mailbox address.
 
+After the last mailbox the sync closes the tasks of the conversations whose
+newest mail is a reply of ours stored since the previous sync
+(`zylch/workers/task_answered.py`, `close_actor` `sync.email.user_replied`).
+It needs no model and runs while preparation is paused. The task detection
+still reads the reply and closes the other tasks of its recipients.
+
 The date floor, the dedup set and the cursors are mailbox-scoped:
 `email_sync_cursor_v2` is keyed `(owner_id, mailbox_id, folder)` with the
 folder's UIDVALIDITY and last UID, so the first sync of an added mailbox
