@@ -248,11 +248,19 @@ class _Reply:
             self.result["bcc"] = person_drafts.people(named["raw"], "Bcc")
         elif current is not None:
             raise Refusal("draft_exists", existing_draft=current)
-        held = person_drafts.fence(self.service, self.request.target, drafts, read_only=self.ask.check)
+        held = self.held(drafts, self.request.target, read_only=self.ask.check)
         if held is not None:
-            kind = "send" if held["kind"] in {"send", "send_message"} else held["kind"]
-            logger.warning("[person-reply] unfinished %s receipt=%s stage=%s", kind, held["id"], held["stage"])
-            raise uncertain(f"source_{kind}_unconfirmed")
+            raise held
+
+    def held(self, drafts, target, *, read_only=False, **fields) -> Refusal | None:
+        """The operation on this mail, or on the draft to replace, that must end before a new write."""
+        receipt = (person_drafts.fence(self.service, target, drafts, read_only=read_only)
+                   or person_drafts.engaged(self.service, self.ask.replace))
+        if receipt is None:
+            return None
+        logger.warning("[person-reply] unfinished %s receipt=%s stage=%s", receipt["kind"], receipt["id"],
+                       receipt["stage"])
+        return outcome.waiting(receipt, named=self.ask.replace, **fields)
 
     def instructions(self) -> list:
         """The published identity and procedures, exactly as the caller named them if it did."""
@@ -371,6 +379,10 @@ class _Reply:
         cause = contract_cause(name) if known else default
         if cause == "effect_unconfirmed":  # Another operation's effect; this one wrote nothing.
             cause = "draft_not_saved"
+            if name in outcome.OTHERS:
+                held = self.held(person_drafts.read(self.service), self.request.target, unsaved_body=body)
+                if held is not None:
+                    return held
         if isinstance(error, AssignmentError) and not known:
             cause = "profile_mismatch"
         fields = {"existing_draft": error.details["existing"]} if cause == "draft_exists" else {}

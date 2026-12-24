@@ -3,6 +3,8 @@
 import json
 import time
 
+import pytest
+
 from mail_fixture import ROOT
 from native_mailbox import OWNER, NativeMailbox
 from person_reply_fixture import (  # noqa: F401 (fixtures)
@@ -58,7 +60,7 @@ def test_a_lost_write_does_not_hold_its_mail_forever(person, monkeypatch):
         unconfirmed(patch, saves=False)
         refused(person.ask(source_email_id=person.source, body="Lost."), "effect_unconfirmed")
     held = refused(person.ask(source_email_id=person.source, body="Again."), "effect_unconfirmed", "source_create_unconfirmed")
-    assert held["state"] == "uncertain" and held["operation_id"] is None
+    assert held["state"] == "uncertain" and held["operation_id"] == table("mailbox_operation_receipts")[0]["id"]
     assert refused(person.ask(source_email_id=person.source, body="Again.", check=True), "effect_unconfirmed")
     later = time.time() + 400
     monkeypatch.setattr("zylch.services.person_drafts.time.time", lambda: later)
@@ -183,3 +185,103 @@ def test_an_operation_of_the_previous_engine_is_still_readable(person):
     review = {"reason": "The price is missing.", "missing_facts": ["Price"]}
     write("UPDATE operator_reply_operations SET state='needs_review', result=?", json.dumps(review))
     assert refused(person.ask(**params), "generation_unusable", "needs_review")["review"] == review
+
+
+# Another operation on the same mail
+
+def other_send(stage="unconfirmed", *, target="legacy-internal:old", request_key="legacy-send:old-operation-0001"):
+    """A send of an earlier engine whose delivery nobody has confirmed yet."""
+    from zylch.services.mailbox_drafts import MailboxDrafts
+    operations = MailboxDrafts(OWNER).operations
+    receipt, token = operations.reserve(
+        owner=OWNER, request_key=request_key, kind="send", target=target, source=ROOT, payload_digest="0" * 64,
+        message_id="<an-old-send@example.test>")
+    for step in ("dispatch_possible", stage):
+        if receipt["stage"] != step:
+            receipt = operations.advance(receipt, token, step, result={"ok": False})
+    return receipt["id"]
+
+
+def deliver():
+    from zylch.services.mailbox_draft_mime import build
+    NativeMailbox.delivered.append(build(OWNER, to=["customer@example.test"], subject="Old", body="Old",
+                                         message_id="<an-old-send@example.test>"))
+
+
+def waits_for(result, operation, detail="source_send_unconfirmed"):
+    refused(result, "effect_unconfirmed", detail)
+    assert (result["state"], result["effect_certainty"]) == ("uncertain", "unconfirmed")
+    assert result["operation_id"] == operation
+    return result
+
+
+@pytest.mark.parametrize("stage", ["dispatch_possible", "unconfirmed"])
+def test_a_send_nobody_confirmed_is_named_until_sent_confirms_it(person, stage):
+    operation = other_send(stage)
+    params = {"source_email_id": person.source, "request_key": "a-key-that-waits-here"}
+    assert waits_for(person.ask(**params), operation)["unsaved_body"] is None
+    waits_for(person.ask(source_email_id=person.source, check=True), operation)
+    assert not person.model.calls and not table("operator_reply_operations")
+    deliver()
+    assert person.ask(**params)["ok"]
+
+
+def test_a_send_that_starts_during_the_generation_is_named(person):
+    started = []
+    person.during(lambda: started.append(other_send()))
+    params = {"source_email_id": person.source, "request_key": "a-key-that-is-overtaken"}
+    result = waits_for(person.ask(**params), started[0])
+    assert result["unsaved_body"] == "The requested answer." and not NativeMailbox.drafts
+    waits_for(person.ask(**params), started[0])
+    deliver()
+    # The text of this operation was never saved, so only a new request can write one.
+    over = refused(person.ask(**params), "draft_not_saved", "source_send_unconfirmed")
+    assert (over["state"], over["effect_certainty"]) == ("refused", "not-dispatched")
+    assert len(person.model.calls) == 1
+    person.during(lambda: None)
+    assert person.ask(source_email_id=person.source)["ok"]
+
+
+def test_a_draft_already_sent_is_not_replaced_and_no_text_is_paid_for_it(person):
+    draft = put_draft(saved())
+    operation = other_send("completed", target=draft, request_key="the-send-of-this-draft")
+    for params in ({}, {"check": True}, {"body": "A new text."}):
+        waits_for(person.ask(source_email_id=person.source, replace_draft_id=draft, **params), operation,
+                  "draft_send_operation_unconfirmed")
+    assert not person.model.calls and len(NativeMailbox.drafts) == 1 and not NativeMailbox.updates
+
+
+# An engine that is slow, not gone
+
+def test_an_operation_closed_as_lost_never_writes_its_draft(person, monkeypatch):
+    """Another engine process finds the row old and without a receipt while the model is still writing."""
+    from zylch.services import operator_reply_operations as shared
+    params, seen = {"source_email_id": person.source, "request_key": "a-very-slow-generation"}, []
+
+    def elsewhere():
+        write("UPDATE operator_reply_operations SET updated_at=updated_at-1000")
+        with monkeypatch.context() as patch:
+            patch.setattr(shared, "_process", lambda: "2:another-engine")
+            seen.append(person.beside(**params))
+    person.during(elsewhere)
+    slow = refused(person.ask(**params), "draft_not_saved", "operation_not_claimed_or_already_completed")
+    refused(seen[0], "draft_not_saved", "reply_operation_without_mailbox_receipt")
+    assert not NativeMailbox.drafts and NativeMailbox.creates == 0
+    assert (slow["state"], slow["unsaved_body"]) == ("refused", "The requested answer.")
+    refused(person.ask(**params), "draft_not_saved", "reply_operation_without_mailbox_receipt")
+    person.during(lambda: None)
+    assert person.ask(source_email_id=person.source)["ok"]
+
+
+def test_an_operation_that_reserved_its_write_is_not_closed_as_lost(person, monkeypatch):
+    """The write is reserved between the reading of the receipt and the closing of the row."""
+    from zylch.services.mailbox_drafts import MailboxDrafts
+    params = {"source_email_id": person.source, "request_key": "a-write-just-reserved"}
+    first = person.ask(**params)
+    write("UPDATE operator_reply_operations SET state='running', result=NULL, executor='1:slow', updated_at=updated_at-1000")
+    with monkeypatch.context() as patch:
+        patch.setattr(MailboxDrafts, "operation", lambda self, key: None)
+        late = refused(person.ask(**params), "effect_unconfirmed", "reply_operation_in_progress")
+    assert (late["state"], late["effect_certainty"]) == ("uncertain", "unknown")
+    assert table("operator_reply_operations")[0]["state"] == "running"
+    assert person.ask(**params)["draft_id"] == first["draft_id"]

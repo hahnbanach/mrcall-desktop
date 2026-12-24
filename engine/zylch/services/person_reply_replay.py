@@ -11,8 +11,8 @@ from .person_reply_result import Refusal, contract_cause, internal_name, uncerta
 
 logger = logging.getLogger(__name__)
 
-# Longer than any generation and write together: an operation of a stopped engine that never
-# reserved its mailbox write by then did nothing.
+# An operation of another engine process without a mailbox receipt is taken for lost after this
+# time. If that engine was only slow, it finds its row closed and writes nothing.
 LOST_AFTER = 900
 
 
@@ -38,6 +38,11 @@ def replay(reply, row) -> dict:
 def _stopped(reply, saved, source) -> Refusal:
     cause = contract_cause(saved.get("cause"))
     fields = {}
+    if cause == "effect_unconfirmed":
+        # It waited for another operation and wrote nothing. Its text is gone, so when that
+        # operation has ended the person asks again.
+        held = reply.held(person_drafts.read(reply.service), _target(source))
+        return held or Refusal("draft_not_saved", saved.get("detail"))
     if cause == "draft_exists":
         fields["existing_draft"] = person_drafts.read(reply.service).answering(_target(source))
     return Refusal(cause, saved.get("detail") or saved.get("cause"), **fields)
@@ -77,7 +82,10 @@ def _recovered(reply, row, notes) -> dict:
             raise uncertain("reply_operation_in_progress", certainty="unknown")
         if time.time() - row["updated_at"] < LOST_AFTER:
             raise uncertain("reply_operation_without_mailbox_receipt", certainty="unknown")
-        raise _close(reply, row, "reply_operation_without_mailbox_receipt")
+        stop = Refusal("draft_not_saved", "reply_operation_without_mailbox_receipt")
+        if not reply.operations.abandon(reply.actor, row["id"], stop):
+            raise uncertain("reply_operation_in_progress", certainty="unknown")
+        raise stop
     if receipt["stage"] in {"dispatch_possible", "unconfirmed", "completed"}:
         try:
             recovered = reply.service.recover(key)

@@ -16,8 +16,11 @@ from uuid import uuid4
 
 from sqlalchemy import select, update
 
+from zylch.storage.mailbox_operations import RECEIPTS
+
 from . import operator_reply_operations as shared
-from .operator_reply_operations import ReplyOperations, _active, _hash, _json, _operations, _transaction, _where
+from .operator_reply_operations import (
+    ReplyOperations, ReplyRefusal, _active, _hash, _json, _operations, _transaction, _where)
 from .person_reply_request import fingerprint
 from .person_reply_result import Refusal
 
@@ -88,18 +91,48 @@ class PersonOperations(ReplyOperations):
 
     def stop(self, actor, operation, stop: Refusal) -> None:
         """Record why the request ended. An uncertain write stays open, so the key can recover it."""
-        if stop.state == "uncertain":
+        if stop.open:
             self._move(actor, operation, "uncertain", None)
         else:
-            self._move(actor, operation, _STOPPED, {
-                "cause": stop.cause, "detail": stop.detail, "effect_certainty": stop.certainty})
+            self._move(actor, operation, _STOPPED, self._stopped(stop))
+
+    def abandon(self, actor, operation, stop: Refusal) -> bool:
+        """Close an operation whose engine is gone, unless it has reserved its mailbox write.
+
+        A slow engine may still be alive. It reserves its write first and asks
+        :meth:`check_open` afterwards, and both sides use the same database: either the
+        receipt is found here, or the slow engine finds its row closed and writes nothing.
+        """
+        with _transaction() as conn:
+            if conn.execute(select(RECEIPTS.c.id).where(
+                    RECEIPTS.c.owner == actor.mailbox_address,
+                    RECEIPTS.c.request_key == "prepare:" + operation)).first():
+                return False
+            return self._close(conn, actor, operation, _STOPPED, self._stopped(stop))
+
+    def check_open(self, actor, operation) -> None:
+        from zylch.storage.database import get_engine
+
+        with get_engine().connect() as conn:
+            row = conn.execute(select(_operations.c.state, _operations.c.result).where(
+                _operations.c.id == operation, *_where(actor))).one_or_none()
+        if row is None or row.state != "running" or row.result is not None:
+            raise ReplyRefusal("operation_not_claimed_or_already_completed")
+
+    @staticmethod
+    def _stopped(stop) -> dict:
+        return {"cause": stop.cause, "detail": stop.detail, "effect_certainty": stop.certainty}
 
     def _move(self, actor, operation, state, result) -> None:
         with _transaction() as conn:
-            conn.execute(update(_operations).where(
-                _operations.c.id == operation, *_where(actor), _operations.c.state.in_(("running", "uncertain")),
-                _operations.c.result.is_(None),
-            ).values(state=state, result=None if result is None else _json(result), updated_at=time.time()))
+            self._close(conn, actor, operation, state, result)
+
+    @staticmethod
+    def _close(conn, actor, operation, state, result) -> bool:
+        return conn.execute(update(_operations).where(
+            _operations.c.id == operation, *_where(actor), _operations.c.state.in_(("running", "uncertain")),
+            _operations.c.result.is_(None),
+        ).values(state=state, result=None if result is None else _json(result), updated_at=time.time())).rowcount == 1
 
     @staticmethod
     def elsewhere(row) -> bool:

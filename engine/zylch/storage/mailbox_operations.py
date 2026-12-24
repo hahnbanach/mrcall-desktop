@@ -315,6 +315,9 @@ class RecordedOperations(MailboxOperations):
     def pending_source(self, owner, source):
         return super().pending_source(owner, source) if inspect(self.engine).has_table(RECEIPTS.name) else None
 
+    def for_draft(self, *args, **kwargs):
+        return super().for_draft(*args, **kwargs) if inspect(self.engine).has_table(RECEIPTS.name) else None
+
 
 def confirmed_message_ids(owner, ids, *, session=None) -> set[str]:
     def read(conn):

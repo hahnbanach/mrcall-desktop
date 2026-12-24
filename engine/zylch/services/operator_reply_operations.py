@@ -226,6 +226,7 @@ def check_mailbox_write(owner, conn):
     if actor.mailbox_address != owner:
         raise ReplyRefusal("mailbox_reply_owner_changed")
     service._check(actor)
+    service.check_open(actor, active[2])
     if active[5] is not None:  # A person's own text reads no instructions.
         current_instructions = service.locked_instruction_reader(SimpleNamespace(get_bind=lambda: conn), actor)
         if _instruction_identity(current_instructions) != _instruction_identity(active[5]):
@@ -303,6 +304,10 @@ class ReplyOperations:
         self.conflicts = conflicts
 
     capability = staticmethod(capability)
+
+    def check_open(self, actor, operation) -> None:
+        """Called after a mailbox write is reserved and before it is sent. Only a person's
+        operation can be closed by another engine process, so only that one checks."""
 
     def _check(self, actor):
         _owned(actor)

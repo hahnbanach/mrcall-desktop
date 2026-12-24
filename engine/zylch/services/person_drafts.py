@@ -171,3 +171,15 @@ def fence(service, target, drafts: Folder, *, read_only=False) -> dict | None:
             return receipt
         if not recovered.get("ok"):
             return receipt
+
+
+def engaged(service, draft_id) -> dict | None:
+    """The operation that keeps a named draft from being replaced, or None.
+
+    The engine may have sent a draft that is still in the folder, because its
+    removal failed: that send stays its last word.
+    """
+    if draft_id is None:
+        return None
+    return (service.operations.for_draft(service.owner, draft_id)
+            or service.operations.for_draft(service.owner, draft_id, kind="update", active_only=True))

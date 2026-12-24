@@ -73,11 +73,12 @@ CAUSES = {
         "bounded_thread_correspondence_required", "exact_ordinary_thread_correspondence_required")},
     **{name: "draft_not_saved" for name in (
         "imap_append_refused", "imap_message_id_already_exists", "mailbox_provider_unavailable",
-        "mailbox_connection_unavailable", "source_operation_unconfirmed", "draft_update_not_dispatched",
+        "mailbox_connection_unavailable", "draft_update_not_dispatched",
         "reply_addressing_failed")},
     **{name: "effect_unconfirmed" for name in (
         "draft_creation_unconfirmed", "draft_update_unconfirmed", "legacy_send_unconfirmed",
         "source_create_unconfirmed", "source_update_unconfirmed", "source_send_unconfirmed",
+        "source_operation_unconfirmed", "draft_send_operation_unconfirmed", "draft_update_operation_unconfirmed",
         "mailbox_operation_reserved", "reply_operation_without_mailbox_receipt", "reply_operation_in_progress",
         "operation_not_claimed_or_already_completed")},
     **{name: "request_key_conflict" for name in (
@@ -88,6 +89,11 @@ CAUSES = {
         "current_source_provenance_changed", "current_instruction_provenance_changed", "mailbox_reply_owner_changed",
         "trusted_actor_binding_required", "Profile identity changed or expired")},
 }
+
+# Refusals of a write because of an earlier operation on the same mail or draft.
+OTHERS = frozenset({
+    "legacy_send_unconfirmed", "source_create_unconfirmed", "source_update_unconfirmed", "source_send_unconfirmed",
+    "source_operation_unconfirmed", "draft_send_operation_unconfirmed", "draft_update_operation_unconfirmed"})
 
 
 class Refusal(Exception):
@@ -102,9 +108,22 @@ class Refusal(Exception):
         self.cause, self.detail = cause, detail or cause
         self.state, self.certainty, self.fields = state, certainty, fields
 
+    @property
+    def open(self) -> bool:
+        """Whether this request's own write may have happened. Waiting for another operation writes nothing."""
+        return self.state == "uncertain" and "operation_id" not in self.fields
+
 
 def uncertain(detail, *, certainty="unconfirmed", **fields) -> Refusal:
     return Refusal("effect_unconfirmed", detail, state="uncertain", certainty=certainty, **fields)
+
+
+def waiting(receipt, *, named=None, **fields) -> Refusal:
+    """This request wrote nothing: an earlier operation on the same mail, or on the draft ``named``,
+    has no known outcome. ``operation_id`` names that operation, not this request."""
+    kind = "send" if receipt["kind"] in {"send", "send_message"} else receipt["kind"]
+    detail = f"draft_{kind}_operation_unconfirmed" if named and receipt["target"] == named else f"source_{kind}_unconfirmed"
+    return uncertain(detail, operation_id=receipt["id"], **fields)
 
 
 def contract_cause(name, *, written=False) -> str:

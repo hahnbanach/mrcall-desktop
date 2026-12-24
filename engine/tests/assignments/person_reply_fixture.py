@@ -4,6 +4,9 @@ import asyncio
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -73,6 +76,8 @@ def keep_example(result):
     directory = os.environ.get("PERSON_REPLY_CONTRACT_DIR")
     if directory:
         name = result["cause"] or ("replaced" if result["replaced"] else result["state"])
+        if result["cause"] == "effect_unconfirmed" and result["detail"].startswith(("source_", "draft_send_")):
+            name = "effect_unconfirmed_other_operation"
         path = Path(directory) / f"{re.sub(r'[^a-z_]', '', name)}.json"
         path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
 
@@ -94,6 +99,11 @@ def person(env, journey, scheduled):  # noqa: F811
         results.append(response["result"])
         return response["result"]
 
+    def beside(**params):
+        """A second request while the first one is running, as another thread of the engine serves it."""
+        with ThreadPoolExecutor(1) as pool:
+            return pool.submit(copy_context().run, partial(ask, **params)).result()
+
     def change(source_id=None, **values):
         with db.get_session() as session:
             session.query(Email).filter(Email.id == (source_id or journey.mail.root_id)).update(values)
@@ -110,7 +120,7 @@ def person(env, journey, scheduled):  # noqa: F811
         assert len(scheduled.calls) == 1
         return json.loads(scheduled.calls[0]["messages"][0]["content"])["context"]
 
-    yield SimpleNamespace(env=env, mail=journey.mail, model=scheduled, source=journey.mail.root_id, ask=ask,
+    yield SimpleNamespace(env=env, mail=journey.mail, model=scheduled, source=journey.mail.root_id, ask=ask, beside=beside,
                           respond=respond, change=change, during=during, answer=answer, sent_context=sent_context)
     for result in results:
         check_shape(result)
