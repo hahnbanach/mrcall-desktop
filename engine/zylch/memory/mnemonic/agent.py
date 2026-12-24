@@ -17,6 +17,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional, Sequence, Tuple
 
+from zylch.llm import external
 from zylch.llm.budget import BudgetError
 from zylch.services.preparation import RetrievalDeferred
 from zylch.memory.response_validation import (
@@ -255,6 +256,7 @@ def decide(
             try:
                 proposal = adapt_response(response)
             except MemoryResponseError as exc:
+                external.unusable_answer()
                 proposal, errors = None, (str(exc),)
                 logger.info(f"[mnemonic] unusable response event={event.event_id}: {exc}")
                 conversation = _retry_turn(conversation, response, errors)
@@ -277,6 +279,8 @@ def decide(
                         attempts=attempts,
                     )
                 except (BudgetError, MemoryResponseError) as exc:
+                    if isinstance(exc, MemoryResponseError):
+                        external.unusable_answer()
                     return _failure(
                         event, attempts, f"source identity unavailable: {exc}", proposal, exc
                     )
@@ -311,6 +315,8 @@ def decide(
                         proposal=proposal, attempts=attempts,
                     )
                 except (BudgetError, MemoryResponseError) as exc:
+                    if isinstance(exc, MemoryResponseError):
+                        external.unusable_answer()
                     return _failure(event, attempts, f"source audit unavailable: {exc}", proposal, exc)
             if validation.ok:
                 break

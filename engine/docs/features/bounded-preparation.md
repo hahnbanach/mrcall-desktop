@@ -126,13 +126,19 @@ failure; a memory event's dispatch allowance is spent only by an answer of the
 right form. A `timeout` or an answer of the wrong form leaves the item pending:
 after three of them on one item, and an accepted answer for another, the item is
 suspended. Five different items in a row without a usable answer stop the batch
-with `timeout` (if any of them timed out) or `format`. The next
-`external_start` starts again whatever the stop code; `agent_stop_code` stands
-until an answer of the right form is accepted.
+with `timeout` (if any of them timed out) or `format`. An answer is of the wrong
+form when it misses its schema or the engine cannot read it. An item whose answers
+are right and that the engine still leaves unsettled, such as a memory merge that
+is put off, collects a failure as in a paid run and stops nothing. The next
+`external_start` starts again whatever the stop code. `agent_stop_code` stands
+until an answer of the right form is accepted, except `deadline`, which the next
+accepted `external_start` clears.
 
 `preparation.status` adds `mode` (`paid` or `external`), `job_last_contact`,
 `job_last_success`, `agent_stop_code`, `pending_new`, `pending_backlog`,
-`oldest_new_waiting` and `backlog_state`, which the job reports.
+`oldest_new_waiting`, `backlog_state`, which the job reports, and
+`failed_since_success`: the number of mails, without a cap, that got no usable
+result since the last accepted answer about a mail.
 
 ## RPC contract
 

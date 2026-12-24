@@ -4,6 +4,7 @@ import asyncio
 import json
 import threading
 import time
+from datetime import date
 
 import pytest
 
@@ -144,8 +145,8 @@ class Worker:
             raise
         except Exception:
             return None
-        if response.stop_reason != "tool_use":
-            return None
+        if response.stop_reason != "tool_use" or data["id"].startswith("deferred"):
+            return None  # "deferred": a right answer the engine could not act on
         return response.content[0].input
 
 
@@ -409,6 +410,61 @@ def test_a_dead_job_charges_nothing_and_frees_the_pipeline():
 
 
 # ─── the real pipeline, from external_start to the last answer ───────
+
+
+def test_a_deadline_left_by_a_dead_job_ends_when_the_next_run_starts():
+    batch(["a"], lambda item: ("silent", None))
+    assert preparation.status(OWNER)["agent_stop_code"] == "deadline"
+    preparation.external_accepted(OWNER, date(2026, 12, 2), None)
+    assert preparation.status(OWNER)["agent_stop_code"] == ""
+    batch(["a"], lambda item: ("failure", "quota"))
+    preparation.external_accepted(OWNER, date(2026, 12, 2), None)
+    assert preparation.status(OWNER)["agent_stop_code"] == "quota"  # any other code stands
+
+
+def test_mails_failed_since_the_last_accepted_answer_are_counted_past_the_list_limit():
+    batch(["x"], lambda item: ("answer", RIGHT))
+    sql(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<150) "
+        "INSERT INTO preparation_attempts(owner,stage,source,failures) "
+        f"SELECT '{OWNER}', 'memory:email', 'old' || i, 9 FROM n"
+    )
+    assert preparation.status(OWNER)["failed_since_success"] == 0
+    batch(["a", "b"], lambda item: ("answer", "not json"))
+    status = preparation.status(OWNER)
+    assert status["failed_since_success"] == 2 and len(status["failed_items"]) == 100
+    batch(["c"], lambda item: ("answer", RIGHT))
+    assert preparation.status(OWNER)["failed_since_success"] == 0
+
+
+def test_an_empty_result_that_is_not_the_models_fault_is_not_a_wrong_format():
+    ids = [f"deferred{i}" for i in range(6)]
+    results, asked = batch(ids, lambda item: ("answer", RIGHT))
+    assert asked == ids and "stopped" not in results
+    assert [free(i) for i in ids] == [(1, 0, 0)] * 6
+    status = preparation.status(OWNER)
+    assert status["agent_stop_code"] == "" and status["job_last_success"] is None
+    assert status["failed_since_success"] == 6
+
+
+def test_an_extraction_the_engine_cannot_read_is_a_wrong_format(mailbox):
+    mail(mailbox, "new", "t1", 3)
+
+    def reply(request):
+        if "`task_decision`" in request["prompt"]:
+            return plain_reply(request)
+        return "#IDENTIFIER\nName: A\n#IDENTIFIER\nName: B"
+
+    asyncio.run(drive(reply, since="2026-12-02", limit=50))
+    from zylch.storage.database import get_engine
+
+    with get_engine().connect() as conn:
+        memory = conn.exec_driver_sql(
+            "SELECT wrong, failures, unanswered FROM preparation_attempts "
+            "WHERE stage='memory:email'"
+        ).fetchall()
+    # The accepted task decision for the same mail leaves the memory item's count.
+    assert [tuple(r) for r in memory] == [(1, 0, 0)]
 
 
 def mail(storage, mid, thread, day, sender="client@example.org"):

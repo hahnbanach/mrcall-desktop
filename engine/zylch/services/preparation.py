@@ -89,7 +89,7 @@ def _db():
             inflight INTEGER NOT NULL DEFAULT 0, run_id TEXT,
             PRIMARY KEY(owner, stage, source))""")
         columns = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(preparation_attempts)")}
-        for name in ("dispatched", "external", "wrong", "yield_once"):
+        for name in ("dispatched", "external", "wrong", "yield_once", "unanswered"):
             if name not in columns:
                 conn.exec_driver_sql(
                     f"ALTER TABLE preparation_attempts ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0"
@@ -521,6 +521,8 @@ def _admit(owner, stage, source):
 
 
 def _finish(owner, stage, source, run_id, result, *, refused=False, preserve_after_dispatch=False):
+    from zylch.llm import external
+
     owner = _account(owner)
     if not run_id:
         return
@@ -548,6 +550,11 @@ def _finish(owner, stage, source, run_id, result, *, refused=False, preserve_aft
                 WHERE owner=? AND stage=? AND source=? AND run_id=?""",
                 (time.time(), owner, stage, source, run_id),
             )
+            if external.current():
+                conn.exec_driver_sql(
+                    "UPDATE preparation_attempts SET unanswered=1 WHERE owner=? AND stage=? AND source=?",
+                    (owner, stage, source),
+                )
         field = "completed" if result else "failed"
         if not refused:
             conn.exec_driver_sql(
@@ -622,12 +629,15 @@ def bounded_item(stage=None):
                     release()
                     raise run.stopped
                 if answers and answers["asked"]:
-                    if not result:
-                        _agent_wrong(
-                            self.owner_id, key, source, admitted, answers["wrong"] or "format"
-                        )
+                    if result:
+                        agent_right(self.owner_id, source, key)
+                    elif answers["wrong"]:
+                        _agent_wrong(self.owner_id, key, source, admitted, answers["wrong"])
                         return result
-                    agent_right(self.owner_id, source)
+                    else:
+                        # The engine's own empty result (a merge put off, an outcome
+                        # not settled): the mail fails as usual, the agent did not.
+                        _form_was_right(self.owner_id)
             except external.AgentStopped:
                 raise
             except RetrievalDeferred:
@@ -696,6 +706,10 @@ def status(owner):
         )
         row["suspended"] = conn.exec_driver_sql(
             "SELECT count(*) FROM preparation_attempts WHERE owner=? AND failures>=3", (owner,)
+        ).scalar_one()
+        row["failed_since_success"] = conn.exec_driver_sql(
+            "SELECT count(DISTINCT source) FROM preparation_attempts WHERE owner=? AND unanswered=1",
+            (owner,),
         ).scalar_one()
         row["retry_waiting"] = conn.exec_driver_sql(
             "SELECT count(*) FROM preparation_attempts WHERE owner=? AND failures<3 AND retry_at>?",
@@ -845,7 +859,11 @@ def _update_state(owner, assignments, values=()):
 
 
 def external_accepted(owner, since, until):
-    """Save the range of an accepted external run; ``status`` counts from it."""
+    """Save the range of an accepted external run; ``status`` counts from it.
+
+    A ``deadline`` left by a job that died ends here: the job is alive again.
+    """
+    _update_state(owner, "agent_stop_code=REPLACE(agent_stop_code, 'deadline', '')")
     if until is None:
         _update_state(owner, "mode='external', new_since=?", (since.isoformat(),))
     else:
@@ -873,25 +891,33 @@ def agent_stopped(owner, code, reason):
         _update_state(owner, "agent_stop_code=?", (code,))
 
 
-def agent_right(owner, source):
+def _form_was_right(owner):
+    """The agent answered as asked: no stop code and no streak of unusable answers."""
+    _update_state(owner, "agent_stop_code='', wrong_streak='{}'")
+
+
+def agent_right(owner, source, stage=None):
     """An accepted answer of the right form: the agent works.
 
-    With ``source`` (a mail), the other mails that reached their wrong answers
-    are set aside: the agent answers others, so they are the trouble.
+    With ``source`` (a mail) and its ``stage``, the other items that reached
+    their wrong answers are set aside: the agent answers others, so they are
+    the trouble. An item is one stage of one mail.
     """
     owner = _account(owner)
-    _update_state(
-        owner, "agent_stop_code='', wrong_streak='{}', job_last_success=?", (time.time(),)
-    )
+    _form_was_right(owner)
+    _update_state(owner, "job_last_success=?", (time.time(),))
     if source is None:
         return
     with _db() as conn:
+        conn.exec_driver_sql("UPDATE preparation_attempts SET unanswered=0 WHERE owner=?", (owner,))
         conn.exec_driver_sql(
-            "UPDATE preparation_attempts SET wrong=0 WHERE owner=? AND source=?", (owner, source)
+            "UPDATE preparation_attempts SET wrong=0 WHERE owner=? AND stage=? AND source=?",
+            (owner, stage, source),
         )
         conn.exec_driver_sql(
-            "UPDATE preparation_attempts SET failures=3 WHERE owner=? AND wrong>=? AND source<>?",
-            (owner, WRONG_ANSWERS, source),
+            "UPDATE preparation_attempts SET failures=3 "
+            "WHERE owner=? AND wrong>=? AND NOT (stage=? AND source=?)",
+            (owner, WRONG_ANSWERS, stage, source),
         )
 
 
@@ -902,7 +928,7 @@ def _agent_wrong(owner, stage, source, run_id, kind):
     owner = _account(owner)
     with _db() as conn:
         conn.exec_driver_sql(
-            """UPDATE preparation_attempts SET inflight=0, wrong=wrong+1,
+            """UPDATE preparation_attempts SET inflight=0, wrong=wrong+1, unanswered=1,
             retry_at=? + 60 * (wrong+1) WHERE owner=? AND stage=? AND source=? AND run_id=?""",
             (time.time(), owner, stage, source, run_id),
         )
