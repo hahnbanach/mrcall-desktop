@@ -1,3 +1,29 @@
+## 2026-12-24 — Before every engine carried a person's reply
+
+Support runs `dev83-3ba8d3b55876`, which is `dev81` plus the acceptance of the
+reasoning block the reply model always returns and the customer's Cc on a reply
+a person asks for. Production and Mario run
+`dev81-5c5ffe7b2ccf`, where every generated operator reply still refuses with
+`incomplete_or_tool_generation_refused`. `dev81` is the
+[company memory plan](execution-plans/2026-12-03-memory-quality.md)'s `dev79`
+plus the free, read-only [memory listing](execution-plans/2026-12-17-memory-list-rpc.md)
+an operator outside Desktop pages through with `cs rpc memory.list`, and the
+[saved-model retirement](execution-plans/2026-12-17-saved-model-retirement.md).
+Read through the MrCall workspace, Support's memory lists 1,482 people and
+company records, matching an independent count of the store. A saved model the price snapshot no longer lists gives way to the role
+table, and the three profiles' `.env` files hold no hand-written models. The
+[R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
+The source holds the flow for a reply a person asks for
+([mailbox drafts](mailbox-drafts.md#public-paths), capability `person_reply: 1`):
+one draft or one named cause. No engine runs it yet; its plan and release are
+`2026-12-23-person-reply-never-refused.md` in the `cs-kernel` repository.
+Four engines retain dev16. The owner test windows are closed and the
+original daily limits are restored. Both operator clones use public HTTPS
+`v0.76.1`. Café Production is the routed operator MCP profile.
+
+Support's memory backlog continues under the [memory plan](execution-plans/2026-12-03-memory-quality.md);
+the four `dev16` engines keep their saved models until promoted.
+
 ## 2026-12-16 — Support paused on a retired saved model
 
 Production, Mario, and Support run `dev79-bf5fafa12e46` under the

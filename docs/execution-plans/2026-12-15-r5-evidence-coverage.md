@@ -16,12 +16,9 @@ reversible canary check pass. C3 measurement remains incomplete. C4 and final
 release review remain open. The procedures below describe the approved
 candidate and do not authorize a restart.
 
-Production, Mario, and Support run `dev81-5c5ffe7b2ccf`, the
-[company memory plan](2026-12-03-memory-quality.md)'s `dev79` plus the
-read-only [memory listing](2026-12-17-memory-list-rpc.md) and the
-[saved-model retirement](2026-12-17-saved-model-retirement.md), leaving paused R5
-untouched after ten Production turns and zero Mario observations on dev78. The
-other four services retain dev16. The protected model table
+The [active context](../active-context.md#hosted-engines) names the release of each
+hosted engine. Paused R5 stays as it was after ten Production turns and zero Mario
+observations on dev78. The protected model table
 is `58b538fd`. The isolated trial qualifies after independent review of
 the original charge representation. It contributes no installed observation.
 

@@ -1,3 +1,28 @@
+## 2026-12-24 — Before every engine carried a person's reply
+
+The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
+all seven engines. Support runs dev83-3ba8d3b55876: dev81 plus
+acceptance of the reply model's reasoning block and the customer's Cc on a
+reply a person asks for. Production and Mario run
+dev81-5c5ffe7b2ccf, which still refuses every generated operator reply: dev79 plus the read-only `memory.list`
+([entity memory](features/entity-memory-system.md#listing-the-people-and-companies),
+[delivery plan](../../docs/execution-plans/2026-12-17-memory-list-rpc.md)) and the
+[saved-model retirement](../../docs/execution-plans/2026-12-17-saved-model-retirement.md).
+The source also holds the
+[person's reply](../../docs/mailbox-drafts.md#public-paths) (`services/person_reply.py`,
+capability `person_reply: 1`), which no engine runs yet: certified mail, later mail,
+long threads and other drafts do not stop it, and scheduled replies keep their checks.
+Four use dev16. The
+[paused R5 measurement](../../docs/execution-plans/2026-12-15-r5-evidence-coverage.md)
+owns live bindings, rollback and spending windows. IMAP and SMTP use
+existing app passwords. Firebase and Calendar OAuth remain separate.
+
+## Unresolved
+
+- dev16 profiles keep saved models and hard-coded fallbacks until promoted.
+  Anthropic economy ranks no NARRATION model. One Support opus-5-5 source
+  audit hit its 3,072-token output cap and is retried.
+
 ## 2026-12-16 — Support paused on a retired saved model
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on

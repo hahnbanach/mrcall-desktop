@@ -35,6 +35,46 @@ Enforcement gaps, missing tooling, and documentation debt.
   - Action: let these readers find a draft by headers and transfer only the
     bodies they show, and use COPYUID as the Trash identity where Gmail's is missing.
 
+- [ ] **A draft written on Gmail's web page is stored as mail our side sent (discovered 2026-12-24).**
+  - Cause: Gmail marks such a draft in All Mail with the label `\Draft` only and
+    sets no IMAP flag. The sync criterion `NOT DRAFT` in
+    `zylch/tools/email_archive.py` tests the flag, so the draft passes. Every reader
+    takes a row from one of our own addresses for sent mail.
+  - Measured on 50 Café 124 threads: five hold such a draft, and in those five the
+    warning `already_answered` rests only on rows that Sent does not hold. The
+    warning does not refuse a reply.
+  - Impact read in the code: `zylch/workers/task_creation_email.py` treats the row as
+    our reply. It completes the open tasks of that thread, and the open task of each
+    recipient, with actor `detect.email.user_replied`, and marks the customer's mail
+    as analyzed, so a mail that nobody answered may never become a task. The journals
+    of Support and Café 124 production show no such closure from 2026-12-23 16:00 UTC on.
+  - Smaller effects: `emails.needs_reply` can take the row for an earlier answer of
+    ours; the reply model reads the draft as an outbound mail; the writing-style
+    trainer (`zylch/agents/trainers/emailer.py`) can learn from unsent text.
+  - Not affected: `cs unanswered`, the answered check of a scheduled reply and the
+    evidence behind an assignment read the live Sent folder. Memory extraction
+    skips our own mail.
+  - Action: read `X-GM-LABELS` in the scan and exclude a message that holds `\Draft`.
+    Then remove the stored rows. The label finds only drafts that still exist: on the
+    same threads 41 more rows of ours, and 11 on 50 Support threads, are in no Gmail
+    folder. Many look like earlier saves of a draft, which is not proven, so
+    compare each Message-ID with Sent before removing a row.
+  - Diagnosis: take the Message-ID of a stored row of ours and search it in Sent. If
+    Sent does not hold it, run `UID SEARCH NOT DRAFT HEADER Message-ID "<id>"` in All
+    Mail and `UID FETCH <uid> (FLAGS X-GM-LABELS)`: the label is there, the flag is not.
+
+- [ ] **A paid call was refused with "budget ledger is unavailable" and the cause is unknown (discovered 2026-12-24).**
+  - Seen once: Support, 05:36:56 UTC, 41 seconds after its start on `dev84`, in the
+    classification behind `emails.needs_reply`. `dev84` logged no cause. The refusal
+    came in the same second as the request, so the call did not wait for a lock.
+  - Later releases log `[budget] ledger transaction failed error=… sqlite=…`
+    (`zylch/llm/budget.py`), and no such line had appeared on Support or Café 124
+    production by 09:36 UTC that day.
+  - Lead, not verified: the connect hook in `zylch/storage/database.py` sets
+    `journal_mode=WAL` before `busy_timeout`.
+  - Action: when the line appears, read its SQLite code first. Then reproduce the
+    code with several connections opened at start, and repair what it names.
+
 - [ ] **A person's reply without a text can leave its operation open (discovered 2026-12-24):** `_Reply.without_text` in `zylch/services/person_reply.py` skips `stop` when `note` fails; close the operation also then.
 - [ ] **A paid request that the operation does not allow is shown as `budget_reached` (discovered 2026-12-24):** the refusal `one_paid_dispatch_per_operation` is reported like an exhausted budget; give it its own cause.
 - [ ] **A draft whose headers a server always answers with `NIL` blocks replies in that mailbox (discovered 2026-12-24):** the folder reading fails, so each person's reply ends as `drafts_unreadable`; skip that draft with a `draft_unreadable` warning.

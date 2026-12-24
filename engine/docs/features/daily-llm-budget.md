@@ -41,6 +41,17 @@ unresolved liability, not live exposure — it is reported as `stale_holds` /
 allowance. Without that horizon a hold nothing can settle — a direct-provider
 call has no receipt path, so `usage.reconcile` cannot close one — shrank every
 following day permanently.
+When the ledger cannot be read or written, the call is refused with "budget
+ledger is unavailable" and nothing is dispatched. The log then holds one line,
+`[budget] ledger transaction failed error=<class> sqlite=<code>`, without the
+statement, its values or the database path. It is written outside the private
+scope of a model request, which would blank it.
+
+A reply operation holds one paid request. Only a person's reply can hold a second
+one, when the first answer has no usable text: it reserves its own maximum and
+starts after the first is settled
+([mailbox drafts](../../../docs/mailbox-drafts.md#reply-generation-and-recovery)).
+
 An observed actual-cost bound breach is recorded in full and blocks future
 admission across midnight/restarts until explicit pricing reconciliation.
 
