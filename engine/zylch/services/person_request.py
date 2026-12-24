@@ -63,10 +63,21 @@ def certified_refusal(row) -> str | None:
     return None if row.get("original_message_id") else "certified_original_unavailable"
 
 
+def addresses(row) -> list:
+    """The sender addresses of a stored row, as written."""
+    return [address.strip() for _, address in getaddresses([row.get("from_email") or ""]) if "@" in address]
+
+
 def senders(row) -> list:
-    """The complete sender addresses of a stored row, lower-cased."""
-    return [address.strip().lower() for _, address in getaddresses([row.get("from_email") or ""])
-            if "@" in address]
+    return [address.lower() for address in addresses(row)]
+
+
+def strict_identifier(value) -> bool:
+    """Whether a Message-ID may enter a References header, which the engine reads strictly."""
+    try:
+        return thread(value) == value
+    except AssignmentError:
+        return False
 
 
 def unanswerable(row, own=frozenset()) -> str | None:
