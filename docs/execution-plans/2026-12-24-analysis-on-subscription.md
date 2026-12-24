@@ -42,6 +42,7 @@ Engine (`mrcall-desktop/engine`):
   and one is outstanding per run. Only the outstanding id is accepted, once.
 - A request that no `external_next` fetches within 60 s ends the batch, charges nothing and releases the
   pipeline lock, so a job that dies after `external_start` holds neither the lock nor a release activation.
+  The 60 s start when the request is the next one to hand out and no other request is out.
 - No mail pays for a failure that is not its own:
   - A passed deadline, a used-up quota, an expired login and a dead job raise `AgentStopped`, a
     `PreparationStopped`, which ends the batch. `bounded_item` finishes the item with
@@ -58,9 +59,35 @@ Engine (`mrcall-desktop/engine`):
 - Wrong form: the mail stays pending and the next one runs. Five in a row on different mails, with no
   success between, stop the agent (`format`). A mail collects a failure once it has three wrong answers and
   the agent has since answered another mail; it is then suspended as today and counted in status.
-- A call that passes the job's 240 s timeout, reported by the live job, counts like a wrong answer, so one
-  mail cannot cost a call every 10 minutes without end. While no other mail is there to answer, the alert's
-  four-hour rule reports it. A request that gets no report at all (dead job) still charges nothing.
+- A call that passes the job's 240 s timeout is reported by the live job as `timeout`. For the mail it
+  counts like a wrong answer (the same three, and the same condition), so one mail cannot cost a call every
+  10 minutes without end. Five timeouts in a row on different mails stop the agent with `timeout`, never
+  with `format`. While no other mail is there to answer, the alert's four-hour rule reports it. A request
+  that gets no report at all (dead job) still charges nothing.
+- A stop ends the batch, not the job: the next scheduled run, 10 minutes later, starts a batch again. That
+  holds for every stop code, `timeout` included. `agent_stop_code` stands until the engine accepts an answer
+  of the right form, which clears it.
+
+### Contract between engine and job
+
+- `external_start(since, until, limit, max_seconds)`: `since` is a date `YYYY-MM-DD`, inclusive; `until` is
+  a date, exclusive, or null for new mail; a run with `until` is a backlog run. Returns `{"started": true}`,
+  or `{"started": false, "reason": "busy"}` while another run holds the pipeline.
+- `external_next(wait, backlog_state?)`: waits at most `wait` seconds (30 or less). Returns
+  `{"running": bool, "request": null | {"request_id", "system", "prompt", "max_tokens"}}`. `system` and
+  `prompt` are plain strings; `prompt` holds everything else the model reads, the tool schema included.
+  `running: false` means the batch is over, and is the answer when no run exists. `backlog_state`, when
+  given, is stored as reported.
+- `external_answer(request_id, answer)` or `external_answer(request_id, failure)`: `answer` is the model's
+  reply as one string, which the engine checks for form (JSON possibly inside a code fence for
+  `task_decision`); `failure` is `timeout`, `quota`, `login`, `isolation` or `error`. Returns
+  `{"accepted": bool}`. Every failure but `timeout` ends the batch and charges nothing.
+- `agent_stop_code` is `format`, `timeout`, `quota`, `login`, `isolation`, `error` or `deadline` (a handed
+  out request passed its 300 s).
+- `status.pending_new` counts from the `since` of the last new-mail run; `pending_backlog` counts inside the
+  range of the last backlog run and is null before the first one. `job_last_contact`, `job_last_success`
+  and `oldest_new_waiting` are ISO-8601 UTC times or null. `job_last_success` is the last accepted answer
+  of the right form. `mode` is `external` once a `external_start` was accepted.
 - The wait is a thread-safe queue between the pipeline thread and the RPC handlers. The chat approval wait
   is not reused: it is tied to a chat's notification stream.
 - The mail sync loop skips only for a run that fetches mail itself; an external run does not, so mail keeps
@@ -84,6 +111,13 @@ Job (`cs-kernel`, `cs analysis run`):
   scheduled operator run, so the list of allowed `cs rpc` methods does not reach it. `cs analysis` is
   denied to the scheduled operator.
 - Methods it calls: `preparation.status` and the `external_start`, `external_next`, `external_answer`.
+- One run of the job takes a new-mail batch; in the backlog window it goes on alternating one new-mail batch
+  and one backlog batch until the window closes, the ceiling is reached or nothing is left.
+- Before the first mail of a run, and before a backlog batch, a fixed-text call in the jail checks the start
+  event and reads the week's use. A call that fails for a reason of the request itself (prompt too long, too
+  much output) is returned as the answer, so it counts as a wrong one; any other failure is `error`.
+- The job's settings are the manifest table `[analysis]`: `new_since`, `backlog_since`, `timezone`,
+  `backlog_from`, `backlog_to`, `week_ceiling`, `model`.
 - Each agent call: `bubblewrap` with `--die-with-parent`, an empty temporary HOME, the access token handed
   in by file descriptor; `claude -p` on Sonnet with `--tools ""`, `--strict-mcp-config`,
   `--setting-sources ""`, `--no-session-persistence`; timeout 240 s. Prompt, mail text and schema go
@@ -101,7 +135,7 @@ Job (`cs-kernel`, `cs analysis run`):
   `--strict-mcp-config` and `--setting-sources ""`; this Claude accepts them there and lists no tool.
 - The operator's sessions share the login. The binary takes a lock around a renewal, and several sessions
   run on this login at once, but a renewal beside them was not forced; M2 checks it at the first one.
-- New mail first: `since` is `analysis_new_since` in the clone manifest, the release day, written once.
+- New mail first: `since` is `[analysis].new_since` in the clone manifest, the release day, written once.
 - Backlog: 2026-12-01 to that date, only from 23:00 to 04:00 Rome time, up to 70% of the Claude week,
   batches of at most 10 minutes, new mail asked between batches.
 
