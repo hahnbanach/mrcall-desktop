@@ -18,8 +18,8 @@ and scheduled replies keep their checks. The read-only `memory.list`
 ([entity memory](features/entity-memory-system.md#listing-the-people-and-companies)) and the
 [saved-model retirement](../../docs/execution-plans/2026-12-17-saved-model-retirement.md)
 are in the same source. Mail sync stores no unsent Gmail draft
-([email archive](features/email-archive.md#key-features)); the stored rows that are proven
-drafts are in `quarantined_draft_rows`, outside every reader of `emails`. The
+([email archive](features/email-archive.md#key-features)); 1,750 drafts that earlier releases
+stored are in `quarantined_draft_rows`, outside every reader of `emails`. The
 [paused R5 measurement](../../docs/execution-plans/2026-12-15-r5-evidence-coverage.md)
 owns its spending windows. IMAP and SMTP use
 existing app passwords. Firebase and Calendar OAuth remain separate.
@@ -99,9 +99,11 @@ production and Mario's Café profile hold no hand-written models.
   `.env`. Anthropic economy ranks no NARRATION model. One Support opus-5-5 source
   audit hit its 3,072-token output cap and is retried.
 
-- 1,174 stored rows of ours are in no mailbox and are not proven to be unsent drafts,
-  so they still count as our replies. Such a row can close a customer's open task and
-  keep the customer's mail from ever becoming one. The rows of `ZwpL…` are not
+- 1,175 more stored rows of ours are in no mailbox and still count as our replies. Such a
+  row can close a customer's open task and keep the customer's mail from ever becoming
+  one. 1,008 of them are drafts; the second run of the
+  [repair](../../docs/execution-plans/2026-12-24-draft-not-sent.md) moves these, and five
+  more that alone make a conversation look answered. The rows of `ZwpL…` are not
   repaired, because its mailbox refuses the login. A paid call
   on Support was refused once with "budget ledger is unavailable"; the cause is
   unknown. A draft whose headers the server never delivers blocks a person's
