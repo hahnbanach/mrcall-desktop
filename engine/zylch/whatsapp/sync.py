@@ -300,16 +300,15 @@ class WhatsAppSyncService:
           entries as WhatsApp itself sees them. Populated by neonize
           during the normal app-state sync; no extra round-trip needed.
 
-        We open the file read-only (SQLite WAL is concurrency-safe) and
+        We read the tables through :mod:`zylch.whatsapp.session_db` and
         upsert each LID into our own ``whatsapp_contacts`` table keyed
         by the LID itself, so ``list_threads`` can render the real
         contact name instead of a numeric pseudonym.
 
         Returns the number of LID contacts upserted.
         """
-        import sqlite3 as _sqlite3
-
         from zylch.storage.models import WhatsAppContact, WhatsAppMessage
+        from zylch.whatsapp import session_db
         from zylch.whatsapp.client import _default_wa_db
 
         # Distinct LID local-parts present in our messages (chat or sender).
@@ -335,9 +334,9 @@ class WhatsAppSyncService:
 
         wa_db = _default_wa_db()
         try:
-            conn = _sqlite3.connect(f"file:{wa_db}?mode=ro", uri=True)
+            conn = session_db.snapshot(wa_db, "whatsmeow_lid_map", "whatsmeow_contacts")
         except Exception as e:
-            logger.warning(f"[wa-sync] sync_lid_contacts: open {wa_db}: {e}")
+            logger.warning(f"[wa-sync] sync_lid_contacts: read {wa_db}: {e}")
             return 0
 
         # Build (lid, phone, name) tuples.
@@ -1183,9 +1182,8 @@ def get_archived_chat_jids() -> set[str]:
     under ``whatsmeow_chat_settings(our_jid, chat_jid, muted_until,
     pinned, archived)``; ``chat_jid`` there matches our
     ``whatsapp_messages.chat_jid`` form verbatim
-    (``<digits>@s.whatsapp.net`` / ``@g.us`` / ``@lid``). We open the
-    file read-only — exactly like :meth:`WhatsAppSyncService.sync_lid_contacts`
-    — so we never contend with the live whatsmeow connection.
+    (``<digits>@s.whatsapp.net`` / ``@g.us`` / ``@lid``). The table is read
+    through :mod:`zylch.whatsapp.session_db`, never opened by this process.
 
     Degrades to an EMPTY set on ANY failure (file missing, the table
     not present on an older session DB, a malformed row, …) — this is a
@@ -1193,14 +1191,13 @@ def get_archived_chat_jids() -> set[str]:
     archived flag is populated by app-state sync, so a chat archived on
     the phone only takes effect here after the next connect/sync.
     """
-    import sqlite3 as _sqlite3
-
+    from zylch.whatsapp import session_db
     from zylch.whatsapp.client import _default_wa_db
 
     wa_db = _default_wa_db()
     conn = None
     try:
-        conn = _sqlite3.connect(f"file:{wa_db}?mode=ro", uri=True)
+        conn = session_db.snapshot(wa_db, "whatsmeow_chat_settings")
         cur = conn.cursor()
         cur.execute("SELECT chat_jid FROM whatsmeow_chat_settings WHERE archived=1")
         archived = {row[0] for row in cur.fetchall() if row and row[0]}
