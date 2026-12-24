@@ -82,6 +82,55 @@ cs-kernel up to v0.77.1 names only `preparation.resume` in the deny list of its
 cron and in `DENIED_RPC`, so the scheduled operator of a clone on those versions
 can call `preparation.unpause` by itself.
 
+## Analysis on the operator's subscription (the external transport)
+
+An external batch is the same analysis-only pipeline, with every model request
+answered by a job outside the engine instead of a paid provider. The job calls
+three methods: `preparation.external_start`, `preparation.external_next` and
+`preparation.external_answer`
+(`zylch/services/external_analysis.py`, `zylch/llm/external.py`).
+
+- `external_start(since, until?, limit?, max_seconds?)` starts a batch on its own
+  thread and returns `{started: true}`, or `{started: false, reason: "busy"}`
+  while another run holds the pipeline. `since` is a date, inclusive; `until` is
+  exclusive and makes the run a backlog run. `limit` defaults to
+  `PREPARATION_BATCH_SIZE`, `max_seconds` to 600.
+- `external_next(wait?, backlog_state?)` waits at most 30 seconds and returns
+  `{running, request}`; a request is `{request_id, system, prompt, max_tokens}`.
+  A tool schema is part of `prompt`, and the engine builds the tool call itself
+  from the JSON object answered. `running: false` means no batch is running.
+- `external_answer(request_id, answer?, failure?, usage?)` returns `{accepted}`.
+  `answer` is the reply as one string; `failure` is `timeout`, `quota`, `login`,
+  `isolation` or `error`; `usage` holds the four token counts. Only the
+  outstanding request is accepted, once.
+
+Inside the run no other transport can be built or used, nothing is reserved on
+the dollar ledger, and `llm_usage` gets rows of transport and model
+`claude-subscription` with zero cost. The provider stop, the budget pre-check and
+a person's pause are neither obeyed nor changed. Chat and other work keep the
+paid path, and the mail sync loop runs during an external batch.
+
+One request is out at a time. A request nobody fetches within 60 seconds ends the
+batch; the 60 seconds start when the request is offered, not while it waits
+behind another. A handed-out request has 300 seconds. A batch also ends at its
+item limit or after `max_seconds`, and a backlog batch ends when new mail waits.
+A mail older than one already decided in its thread gets memory extraction and no
+task decision.
+
+No item pays for the agent. A passed deadline, `quota`, `login`, `isolation`,
+`error`, an unfetched request or a restart release the items in flight without a
+failure; a memory event's dispatch allowance is spent only by an answer of the
+right form. A `timeout` or an answer of the wrong form leaves the item pending:
+after three of them on one item, and an accepted answer for another, the item is
+suspended. Five different items in a row without a usable answer stop the batch
+with `timeout` (if any of them timed out) or `format`. The next
+`external_start` starts again whatever the stop code; `agent_stop_code` stands
+until an answer of the right form is accepted.
+
+`preparation.status` adds `mode` (`paid` or `external`), `job_last_contact`,
+`job_last_success`, `agent_stop_code`, `pending_new`, `pending_backlog`,
+`oldest_new_waiting` and `backlog_state`, which the job reports.
+
 ## RPC contract
 
 - `preparation.status()` returns `paused`, `running`, current/last-run `attempted`,
@@ -160,5 +209,7 @@ the scratch home, `MNEMONIC_CORPUS_PROFILE_DIR` reopens a profile,
 concurrent run refusal, shared limits, durable backoff, interrupted work,
 pause/resume, saved stop causes, provider retry, the start date, uncertain dispatched failures, immutable account identity and
 actual MemoryWorker/Storage checkpoint writes with fake semantic extraction.
+`tests/services/test_external_analysis.py` runs external batches, the real
+pipeline included, against a fake answerer and a controlled clock.
 RPC contract and existing memory/task worker suites exercise integration. No
 customer analysis or paid upstream call is needed by these tests.
