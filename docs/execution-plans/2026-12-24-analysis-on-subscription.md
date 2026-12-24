@@ -31,8 +31,8 @@ this change and `preparation.unpause` to the scheduled operator.
 
 Engine (`mrcall-desktop/engine`):
 
-- Methods `preparation.external_start(since, until, limit, max_seconds)`, `preparation.external_next(wait)`,
-  `preparation.external_answer(request_id, answer | failure)` and `preparation.external_changes(since)`.
+- Methods `preparation.external_start(since, until, limit, max_seconds)`, `preparation.external_next(wait)`
+  and `preparation.external_answer(request_id, answer | failure)`.
   `external_start` returns at once; the batch runs on its own thread under the pipeline lock and neither
   reads nor clears `paused`.
 - `external` transport in `LLMClient.create_message_sync`. While such a run is active any other transport
@@ -110,23 +110,17 @@ stored as sent has run.
 
 ## Taking back a wrong write
 
-`preparation.external_changes(since)` lists what external runs wrote: tasks closed (id, `close_actor`,
-time) and memory rewrites and merges (blob id, version id, reason, operation id). It is read after the first
-backlog batch, with the sample and the comparison of open tasks with the mailboxes.
-
-- A wrongly closed task: `tasks.reopen(task_id)`.
-- A wrongly rewritten record: `memory.restore_version(blob_id, version_id)`.
-- A wrong merge: the dropped record's text is retained as a `consolidate` version, but today no method
-  brings a dropped record back. M1 extends `memory.restore_version` to recreate it under its old id, and the
-  survivor is restored from its own version.
+A person finds what a run wrote by the run's times in the job log: a closed task carries `completed_at` and
+`close_actor`, and a rewritten or merged record keeps a `blob_versions` row with time, reason and operation
+id (`/memory versions <blob_id>`). `tasks.reopen` and `memory.restore_version` take back a close and a
+rewrite; a record dropped by a wrong merge has no way back, as today.
 
 ## Milestones
 
 M1 (engine, tests with a fake answerer): paid transports refused and no reservation; each of passed
 deadline, used-up quota, expired login and dead job charges nothing; restart with a request out charges
 nothing; after four expired requests on one mail the fifth attempt succeeds; a double answer writes nothing;
-a bad mail does not stop the queue; no reopen across batches; mail sync runs during a wait; a dropped record
-is restored.
+a bad mail does not stop the queue; no reopen across batches; mail sync runs during a wait.
 
 M2 (job, temporary local profile, installed engine and job, real Claude):
 
@@ -153,20 +147,21 @@ M4 (Café 124, installed release and job; new mail for a day, then the backlog):
 | Scheduled operator tries each method and `preparation.unpause`, both clones | Run log | All refused |
 | Backlog ceiling set below current use | `backlog_state`, `pending_new`, alert dry run | `weekly_ceiling`, new mail analysed, no stop |
 | Mail arriving during a night batch | Mail date and task time | Under one hour |
-| First backlog batch | Job log, subscription share, `external_changes` | Tokens, time, share recorded; sample judged |
+| First backlog batch | Job log, subscription share | Tokens, time, share recorded; sample judged |
 | New mail measured again after the backlog | As the first row | Under one hour |
 | Open tasks against the mailboxes after the backlog | `tasks.list`, the mails | None open on an answered conversation |
 | Old mail | `status.left_out` before and after | Unchanged |
 | No draft, no mail | `drafts.list` and the sent folder, job log | Nothing created by a run |
 
 Going back: remove the job's cron line first, then return to the previous engine; the profile stays paused as
-before. M3 is reverted by the script. Records already written are reviewed with `external_changes`, read
-before the engine is rolled back.
+before. M3 is reverted by the script. Records already written are reviewed as under "Taking back a wrong
+write".
 
 Owners: M1 `mrcall-desktop`; M2 `cs-kernel` and the Café clone's pin and manifest; M3 `hb`. M1 changes
 `engine/docs/features/bounded-preparation.md` with the code.
 
 ## Left out
 
-Codex and Antigravity, a network limit, other profiles, a tool for release activation, any opening of a live
+Codex and Antigravity, a network limit, bringing back a dropped record and a method that lists a run's writes
+(both in the engine backlog), other profiles, a tool for release activation, any opening of a live
 engine database by a second process.

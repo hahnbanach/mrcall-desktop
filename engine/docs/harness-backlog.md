@@ -228,6 +228,13 @@ Enforcement gaps, missing tooling, and documentation debt.
     Storage backend (in-memory SQLite is fine) instead of MagicMock —
     the LLMClient is the only piece worth mocking.
 
+- [ ] **A record dropped by a wrong merge cannot be brought back (discovered 2026-12-24):** its text is retained as
+  a `consolidate` version, but `memory.restore_version` needs a live record. Let it recreate the record under its
+  old ID.
+- [ ] **No method lists what a run wrote (discovered 2026-12-24):** a person reconstructs it from the run's times,
+  the closed tasks and the retained versions. A read method that lists a run's closed tasks, rewrites and merges
+  would answer it.
+
 ## Resolved
 
 - [x] `tools/factory.py` exceeds 500-line limit → split into 6 modules (2026-04-01)
