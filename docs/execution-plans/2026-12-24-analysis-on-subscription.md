@@ -78,10 +78,12 @@ Engine (`mrcall-desktop/engine`):
   `prompt` are plain strings; `prompt` holds everything else the model reads, the tool schema included.
   `running: false` means the batch is over, and is the answer when no run exists. `backlog_state`, when
   given, is stored as reported.
-- `external_answer(request_id, answer)` or `external_answer(request_id, failure)`: `answer` is the model's
+- `external_answer(request_id, answer, usage?)` or `external_answer(request_id, failure)`: `answer` is the model's
   reply as one string, which the engine checks for form (JSON possibly inside a code fence for
   `task_decision`); `failure` is `timeout`, `quota`, `login`, `isolation` or `error`. Returns
   `{"accepted": bool}`. Every failure but `timeout` ends the batch and charges nothing.
+  `usage` holds `input_tokens`, `output_tokens`, `cache_creation_input_tokens` and
+  `cache_read_input_tokens` of the call, which the engine records at zero cost.
 - `agent_stop_code` is `format`, `timeout`, `quota`, `login`, `isolation`, `error` or `deadline` (a handed
   out request passed its 300 s).
 - `status.pending_new` counts from the `since` of the last new-mail run; `pending_backlog` counts inside the
