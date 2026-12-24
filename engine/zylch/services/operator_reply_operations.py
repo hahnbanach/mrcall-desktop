@@ -159,6 +159,56 @@ def _where(actor):
             _operations.c.mailbox == actor.mailbox_id)
 
 
+def prepared_source_id(actor, draft):
+    """Resolve a prepared source through any completed ordinary draft replacements."""
+    from sqlalchemy import inspect as sql_inspect, literal
+    from zylch.storage.database import get_engine
+    from zylch.storage.mailbox_operations import RECEIPTS
+
+    if not draft.get("operation_id"):
+        return None
+    draft_id, message_id = draft["id"], draft["message_id_header"]
+    seen = set()
+    with get_engine().connect() as conn:
+        if not sql_inspect(conn).has_table(_operations.name):
+            return None
+        while draft_id not in seen:
+            seen.add(draft_id)
+            conditions = [RECEIPTS.c.owner == actor.mailbox_address, RECEIPTS.c.stage == "completed",
+                          RECEIPTS.c.draft_id == draft_id, RECEIPTS.c.source == draft.get("in_reply_to")]
+            if message_id is not None:
+                conditions.append(RECEIPTS.c.message_id == message_id)
+            rows = conn.execute(select(_operations.c.payload, _operations.c.result, _operations.c.state,
+                                       RECEIPTS.c.kind, RECEIPTS.c.result.label("receipt_result")).select_from(
+                _operations.join(RECEIPTS, RECEIPTS.c.request_key == literal("prepare:") + _operations.c.id)
+            ).where(*_where(actor), _operations.c.state.in_(["running", "uncertain", "completed"]),
+                    *conditions, RECEIPTS.c.kind.in_(["create", "update"]))).mappings().all()
+            for op in rows:
+                source_id = json.loads(op["receipt_result"] or "{}").get("source_id")
+                saved = json.loads(op["result"] or "{}")
+                if saved.get("draft_id") != draft_id and (saved.get("draft_id") is not None or op["state"] == "completed"):
+                    continue
+                # Without the previous RFC ID, a completed creation result must prove
+                # that preparation wrote the draft, rather than reusing an existing one.
+                if message_id is None and op["kind"] == "create" and not saved.get("created"):
+                    continue
+                payload = json.loads(op["payload"])
+                if (source_id and payload.get("mode", "draft") == "draft"
+                        and payload["source"]["source_email_id"] == source_id):
+                    return source_id
+            updates = conn.execute(select(RECEIPTS.c.target, RECEIPTS.c.result).where(
+                *conditions, RECEIPTS.c.kind == "update", RECEIPTS.c.target != draft_id)).mappings().all()
+            if len(updates) != 1:
+                return None
+            update = updates[0]
+            result = json.loads(update["result"] or "{}")
+            # An ordinary edit may have inherited a reuse receipt's source ID.
+            # The verified preparation, not that copied ID, establishes the source.
+            draft_id = update["target"]
+            message_id = (result.get("update_proof") or {}).get("old_identity", {}).get("rfc_message_id")
+    return None
+
+
 def before_draft_write(owner):
     active = _active.get()
     if active is None:

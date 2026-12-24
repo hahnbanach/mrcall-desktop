@@ -129,10 +129,16 @@ mail as for mail of the primary mailbox. Scheduled replies and MCP preparation
 answer mail of the primary mailbox only.
 
 The MCP sends the draft a person names, whoever wrote it. The stored mail it
-answers is found by `In-Reply-To` alone, in any mailbox and under any thread ID,
-because the thread that the draft's own headers give can differ from the stored
-one. A draft that answers no stored mail is refused with
-`exact_reply_source_unavailable`; `drafts.send` sends it.
+answers is found by `In-Reply-To` in any mailbox and under any stored thread ID.
+The completed mailbox receipt of a reply request identifies the source row
+while it exists. Completed ordinary edits retain that binding through their
+update receipts when In-Reply-To remains the same. A receipt that reuses an
+existing draft does not establish its source; the native draft's Message-ID
+identifies the receipt that wrote it. The original prepared receipt supplies
+the source even if an ordinary edit inherited an incorrect or missing source ID.
+Otherwise, different senders sharing that Message-ID make the source ambiguous. The draft's thread and references must be established by the source
+and its copies. The MCP refuses an absent or ambiguous source with
+`exact_reply_source_unavailable`; `drafts.send` is the person's direct sending route.
 
 A person's reply to certified mail answers the original inside the envelope:
 its Message-ID is the reply target of `In-Reply-To`, `References`, the draft

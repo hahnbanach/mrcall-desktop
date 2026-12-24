@@ -250,7 +250,7 @@ def reply_fields(source, actor):
         raise ReplyRefusal("exact_authorized_mailbox_required")
     source_id = source.get("id")
     target, root = person_request.reply_target(source), source.get("thread_id")
-    if not all(isinstance(value, str) and value for value in (source_id, target, root)):
+    if not all(isinstance(value, str) and value for value in (source_id, target, request.root if request else root)):
         raise ReplyRefusal("exact_source_headers_required")
     recipients = getaddresses([source.get("from_email") or ""])
     if request is not None:

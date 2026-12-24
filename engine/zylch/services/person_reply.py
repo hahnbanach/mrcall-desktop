@@ -156,8 +156,9 @@ class _Reply:
     def thread(self) -> list:
         """The mails of the conversation in every mailbox, once each, oldest first."""
         rows = person_request.conversation(self.owner, self.ask.thread,
-                                           lambda row: self.refusal(row) == "source_own_address")
-        self.copies = {row["id"]: person_request.mail_identity(row) for row in rows}
+                                           lambda row: self.refusal(row) == "source_own_address",
+                                           source_id=self.ask.source_id)
+        self.copies = {row["id"]: row for row in rows}
         return self.once(rows)
 
     def once(self, rows) -> list:
@@ -189,11 +190,8 @@ class _Reply:
                    key=lambda row: (self.former.isdisjoint(person_request.senders(row)), context.order(row)))
 
     def named(self) -> dict | None:
-        """The mail the person named: its own row, or the copy of it that counts."""
-        exact = next((row for row in self.rows if row["id"] == self.ask.source_id), None)
-        identity = self.copies.get(self.ask.source_id)
-        same = [row for row in self.rows if identity and person_request.mail_identity(row) == identity]
-        return exact or (same[-1] if same else None)
+        """The exact row the person named, including a different mailbox's copy."""
+        return self.copies.get(self.ask.source_id)
 
     def choose(self):
         self.rows = self.thread()

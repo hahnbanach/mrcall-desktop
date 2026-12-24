@@ -12,8 +12,8 @@ row: which Message-ID a reply to it names (:func:`reply_target`), whether it
 can be answered at all (:func:`unanswerable`), which mails are one conversation
 (:func:`conversation`), and which copy counts when the same mail lies in
 several mailboxes (:func:`one_mailbox_each`). A mail is known by its
-Message-ID, never by its thread: two mailboxes can keep the same mail under
-different thread IDs.
+Message-ID and sender: two mailboxes can keep the same mail under different
+thread IDs.
 """
 
 import re
@@ -44,7 +44,7 @@ class PersonRequest:
     source_id: str
     target: str
     references: tuple
-    thread_id: str = ""
+    thread_id: str | None = None
 
     def known_identifiers(self) -> set:
         return {self.root, self.target, *self.references}
@@ -69,36 +69,46 @@ def certified_refusal(row) -> str | None:
     return None if row.get("original_message_id") else "certified_original_unavailable"
 
 
-def mail_identity(row) -> str:
-    """The Message-ID that every stored copy of one mail shares.
-
-    A certified receipt names the mail it is about as its original; it is
-    still a mail of its own.
-    """
+def mail_message_id(row) -> str:
+    """The original Message-ID, or the receipt's own ID for a certified receipt."""
     if certified_refusal(row) == "certified_receipt":
         return row.get("message_id_header") or ""
     return reply_target(row)
+
+
+def mail_identity(row) -> tuple | None:
+    """Copies share the Message-ID and sender address."""
+    identifier, sender = mail_message_id(row), senders(row)
+    return (identifier, sender[0]) if identifier and len(sender) == 1 else None
+
+
+def stored_thread(row) -> str | None:
+    value = plain_thread_id(row.get("thread_id"))
+    return value if strict_identifier(value) else None
 
 
 def one_mailbox_each(rows, mailbox_ids) -> list:
     """The rows without the further copies of a mail that lies in several mailboxes.
 
     The first of ``mailbox_ids`` that holds a mail keeps it. Several rows of
-    one mail inside one mailbox stay, and so does a row without a Message-ID.
+    one mail inside one mailbox also count once; a row without an identity stays.
     """
     rank = {identifier: position for position, identifier in enumerate(mailbox_ids)}
 
     def position(row):
         return rank.get(row.get("mailbox_id"), len(rank))
 
-    best = {}
+    best, distinct = {}, []
     for row in rows:
         identity = mail_identity(row)
-        best[identity] = min(position(row), best.get(identity, len(rank)))
-    return [row for row in rows if not mail_identity(row) or position(row) == best[mail_identity(row)]]
+        if identity is None:
+            distinct.append(row)
+        elif identity not in best or position(row) < position(best[identity]):
+            best[identity] = row
+    return [*best.values(), *distinct]
 
 
-def conversation(owner, thread_id, ours=lambda row: False) -> list:
+def conversation(owner, thread_id, ours=lambda row: False, *, source_id=None) -> list:
     """Every stored row of a conversation, in any mailbox the profile has or had.
 
     The threads of all copies of one mail are one conversation, so each of
@@ -112,12 +122,36 @@ def conversation(owner, thread_id, ours=lambda row: False) -> list:
     while waiting:
         read |= waiting
         found = [row for name in waiting for row in store.get_thread_emails(owner, name, every_mailbox=True)]
-        mails = {mail_identity(row) for row in found if row["id"] not in rows} - {""}
-        near = store.get_emails_by_message_ids(owner, sorted(mails), answers=True)
+        if not rows:
+            # A missing stored thread still permits the mail's own ID as an entry.
+            found.extend(row for row in store.get_emails_by_message_ids(owner, list(waiting))
+                         if stored_thread(row) is None and mail_message_id(row) in waiting)
+            if source_id is not None:
+                named = next((row for row in found if row["id"] == source_id), None)
+                named = named or store.get_email_by_supabase_id(owner, source_id)
+                if named is not None:
+                    identity = mail_identity(named)
+                    if not strict_identifier(plain_thread_id(thread_id)) and any(
+                            row["id"] == source_id or identity and mail_identity(row) == identity for row in found):
+                        # A named mail can enter through a malformed alias; unrelated
+                        # rows stored under that unusable identifier do not follow it.
+                        found = [named]
+                    elif stored_thread(named) is None and (source_root(named) in waiting
+                                                          or mail_message_id(named) in waiting):
+                        found.append(named)
+        mails = {mail_identity(row) for row in found if row["id"] not in rows} - {None}
+        targets = {identity[0] for identity in mails}
+        near = store.get_emails_by_message_ids(owner, sorted(targets), answers=True)
         copies = [row for row in near if mail_identity(row) in mails]
-        answers = [row for row in near if row.get("in_reply_to") in mails and ours(row)]
+        # In another thread an answer can be inferred only for an unambiguous ID.
+        identities = {}
+        for row in near:
+            if mail_message_id(row) in targets:
+                identities.setdefault(mail_message_id(row), set()).add(mail_identity(row))
+        unambiguous = {target for target, known in identities.items() if len(known) == 1 and None not in known}
+        answers = [row for row in near if row.get("in_reply_to") in unambiguous and ours(row)]
         rows.update((row["id"], row) for row in (*found, *copies, *answers))
-        waiting = {plain_thread_id(row["thread_id"]) for row in copies} - read
+        waiting = {stored_thread(row) for row in copies} - read - {None}
     return list(rows.values())
 
 
@@ -126,21 +160,27 @@ def outgoing(rows, boxes) -> set:
 
     ``boxes`` gives the address of each mailbox the profile has or had.
     """
-    return {mail_identity(row) for row in rows if boxes.get(row.get("mailbox_id")) in senders(row)} - {""}
+    return {mail_identity(row) for row in rows if boxes.get(row.get("mailbox_id")) in senders(row)} - {None}
 
 
-def answered_by(owner, draft) -> dict | None:
-    """The stored mail that a draft answers, found by ``In-Reply-To`` alone.
+def source_rows(owner, target) -> list:
+    from zylch.storage.storage import Storage
 
-    The thread that the draft's own headers give can differ from the stored one.
-    """
+    return [row for row in Storage.get_instance().get_emails_by_message_ids(owner, [target] if target else [])
+            if reply_target(row) == target and certified_refusal(row) != "certified_receipt"]
+
+
+def answered_by(owner, draft, source_id=None) -> dict | None:
+    """Find the recorded source or a single mail identified by In-Reply-To."""
     from zylch.email import mailboxes
     from zylch.storage.storage import Storage
 
-    target = draft.get("in_reply_to")
-    rows = [row for row in Storage.get_instance().get_emails_by_message_ids(owner, [target] if target else [])
-            if reply_target(row) == target and certified_refusal(row) != "certified_receipt"]
-    # The same message can be delivered both certified and as ordinary mail.
+    rows = source_rows(owner, draft.get("in_reply_to"))
+    if source_id and Storage.get_instance().get_email_by_supabase_id(owner, source_id):
+        return next((row for row in rows if row["id"] == source_id), None)
+    identities = {mail_identity(row) for row in rows}
+    if len(rows) > 1 and (len(identities) != 1 or None in identities):
+        return None
     return min(one_mailbox_each(rows, [box.id for box in mailboxes.ranked(owner)]),
                key=lambda row: bool(row.get("pec_markers")), default=None)
 
@@ -198,12 +238,21 @@ def usable_references(row) -> list:
     return found if len(found) <= MAX_REFERENCES else [found[0], *found[1 - MAX_REFERENCES:]]
 
 
+def source_root(row) -> str:
+    """The row's usable stored root or its own threading headers."""
+    try:
+        return thread(unescape_ids(row.get("thread_id") or ""))
+    except AssignmentError:
+        references = usable_references(row)
+        return references[0] if references else reply_target(row)
+
+
 def from_row(mailbox: str, row, *, draft=None) -> PersonRequest:
     """The identity of one stored source row, or a refusal that names its cause.
 
     ``draft`` is the draft the person already has and asks to send: who the
     stored sender was no longer matters, only which message it answers. Its
-    own headers then name the thread and the references.
+    own headers must be established by the stored source and its copies.
     """
     if (
         not isinstance(row, dict)
@@ -212,7 +261,6 @@ def from_row(mailbox: str, row, *, draft=None) -> PersonRequest:
         or not isinstance(row.get("mailbox_id"), str)
         or not row["mailbox_id"]
         or not isinstance(row.get("thread_id"), str)
-        or not row["thread_id"]
     ):
         raise AssignmentError("exact_source_required")
     refused = unanswerable(row) if draft is None else certified_refusal(row)
@@ -221,11 +269,17 @@ def from_row(mailbox: str, row, *, draft=None) -> PersonRequest:
     target = reply_target(row)
     if not _MESSAGE_ID.fullmatch(target):
         raise AssignmentError("exact_source_required")
-    references = tuple(usable_references(row) if draft is None else draft.get("references") or ())
-    try:
-        root = thread(unescape_ids(row["thread_id"])) if draft is None else draft["thread_id"]
-    except AssignmentError:
-        root = references[0] if references else target
+    root, references = source_root(row), tuple(usable_references(row))
+    if draft is not None:
+        identity = mail_identity(row)
+        copies = [copy for copy in source_rows(mailbox, target)
+                  if copy["id"] == row["id"] or identity is not None and mail_identity(copy) == identity]
+        known = {target}
+        for copy in copies:
+            known.update((source_root(copy), *usable_references(copy)))
+        if draft.get("thread_id") in known:
+            root = draft["thread_id"]
+        references = tuple(sorted(known))
     return PersonRequest(
         mailbox=mailbox.strip().lower(),
         mailbox_id=row["mailbox_id"],
@@ -243,7 +297,7 @@ def matches_row(request: PersonRequest, row) -> bool:
         isinstance(row, dict)
         and row.get("id") == request.source_id
         and row.get("mailbox_id") == request.mailbox_id
-        and row.get("thread_id") == (request.thread_id or request.root)
+        and row.get("thread_id") == (request.root if request.thread_id is None else request.thread_id)
         and reply_target(row) == request.target
         and certified_refusal(row) is None
     )

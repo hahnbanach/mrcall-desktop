@@ -78,7 +78,7 @@ class PersonOperations(ReplyOperations):
             if not answered or not named or mail_identity(named) != answered:
                 return False
         return ask.thread == prior["source"]["thread_key"] or bool(answered) and answered in {
-            mail_identity(row) for row in conversation(owner, ask.thread)}
+            mail_identity(row) for row in conversation(owner, ask.thread, source_id=ask.source_id or prior["source"]["source_email_id"])}
 
     def begin(self, actor, request_key, payload) -> str | None:
         """Claim the key for this request, or return None when another request holds it already."""
