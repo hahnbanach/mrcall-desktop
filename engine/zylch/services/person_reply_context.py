@@ -118,7 +118,7 @@ def describe(row) -> dict:
 
 def named(row) -> dict:
     """A mail together with its conversation."""
-    return {**describe(row), "thread_id": plain_thread_id(row["thread_id"])}
+    return {**describe(row), "thread_id": plain_thread_id(row["thread_id"]) or person_request.source_root(row)}
 
 
 def newer(rows, source, ours) -> list:
@@ -152,7 +152,9 @@ def build(rows, source, instructions, ours) -> tuple:
     body, was_cut = cut(text(source), MAX_SOURCE_TEXT)
     context = {"source": shown(source, body), "instructions": instructions,
                "correspondence": {"coverage": "partial_synced_history", "emails": []}}
-    others = [row for row in rows if row["id"] != source["id"]]
+    identity = person_request.mail_identity(source)
+    others = [row for row in rows if row["id"] != source["id"]
+              and (identity is None or person_request.mail_identity(row) != identity)]
     ordinary = [row for row in others if not (row.get("original_message_id") or row.get("pec_markers"))]
     used, kept = _size(context), []
     for row in sorted(ordinary, key=order, reverse=True):

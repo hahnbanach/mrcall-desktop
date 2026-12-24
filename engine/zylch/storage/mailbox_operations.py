@@ -256,13 +256,16 @@ class MailboxOperations:
             ).values(stage=stage, result=json.dumps(result, sort_keys=True, allow_nan=False),
                      updated_at=time.time())).rowcount == 1
 
-    def provenance(self, owner, draft_id):
+    def provenance(self, owner, draft_id, message_id=None):
+        query = select(RECEIPTS).where(
+            RECEIPTS.c.owner == owner, RECEIPTS.c.draft_id == draft_id,
+            RECEIPTS.c.kind.in_(["create", "update"]), RECEIPTS.c.stage == "completed",
+        )
+        # A reuse receipt has its own generated Message-ID, not the ID of the actual draft.
+        if message_id is not None:
+            query = query.where(RECEIPTS.c.message_id == message_id)
         with self.engine.connect() as conn:
-            rows = conn.execute(select(RECEIPTS).where(
-                RECEIPTS.c.owner == owner, RECEIPTS.c.draft_id == draft_id,
-                RECEIPTS.c.kind.in_(["create", "update"]),
-                RECEIPTS.c.stage == "completed",
-            )).mappings().all()
+            rows = conn.execute(query).mappings().all()
         return _public(rows[0]) if rows else None
 
     def pending_legacy(self, owner, source):

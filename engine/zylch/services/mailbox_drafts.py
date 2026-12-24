@@ -43,7 +43,7 @@ class MailboxDrafts:
     def present(self, value):
         result = row(self.owner, value)
         result["mailbox_id"] = self.mailbox_id
-        provenance = self.operations.provenance(self.owner, result["id"])
+        provenance = self.operations.provenance(self.owner, result["id"], result["message_id_header"])
         if provenance:
             result["source_id"] = (provenance.get("result") or {}).get("source_id")
             result["operation_id"] = provenance["id"]

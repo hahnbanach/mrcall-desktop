@@ -151,7 +151,9 @@ thread history and identity set: the one predicate is
 reply is the exception: it reads the conversation with
 `person_request.conversation`, because a mail in a mailbox that was switched off
 is still a customer's mail. That function covers every mailbox the profile has or
-had and joins the threads of the copies of one mail. Rows, cursors and the memory
+had and joins the usable threads of rows with the same Message-ID and sender
+address (the original values for certified mail). The explicitly selected row
+supplies the reply fields. Rows, cursors and the memory
 extracted from them are kept: that memory is company knowledge. The attachment tools refuse a removed mailbox. Adding
 an address that matches a removed row revives that row with its id, rows
 and cursors; the duplicate refusal applies to active rows and to the

@@ -183,7 +183,8 @@ class GrantedEffects:
             draft = await asyncio.to_thread(mailbox.get, draft_id)
             if draft is None:
                 raise ReadError("draft_not_found:" + str(draft_id))
-            source = await asyncio.to_thread(person_request.answered_by, actor.mailbox_address, draft)
+            source_id = await asyncio.to_thread(replies.prepared_source_id, actor, draft)
+            source = await asyncio.to_thread(person_request.answered_by, actor.mailbox_address, draft, source_id)
             if source is None:
                 raise ReadError("exact_reply_source_unavailable:" + str(draft_id))
             request = person_request.from_row(actor.mailbox_address, source, draft=draft)

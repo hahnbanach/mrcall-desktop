@@ -81,7 +81,7 @@ def test_a_copy_named_by_the_person_is_the_same_mail_and_the_same_request(person
     copy = add_mail(1, sender=CUSTOMER, mailbox_id=add_mailbox(), message_id_header=ROOT)
     params = {"source_email_id": copy, "request_key": "a-key-that-names-a-copy", "body": "Our answer."}
     first = person.ask(**params)
-    assert first["ok"] and first["source"]["id"] == person.source and not warned(first)
+    assert first["ok"] and first["source"]["id"] == copy and warned(first)
     for source in (copy, person.source):
         again = person.ask(**{**params, "source_email_id": source})
         assert again["ok"] and again["draft_id"] == first["draft_id"]
@@ -111,8 +111,10 @@ def test_the_primary_copy_counts_whichever_thread_is_named(person, typed):
     copy = add_mail(1, thread=ELSEWHERE, sender=CUSTOMER, mailbox_id=box, message_id_header=ROOT)
     for source in ({}, {"source_email_id": copy}, {"source_email_id": person.source}):
         result = person.ask(thread_key=typed, check=True, **source)
-        assert result["ok"] and result["source"]["id"] == person.source, result
-        assert result["source"]["thread_id"] == ROOT and not warned(result)
+        selected = source.get("source_email_id", person.source)
+        assert result["ok"] and result["source"]["id"] == selected, result
+        assert result["source"]["thread_id"] == (ELSEWHERE if selected == copy else ROOT)
+        assert bool(warned(result)) == (selected == copy)
         assert copy not in [row["id"] for row in result["newer_messages"]]
     later = add_mail(2, thread=ELSEWHERE, sender=CUSTOMER, mailbox_id=box)
     result = person.ask(thread_key=typed, check=True)
@@ -121,7 +123,7 @@ def test_the_primary_copy_counts_whichever_thread_is_named(person, typed):
 
 def test_threads_are_joined_through_every_mail_they_share(person):
     box, third = add_mailbox(), "<a-third-thread@example.test>"
-    add_mail(1, thread=ELSEWHERE, mailbox_id=box, message_id_header=ROOT)
+    add_mail(1, thread=ELSEWHERE, mailbox_id=box, message_id_header=ROOT, sender=CUSTOMER)
     add_mail(2, thread=ELSEWHERE, mailbox_id=box, message_id_header="<shared@example.test>")
     add_mail(3, thread=third, message_id_header="<shared@example.test>")
     last = add_mail(4, thread=third, sender=CUSTOMER)
@@ -141,7 +143,7 @@ def test_the_same_request_through_the_other_thread_gives_the_same_draft(person):
     params = {"thread_key": ELSEWHERE, "source_email_id": copy, "request_key": "a-key-for-two-threads",
               "body": "Our answer."}
     first = person.ask(**params)
-    assert first["ok"] and first["source"]["id"] == person.source
+    assert first["ok"] and first["source"]["id"] == copy
     for thread in (ELSEWHERE, ROOT):
         for source in (copy, person.source, None):
             again = person.ask(**{**params, "thread_key": thread, "source_email_id": source})
@@ -195,6 +197,7 @@ def test_the_mcp_sends_an_answer_written_by_hand_under_another_thread(person, jo
     add_mail(1, thread=ELSEWHERE, sender="posta-certificata@provider.test", original_message_id=ROOT,
              pec_markers={"kind": "receipt", "reference_message_id": ROOT})
     earlier = "<earlier@customer.test>"
+    person.change(references=earlier)
     draft = put_draft(build(OWNER, to=[CUSTOMER], subject="Re: Question", body="By hand.", in_reply_to=ROOT,
                             references=[earlier, ROOT], message_id="<by-hand@example.test>"))
     message = sent(journey, draft)
@@ -401,3 +404,220 @@ def test_a_scheduled_request_still_answers_mail_of_the_primary_mailbox_only(pers
                               operator_origin_version=1, request_text="Answer the selected source message.")
     assert "exact_source_required" in str(response), response
     assert not NativeMailbox.drafts and not person.model.calls
+
+
+def test_selected_copy_supplies_the_reply_fields_and_model_source(person):
+    earlier = "<copy-ancestor@customer.test>"
+    person.change(cc_email="first@customer.test", body_plain="First copy")
+    copy = add_mail(1, sender=CUSTOMER, mailbox_id=add_mailbox(), message_id_header=ROOT,
+                    thread=ELSEWHERE, cc_email="second@customer.test",
+                    body_plain="Selected copy and quoted words", references=earlier)
+    person.change(source_id=copy, subject="Copy subject")
+    result = person.ask(thread_key=ROOT, source_email_id=copy)
+    assert result["ok"] and result["source"]["id"] == copy and result["cc"] == ["second@customer.test"], result
+    shown = person.sent_context()
+    assert shown["source"]["body"] == "Selected copy and quoted words"
+    assert shown["correspondence"]["emails"] == []
+    draft = the_draft()
+    assert str(draft["To"]) == CUSTOMER and str(draft["Cc"]) == "second@customer.test"
+    assert str(draft["Subject"]) == "Re: Copy subject"
+    assert str(draft["In-Reply-To"]) == ROOT and str(draft["References"]).split() == [ELSEWHERE, earlier, ROOT]
+
+
+@pytest.mark.parametrize("certified", [False, True])
+def test_same_id_with_another_sender_is_a_distinct_mail(person, certified):
+    person.change(from_email=OWNER)
+    values = {"message_id_header": ROOT}
+    if certified:
+        person.change(original_message_id=ORIGINAL, pec_markers={"kind": "transport"})
+        values.update(message_id_header="<another-envelope@provider.test>", original_message_id=ORIGINAL,
+                      pec_markers={"kind": "transport"})
+    selected = add_mail(1, sender=CUSTOMER, mailbox_id=add_mailbox(), **values)
+    result = person.ask(source_email_id=selected, body="Our answer.")
+    assert result["ok"] and result["source"]["id"] == selected and result["to"] == [CUSTOMER], result
+    assert str(the_draft()["In-Reply-To"]) == (ORIGINAL if certified else ROOT)
+
+
+def test_same_id_different_customer_does_not_replace_selected_source_or_hide_existing_draft(person):
+    customer = "another@customer.test"
+    selected = add_mail(1, sender=customer, mailbox_id=add_mailbox(), message_id_header=ROOT)
+    result = person.ask(source_email_id=selected, body="Answer.", request_key="selected-customer-reply-key")
+    assert result["ok"] and result["source"]["id"] == selected and result["to"] == [customer], result
+    refused(person.ask(source_email_id=person.source, body="Answer.", request_key="selected-customer-reply-key"),
+            "request_key_conflict")
+    existing = refused(person.ask(source_email_id=person.source, body="Other reply."), "draft_exists")
+    assert existing["existing_draft"]["id"] == result["draft_id"]
+
+
+@pytest.mark.parametrize("bad", ["", "broken thread"])
+def test_unusable_copy_thread_adds_no_other_mails(person, bad):
+    person.change(thread_id=bad)
+    box = add_mailbox()
+    copy = add_mail(1, sender=CUSTOMER, mailbox_id=box, message_id_header=ROOT, thread=ELSEWHERE)
+    other = add_mail(2, thread=bad, sender="another@customer.test")
+    assert refused(person.ask(thread_key=ELSEWHERE, source_email_id=other, check=True), "source_unknown")
+    if bad:
+        checked = person.ask(thread_key=bad, source_email_id=person.source, check=True)
+        assert checked["ok"] and other not in [row["id"] for row in checked["newer_messages"]]
+    result = person.ask(thread_key=ELSEWHERE, source_email_id=person.source, body="Answer.")
+    assert result["ok"] and result["source"]["id"] == person.source, result
+    assert str(the_draft()["References"]) == ROOT
+    assert person.ask(thread_key=ELSEWHERE, source_email_id=copy, body="Answer.", check=True)["cause"] == "draft_exists"
+
+
+def test_mail_itself_supplies_missing_thread(person, journey):
+    person.change(thread_id="")
+    result = person.ask(source_email_id=person.source, body="Answer.")
+    assert result["ok"], result
+    assert str(sent(journey, result["draft_id"])["In-Reply-To"]) == ROOT
+
+
+@pytest.mark.parametrize("certified", [False, True])
+def test_mcp_refuses_unbound_sender_collision(person, journey, certified):
+    target = ORIGINAL if certified else ROOT
+    values = {"message_id_header": ROOT}
+    if certified:
+        person.change(original_message_id=target, pec_markers={"kind": "transport"})
+        values.update(original_message_id=target, message_id_header="<other-envelope@provider.test>",
+                      pec_markers={"kind": "transport"})
+    add_mail(1, sender="another@customer.test", mailbox_id=add_mailbox(), thread=ELSEWHERE, **values)
+    draft = put_draft(build(OWNER, to=[CUSTOMER], subject="Answer", body="By hand.", in_reply_to=target,
+                            references=[target]))
+    with pytest.raises(Exception, match="exact_reply_source_unavailable"):
+        asyncio.run(journey.effects.send("token", "ambiguous-source-send-key", draft))
+    assert NativeMailbox.transmissions == 0
+
+
+def test_mcp_rejects_foreign_refs_even_when_source_is_established(person, journey):
+    result = person.ask(body="Answer.")
+    add_mail(1, sender="another@customer.test", mailbox_id=add_mailbox(), thread=ELSEWHERE, message_id_header=ROOT)
+    value = next(iter(NativeMailbox.drafts.values()))
+    value["raw"] = build(OWNER, to=[CUSTOMER], subject="Changed", body="Answer.", in_reply_to=ROOT,
+                         references=[ELSEWHERE, ROOT], message_id=str(parsed(value["raw"])["Message-ID"]))
+    outcome = asyncio.run(journey.effects.send("token", "foreign-reference-send-key", result["draft_id"]))
+    assert not outcome["ok"] and NativeMailbox.transmissions == 0, outcome
+
+
+def test_mcp_answers_established_source_and_accepts_refs_from_genuine_copies(person, journey):
+    earlier = "<copy-ancestor@customer.test>"
+    add_mail(1, sender=CUSTOMER, mailbox_id=add_mailbox(), thread=ELSEWHERE, message_id_header=ROOT, references=earlier)
+    result = person.ask(body="Answer.")
+    other = add_mail(2, sender="another@customer.test", mailbox_id=add_mailbox("third@second.test"), message_id_header=ROOT)
+    from zylch.services.mailbox_drafts import MailboxDrafts
+    existing = MailboxDrafts(OWNER).create(to=["another@customer.test"], subject="Other answer", body="Other text.",
+                                          thread_id=ROOT, in_reply_to=ROOT, references=[ROOT], source_id=other,
+                                          request_key="ordinary-reuse-after-person")
+    assert existing["id"] == result["draft_id"] and not existing["created"]
+    value = next(iter(NativeMailbox.drafts.values()))
+    value["raw"] = build(OWNER, to=[CUSTOMER], subject="Changed", body="Answer.", in_reply_to=ROOT,
+                         references=[earlier, ELSEWHERE, ROOT], message_id=str(parsed(value["raw"])["Message-ID"]))
+    message = sent(journey, result["draft_id"])
+    assert str(message["To"]) == CUSTOMER and str(message["References"]).split() == [earlier, ELSEWHERE, ROOT]
+
+
+@pytest.mark.parametrize("edit", [False, True])
+def test_mcp_does_not_use_an_ordinary_create_receipt_to_resolve_ambiguity(person, journey, edit):
+    from zylch.services.mailbox_drafts import MailboxDrafts
+
+    second = add_mail(1, sender="another@customer.test", mailbox_id=add_mailbox(), message_id_header=ROOT)
+    draft = put_draft(build(OWNER, to=[CUSTOMER], subject="Answer", body="By hand.", in_reply_to=ROOT,
+                            references=[ROOT]))
+    reused = MailboxDrafts(OWNER).create(to=[CUSTOMER], subject="Other answer", body="Other text.",
+                                        in_reply_to=ROOT, thread_id=ROOT, references=[ROOT], source_id=second,
+                                        request_key="ordinary-create-selected-key")
+    assert reused["id"] == draft and not reused["created"]
+    if edit:
+        from zylch.rpc.draft_actions import drafts_update
+        edited = asyncio.run(drafts_update({"draft_id": draft, "body": "Edited answer.",
+                                            "request_key": "unverified-ordinary-edit"}, lambda *a: None))
+        assert edited["ok"], edited
+        draft = edited["draft"]["id"]
+    with pytest.raises(Exception, match="exact_reply_source_unavailable"):
+        asyncio.run(journey.effects.send("token", "ordinary-reused-draft-send", draft))
+    assert NativeMailbox.transmissions == 0
+
+
+@pytest.mark.parametrize("collision", [False, True])
+def test_mcp_falls_back_to_unambiguous_source_if_recorded_row_is_gone(person, journey, collision):
+    from zylch.storage.models import Email
+
+    draft = person.ask(body="Answer.")["draft_id"]
+    with db.get_session() as session:
+        session.query(Email).filter(Email.id == person.source).delete()
+    add_mail(1, sender=CUSTOMER, message_id_header=ROOT)
+    if collision:
+        add_mail(2, sender="another@customer.test", mailbox_id=add_mailbox(), message_id_header=ROOT)
+        with pytest.raises(Exception, match="exact_reply_source_unavailable"):
+            asyncio.run(journey.effects.send("token", "removed-source-send-key", draft))
+        assert NativeMailbox.transmissions == 0
+    else:
+        assert str(sent(journey, draft)["To"]) == CUSTOMER
+
+
+def test_mcp_uses_completed_mailbox_receipt_when_reply_record_is_unclosed(person, journey):
+    result = person.ask(body="Answer.")
+    with db.get_engine().begin() as conn:
+        conn.exec_driver_sql("UPDATE operator_reply_operations SET state='uncertain', result=NULL WHERE id=?",
+                             (result["operation_id"],))
+    add_mail(1, sender="another@customer.test", mailbox_id=add_mailbox(), message_id_header=ROOT)
+    assert str(sent(journey, result["draft_id"])["To"]) == CUSTOMER
+
+
+@pytest.mark.parametrize("edits", [1, 2])
+def test_mcp_keeps_the_prepared_source_after_ordinary_body_edits(person, journey, edits, monkeypatch):
+    from zylch.rpc.draft_actions import drafts_update
+
+    if edits == 2:
+        # The real IMAP provider also retains the old RFC Message-ID in its update proof.
+        original_get = NativeMailbox.get_draft
+
+        def get_with_rfc_id(self, identifier):
+            value = original_get(self, identifier)
+            if value is not None:
+                value["identity"]["rfc_message_id"] = str(parsed(value["raw"])["Message-ID"])
+            return value
+
+        monkeypatch.setattr(NativeMailbox, "get_draft", get_with_rfc_id)
+    draft = person.ask(body="Answer.")["draft_id"]
+    add_mail(1, sender="another@customer.test", mailbox_id=add_mailbox(), message_id_header=ROOT)
+    for number in range(edits):
+        body = f"Edited answer {number}."
+        edited = asyncio.run(drafts_update({"draft_id": draft, "body": body,
+                                            "request_key": f"ordinary-body-edit-{number}"}, lambda *a: None))
+        assert edited["ok"] and edited["draft"]["source_id"] == person.source, edited
+        assert edited["draft"]["id"] != draft
+        draft = edited["draft"]["id"]
+    message = sent(journey, draft)
+    assert str(message["To"]) == CUSTOMER and text_of(message) == body
+
+
+@pytest.mark.parametrize("wrong_id", [False, True])
+@pytest.mark.parametrize("historical", [False, True], ids=["current", "historical-edit"])
+def test_ordinary_reuse_does_not_change_prepared_source_after_edit(person, journey, monkeypatch, wrong_id, historical):
+    from zylch.rpc.draft_actions import drafts_update
+    from zylch.services.mailbox_drafts import MailboxDrafts
+
+    draft = person.ask(body="Answer.")["draft_id"]
+    other = add_mail(1, sender="another@customer.test", mailbox_id=add_mailbox(), message_id_header=ROOT)
+    service = MailboxDrafts(OWNER)
+    reused = service.create(to=[CUSTOMER], subject="Other answer", body="Other text.", in_reply_to=ROOT,
+                            thread_id=ROOT, references=[ROOT], source_id=other if wrong_id else None,
+                            request_key="ordinary-reuse-before-edit-key")
+    assert reused["id"] == draft and not reused["created"]
+    with monkeypatch.context() as patch:
+        if historical:
+            # Reproduce an edit recorded by the old lookup selecting the reuse receipt.
+            from zylch.storage.mailbox_operations import MailboxOperations
+            original = MailboxOperations.provenance
+            reused_receipt = service.operation("ordinary-reuse-before-edit-key")
+
+            def old_lookup(self, owner, draft_id, *args):
+                return reused_receipt if draft_id == draft else original(self, owner, draft_id, *args)
+
+            patch.setattr(MailboxOperations, "provenance", old_lookup)
+        edited = asyncio.run(drafts_update({"draft_id": draft, "body": "Edited answer.",
+                                            "request_key": "edit-after-reuse-key"}, lambda *a: None))
+    expected = (other if wrong_id else None) if historical else person.source
+    assert edited["ok"] and edited["draft"]["source_id"] == expected, edited
+    message = sent(journey, edited["draft"]["id"])
+    assert str(message["To"]) == CUSTOMER and text_of(message) == "Edited answer."
