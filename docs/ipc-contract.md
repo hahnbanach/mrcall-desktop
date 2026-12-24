@@ -900,7 +900,7 @@ draft can carry, counted from 1. The map is
 
 - `answerable` lists up to 20 `{id, from_email, date, subject}`, newest first, for a cause about the chosen mail.
 - `existing_draft` is `{id, to, cc, subject, updated_at}`. `refers_to` is the stored mail a certified receipt is about, with `answerable`.
-- `review` holds the model's doubts and missing facts. They never replace the text and are never in it.
+- `review` holds the model's doubts and missing facts. They never replace the text and are never in it. With `generation_unusable` it holds the reason the model gave for writing no text, after two requests.
 - `unsaved_body` returns the text when it was written and no draft holds it. It is never stored or logged.
 - `newer_messages` and the warning `already_answered` report mail that is later than the one being answered. The other warnings are `cc_unreadable`, `cc_read_leniently`, `certified_source` and `draft_unreadable`, whose value is the handle of a draft that names no mail and whose headers cannot be presented. An unusable address in the customer's Cc is left out with one of the two `cc_` warnings; it never stops the draft.
 - `omitted` counts the other mail left out of the model's context, which holds at most 100 mails and 196,608 bytes. A text over 65,536 bytes of the mail being answered is cut.

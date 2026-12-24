@@ -121,8 +121,17 @@ with `body`, `reason` and `missing_facts`, accepted inside a code fence; doubts
 and missing facts are returned next to the draft. The request states adaptive
 reasoning with effort `low` and one limit of 16,384 tokens for reasoning and
 text, and carries the schema where the model's published metadata supports it. An
-adapter model decides its own request. An answer without a usable text, or one
-cut off by the limit, is a named cause and writes nothing.
+adapter model decides its own request. An answer cut off by the limit is a named
+cause and writes nothing.
+
+Whether the mail needs a reply is the person's decision, already made. The
+prompt says so for every kind of mail, published instructions not to reply
+included; the model's opinion goes in `reason`. An answer without a usable body
+is asked once more with a statement of the omission. The second request reserves
+its own maximum in the daily budget and starts only after the first one is
+settled (`PersonOperations.may_dispatch_again`); a third never starts, and
+scheduled and MCP operations keep one paid request. If there is still no text,
+the refusal carries the model's reason in `review`, also when its key is repeated.
 
 The rest of this section describes scheduled and MCP generation. It requests one
 closed strict JSON-schema object with exactly four required fields: `decision`,

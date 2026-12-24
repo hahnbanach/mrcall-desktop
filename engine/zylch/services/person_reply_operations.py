@@ -2,7 +2,8 @@
 
 The row, its paid-dispatch reservation and the checks under the company writer
 are the shared ones. A person's reply never compares the other mail of the
-thread, and text they wrote themselves reads no instructions.
+thread, text they wrote themselves reads no instructions, and an answer of the
+model without a text allows one second paid request.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from uuid import uuid4
 from sqlalchemy import select, update
 
 from zylch.storage.mailbox_operations import RECEIPTS
+from zylch.storage.models import LlmReservation
 
 from . import operator_reply_operations as shared
 from .operator_reply_operations import (
@@ -31,6 +33,18 @@ _STOPPED = "failed_before_dispatch"
 class PersonOperations(ReplyOperations):
     def __init__(self, revalidate):
         super().__init__(revalidate=revalidate, context_reader=lambda *_: None)
+        self._second_dispatch = False
+
+    def allow_second_dispatch(self) -> None:
+        """The model answered without a usable text, so this request may ask it once more."""
+        self._second_dispatch = True
+
+    def may_dispatch_again(self, conn, reservations) -> bool:
+        """One second request, only after :meth:`allow_second_dispatch` and only when the first
+        one is settled: an operation never holds two open costs, and a third request never starts."""
+        return (self._second_dispatch and len(reservations) == 1 and conn.execute(
+            select(LlmReservation.settled_at).where(LlmReservation.id == reservations[0])).scalar_one_or_none()
+            is not None)
 
     def known(self, actor, ask) -> dict | None:
         """The row of this key, when it belongs to the same request."""

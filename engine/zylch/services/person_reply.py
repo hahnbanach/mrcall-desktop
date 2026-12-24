@@ -78,7 +78,7 @@ class _Reply:
                 except BaseException as error:
                     stop = error if isinstance(error, Refusal) else self.failure(
                         error, None, prefix="reply_generation_failed:")
-                    await asyncio.shield(asyncio.to_thread(self.operations.stop, self.actor, operation, stop))
+                    await asyncio.shield(asyncio.to_thread(self.without_text, operation, stop))
                     if stop is error or not isinstance(error, Exception):
                         raise
                     logger.error("[person-reply] operation=%s generation failed\n%s", operation, outcome.where(error))
@@ -308,14 +308,33 @@ class _Reply:
         if self.documents is not None and _versions(self.instructions()) != _versions(self.documents):
             raise Refusal("instructions_changed", "current_instruction_versions_required")
 
+    def without_text(self, operation, stop):
+        """Close an operation that has no text; a repeated key shows the model's reason again."""
+        if self.result["review"] is not None:
+            self.operations.note(self.actor, operation, self.notes())
+        self.operations.stop(self.actor, operation, stop)
+
     async def generate(self) -> str:
+        """The model's text. The person decided to answer, so an answer without a text is asked once
+        more; if there is still none, the refusal carries the reason the model gave."""
         from . import operator_reply_generation as generation
 
         written = await generation.generate_for_person(self.model_context, self.ask.request)
-        self.result["review"] = {"reason": written.reason, "missing_facts": written.missing_facts}
+        self.review(written)
+        if written.refused:
+            logger.warning("[person-reply] operation=%s no usable text (%s), asking once more",
+                           self.result["operation_id"], written.refused)
+            self.operations.allow_second_dispatch()
+            written = await generation.generate_for_person(self.model_context, self.ask.request, again=True)
+            self.review(written)
         if written.refused:
             raise Refusal(contract_cause(written.refused), written.refused)
         return written.body
+
+    def review(self, written):
+        """The doubts about the text, or the last reason why there is no text."""
+        if not written.refused or written.reason or written.missing_facts or self.result["review"] is None:
+            self.result["review"] = {"reason": written.reason, "missing_facts": written.missing_facts}
 
     # The write
 

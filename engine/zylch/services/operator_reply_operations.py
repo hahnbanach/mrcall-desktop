@@ -281,10 +281,10 @@ def link_reservation(conn, reservation, request_kwargs):
     if row["state"] != "running" or row["executor"] != _process() or reservation.owner_id != actor.profile_uid:
         raise ReplyRefusal("reservation_operation_mismatch")
     reservations = json.loads(row["reservation_ids"])
-    if reservations:
+    if reservations and not service.may_dispatch_again(conn, reservations):
         raise ReplyRefusal("one_paid_dispatch_per_operation")
     conn.execute(update(_operations).where(_operations.c.id == operation).values(
-        reservation_ids=_json([reservation.id]), updated_at=time.time()))
+        reservation_ids=_json([*reservations, reservation.id]), updated_at=time.time()))
 
 
 class ReplyOperations:
@@ -304,6 +304,11 @@ class ReplyOperations:
         self.conflicts = conflicts
 
     capability = staticmethod(capability)
+
+    def may_dispatch_again(self, conn, reservations) -> bool:
+        """Whether an operation that already paid for a model request may pay for another one.
+        Never here; a person's operation has one bounded exception."""
+        return False
 
     def check_open(self, actor, operation) -> None:
         """Called after a mailbox write is reserved and before it is sent. Only a person's
