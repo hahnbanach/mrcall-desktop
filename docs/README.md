@@ -137,4 +137,5 @@ anywhere in the repo):
 - [One build for every hosted engine](briefs/2026-11-19-one-hosted-engine-build.md) — how the united hosted package is composed and what it changes for each unit; its [execution plan](execution-plans/2026-11-19-one-hosted-engine-build.md) is superseded and keeps the per-unit procedures.
 
 - [Main is the hosted line](briefs/2026-11-20-main-is-the-hosted-line.md) — hosted release policy and the three-day hold on a thread a member answered by hand. The [hosted-line plan](execution-plans/2026-11-20-main-is-the-hosted-line.md) records unit bindings and rollback at that delivery. The [mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) records the installed mailbox candidate.
+- [An unsent draft is never stored as a mail we sent](execution-plans/2026-12-24-draft-not-sent.md) — proposed brief and plan: evidence, exclusion at sync, repair of stored rows.
 - [Assignment mailbox diagnostics](briefs/2026-11-22-assignment-mailbox-diagnostics.md) and [verification plan](execution-plans/2026-11-22-assignment-mailbox-diagnostics.md) cover mailbox identification when a profile fails its membership check.
