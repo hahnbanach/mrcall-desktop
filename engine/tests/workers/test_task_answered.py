@@ -26,7 +26,11 @@ OWNER, US, CUSTOMER = "owner", "alice@example.com", "a@client.test"
 
 @pytest.fixture
 def store(fresh_db, monkeypatch):  # noqa: F811
+    from zylch.config import settings
+
     monkeypatch.setenv("EMAIL_ADDRESS", US)
+    # Settings are built once, with the address that the first test of the process had set.
+    monkeypatch.setattr(settings, "email_address", US)
     return Storage()
 
 
@@ -248,3 +252,42 @@ def test_own_closures_do_not_invalidate_other_judged_tasks(store):
         _task(name, 4)
         _mail(f"reply-{name}", 3, ours=True, thread_id=f"<{name}@test>")
     assert close_answered_tasks(OWNER, store) == (2, 0)
+
+
+@pytest.mark.parametrize("sender", [CUSTOMER, "b@client.test"])
+@pytest.mark.parametrize("removed", [False, True])
+def test_shared_message_id_only_closes_for_copies_of_the_same_sender(store, sender, removed):
+    from zylch.storage.models import Mailbox
+
+    with get_session() as session:
+        session.add(Mailbox(id="second", owner_id=OWNER, address="second@example.com",
+                            removed_at=datetime.now(timezone.utc) if removed else None))
+    _mail("first", 5, message_id_header="<shared@test>", thread_id="<first@test>")
+    _mail("second", 5, mailbox_id="second", from_email=sender,
+          message_id_header="<shared@test>", thread_id="<second@test>")
+    _task("first", 4)
+    _task("second", 4)
+    with get_session() as session:
+        session.query(TaskItem).filter_by(event_id="second").update({"contact_email": sender})
+    _mail("reply", 3, ours=True, thread_id="<second@test>" if removed else "<first@test>",
+          in_reply_to="<shared@test>", to_email=sender if removed else CUSTOMER)
+    store.user_set(OWNER)  # initialize the lazy identity lookup before taking the snapshot
+    expected = SYNC if sender == CUSTOMER else None
+    assert close_answered_tasks(OWNER, store) == ((1 if removed else 2) if expected else 0, 0)
+    assert _tasks() == {"first": expected, "second": None if removed else expected}
+
+
+def test_collision_in_removed_mailbox_defers_subsequent_active_conversation(store):
+    from zylch.storage.models import Mailbox
+
+    with get_session() as session:
+        session.add(Mailbox(id="former", owner_id=OWNER, address="former@example.com",
+                            removed_at=datetime.now(timezone.utc)))
+    _mail("former", 8, mailbox_id="former", message_id_header="<shared@test>",
+          thread_id="<former-root@test>")
+    _mail("other", 7, from_email="b@client.test", message_id_header="<shared@test>")
+    _mail("later", 5, thread_id="<former-root@test>")
+    _task("later", 4)
+    _mail("reply", 3, ours=True, thread_id="<former-root@test>", in_reply_to="<later@test>")
+    assert close_answered_tasks(OWNER, store) == (0, 0)
+    assert _tasks() == {"later": None}

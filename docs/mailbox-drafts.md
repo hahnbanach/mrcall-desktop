@@ -126,9 +126,9 @@ the engine does not read `Reply-To`
 
 `services/person_reply.py` answers mail of every mailbox the profile has or had;
 [the reply contract](ipc-contract.md#a-persons-reply) says which copy counts and
-whose addresses are the company's. Sending such a draft closes the task of the
-mail as for mail of the primary mailbox. Scheduled replies and MCP preparation
-answer mail of the primary mailbox only.
+whose addresses are the company's. After sending, sync can close the task of an
+active mailbox. An answered task of a switched-off mailbox stays open.
+Scheduled replies and MCP preparation answer mail of the primary mailbox only.
 
 The MCP sends the draft a person names, whoever wrote it. The stored mail it
 answers is found by `In-Reply-To` in any mailbox and under any stored thread ID.

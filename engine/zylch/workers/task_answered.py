@@ -65,6 +65,10 @@ def _conversations(owner_id: str):
             Email.original_message_id, Email.in_reply_to, Email.from_email,
             Email.to_email, Email.cc_email, Email.date_timestamp, Email.is_auto_reply,
         ).filter(Email.owner_id == owner_id, Storage.active_mailbox_filter(owner_id)).order_by(Email.created_at, Email.id).all()
+    return mails, _roots(mails)
+
+
+def _roots(mails):
     parent: Dict[str, str] = {}
 
     def root(name: str) -> str:
@@ -79,7 +83,7 @@ def _conversations(owner_id: str):
             name = _plain(header)
             if name:
                 parent[root(name)] = root(row)
-    return mails, root
+    return root
 
 
 def standalone_mail_ids(owner_id: str) -> Set[str]:
@@ -100,13 +104,31 @@ def open_tasks(owner_id: str, ours: Collection[str]) -> List[OpenTask]:
         tasks = session.query(TaskItem.id, TaskItem.created_at, TaskItem.dedup_skip_until,
                               TaskItem.sources).filter(ordinary_tasks(owner_id),
                               TaskItem.completed_at.is_(None)).order_by(TaskItem.created_at, TaskItem.id).all()
-    if not tasks:
-        return []
+        if not tasks:
+            return []
+        identities = session.query(Email.id, Email.thread_id, Email.in_reply_to,
+                                   Email.message_id_header, Email.original_message_id, Email.from_email).filter(
+            Email.owner_id == owner_id
+        ).all()
     mails, root = _conversations(owner_id)
     row_ids = {str(mail.id) for mail in mails}
     now = datetime.now(timezone.utc).timestamp()
     asked: Dict[str, float] = {}
     uncertain = set()
+    senders: Dict[str, str] = {}
+    collisions = set()
+    # Removed mailboxes supply collision evidence only, never answers.
+    for mail in identities:
+        sender = (mail.from_email or "").strip().lower()
+        for header in (mail.message_id_header, mail.original_message_id):
+            name = _plain(header)
+            if name and senders.setdefault(name, sender) != sender:
+                collisions.add(name)
+    if collisions:
+        all_root = _roots(identities)
+        ambiguous = {all_root(name) for name in collisions}
+        uncertain.update(root(f"row:{mail.id}") for mail in mails
+                         if all_root(f"row:{mail.id}") in ambiguous)
     replied: Dict[str, Tuple[float, str]] = {}
     held: Dict[str, Set[str]] = defaultdict(set)
     for mail in mails:
