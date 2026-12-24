@@ -41,11 +41,13 @@ unresolved liability, not live exposure — it is reported as `stale_holds` /
 allowance. Without that horizon a hold nothing can settle — a direct-provider
 call has no receipt path, so `usage.reconcile` cannot close one — shrank every
 following day permanently.
-When the ledger cannot be read or written, the call is refused with "budget
-ledger is unavailable" and nothing is dispatched. The log then holds one line,
-`[budget] ledger transaction failed error=<class> sqlite=<code>`, without the
-statement, its values or the database path. It is written outside the private
-scope of a model request, which would blank it.
+When a ledger transaction fails, the call is refused with "budget ledger is
+unavailable; no new paid call was authorized" and nothing is dispatched. The log
+then holds one line, `[budget] ledger transaction failed error=<class>
+sqlite=<code>`, without the statement, its values or the database path. It is
+written outside the private scope of a model request, which would blank it. When
+the ledger tables are missing, the refusal says "initialize the engine database"
+instead and that line is not written.
 
 A reply operation holds one paid request. Only a person's reply can hold a second
 one, when the first answer has no usable text: it reserves its own maximum and

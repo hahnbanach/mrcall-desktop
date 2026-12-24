@@ -97,8 +97,9 @@ production and Mario's Café profile hold no hand-written models.
   `.env`. Anthropic economy ranks no NARRATION model. One Support opus-5-5 source
   audit hit its 3,072-token output cap and is retried.
 
-- A draft written on Gmail's web page is stored as mail our side sent. It can
-  close a customer's open task and keep a new mail from becoming one. A paid call
+- **High priority:** an unsent Gmail draft is stored as mail our side sent, the
+  drafts of `cs draft-reply` included. It can close a customer's open task and keep
+  the customer's mail from ever becoming one. A paid call
   on Support was refused once with "budget ledger is unavailable"; the cause is
   unknown. A draft whose headers the server never delivers blocks a person's
   replies in that mailbox. `drafts.list` and scheduled preparation download the
