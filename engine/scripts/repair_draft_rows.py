@@ -12,16 +12,25 @@ such a row closed. The mailbox is only read.
     tasks TASK ...    was the customer answered since? changes nothing
     reopen TASK ...   the same, and reopen the tasks without an answer
 
-TASK is an ID or its first eight or more characters. Run it beside the engine
-with the Python of its installed release (dev88 or later: an older sync stores
+`preview --second` and `apply --second DIGEST` come after that run. They move the
+rows it left: drafts recognised by their form, by the series they were written in
+or by a later version, and, marked `undecided`, the rows without any proof that
+make a conversation look answered.
+
+TASK is an ID or its first eight or more characters. Until the engine runs the
+release that keeps the lock on its database, stop it first, also for `preview` and
+`tasks`: it can lose that lock, and then the next process that closes the database
+deletes the engine's log, even one that only reads.
+docs/execution-plans/2026-12-24-draft-not-sent.md says what to check before the
+stop. Use the Python of the engine's release (dev88 or later: an older sync stores
 the current drafts again), its own user and its own resolver:
 
     sudo systemd-run --quiet --pipe --wait --collect --uid=$USER_OF_PROFILE \\
       -p BindReadOnlyPaths=/etc/mrcalld/egress/$USER_OF_PROFILE/resolv.conf:/etc/resolv.conf \\
       $RELEASE/venv/bin/python -P - --profile-dir $PROFILE_DIR preview < repair_draft_rows.py
 
-The engine may keep running: `apply` and `restore` are one short transaction
-under SQLite's write lock, and `preview` and `tasks` cannot write at all.
+`apply` and `restore` are one transaction each, so a run that was killed can be
+repeated. `preview` and `tasks` cannot write.
 """
 
 from __future__ import annotations
@@ -52,6 +61,35 @@ NAMED = frozenset({
     "24f159c8-8535-4e40-90d8-164db752949b", "d6c43a41-a6ee-4533-b07d-889e65d7e668",
     "37fd4628-1319-408b-83b8-11cbd2aeb56b", "e490bc28-e2c3-4032-a57a-6188b4ff8b30",
 })
+# The second run. A form counts as a draft's only against this many mails really sent from the mailbox.
+SENT_TO_COMPARE = 50
+# A program saves one draft after another; nobody sends that many mails by hand at this pace.
+SERIES_GAP, SERIES_SIZE = 60, 5
+# Share of a draft's three-word runs that its later version repeats.
+SAME_TEXT = 0.8
+# Drafts whose evidence this script cannot read, such as the engine's log; the same plan names it for each.
+NAMED_SECOND = frozenset({
+    "ae45b244-8021-4599-aa9b-f323b852be43", "567e39d7-684d-4d73-99c6-1237bca6f88a",
+    "ccb5e3d4-0393-4f25-9d95-829c07351d25", "e56f2677-849f-48d9-9a91-b51caa7abf7c",
+    "695e7d86-b6e9-417f-bee9-88fda833149e", "858d2759-6941-4983-94d5-445fe698f684",
+    "594b0d16-6a99-4e54-8e30-21e0c397c83f", "61c337fd-c47f-4bbe-b189-b26267daa7ec",
+    "ca7cc021-7599-426b-8f7e-1605fd15eea7", "2c06a385-4ce9-4918-93bf-5defa3ab1a05",
+    "17e53600-a19f-4f02-85b8-f9e38527c2b9", "919ed484-baa2-4517-92ac-4a47dbea71ed",
+    "3ffb42f8-9ef0-494d-afcc-78f01e742a5b", "929c2dad-0ef0-4d6f-bc5e-ecec925b9b79",
+    "fd0f5897-6146-4413-b4ec-2f38907a4104", "bcd71b38-a169-4403-bfde-d59eed929674",
+    "769a1f8e-d1ed-4dc3-8abf-3714f6906273", "604d799b-ff6a-4d23-a427-29e6709be09c",
+    "b98c2ecb-cd8f-4e47-bc83-d5c1bbcd9cd8", "d5fb1ae0-de69-451c-a01a-c861fb8367cc",
+    "ad2c693c-f607-49e2-ada9-e2b6b1d22ef0", "ca3c3b11-64d7-4df8-8c29-9f189dee3faa",
+    "f7c0f01d-cd14-49fc-8e4e-4629ec10994b", "071af1a0-4dcc-4c0e-8afe-5a9d8d15ab53",
+    "c462d8e5-9f28-4df1-945b-e940a67ab13b", "c1838ea3-cc8b-4fcd-91be-fe6e4c8c9c66",
+    "ee44cf83-b839-42ca-92e1-f36839b82468", "40336885-9a9f-496a-bf73-8e4f883add7b",
+    "bd67c332-9b6a-480c-83a3-3d32c680c875", "71ff8659-b9f5-4a39-9a4d-31af19e02350",
+})
+# In no mailbox today, but the engine's log shows that sync read it from the Sent folder; same plan.
+SEEN_IN_SENT = frozenset({"70455572-dd82-4650-9a05-a66875af2347"})
+REALLY_SENT = {"in_a_mailbox_as_mail", "answered_by_someone_else", "send_in_our_ledger", "read_from_sent"}
+# Gmail breaks this line in the drafts it stores as HTML only.
+_BROKEN_QUOTE_LINE = re.compile(r"^(?:On|Il) (?:(?!\n\s*\n).){6,260}?(?:wrote|ha scritto):", re.M | re.S)
 _WEB_ID = re.compile(r"<CA[^<>\s]*@mail\.gmail\.com>")
 _REPLY_PREFIX = re.compile(r"^((re|fwd?|r|i)\s*:\s*)+")
 
@@ -119,8 +157,8 @@ def _found(client, folder, criteria) -> list:
             for line in lines]
 
 
-def answered_since(clients, mailbox_id, message_id, addresses) -> bool:
-    """Whether any mailbox sent something after this mail, in its conversation or to its sender."""
+def after_the_mail(clients, mailbox_id, message_id, addresses) -> str:
+    """`answered` by one of these mailboxes, `written_by_someone_else` (a colleague's own mailbox) or `waiting`."""
     from zylch.email.imap_client import format_imap_date
 
     if not message_id or any(set('"\\\r\n') & set(value) for value in (message_id, *addresses)):
@@ -137,8 +175,13 @@ def answered_since(clients, mailbox_id, message_id, addresses) -> bool:
         searches += [f'(OR TO "{address}" CC "{address}" SINCE "{since}")' for address in addresses]
         sent = client._find_sent_folder()
         if any(when > received for search in searches for when, _ in _found(client, sent, search)):
-            return True
-    return False
+            return "answered"
+    for client in clients.values():
+        for address in addresses:
+            search = f'(OR TO "{address}" CC "{address}" SINCE "{since}" NOT FROM "{address}" NOT {DRAFT_LABEL})'
+            if any(when > received for when, _ in _found(client, client.find_archive_folder(), search)):
+                return "written_by_someone_else"
+    return "waiting"
 
 
 # The stored rows
@@ -153,13 +196,34 @@ def _bare(message_id) -> str:
 
 
 def _content(row):
-    """Mailbox, recipient, subject and opening; None when there is no recipient or no text."""
+    """Mailbox, recipient, subject, answered mail and opening; None when there is no recipient or no text."""
     from zylch.workers.thread_presenter import strip_quoted
 
     recipients = ",".join(sorted(filter(None, (part.strip().lower() for part in (row.to_email or "").split(",")))))
     opening = re.sub(r"\W+", "", strip_quoted(row.body_plain or "").lower())[:60]
     subject = _REPLY_PREFIX.sub("", (row.subject or "").strip().lower())
-    return (row.mailbox_id, recipients, subject, opening) if recipients and opening else None
+    return (row.mailbox_id, recipients, subject, _bare(row.in_reply_to), opening) if recipients and opening else None
+
+
+def _text_runs(body) -> frozenset:
+    """The three-word runs of what the writer typed, without the quoted mail."""
+    from zylch.workers.thread_presenter import strip_quoted
+
+    joined = _BROKEN_QUOTE_LINE.sub(lambda line: " ".join(line.group().split()), (body or "").replace("\r", ""))
+    words = re.findall(r"\w+", strip_quoted(joined).lower())
+    return frozenset(tuple(words[at:at + 3]) for at in range(max(len(words) - 2, min(len(words), 1))))
+
+
+def _html_form(row):
+    """How the HTML of a message without a text part begins: its first tag, attribute names without values."""
+    from bs4 import BeautifulSoup
+
+    # Without a text part, sync stores this conversion of the HTML as the text.
+    if not row.body_html or row.body_plain != BeautifulSoup(row.body_html, "html.parser").get_text(
+            separator="\n", strip=True):
+        return None
+    tag = re.search(r"<[^>]*>", row.body_html)
+    return tag and re.sub(r'="[^"]*"', "=", tag.group())
 
 
 def _resolve(prefixes, ids) -> set:
@@ -175,18 +239,15 @@ def _resolve(prefixes, ids) -> set:
 class DraftRowRepair:
     """`mailboxes()` gives a fresh {mailbox ID: MailboxState}; `own` holds the addresses we write from."""
 
-    def __init__(self, engine, *, owner, own, mailboxes):
-        self.engine, self.owner, self.mailboxes = engine, owner, mailboxes
+    def __init__(self, engine, *, owner, own, mailboxes, second=False):
+        self.engine, self.owner, self.mailboxes, self.second = engine, owner, mailboxes, second
         self.own = sorted({address.strip().lower() for address in own if address.strip()})
         if not self.own:
             raise RepairRefusal("own_addresses_required")
 
     def _select(self, conn, states) -> Selection:
-        ours = f"lower(trim(coalesce(from_email, ''))) IN ({','.join('?' * len(self.own))})"
-        scope = (self.owner, *self.own)
-        rows = conn.exec_driver_sql(
-            "SELECT id, mailbox_id, to_email, subject, body_plain, trim(coalesce(message_id_header, gmail_id)) AS mid, "
-            f"date_timestamp, created_at FROM emails WHERE owner_id = ? AND {ours}", scope).all()
+        ours, scope = self._ours(), (self.owner, *self.own)
+        rows = self._own_rows(conn, "emails")
         answered = set()
         for headers in conn.exec_driver_sql(
                 f'SELECT in_reply_to, "references" FROM emails WHERE owner_id = ? AND NOT {ours}', scope):
@@ -213,26 +274,115 @@ class DraftRowRepair:
                 return "twin"
             return "named" if row.id in NAMED else None
 
-        move, keep = {}, Counter()
+        def guard(row, state):
+            if row.mid in as_mail:
+                return "in_a_mailbox_as_mail"
+            if state is None or not row.mid:
+                return "mailbox_or_identity_unknown"
+            if _bare(row.mid) in answered:
+                return "answered_by_someone_else"
+            return "send_in_our_ledger" if _bare(row.mid) in ledger["send"] else None
+
+        move, kept = {}, {}
         for row in rows:
             state = states.get(row.mailbox_id)
-            if str(row.created_at or "") < STORED_SINCE:
-                continue
-            if row.mid in as_mail:
-                keep["in_a_mailbox_as_mail"] += 1
-            elif state is None or not row.mid:
-                keep["mailbox_or_identity_unknown"] += 1
-            elif _bare(row.mid) in answered:
-                keep["answered_by_someone_else"] += 1
-            elif _bare(row.mid) in ledger["send"]:
-                keep["send_in_our_ledger"] += 1
-            elif found := proof(row, state):
-                move[row.id] = found
-            else:
-                keep["not_proven"] += 1
+            if reason := guard(row, state):
+                kept[row.id] = reason
+            elif str(row.created_at or "") >= STORED_SINCE:
+                if found := proof(row, state):
+                    move[row.id] = found
+                else:
+                    kept[row.id] = "not_proven"
+        if self.second:
+            move, kept = self._second(conn, rows, move, kept)
+        recent = {row.id for row in rows if str(row.created_at or "") >= STORED_SINCE}
+        keep = Counter(reason for row_id, reason in kept.items() if row_id in recent)
         content = [[row_id, move[row_id], hashlib.sha256(repr(tuple(self._row(conn, row_id))).encode()).hexdigest()]
                    for row_id in sorted(move)]
         return Selection(move, dict(keep), hashlib.sha256(json.dumps(content).encode()).hexdigest())
+
+    def _ours(self):
+        return f"lower(trim(coalesce(from_email, ''))) IN ({','.join('?' * len(self.own))})"
+
+    def _own_rows(self, conn, table):
+        return conn.exec_driver_sql(
+            "SELECT id, mailbox_id, thread_id, to_email, cc_email, subject, body_plain, body_html, is_auto_reply, "
+            "in_reply_to, trim(coalesce(message_id_header, gmail_id)) AS mid, date_timestamp, created_at "
+            f"FROM {table} WHERE owner_id = ? AND {self._ours()}", (self.owner, *self.own)).all()
+
+    def _second(self, conn, rows, first, kept):
+        """What the first run left. The drafts it already moved still count as part of a series."""
+        moved = self._own_rows(conn, QUARANTINE) if self._columns(conn, QUARANTINE) else []
+        kept = kept | dict.fromkeys(SEEN_IN_SENT, "read_from_sent")
+        sent = [row for row in rows if kept.get(row.id) in REALLY_SENT]
+        left = [row for row in rows if kept.get(row.id) == "not_proven"]
+        drafts = moved + [row for row in rows if row.id in first]
+
+        forms = {row.id: _html_form(row) for row in (*sent, *left)}
+        sent_forms = {(row.mailbox_id, forms[row.id]) for row in sent}
+        sent_count = Counter(row.mailbox_id for row in sent)
+
+        series, sent_ids = set(), {row.id for row in sent}
+        web = sorted((row for row in (*sent, *left, *drafts) if _WEB_ID.fullmatch(row.mid) and row.date_timestamp),
+                     key=lambda row: (row.mailbox_id, row.date_timestamp))
+        run = []
+        for row in (*web, None):
+            if run and (row is None or row.mailbox_id != run[-1].mailbox_id
+                        or row.date_timestamp - run[-1].date_timestamp > SERIES_GAP):
+                if len(run) >= SERIES_SIZE and not sent_ids & {one.id for one in run}:
+                    series |= {one.id for one in run}
+                run = []
+            run.append(row)
+
+        by_thread, by_recipient, last_answer = defaultdict(list), defaultdict(list), defaultdict(int)
+        for row in sent:
+            if row.date_timestamp is not None:
+                if not row.is_auto_reply:
+                    last_answer[row.thread_id] = max(last_answer[row.thread_id], row.date_timestamp)
+                later = (row.date_timestamp, _text_runs(row.body_plain))
+                by_thread[row.thread_id].append(later)
+                for key in self._addressed(row):
+                    by_recipient[key].append(later)
+
+        def has_later_version(row):
+            typed = _text_runs(row.body_plain)
+            places = [by_thread[row.thread_id], *(by_recipient[key] for key in self._addressed(row) if len(typed) > 2)]
+            return row.date_timestamp is not None and typed and any(
+                -TWIN_BEFORE <= at - row.date_timestamp <= TWIN_AFTER and len(typed & text) >= SAME_TEXT * len(typed)
+                for place in places for at, text in place)
+
+        last_from_others = dict(conn.exec_driver_sql(
+            "SELECT thread_id, max(date_timestamp) FROM emails WHERE owner_id = ? AND NOT coalesce(is_auto_reply, 0) "
+            f"AND NOT {self._ours()} GROUP BY thread_id", (self.owner, *self.own)).all())
+
+        def hides_a_customer(row):
+            last = last_from_others.get(row.thread_id)
+            return (last is not None and (row.date_timestamp or 0) > last >= last_answer[row.thread_id]
+                    and not row.is_auto_reply)
+
+        move, kept = {}, dict(kept, **dict.fromkeys(first, "first_run_pending"))
+        for row in left:
+            if (_WEB_ID.fullmatch(row.mid) and forms[row.id] and sent_count[row.mailbox_id] >= SENT_TO_COMPARE
+                    and (row.mailbox_id, forms[row.id]) not in sent_forms):
+                move[row.id] = "form"
+            elif row.id in series:
+                move[row.id] = "series"
+            elif has_later_version(row):
+                move[row.id] = "version"
+            elif row.id in NAMED_SECOND:
+                move[row.id] = "named"
+            elif hides_a_customer(row):
+                move[row.id] = "undecided"
+            else:
+                continue
+            del kept[row.id]
+        return move, kept
+
+    def _addressed(self, row):
+        """The conversations this mail could belong to outside its thread: each outside recipient with the subject."""
+        subject = _REPLY_PREFIX.sub("", (row.subject or "").strip().lower())
+        found = {address.strip(".").lower() for address in _ids(row.to_email, row.cc_email)}
+        return [(address, subject) for address in found - set(self.own)]
 
     @staticmethod
     def _row(conn, row_id):
@@ -253,28 +403,27 @@ class DraftRowRepair:
         from zylch.storage.mailbox_operations import MailboxOperations
 
         states, backup = self.mailboxes(), Path(backup)
-        with self.engine.connect() as conn:
+        # Everything under the write lock: nobody changes a row, or repeats this run, between its steps.
+        with MailboxOperations(self.engine).writer() as conn:
             found = self._select(conn, states)
             if found.digest != digest:
                 raise RepairRefusal("selection_changed")
             if not found.move:
                 raise RepairRefusal("nothing_to_move")
-            self._write_backup(conn, found.move, backup)
-        try:
-            with MailboxOperations(self.engine).writer() as conn:
-                if self._select(conn, states).digest != digest:
-                    raise RepairRefusal("selection_changed")
+            if found.keep.get("first_run_pending"):
+                raise RepairRefusal("first_run_pending")
+            try:
+                self._write_backup(conn, found.move, backup)
                 self._move(conn, found.move, digest)
-        except BaseException:
-            backup.unlink()
-            raise
+            except BaseException:
+                backup.unlink(missing_ok=True)
+                raise
         return {"digest": digest, "moved": dict(Counter(found.move.values())), "backup": str(backup)}
 
     def _write_backup(self, conn, move, path):
-        try:
-            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-        except FileExistsError:
-            raise RepairRefusal("backup_file_exists") from None
+        # A file of this digest holds these rows, or a part of them if its run was killed.
+        path.unlink(missing_ok=True)
+        os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         schema = conn.exec_driver_sql(
             "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'emails'").scalar_one()
         copy = sqlite3.connect(path)
@@ -284,9 +433,6 @@ class DraftRowRepair:
                 row = tuple(self._row(conn, row_id))
                 copy.execute(f"INSERT INTO emails VALUES ({','.join('?' * len(row))})", row)
             copy.commit()
-        except BaseException:
-            path.unlink()
-            raise
         finally:
             copy.close()
 
@@ -328,7 +474,7 @@ class DraftRowRepair:
 
 
 def check_tasks(engine, owner, clients, prefixes, *, reopen=False) -> dict:
-    """What became of each named task: answered, waiting, reopened, or why it is not ours to touch."""
+    """What became of each named task. Only one that is still `waiting` is reopened."""
     from zylch.storage.storage import Storage
 
     with engine.connect() as conn:
@@ -343,9 +489,10 @@ def check_tasks(engine, owner, clients, prefixes, *, reopen=False) -> dict:
             result[task_id] = "open_already"
         elif row.close_actor != "detect.email.user_replied" or row.mailbox_id not in clients:
             result[task_id] = "not_closed_by_a_stored_reply"
-        elif answered_since(clients, row.mailbox_id, (row.mid or "").strip(),
-                            {address.strip().lower() for address in (row.from_email, row.contact_email) if address}):
-            result[task_id] = "answered"
+        elif (state := after_the_mail(
+                clients, row.mailbox_id, (row.mid or "").strip(),
+                {address.strip().lower() for address in (row.from_email, row.contact_email) if address})) != "waiting":
+            result[task_id] = state
         elif not reopen:
             result[task_id] = "waiting"
         # Storage() would run the migrations and attach the company store in a second process.
@@ -363,9 +510,11 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="repair_draft_rows", description=__doc__.splitlines()[0])
     parser.add_argument("--profile-dir", required=True, type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("preview")
-    for name in ("apply", "restore"):
-        commands.add_parser(name).add_argument("digest")
+    runs = [commands.add_parser(name) for name in ("preview", "apply", "restore")]
+    for run in runs[1:]:
+        run.add_argument("digest")
+    for run in runs[:2]:
+        run.add_argument("--second", action="store_true", help="the rows that the first run left")
     for name in ("tasks", "reopen"):
         commands.add_parser(name).add_argument("task", nargs="+")
     options = parser.parse_args(argv)
@@ -394,6 +543,7 @@ def main(argv=None) -> int:
             result = check_tasks(engine, owner, clients, options.task, reopen=options.command == "reopen")
         else:
             repair = DraftRowRepair(engine, owner=owner, own=user_addresses(owner),
+                                    second=getattr(options, "second", False),
                                     mailboxes=lambda: {box: read_mailbox(client) for box, client in clients.items()})
             if options.command == "preview":
                 result = repair.preview()

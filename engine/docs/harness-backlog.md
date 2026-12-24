@@ -9,25 +9,25 @@ Enforcement gaps, missing tooling, and documentation debt.
     IMAP flag. Before `hosted-engine-0.1.57.dev88` mail sync tested only the flag and
     stored such drafts as mail our side sent. It now
     [excludes the label](features/email-archive.md#key-features).
-  - On the six profiles whose mailbox answers, the 1,751 stored rows that are proven
-    drafts are in `quarantined_draft_rows` of the same database and no longer in `emails`
-    ([repair](../../docs/execution-plans/2026-12-24-draft-not-sent.md)).
-    `restore DIGEST` of `scripts/repair_draft_rows.py` puts them back.
-  - Still in `emails`: 1,174 rows of ours stored since 1 August that are in none of All
-    Mail, Sent and Trash, and that nothing proves unsent. They are 538 on `x59G…`, 319 on
-    `YZNI…`, 180 on `Gn9I…` (Café 124), 89 on `9nXe…` (Support), 36 on `C06x…` and 12 on
-    `HxiZ…`. Most have a Message-ID of Gmail's web composer. A draft that was saved again
-    or deleted looks like that, and so does a sent mail that was deleted for good.
+  - On the six profiles whose mailbox answers, 1,750 stored rows that are proven drafts
+    are in `quarantined_draft_rows` of the same database and no longer in `emails`.
+    `restore DIGEST` of `scripts/repair_draft_rows.py` puts them back, with the digests in
+    the [plan](../../docs/execution-plans/2026-12-24-draft-not-sent.md).
+  - Still in `emails`: 1,175 rows of ours stored since 1 August that are in none of All
+    Mail, Sent and Trash. They are 538 on `x59G…`, 320 on `YZNI…`, 180 on `Gn9I…` (Café
+    124), 89 on `9nXe…` (Support), 36 on `C06x…` and 12 on `HxiZ…`. By the evidence in the
+    plan 1,008 of them are drafts, 134 were sent, and 33 cannot be told apart. The second
+    run of the script (`apply --second`) moves the drafts, and the five of the 33 that alone
+    make a conversation look answered. It has not run yet.
   - Not repaired: `ZwpL…`, because its mailbox refuses the login.
   - Impact: when such a row is newer than the customer's mail,
     `zylch/workers/task_creation_email.py` takes it for our reply. It completes the open
     tasks of the thread and the open task of the contact, with actor
     `detect.email.user_replied`. It also marks the mails of the thread as processed, and
     `unprocessed_email_filters` in `zylch/storage/storage.py` never offers them again.
-  - Known cases: the daily reanalysis can close the tasks `5b4abf8d` (`Gn9I…`) and
-    `814146b4` (`C06x…`) again. No answer was found for the customer mails `7ffa3c96` and
-    `45ceb908` (`Gn9I…`), and they sit under such rows: detection will mark them as
-    answered, so a person has to look at them.
+  - Known cases: the customer mails `7ffa3c96` and `45ceb908` (`Gn9I…`) have no answer and
+    sit under two of these drafts. If preparation resumes there before the second run,
+    detection marks them as answered.
   - Smaller effects: the warning `already_answered` of a person's reply can be false, and
     does not refuse it; `emails.needs_reply` can take the row for an earlier answer of
     ours; the reply model reads the row as an outbound mail; the writing-style trainer
@@ -37,9 +37,25 @@ Enforcement gaps, missing tooling, and documentation debt.
     skips our own mail.
   - Action: before detection closes a task on a stored reply, confirm that the mailbox
     holds that Message-ID as mail. Repair `ZwpL…` when its mailbox accepts the login.
-  - Diagnosis, read-only: `repair_draft_rows.py preview` counts these rows as
-    `not_proven`, and `tasks ID` says whether a closed task was answered since. The
-    head of the script shows how to run it on a hosted profile.
+  - Diagnosis, read-only: `repair_draft_rows.py preview --second` lists the rows that
+    would move and counts the others as `not_proven`. `tasks ID` says whether a closed task
+    was answered since. The head of the script shows how to run it on a hosted profile.
+
+- [ ] **An answer that a colleague sends from another address of the company does not count as ours (discovered 2026-12-24).**
+  - `emails.needs_reply` and `is_user_sent` know the addresses of the primary and of the
+    active mailboxes ([identity](features/mailboxes.md#identity-who-the-user-is)). To them
+    a colleague who answers from any other address is an outsider: `emails.needs_reply`
+    takes the answer for the newest mail of the other side and judges that one. Task
+    detection does not see a reply either.
+  - Known case on `Gn9I…` (Café 124): a colleague answered the customer mail `a7a8f946`
+    with `87518f27`, in the same conversation. The task `d1be7232` was analysed again
+    after that and stayed open.
+  - `EMAIL_ALIASES` is no way out. `emails.needs_reply` leaves aliases out on purpose. And
+    the memory takes a mail from an alias for the user's own: it marks the mail as
+    processed for good and extracts nothing (`zylch/workers/memory.py`), so what the
+    colleague and the customer wrote in it is lost to the memory.
+  - Action, in a plan of its own: count such a mail as our answer, and still read it for
+    the memory.
 
 - [ ] **The engine releases install a kernel package that matches no commit (discovered 2026-12-23).**
   - Their `cs_kernel 0.51.0` is a local build. Its `cs/operator_read.py`, which
