@@ -68,6 +68,14 @@ Enforcement gaps, missing tooling, and documentation debt.
     the time runs out, return the remaining tasks as `unresolved`, as the method already
     does for a task whose source is incomplete.
 
+- [ ] **A conversation that the user deletes is still analysed (discovered 2026-12-24).**
+  - `emails.delete` stamps `deleted_at` and hides the conversation from the mail views. The
+    filter that chooses mail for the memory and for task detection
+    (`unprocessed_email_filters` in `zylch/storage/storage.py`) does not look at that column.
+    The next analysis run therefore makes paid calls for a deleted mail, and can create a
+    memory or a task from it.
+  - Action: leave rows with `deleted_at` out of that filter.
+
 - [ ] **Stored rows of ours that no mailbox holds still count as our replies (discovered 2026-12-24).**
   - In All Mail, Gmail marks an unsent draft with the label `\Draft` and without the
     IMAP flag. Before `hosted-engine-0.1.57.dev88` mail sync tested only the flag and
@@ -86,6 +94,9 @@ Enforcement gaps, missing tooling, and documentation debt.
     draft label today: `97fad77c` on `x59G…`, `7ba14acc` and `0cd34fa6` on `Gn9I…` (Café
     124). The engine takes them for mail from someone else. They close no task, but
     `emails.needs_reply` judges the draft instead of the customer's mail before it.
+  - The Desktop app up to `v0.1.58` still stores unsent drafts. Its next release brings the
+    rule for new mail, but the rows already stored on a user's computer stay in `emails`:
+    the repair script is not part of the app.
   - Impact: when such a row is newer than the customer's mail,
     `zylch/workers/task_creation_email.py` takes it for our reply. It completes the open
     tasks of the thread and the open task of the contact, with actor
@@ -177,6 +188,9 @@ Enforcement gaps, missing tooling, and documentation debt.
   encoded word as the thread ID, so a reply to the real thread does not see that mail. 4 rows of the Support store, the
   latest of December 2026. Decode the whole header before the thread ID is taken from it; the stored rows need
   their own repair, because no query can list the encoded forms of an ID.
+  The assignment check has the same limit: `references()` in `zylch/services/task_assignment_mail.py` refuses the whole
+  header when one part is not a plain `<…@…>`, and the task of that conversation stays `unresolved`. On Support that
+  is 28 of 3,441 mails (encoded words, `&lt;…&gt;`, loose text) and one of 49 open tasks.
 
 - [ ] **`tests/server/test_qonto_egress_policy.py` errors at setup under pytest (discovered 2026-10-09).**
   - The root `tests/conftest.py` has an autouse `cleanup_test_data` fixture

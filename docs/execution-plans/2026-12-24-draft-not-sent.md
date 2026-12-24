@@ -239,11 +239,13 @@ Named for the second run, because the script cannot read their evidence:
    | YZNI | 1,337 | `a78cb55dc12a319231dce449c650ebfba07586e4733783f6338622efda701369` |
    | HxiZ | 5 | `603c14f94fcad061cc975895ec9f8d035dcbf0d8d12f896c4a6ebabdaf920e37` |
 
-4. **The engine keeps its lock on `zylch.db`:** release `hosted-engine-0.1.57.dev89`. The first run showed the defect.
-   To check a conversation's assignment, the engine opened the live database outside SQLite, and closing that file
-   dropped its locks (`_archive_binding`, `services/task_assignment_sent_index.py`). When another process then closed
-   the database, it deleted the log. **Accepted when** all seven engines run the release and still hold their lock and
-   their log after such a check and after a read of the WhatsApp contacts.
+4. **The engine keeps its lock on `zylch.db`:** release `hosted-engine-0.1.57.dev89`, on all seven engines since 18:09
+   UTC on 24 December. The first run had shown the defect. To check a conversation's assignment, the engine opened the
+   live database outside SQLite, and closing that file dropped its locks (`_archive_binding`,
+   `services/task_assignment_sent_index.py`). When another process then closed the database, it deleted the log.
+   **Accepted when** all seven engines still hold their lock and their log after such a check and after a read of the
+   WhatsApp contacts. HxiZ has read the contacts on dev89, and at 18:10 UTC all seven engines held both. The check of
+   an assignment is still to be run: it is part of step 6.
 5. Second run: done on 24 December, 1,013 rows, five of them `undecided`. The script ran as reviewed (commit `6cd9c654`);
    after the review only the driver outside the repository changed. In every stop the preview named exactly the rows of
    the settled list with the same proofs, also on HxiZ, where the accepted change to `named` was not needed.
@@ -259,9 +261,23 @@ Named for the second run, because the script cannot read their evidence:
 
    Each time `quick_check` was clean, no task changed, and the engine started with its lock and its log. The sync rounds
    after it put no moved row back.
-6. Final proof, only on a conversation between our own addresses. A draft leaves the task open and the mail in
-   `emails.needs_reply` after a sync and an analysis run. Then the draft is sent to our own address: the next sync stores
-   the sent mail, and the next analysis run closes the task. `cs catchup` does both.
+6. Final proof, only on a conversation between our own addresses, once, on the versions that stay in production:
+   cs-kernel `v0.78.0` and engine release `hosted-engine-0.1.57.dev90`.
+   - The mail to answer has the Outlook format, with the quoted conversation below the new text. `cs draft-reply`
+     writes the answer as a draft.
+   - With the draft in place and after a sync, `emails.needs_reply` still names the mail, and the analysis of its task
+     leaves the task open.
+   - `cs draft-send` sends the draft. The next sync stores the sent mail, and the same analysis closes the task.
+   - Between the sending and that sync, an assignment check of the conversation leaves the engine's lock and log in
+     place (step 4).
+   - The analysis is `tasks.reanalyze`, which reads this one task. `cs catchup` would analyse up to 25 other mails too.
+   - The clone counts the test address among our own, so `cs draft-reply` rightly refuses a mail from it. The commands of
+     the proof run with a `SELF_EMAILS` that leaves this address out. No file of the clone changes.
+
+   A first attempt on dev89, from 18:31 to 18:36 UTC on 24 December, wrote the first draft. Its sending failed with
+   `database is locked`, and the mail did not leave. A `tasks.list` had left a read open on one of the engine's
+   connections, and that connection could no longer write. Commit `8be2bb3a` closes such reads, and the proof waits for
+   the release that carries it.
 
 **Rollback:** previous release, then `restore`. **Documents:** `engine/docs/features/email-archive.md`,
 `docs/mailbox-drafts.md`, and the open entry in `engine/docs/harness-backlog.md` that arrives with branch `person-reply`.
