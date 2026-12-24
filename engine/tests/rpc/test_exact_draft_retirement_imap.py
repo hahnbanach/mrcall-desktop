@@ -60,17 +60,18 @@ def test_real_imap_move_adapter_and_complete_uid_fetch(tmp_path, monkeypatch):
                     ]
                 return "OK", [b" ".join(str(uid).encode() for uid, raw in rows)]
             if command == "FETCH":
-                assert args[-1] == "(UID FLAGS RFC822.SIZE BODY.PEEK[])"
+                assert args[-1] == "(UID FLAGS BODY.PEEK[])"
                 raw = next(raw for uid, raw in rows if str(uid).encode() == args[0])
                 return "OK", [
                     (
                         b"1 (UID "
                         + args[0]
-                        + b" FLAGS () RFC822.SIZE "
+                        + b" FLAGS () BODY[] {"
                         + str(len(raw)).encode()
-                        + b")",
+                        + b"}",
                         raw,
-                    )
+                    ),
+                    b")",
                 ]
             assert command == "MOVE"
             assert self.folder == "Drafts" and args[1] == '"Trash"'
@@ -141,7 +142,8 @@ def test_inventory_bounds_and_complete_uid_coverage(failure):
             actual = b"99" if failure == "wrong-uid" else args[0]
             size = len(raw) + int(failure == "truncated")
             return "OK", [
-                (b"1 (UID " + actual + b" FLAGS () RFC822.SIZE " + str(size).encode() + b")", raw)
+                (b"1 (UID " + actual + b" FLAGS () BODY[] {" + str(size).encode() + b"}", raw),
+                b")",
             ]
 
     mailbox = object.__new__(ReviewMailbox)

@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 import time
-from typing import Any
+from typing import Any, Sequence
 
 from zylch.services.exact_draft_delivery import EvidenceRefusal
 from zylch.services.exact_draft_retirement_imap import RetirementMailbox
@@ -30,13 +30,36 @@ def _quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _fetch_attributes(metadata: bytes) -> dict[bytes, Any]:
-    """Parse a bounded imaplib FETCH metadata response, never its MIME literal.
+def _responses(parts) -> list[tuple[bytes, list[bytes]]]:
+    """The text and the literals of each FETCH response in imaplib's data.
 
-    imaplib separates BODY[] literal bytes from the surrounding metadata. The
-    literal's {size} marker is an opaque value here. Quoted strings decode only
-    IMAP's two quoted escapes; parentheses inside a string remain ordinary data.
+    imaplib gives one response as any number of (text, literal) pairs and one
+    closing text, and gives [None] when there is no response.
     """
+    found, text, literals = [], b"", []
+    for part in parts or []:
+        if isinstance(part, bytes):
+            found.append((text + part, literals))
+            text, literals = b"", []
+        elif isinstance(part, tuple) and len(part) == 2 and all(isinstance(item, bytes) for item in part):
+            text += part[0] + b" "
+            literals.append(part[1])
+        elif part is not None:
+            raise MailboxProviderError("imap_inventory_incomplete")
+    if literals:
+        raise MailboxProviderError("imap_inventory_incomplete")
+    return found
+
+
+def _fetch_attributes(metadata: bytes, literals: Sequence[bytes] = ()) -> dict[bytes, Any]:
+    """Parse the bounded text of one imaplib FETCH response, never a literal's content.
+
+    imaplib separates literal bytes from the surrounding text. Each {size}
+    marker takes the next literal, which is complete only when its length is the
+    announced one. Quoted strings decode only IMAP's two quoted escapes;
+    parentheses inside a string remain ordinary data.
+    """
+    pending = iter(literals)
     try:
         if len(metadata) > 65536:
             raise ValueError
@@ -110,9 +133,10 @@ def _fetch_attributes(metadata: bytes) -> dict[bytes, Any]:
                     raise ValueError
                 size = metadata[start + 1:position]
                 position += 1
-                if not size.isdigit():
+                item = next(pending, None)
+                if not size.isdigit() or item is None or len(item) != int(size):
                     raise ValueError
-                return ("literal", int(size))
+                return item
             return atom()
 
         attributes = {}
@@ -120,7 +144,10 @@ def _fetch_attributes(metadata: bytes) -> dict[bytes, Any]:
             name = atom().upper()
             if name in attributes or not spaces():
                 raise ValueError
+            absent = re.match(rb"NIL(?=[ )])", metadata[position:position + 4], re.I)
             attributes[name] = value()
+            if absent:
+                attributes[name] = None
             separated = spaces()
             if position < len(metadata) and metadata[position] != 41 and not separated:
                 raise ValueError
@@ -135,10 +162,20 @@ def _fetch_attributes(metadata: bytes) -> dict[bytes, Any]:
         raise MailboxProviderError("imap_inventory_incomplete") from None
 
 
+def _heads(raw: bytes, headers: bytes) -> bool:
+    """Whether BODY[HEADER] holds the headers of a whole message. Gmail folds their long lines differently."""
+    return raw[:raw.find(b"\r\n\r\n") + 2].split() == headers.split()
+
+
 class IMAPProtocol(RetirementMailbox):
     MAX_MESSAGES = 10000
     MAX_MESSAGE_BYTES = 64 * 1024 * 1024
     MAX_INVENTORY_BYTES = 128 * 1024 * 1024
+    HEADER_BATCH = 500
+    MAX_HEADER_ROUNDS = 5
+
+    # The last draft this session read whole.
+    _whole: dict[str, Any] | None = None
 
     def _check(self) -> None:
         if time.monotonic() >= self._deadline:
@@ -203,45 +240,70 @@ class IMAPProtocol(RetirementMailbox):
     @staticmethod
     def _header(raw: bytes, name: str) -> str:
         message = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
-        values = message.get_all(name, [])
+        try:
+            values = message.get_all(name, [])
+        except Exception:  # The standard parser fails in many ways on a malformed value, such as <[id]@host>.
+            return ""
         return str(values[0]).strip() if len(values) == 1 and not getattr(values[0], "defects", []) else ""
 
-    def _fetch(self, uid: str, validity: str, folder: str, special_use: str) -> dict[str, Any]:
-        fields = "UID FLAGS RFC822.SIZE BODY.PEEK[]"
-        if self.gmail_extensions:
-            fields += " X-GM-MSGID X-GM-THRID X-GM-LABELS"
-        status, parts = self._call("uid", "FETCH", uid, "(" + fields + ")")
-        payloads = [part for part in parts or [] if isinstance(part, tuple)]
-        if status != "OK" or len(payloads) != 1 or len(payloads[0]) != 2:
-            raise MailboxProviderError("imap_inventory_incomplete")
-        meta, raw = payloads[0]
-        if not isinstance(meta, bytes) or not isinstance(raw, bytes):
-            raise MailboxProviderError("imap_inventory_incomplete")
-        suffix = [part for part in parts or [] if isinstance(part, bytes)]
-        attributes = _fetch_attributes(meta + b" " + b" ".join(suffix))
-        actual, size, flags = (attributes.get(name) for name in (b"UID", b"RFC822.SIZE", b"FLAGS"))
-        if (actual != uid.encode() or not isinstance(size, bytes) or not size.isdigit()
-                or not isinstance(flags, list) or any(not isinstance(item, bytes) or not item.isascii() for item in flags)
-                or int(size) != len(raw) or len(raw) > self.MAX_MESSAGE_BYTES):
-            raise MailboxProviderError("imap_inventory_incomplete")
+    def _items(self, *items: str) -> str:
+        """The items of one FETCH, with Gmail's own where the server has them."""
+        return "(" + " ".join(["UID", *items] if self.gmail_extensions
+                              else ["UID", *(item for item in items if not item.startswith("X-GM-"))]) + ")"
+
+    @staticmethod
+    def _labels(special_use: str, observed) -> list[str]:
         labels = {special_use.upper()}
+        mapping = {b"\\sent": "SENT", b"\\draft": "DRAFT", b"\\drafts": "DRAFT",
+                   b"\\trash": "TRASH", b"\\spam": "SPAM"}
+        for label in observed if isinstance(observed, list) else []:
+            if isinstance(label, bytes) and label.lower() in mapping:
+                labels.add(mapping[label.lower()])
+        if special_use == "Drafts":
+            labels.discard("DRAFTS")
+            labels.add("DRAFT")
+        return sorted(labels)
+
+    def _fetch(self, uid: str, validity: str, folder: str, special_use: str,
+               known: dict[str, Any] | None = None) -> dict[str, Any]:
+        """One whole message.
+
+        ``known`` is a message this session has already read whole. When the
+        server shows the same headers, size and Gmail identity, its body is not
+        transferred again: an IMAP message never changes under its UID, and MOVE
+        keeps it as it is. Anything else is read whole.
+        """
+        section = "[]" if known is None else "[HEADER]"
+        status, parts = self._call("uid", "FETCH", uid, self._items(
+            "FLAGS", "RFC822.SIZE", "BODY.PEEK" + section, "X-GM-MSGID", "X-GM-THRID", "X-GM-LABELS"))
+        body = b"BODY" + section.encode()
+        # The server may add a FETCH response of its own, for example when flags change.
+        found = [attributes for attributes in (_fetch_attributes(*response) for response in _responses(parts))
+                 if body in attributes]
+        if status != "OK" or len(found) != 1:
+            raise MailboxProviderError("imap_inventory_incomplete")
+        attributes = found[0]
+        actual, size, flags, raw = (attributes.get(name) for name in (b"UID", b"RFC822.SIZE", b"FLAGS", body))
+        # The parser has compared the literal with the length announced for this transfer. RFC822.SIZE
+        # proves nothing: Gmail reports another size for some drafts whose body arrives whole.
+        if (actual != uid.encode() or not isinstance(size, bytes) or not size.isdigit() or not isinstance(raw, bytes)
+                or not isinstance(flags, list) or any(not isinstance(item, bytes) or not item.isascii() for item in flags)
+                or len(raw) > self.MAX_MESSAGE_BYTES):
+            raise MailboxProviderError("imap_inventory_incomplete")
         observed_labels = attributes.get(b"X-GM-LABELS")
         if ((self.gmail_extensions or observed_labels is not None)
                 and (not isinstance(observed_labels, list)
                      or any(not isinstance(item, bytes) for item in observed_labels))):
             raise MailboxProviderError("imap_inventory_incomplete")
-        mapping = {b"\\sent": "SENT", b"\\draft": "DRAFT", b"\\drafts": "DRAFT",
-                   b"\\trash": "TRASH", b"\\spam": "SPAM"}
-        for label in observed_labels or []:
-            if label.lower() in mapping:
-                labels.add(mapping[label.lower()])
-        if special_use == "Drafts":
-            labels.discard("DRAFTS")
-            labels.add("DRAFT")
         gm, thread = attributes.get(b"X-GM-MSGID"), attributes.get(b"X-GM-THRID")
         if self.gmail_extensions and any(not isinstance(item, bytes) or not item.isdigit()
                                          or not 0 < int(item) < 2**64 for item in (gm, thread)):
             raise MailboxProviderError("imap_inventory_incomplete")
+        if known is not None:
+            if (not _heads(known["raw"], raw) or int(size) != known["size"]
+                    or (gm.decode() if gm else "") != known["identity"]["gmail_message_id"]):
+                return self._fetch(uid, validity, folder, special_use)
+            raw = known["raw"]
         message_id = self._header(raw, "Message-ID")
         location = {"k": "d", "f": folder, "v": validity, "u": uid}
         identity = {"binding": self.binding, "folder": folder, "uidvalidity": validity, "uid": uid,
@@ -249,17 +311,72 @@ class IMAPProtocol(RetirementMailbox):
                     "gmail_message_id": gm.decode() if gm else ""}
         return {"id": self._token(location), "message_id": self._token({**location, "k": "m",
                 "h": identity["raw_sha256"], "r": message_id, "g": identity["gmail_message_id"]}),
-                "thread_id": thread.decode() if thread else None, "labels": sorted(labels),
-                "flags": [item.decode("ascii") for item in flags], "raw": raw, "identity": identity}
+                "thread_id": thread.decode() if thread else None, "labels": self._labels(special_use, observed_labels),
+                "flags": [item.decode("ascii") for item in flags], "raw": raw, "size": int(size), "identity": identity}
 
-    def _inventory(self, special_use: str, *criteria: str) -> list[dict[str, Any]]:
+    def _fetch_headers(self, uids: list[str], validity: str, special_use: str, *items: str) -> dict[str, dict[str, Any]]:
+        """The headers of a run of messages, by UID. A message that is not here was not delivered readably."""
+        status, parts = self._call("uid", "FETCH", uids[0] if len(uids) == 1 else uids[0] + ":" + uids[-1],
+                                   self._items(*items, "BODY.PEEK[HEADER]"))
+        if status != "OK":
+            if len(uids) == 1:
+                return {}
+            half = len(uids) // 2  # One message can make a server refuse the whole run.
+            return {**self._fetch_headers(uids[:half], validity, special_use, *items),
+                    **self._fetch_headers(uids[half:], validity, special_use, *items)}
+        rows = {}
+        for response in _responses(parts):
+            try:
+                attributes = _fetch_attributes(*response)
+            except MailboxProviderError:
+                continue
+            uid, flags = attributes.get(b"UID"), attributes.get(b"FLAGS")
+            if not isinstance(uid, bytes) or b"BODY[HEADER]" not in attributes:
+                continue
+            uid = uid.decode("latin-1")
+            rows[uid] = {
+                "id": self._token({"k": "d", "f": self.folder, "v": validity, "u": uid}),
+                "labels": self._labels(special_use, attributes.get(b"X-GM-LABELS")),
+                "flags": [flag.decode("latin-1") for flag in flags if isinstance(flag, bytes)]
+                if isinstance(flags, list) else [],
+                "headers": attributes[b"BODY[HEADER]"] or b""}
+        return rows
+
+    def _headers(self, special_use: str) -> list[dict[str, Any]]:
+        """Every message of a folder by its headers. No body is transferred, whatever a message weighs.
+
+        The reading is complete when a SEARCH names no message whose headers
+        are missing, so a message saved meanwhile costs one more round and not a
+        failure. A message that was not delivered readably with the others is asked
+        for alone, without flags and labels. One that is never delivered is a
+        failure to read the folder.
+        """
+        validity = self._select(special_use)
+        folder, rows, asked = self.folder, {}, set()
+        for _ in range(self.MAX_HEADER_ROUNDS):
+            uids = self._search("ALL")
+            missing = [uid for uid in uids if uid not in rows]
+            if not missing:
+                return [rows[uid] for uid in uids]
+            fresh = [uid for uid in missing if uid not in asked]
+            for start in range(0, len(fresh), self.HEADER_BATCH):
+                rows.update(self._fetch_headers(fresh[start:start + self.HEADER_BATCH], validity, special_use,
+                                                "FLAGS", "X-GM-LABELS"))
+            for uid in asked.intersection(missing):
+                rows.update(self._fetch_headers([uid], validity, special_use))
+            asked.update(missing)
+            if self._select(special_use) != validity or self.folder != folder:
+                raise MailboxProviderError("imap_inventory_changed")
+        raise MailboxProviderError("imap_inventory_incomplete")
+
+    def _inventory(self, special_use: str, *criteria: str, known: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         validity = self._select(special_use)
         folder = self.folder
         uids = self._search(*(criteria or ("ALL",)))
         rows = []
         total = 0
         for uid in uids:
-            row = self._fetch(uid, validity, folder, special_use)
+            row = self._fetch(uid, validity, folder, special_use, known)
             total += len(row["raw"])
             if total > self.MAX_INVENTORY_BYTES:
                 raise MailboxProviderError("imap_inventory_exceeds_bound")
@@ -273,7 +390,8 @@ class IMAPProtocol(RetirementMailbox):
         validity = self._select("Drafts")
         if self.folder != location["f"] or validity != location["v"]:
             raise MailboxProviderError("imap_uidvalidity_or_folder_changed", non_dispatch=True)
-        rows = self._inventory("Drafts", "UID", location["u"])
+        known = self._whole if self._whole is not None and self._whole["id"] == token else None
+        rows = self._inventory("Drafts", "UID", location["u"], known=known)
         if not rows:
             return None
         row = rows[0]
@@ -281,6 +399,7 @@ class IMAPProtocol(RetirementMailbox):
             raise MailboxProviderError("imap_identity_mismatch", non_dispatch=True)
         if {"SENT", "TRASH"}.intersection(row["labels"]) or "\\Deleted" in row["flags"]:
             return None
+        self._whole = row
         return row
 
     def _expected(self, actual: dict[str, Any], expected: dict[str, Any] | None) -> None:
@@ -306,10 +425,11 @@ class IMAPProtocol(RetirementMailbox):
 
     def _trashed(self, identity: dict[str, Any]) -> list[dict[str, Any]]:
         decoded = self._snapshot(identity)
+        known = self._whole if self._whole is not None and self._matches(self._whole, identity) else None
         if decoded["g"] and self.gmail_extensions:
-            rows = self._inventory("Trash", "X-GM-MSGID", decoded["g"])
+            rows = self._inventory("Trash", "X-GM-MSGID", decoded["g"], known=known)
         elif decoded["r"]:
-            rows = self._inventory("Trash", "HEADER", "Message-ID", _quote(decoded["r"]))
+            rows = self._inventory("Trash", "HEADER", "Message-ID", _quote(decoded["r"]), known=known)
         else:
             # Do not turn an identity-free full-folder scan into attribution.
             raise MailboxProviderError("imap_trash_identity_unavailable")

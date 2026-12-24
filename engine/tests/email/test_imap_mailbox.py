@@ -3,6 +3,7 @@
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -31,6 +32,7 @@ class Wire:
         self.next_uid = 1
         self.untagged_responses = {}
         self.moves = self.appends = 0
+        self.fetches = []
         self.wrong_uid = self.bad_copyuid = self.drop_move = self.no_copyuid = self.reject_append = False
 
     def add(self, raw, folder="Drafts", *, labels=(), thread="77"):
@@ -71,13 +73,12 @@ class Wire:
                 assert criteria == ("ALL",)
             return "OK", [" ".join(selected).encode()]
         if command == "FETCH":
-            uid = str(args[0])
-            value = rows[uid]
-            raw = value["raw"]
-            labels = " ".join("\\" + label for label in value["labels"])
-            actual = "99999" if self.wrong_uid else uid
-            prefix = f'1 (UID {actual} FLAGS () RFC822.SIZE {len(raw)} X-GM-MSGID {value["gid"]} X-GM-THRID {value["thread"]} X-GM-LABELS ({labels}) BODY[] {{{len(raw)}}}'
-            return "OK", [(prefix.encode(), raw), b")"]
+            first, _, last = str(args[0]).partition(":")
+            self.fetches.append(args)
+            chosen = [uid for uid in rows if int(first) <= int(uid) <= int(last or first)]
+            if self.refused in chosen:
+                return "NO", [b"Some messages could not be fetched"]
+            return "OK", [part for uid in chosen if uid != self.withheld for part in self.fetched(uid, rows[uid], args[1])] or [None]
         assert command == "MOVE"
         self.moves += 1
         uid = str(args[0])
@@ -91,6 +92,24 @@ class Wire:
             return "OK", [b"Moved"]
         mapped = "99999" if self.bad_copyuid else new_uid
         return "OK", [f'[COPYUID {self.validity[destination]} {uid} {mapped}] moved'.encode()]
+
+    # What Gmail gets wrong or a connection loses, and how many bytes of messages crossed the wire.
+    size_gap = missing = transferred = 0
+    withheld = refused = None
+
+    def fetched(self, uid, value, items):
+        raw = value["raw"]
+        section, sent = "[]", raw
+        if "BODY.PEEK[HEADER]" in items:
+            # Gmail folds long header lines differently here than in BODY[].
+            section, sent = "[HEADER]", raw[:("\r\n" + raw.decode("latin-1")).index("\r\n\r\n") + 2]
+            sent = re.sub(rb"(?m)^([^ :\r\n]+:) ", rb"\1\r\n ", sent)
+        self.transferred += len(sent)
+        values = {"UID": "99999" if self.wrong_uid else uid, "FLAGS": "()", "RFC822.SIZE": len(raw) - self.size_gap,
+                  "X-GM-MSGID": value["gid"], "X-GM-THRID": value["thread"],
+                  "X-GM-LABELS": "(" + " ".join("\\" + label for label in value["labels"]) + ")"}
+        text = " ".join(f"{name} {shown}" for name, shown in values.items() if name in items)
+        return [(f"1 ({text} BODY{section} {{{len(sent) + self.missing}}}".encode(), sent), b")"]
 
     def append(self, folder, flags, date, raw):
         self.appends += 1
@@ -454,3 +473,136 @@ def test_label_field_after_body_literal_is_observed_and_other_fields_are_not_lab
     wire.add(mime(), "All")
     row, = provider(wire).conversation("<one@example.test>")
     assert row["labels"] == ["ALL", "SENT"]
+
+
+@pytest.mark.parametrize("gap", [138, -138], ids=["reported-smaller", "reported-larger"])
+def test_a_message_whose_reported_size_differs_from_the_transfer_is_read(gap):
+    wire = Wire()
+    wire.size_gap = gap
+    wire.add(mime())
+    mailbox = provider(wire)
+    draft, = mailbox.list_drafts()
+    assert draft["raw"] == mime() and mailbox.get_draft(draft["id"])["identity"] == draft["identity"]
+    assert mailbox.trash_draft(draft["id"], expected_identity=draft["identity"])["ok"]
+
+
+@pytest.mark.parametrize("read", ["list_drafts", "draft_headers"])
+def test_a_transfer_shorter_than_announced_is_refused(read):
+    wire = Wire()
+    wire.missing = 1
+    wire.add(mime())
+    with pytest.raises(MailboxProviderError, match="imap_inventory_incomplete"):
+        getattr(provider(wire), read)()
+
+
+def test_headers_of_two_hundred_drafts_cross_in_one_request_and_no_body_does():
+    wire = Wire()
+    for number in range(200):
+        wire.add(mime(f"<draft-{number}@example.test>", body="x" * 5000))
+    rows = provider(wire).draft_headers()
+    assert [row["id"] for row in rows] == [row["id"] for row in provider(wire).list_drafts()]
+    assert b"<draft-199@example.test>" in rows[-1]["headers"] and b"xxx" not in rows[-1]["headers"]
+    assert wire.fetches[0] == ("1:200", "(UID FLAGS X-GM-LABELS BODY.PEEK[HEADER])") and len(wire.fetches) == 201
+
+
+def test_a_draft_saved_while_the_headers_are_read_is_read_too():
+    wire = Wire()
+    wire.add(mime())
+    fetched = wire.fetched
+
+    def saved_meanwhile(*args):
+        if len(wire.rows["Drafts"]) == 1:
+            wire.add(mime("<meanwhile@example.test>"))
+        return fetched(*args)
+    wire.fetched = saved_meanwhile
+    assert len(provider(wire).draft_headers()) == 2 and [uids for uids, _ in wire.fetches] == ["1", "2"]
+
+
+def test_a_listed_draft_whose_headers_never_arrive_is_a_failure_to_read_the_folder():
+    wire = Wire()
+    for number in range(3):
+        wire.add(mime(f"<draft-{number}@example.test>"))
+    for kind in ("withheld", "refused"):
+        setattr(wire, kind, "2")
+        with pytest.raises(MailboxProviderError, match="imap_inventory_incomplete"):
+            provider(wire).draft_headers()
+        setattr(wire, kind, None)
+    assert len(provider(wire).draft_headers()) == 3
+
+
+def test_a_draft_the_server_refuses_once_does_not_hide_the_others():
+    wire = Wire()
+    for number in range(5):
+        wire.add(mime(f"<draft-{number}@example.test>"))
+    wire.refused = "2"
+    fetched = wire.fetched
+
+    def recovered(*args):
+        wire.refused = None
+        return fetched(*args)
+    wire.fetched = recovered
+    assert len(provider(wire).draft_headers()) == 5
+
+
+@pytest.mark.parametrize("labels", [b"NIL", b"(unquoted*label)", b"((\\Sent))", b"(" + b"a" * 65536 + b")"])
+def test_labels_nobody_can_read_do_not_hide_a_draft(labels):
+    wire = LabelsWire(labels)
+    wire.add(mime())
+    wire.add(mime("<two@example.test>"))
+    assert len(provider(wire).draft_headers()) == 2
+
+
+def test_labels_sent_as_literals_and_responses_nobody_asked_for_are_read():
+    class Chatty(Wire):
+        def fetched(self, uid, value, items):
+            (text, sent), end = super().fetched(uid, value, items)
+            before, after = text.split(b"X-GM-LABELS ()")
+            return [b"9 (FLAGS (\\Seen))", (before + b"X-GM-LABELS ({4}", b'a"b)'), (b" \\Sent)" + after, sent), end]
+    wire = Chatty()
+    wire.add(mime(), "All")
+    row, = provider(wire).conversation("<one@example.test>")
+    assert row["labels"] == ["ALL", "SENT"] and row["raw"] == mime()
+
+
+@pytest.mark.parametrize("identity", ["<[0a1b]@example.test>", "<>"])
+def test_a_message_id_the_parser_fails_on_does_not_stop_the_reading(identity):
+    wire = Wire()
+    wire.add(b"From: a@example.test\r\nMessage-ID: " + identity.encode() + b"\r\nSubject: Odd\r\n\r\nBody\r\n")
+    wire.add(mime())
+    mailbox = provider(wire)
+    odd, plain = mailbox.list_drafts()
+    assert odd["identity"]["rfc_message_id"] == "" and plain["identity"]["rfc_message_id"] == "<one@example.test>"
+    assert len(mailbox.draft_headers()) == 2
+
+
+def test_a_folder_name_sent_as_a_literal_does_not_hide_the_drafts_folder():
+    class Quoted(Wire):
+        def list(self):
+            status, folders = super().list()
+            return status, [(b'(\\HasNoChildren) "/" {5}', b'a"b"c'), b"", *folders]
+    wire = Quoted()
+    wire.add(mime())
+    assert len(provider(wire).list_drafts()) == 1
+
+
+def test_a_session_transfers_the_body_of_a_large_draft_once():
+    wire = Wire()
+    large = mime(body=("x" * 70 + "\n") * 40000)
+    wire.add(large)
+    mailbox = provider(wire)
+    draft = mailbox.get_draft(provider(wire).draft_headers()[0]["id"])
+    assert draft["raw"] == large
+    result = mailbox.update_draft(draft["id"], mime("<new@example.test>", body="Short"), expected_identity=draft["identity"])
+    assert b"Short" in result["raw"] and wire.moves == wire.appends == 1
+    assert len(large) < wire.transferred < len(large) + 10000
+
+
+def test_a_body_that_is_not_the_one_already_read_is_transferred_again():
+    wire = Wire()
+    uid = wire.add(mime())
+    mailbox = provider(wire)
+    draft = mailbox.get_draft(mailbox.draft_headers()[0]["id"])
+    wire.rows["Drafts"][uid]["raw"] = mime(body="A longer body than before")
+    with pytest.raises(MailboxProviderError, match="imap_draft_identity_changed"):
+        mailbox.trash_draft(draft["id"], expected_identity=draft["identity"])
+    assert wire.moves == 0

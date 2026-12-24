@@ -43,6 +43,8 @@ class ReviewMailbox:
             raise EvidenceRefusal("drafts_folder_unavailable")
         candidates = []
         for folder in folders:
+            if isinstance(folder, tuple):  # A name sent as a literal. No special folder of ours has one.
+                continue
             match = re.fullmatch(rb'\(([^)]*)\) (?:"[^"]*"|NIL) (.+)', folder or b"")
             if match and ("\\" + special_use.lower()).encode("ascii") in match[1].lower().split():
                 candidates.append(match[2].decode("ascii"))
@@ -150,13 +152,14 @@ class ReviewMailbox:
         rows = []
         total_bytes = 0
         for uid in uids:
-            status, parts = self.conn.uid("FETCH", uid, "(UID FLAGS RFC822.SIZE BODY.PEEK[])")
+            status, parts = self.conn.uid("FETCH", uid, "(UID FLAGS BODY.PEEK[])")
             payloads = [part for part in parts or [] if isinstance(part, tuple)]
             if status != "OK" or len(payloads) != 1:
                 raise EvidenceRefusal("incomplete_inventory")
             meta, raw = payloads[0]
             actual = re.search(rb"\bUID (\d+)\b", meta)
-            size = re.search(rb"\bRFC822.SIZE (\d+)\b", meta)
+            # The length announced for this transfer. RFC822.SIZE differs from it for some Gmail drafts.
+            size = re.search(rb" BODY\[\] \{(\d+)\}$", meta)
             flags = re.search(rb"\bFLAGS \(([^)]*)\)", meta)
             if (
                 not actual

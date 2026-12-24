@@ -369,17 +369,18 @@ def test_real_imap_adapter_complete_inventory_and_append(setup, monkeypatch):
                 rows = conn.execute("SELECT id,raw FROM copies ORDER BY id").fetchall()
             if command == "SEARCH":
                 return "OK", [b" ".join(str(uid).encode() for uid, raw in rows)]
-            assert args[-1] == "(UID FLAGS RFC822.SIZE BODY.PEEK[])"
+            assert args[-1] == "(UID FLAGS BODY.PEEK[])"
             raw = next(raw for uid, raw in rows if str(uid).encode() == args[0])
             return "OK", [
                 (
                     b"1 (UID "
                     + args[0]
-                    + b" FLAGS (\\Draft) RFC822.SIZE "
+                    + b" FLAGS (\\Draft) BODY[] {"
                     + str(len(raw)).encode()
-                    + b")",
+                    + b"}",
                     raw,
-                )
+                ),
+                b")",
             ]
 
         def append(self, folder, flags, date, raw):

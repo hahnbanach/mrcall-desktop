@@ -119,18 +119,25 @@ class IMAPMailbox(IMAPProtocol):
     def __exit__(self, *_exc):
         self.close()
 
-    def list_drafts(self) -> list[dict[str, Any]]:
-        return [row for row in self._inventory("Drafts")
+    @staticmethod
+    def _current(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [row for row in rows
                 if not {"SENT", "TRASH"}.intersection(row["labels"]) and "\\Deleted" not in row["flags"]]
+
+    def list_drafts(self) -> list[dict[str, Any]]:
+        return self._current(self._inventory("Drafts"))
+
+    def draft_headers(self) -> list[dict[str, Any]]:
+        """Every current draft as ``id`` and ``headers``, for a caller that needs no body."""
+        return self._current(self._headers("Drafts"))
 
     def get_draft(self, draft_id: str) -> dict[str, Any] | None:
         return self._draft(draft_id)
 
     def find_drafts(self, message_id: str) -> list[dict[str, Any]]:
         wanted = _rfc_id(message_id)
-        return [row for row in self._inventory("Drafts", "HEADER", "Message-ID", _quote(wanted))
-                if self._header(row["raw"], "Message-ID") == wanted
-                and not {"SENT", "TRASH"}.intersection(row["labels"]) and "\\Deleted" not in row["flags"]]
+        return [row for row in self._current(self._inventory("Drafts", "HEADER", "Message-ID", _quote(wanted)))
+                if self._header(row["raw"], "Message-ID") == wanted]
 
     def sent(self, message_id: str) -> list[dict[str, Any]]:
         wanted = _rfc_id(message_id)
