@@ -52,9 +52,10 @@ Who paused is not recorded. In neither reading did the daily budget set the flag
    before its first dispatch (`services/preparation.py:292-297`), so the queue moves on. Configuration, charged to no mail: the
    output-limit refusals (`:147-153`, same for every mail of a stage), the model with no price (`:172-173`), the Sonnet 5
    sampling rule (`:174-178`).
-   Implementer decides, for each refusal in `llm/k3_reasoning.py:56-69,124-186`, whether it is one mail's or configuration.
+   The refusals in `llm/k3_reasoning.py:56-69,124-186` are configuration too: charged to no mail, `cause=engine`.
 4. **Provider refusal** (401/402/403/429 on `OpenRouterHTTPError` or `anthropic.APIStatusError`, MrCall auth/credit,
-   spent-credit and sign-in raises): one classifier beside `provider_rejection`, applied at the dispatch `except`
+   spent-credit and sign-in raises, and Anthropic's 400 that names a low credit balance, code `provider_credits`): one
+   classifier beside `provider_rejection`, applied at the dispatch `except`
    (`llm/client.py:400`); `cause=provider`, batch ends. It counts against a mail only when an earlier call for that same mail
    was paid (a mark saved at settlement; `dispatched` is set before the request). The money set aside is released for a refused
    direct call (`:412-413,453-466`); an `OpenRouterHTTPError` keeps it (`:459-460`), and it weighs on the cap for one hour
