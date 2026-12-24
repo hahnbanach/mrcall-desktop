@@ -13,6 +13,23 @@ Enforcement gaps, missing tooling, and documentation debt.
   - It is a second line of defence for the rule that a live database is never opened as a
     plain file ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
+- [ ] **A failed write of a mailbox's sync time leaves no cause in the journal (discovered 2026-12-24).**
+  - After each mail sync `record_sync_result` in `zylch/email/mailboxes.py` writes
+    `last_sync_at`. On 24 December at 17:49:20 UTC this write failed once on Support
+    (`9nXe…`). The mail of that sync was stored, and the next sync wrote the time ten
+    minutes later. It was the only such error in the journals of all seven engines since
+    17 December.
+  - The cause is not proven. The write failed 3 ms after the previous log line, although a
+    connection waits up to 30 seconds for a lock. So SQLite refused it at once, as it does
+    when another connection has written since the transaction read. Eight runs with
+    concurrent readers and writers on throwaway databases did not reproduce it.
+  - The journal does not name the cause because mail sync runs in the private scope of
+    `zylch/qonto/logging.py`. That scope replaces every message by
+    `[finance] logger=… level=… event=processing` and removes the exception.
+  - Action: pass the exception to the logger, and let the scope keep its class and SQLite's
+    error name (`sqlite_errorname`), which hold no customer data. Then try this write a
+    second time when SQLite refuses it.
+
 - [ ] **The repair of the lost database lock leaves five points open (discovered 2026-12-24).**
   The rule behind them is in [ARCHITECTURE.md](ARCHITECTURE.md): no process that has a
   database open may open and close the same file by hand.

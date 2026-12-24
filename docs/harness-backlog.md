@@ -6,6 +6,20 @@ materialises) `app/docs/harness-backlog.md`.
 
 ## Open
 
+- [ ] **The release of a hosted engine is chosen by a file name that grows with
+  every release.**
+  Discovered: 2026-12-24. Six of the seven units take their command line from the
+  last drop-in in the sort order. Each rollout adds one drop-in named after the
+  last one plus the release, such as `….dev88.dev89.conf`, and a rollback adds
+  another. The file system allows 255 bytes for a name. On the Café 124 unit the
+  name has 226 with `dev89`; `dev92` is the last release for which the name of its
+  own rollback still fits. Beyond that the switch stops before it changes the
+  unit, so the engine keeps running, but it can move neither forward nor back.
+  Recommendation: one release drop-in with a fixed name that sorts last, rewritten
+  by each switch and rollback, and removal of the older drop-ins that set
+  `ExecStart`, after a check that the unit's effective command and environment
+  stay the same.
+
 - [ ] **A process that connected to WhatsApp may not exit by itself.**
   Discovered: 2026-12-24. With neonize 0.12.4, a Python process that started a
   WhatsApp connection and then ends normally stays alive on a non-daemon thread

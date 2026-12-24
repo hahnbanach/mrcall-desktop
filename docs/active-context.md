@@ -21,23 +21,21 @@ what is *current*, targeting ≤ ~120 lines.
 
 ### Hosted engines
 
-This table is the only place that names the release of each engine. `dev87` is
-`hosted-engine-0.1.57.dev87-efc21fef7380`, built from the tag
-`hosted-engine-0.1.57.dev87`.
-
-<!-- FINAL VALUES PENDING: replace every `PENDING` in this table with the value
-read from the unit after its move, then delete this comment. Read them with
-`systemctl show zylch-server@<uid> -p ExecStart -p ActiveEnterTimestamp`. -->
+This table is the only place that names the release of each engine. `dev89` is
+`hosted-engine-0.1.57.dev89-d3654d68ba5a`, built from the tag
+`hosted-engine-0.1.57.dev89`. It keeps the lock on its own databases
+([caveats](remote-backend.md#caveats)) and carries `neonize` 0.12.4, with which
+WhatsApp is connected on `HxiZ…`, the only engine that uses it.
 
 | Engine | Profile | Release | Running since (UTC) | Rollback release |
 |---|---|---|---|---|
-| `9nXe…` | Support | `PENDING` | `PENDING` | `dev86-5e8607d265ff` |
-| `Gn9I…` | Café 124 production | `PENDING` | `PENDING` | `dev86-5e8607d265ff` |
-| `C06x…` | Mario, Café 124 | `PENDING` | `PENDING` | `dev81-5c5ffe7b2ccf` |
-| `YZNI…` | Café 124 staff | `PENDING` | `PENDING` | `dev16-626d303db35c` |
-| `ZwpL…` | Café 124 staff | `PENDING` | `PENDING` | `dev16-626d303db35c` |
-| `x59G…` | Mario, MrCall | `PENDING` | `PENDING` | `dev16-626d303db35c` |
-| `HxiZ…` | Mario, personal mailbox | `PENDING` | `PENDING` | `dev16-626d303db35c` |
+| `9nXe…` | Support | `dev89` | 2026-12-24 17:37 | `dev88-2bbe9d2ae74e` |
+| `Gn9I…` | Café 124 production | `dev89` | 2026-12-24 18:09 | `dev88-2bbe9d2ae74e` |
+| `C06x…` | Mario, Café 124 | `dev89` | 2026-12-24 18:05 | `dev88-2bbe9d2ae74e` |
+| `YZNI…` | Café 124 staff | `dev89` | 2026-12-24 18:04 | `dev88-2bbe9d2ae74e` |
+| `ZwpL…` | Café 124 staff | `dev89` | 2026-12-24 18:04 | `dev88-2bbe9d2ae74e` |
+| `x59G…` | Mario, MrCall | `dev89` | 2026-12-24 17:37 | `dev88-2bbe9d2ae74e` |
+| `HxiZ…` | Mario, personal mailbox | `dev89` | 2026-12-24 17:21 | `dev88-2bbe9d2ae74e` |
 
 ### Capabilities and boundaries
 
@@ -46,9 +44,10 @@ A reply that a person asks for returns one mailbox draft or one named cause
 from `dev84` on). The quoted text of the customer's mail is compared with
 nothing. The Drafts folder is read by headers, so a draft of another mail does
 not stop the reply, and an answer of the model without a text is asked for once
-more. Both operator clones use public HTTPS `v0.77.0`, which needs that
-capability for a person's request; [the order of a rollback](remote-backend.md#engine-release-and-operator-kernel)
-follows from it. The brief and the plan are
+more. The kernel of both operator clones needs that capability for a person's
+request; [the order of a rollback](remote-backend.md#engine-release-and-operator-kernel)
+follows from it. The installed kernel version of each clone is in its
+`requirements.txt`. The brief and the plan are
 `2026-12-23-person-reply-never-refused.md` in the `cs-kernel` repository.
 
 The engines carry the [company memory](execution-plans/2026-12-03-memory-quality.md)

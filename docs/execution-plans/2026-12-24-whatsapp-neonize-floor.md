@@ -61,6 +61,21 @@ Limits: the refusal handler is tested against `neonize`'s handler table, not aga
 a refusal from WhatsApp. `neonize` delivers events only to a paired client, so a new
 pairing on a refused version ends in `timeout`.
 
+## Result
+
+`hosted-engine-0.1.57.dev89` carries `neonize` 0.12.4 and `protobuf` 7.36.2 and passed the
+check of step 1. All seven engines run it since 24 December 2026, 18:09 UTC. With the
+library missing or broken, a memory run, a task run and a chat turn of the same release
+still finish.
+
+Step 4, from the journal of the personal profile's engine: restarted at 17:21:44, connected
+at 17:21:51 with the existing pairing. No 405, no request for a QR code and no
+disconnection in the first 15 minutes. 421 messages of the backlog arrived by 17:22:13,
+and new ones after it. The contacts were refreshed at 17:22:25 and 17:37:27.
+
+Not shown yet: `whatsapp.status` through the app. No command-line client reaches that
+profile, so this part of the acceptance needs the operator's Desktop.
+
 Still open, after this release:
 
 - the daily watcher of `hb` mails a refusal found in the journals;

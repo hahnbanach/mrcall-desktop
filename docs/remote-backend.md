@@ -293,14 +293,18 @@ sudo /home/mrcalld/mrcall-desktop/engine/scripts/server/update-daemons.sh --prun
 ### Engine release and operator kernel
 
 A clone's `cs draft-reply` needs `person_reply: 1` from the engine it composes with:
-releases from `hosted-engine-0.1.57.dev84` on, and kernel `v0.77.0` on the clone.
-Upgrade the engine first. To return an engine to an older release, first return its
-clone to `v0.76.1`, which works with every release above; `v0.77.0` refuses a
-person's request on an older engine.
+engine releases from `hosted-engine-0.1.57.dev84` on, and kernel `v0.77.0` or newer on
+the clone. The installed kernel version of each clone is in its `requirements.txt`.
+Upgrade the engine first. To return an engine to a release before `dev84`, first
+return its clone to `v0.76.1`, the last kernel that does not ask for the capability;
+a newer one refuses a person's request there.
 
 `dev84`, `dev85` and `dev86` stay on disk. `dev85` refuses every reply in a mailbox
 that holds a draft whose size Gmail reports wrongly, and `dev86` can end a person's
 request without a text. Return to `dev86` before the other two.
+
+Every release before `dev89` can lose the lock on its own `zylch.db`
+([Caveats](#caveats)) and carries `neonize` 0.5.2, which WhatsApp refuses.
 
 ---
 
@@ -353,6 +357,16 @@ request without a text. Return to `dev86` before the other two.
   pull brings a commit, documentation included, it restarts every daemon,
   with no check for a telephone call in progress. A unit pinned by a drop-in
   comes back on that drop-in.
+- **A pull of the base checkout by hand leaves its packages behind.**
+  `update-daemons.sh` runs `pip install -e` only when its own pull brings a change
+  of `engine/pyproject.toml`. After a pull by hand that brings one, run it by hand:
+
+  ```bash
+  sudo -u mrcalld -H /home/mrcalld/mrcall-desktop/engine/venv/bin/pip install -e /home/mrcalld/mrcall-desktop/engine
+  ```
+
+  `zylch-provisiond.service` runs from that environment, and so does the engine of
+  a newly provisioned profile until a drop-in pins it.
 - **A change to the profiles directory runs the same reconcile at once.**
   `zylch-reconcile.path` watches `/home/mrcalld/.zylch/profiles`, and
   `mrcall-tenant create` changes it. With a commit on `main` that the base
