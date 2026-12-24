@@ -48,16 +48,20 @@ Who paused is not recorded. In neither reading did the daily budget set the flag
    request bounds (`llm/openrouter_pricing.py:148-178`), lasting pricing fault in the pre-check
    (`services/process_pipeline.py:339-342`), unavailable ledger (`llm/budget.py:100`), unreadable `.env` (`:54,57`), settlement
    overrun (`:293-296`).
-3. A refusal that belongs to one item (output limit against its context window, context bound, unsupported feature) counts as
-   that item's failure even before its first dispatch (`services/preparation.py:292-297`), so the queue moves on. A model with
-   no price (`openrouter_pricing.py:176-178`) is configuration and charges no item.
+3. Only the context bound (`llm/openrouter_pricing.py:156-161`) belongs to one mail: it counts as that mail's failure even
+   before its first dispatch (`services/preparation.py:292-297`), so the queue moves on. Configuration, charged to no mail: the
+   output-limit refusals (`:147-153`, same for every mail of a stage), the model with no price (`:172-173`), the Sonnet 5
+   sampling rule (`:174-178`).
+   Implementer decides, for each refusal in `llm/k3_reasoning.py:56-69,124-186`, whether it is one mail's or configuration.
 4. **Provider refusal** (401/402/403/429 on `OpenRouterHTTPError` or `anthropic.APIStatusError`, MrCall auth/credit,
    spent-credit and sign-in raises): one classifier beside `provider_rejection`, applied at the dispatch `except`
-   (`llm/client.py:400`); `cause=provider`, batch ends. A dispatched item keeps counting its failure as today, so one mail is
-   not paid again every hour.
+   (`llm/client.py:400`); `cause=provider`, batch ends. It counts against a mail only when an earlier call for that same mail
+   was paid (a mark saved at settlement; `dispatched` is set before the request). The money set aside is released for a refused
+   direct call (`:412-413,453-466`); an `OpenRouterHTTPError` keeps it (`:459-460`), and it weighs on the cap for one hour
+   (`llm/budget.py:33`).
 5. While `cause=provider`, at most once an hour (`retry_at`) run the free account check (`llm/openrouter_client.py:152-195`, via
    `check_transport`) and start paid work only when it passes. Direct Anthropic has no free check showing missing credit
-   (`llm/preflight.py`): there, one item an hour tries, failures counted. A person's explicit run ignores the wait.
+   (`llm/preflight.py`): there, one item an hour tries, charged only as in change 4. A person's explicit run ignores the wait.
 6. The wait gates the AI stages only, beside the pre-flight (`process_pipeline.py:366-382`), not `preparation_run`, which wraps
    the whole pipeline including mail sync (`:143-144`). Sync goes on.
 7. Budget behaviour is unchanged; only `cause=budget` is saved, also by the pre-check.
@@ -81,9 +85,9 @@ Who paused is not recorded. In neither reading did the daily budget set the flag
   first).
 - Pause during an admitted item: reason stays the person's (today: budget text).
 - Ledger, `.env`, pricing fault: each saves its own code; a budget stop saves `budget` and a time.
-- OpenRouter 402, then check failing: one paid call, one item failure, no paid call until the check passes, at most one check an
-  hour, mail sync still runs; passing check: work restarts and the cause clears.
-- Direct Anthropic 401: one item per hour, not the whole batch.
+- OpenRouter 402, then check failing: one paid call, no failure on a never-paid mail, no paid call until the check passes, at most
+  one check an hour, mail sync still runs; passing check: work restarts and the cause clears.
+- Direct Anthropic 401: one item per hour, not the whole batch; only a mail with an earlier paid call is charged.
 - `unpause` lets an automatic run start; an old-schema paused row stays paused and reads `person`.
 - `unpause(since)`: only newer mail is sent, counted and waited for by a join; a call with no date takes the older.
 
