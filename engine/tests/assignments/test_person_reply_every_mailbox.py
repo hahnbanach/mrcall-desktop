@@ -349,7 +349,9 @@ def sent_copy(monkeypatch):
 
 @BOTH
 def test_the_sent_answer_closes_the_task_of_the_mail(person, journey, monkeypatch, removed):  # noqa: F811
+    from zylch.storage.models import Email, TaskItem
     from zylch.workers import task_creation
+    from zylch.workers.task_answered import close_answered_tasks
     from zylch.workers.task_creation_email import analyze_recent_email_events
 
     asked = datetime.now(timezone.utc) - timedelta(hours=2)
@@ -360,20 +362,35 @@ def test_the_sent_answer_closes_the_task_of_the_mail(person, journey, monkeypatc
         "event_type": "email", "event_id": person.source, "contact_email": CUSTOMER, "action_required": True,
         "urgency": "medium", "reason": "The customer waits.", "suggested_action": "Answer",
         "sources": {"emails": [person.source], "thread_id": ROOT}})
-    assert len(store.get_tasks_by_thread(OWNER, ROOT)) == 1
+    with db.get_session() as session:
+        task = session.query(TaskItem).filter_by(owner_id=OWNER, event_id=person.source).one()
+        task.created_at = asked + timedelta(hours=1)
+    tasks = store.get_tasks_by_thread(OWNER, ROOT)
+    assert len(tasks) == 1
     draft = person.ask(body="Our answer.")["draft_id"]
     outcome = asyncio.run(journey.effects.send("token", "mailbox-send-key-0000009", draft))
     assert outcome["ok"] and outcome["state"] == "sent", outcome
     assert str(parsed(NativeMailbox.delivered[0])["From"]) == OWNER
-    assert sent_copy(monkeypatch)["thread_id"] == ROOT
-    with patch.object(task_creation, "make_llm_client", return_value=MagicMock()):
+    reply = sent_copy(monkeypatch)
+    assert reply["thread_id"] == ROOT
+    with db.get_session() as session:
+        # Mail sync also stores the timestamp derived from the Date header.
+        stored = session.query(Email).filter_by(owner_id=OWNER, gmail_id=reply["id"]).one()
+        stored.date_timestamp = int(stored.date.replace(tzinfo=timezone.utc).timestamp())
+    assert len(store.get_unprocessed_emails_for_task(OWNER)) == 1
+    with (patch.object(task_creation, "make_llm_client", return_value=MagicMock()),
+          patch.object(task_creation, "EmbeddingEngine", return_value=MagicMock())):
         worker = task_creation.TaskWorker(storage=store, owner_id=OWNER, user_email=OWNER)
     worker._task_prompt, worker._task_prompt_loaded = "A synthetic prompt", True
     worker.hybrid_search = MagicMock()
     worker.hybrid_search.search.return_value = []
     worker._analyze_event = AsyncMock(side_effect=AssertionError("no model is asked about our own answer"))
     asyncio.run(analyze_recent_email_events(worker))
-    assert store.get_tasks_by_thread(OWNER, ROOT) == []
+    worker._analyze_event.assert_not_called()
+    assert store.get_unprocessed_emails_for_task(OWNER) == []
+    assert store.get_tasks_by_thread(OWNER, ROOT) == tasks
+    assert close_answered_tasks(OWNER, store) == (int(not removed), 0)
+    assert store.get_tasks_by_thread(OWNER, ROOT) == (tasks if removed else [])
 
 
 # The scheduled operator keeps its limits
