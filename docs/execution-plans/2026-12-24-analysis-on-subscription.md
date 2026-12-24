@@ -40,6 +40,8 @@ Engine (`mrcall-desktop/engine`):
   provider check; usage is recorded at zero cost under `claude-subscription`.
 - Each request has a new id and a deadline of 300 s counted from the moment `external_next` hands it out,
   and one is outstanding per run. Only the outstanding id is accepted, once.
+- A request that no `external_next` fetches within 60 s ends the batch, charges nothing and releases the
+  pipeline lock, so a job that dies after `external_start` holds neither the lock nor a release activation.
 - No mail pays for a failure that is not its own:
   - A passed deadline, a used-up quota, an expired login and a dead job raise `AgentStopped`, a
     `PreparationStopped`, which ends the batch. `bounded_item` finishes the item with
@@ -56,6 +58,9 @@ Engine (`mrcall-desktop/engine`):
 - Wrong form: the mail stays pending and the next one runs. Five in a row on different mails, with no
   success between, stop the agent (`format`). A mail collects a failure once it has three wrong answers and
   the agent has since answered another mail; it is then suspended as today and counted in status.
+- A call that passes the job's 240 s timeout, reported by the live job, counts like a wrong answer, so one
+  mail cannot cost a call every 10 minutes without end. While no other mail is there to answer, the alert's
+  four-hour rule reports it. A request that gets no report at all (dead job) still charges nothing.
 - The wait is a thread-safe queue between the pipeline thread and the RPC handlers. The chat approval wait
   is not reused: it is tied to a chat's notification stream.
 - The mail sync loop skips only for a run that fetches mail itself; an external run does not, so mail keeps
@@ -86,10 +91,16 @@ Job (`cs-kernel`, `cs analysis run`):
   (`--system-prompt-file`). The command line holds only constants of the job and temporary paths. The start
   event must show an empty tool list, no MCP server, key source none and no extra usage, or the job stops
   the agent.
+- The jail sets `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, and `CLAUDE_CODE_MAX_OUTPUT_TOKENS` to the
+  request's `max_tokens`, at most 8000, so that a normal answer fits in the timeout; M2 checks that it does.
 - Login: Claude renews its token itself, at a margin that could not be read from the binary, so the job
   relies on none. With under 5 minutes left it makes a fixed-text `claude` call outside the jail; if the
   expiry has not moved, it takes no request until the token has expired and calls again. The jail never
   holds the refresh token.
+- That call runs outside the jail with the same environment without keys, `--tools ""`,
+  `--strict-mcp-config` and `--setting-sources ""`; this Claude accepts them there and lists no tool.
+- The operator's sessions share the login. The binary takes a lock around a renewal, and several sessions
+  run on this login at once, but a renewal beside them was not forced; M2 checks it at the first one.
 - New mail first: `since` is `analysis_new_since` in the clone manifest, the release day, written once.
 - Backlog: 2026-12-01 to that date, only from 23:00 to 04:00 Rome time, up to 70% of the Claude week,
   batches of at most 10 minutes, new mail asked between batches.
@@ -98,9 +109,9 @@ Alert (`hb`, `scripts/operator_tick_watch.py`): healthy while `job_last_contact`
 no `agent_stop_code` stands and no new mail has waited over four hours without a success.
 `outside_window` and `weekly_ceiling` are not stops; a backlog without progress for seven days is one.
 
-One hour for a new mail: the mail loop (every 10 minutes on Café 124) plus the next job start (10) plus the
-item in flight plus the queued new mails at `t` seconds per call. M2 measures `t`; the pass condition is
-20 minutes plus the calls of a peak hour's mail times `t` below 60.
+One hour for a new mail: the mail loop (every 10 minutes on Café 124), the next job start (10), the item
+already running at its worst case (240 s for each of its calls) and the queued new mails at `t` seconds per
+call. M2 measures `t` and the calls of the largest item; the four terms together must stay below 60 minutes.
 
 Release activation is refused while a run is active: remove the job's cron line, wait for `running=0`,
 activate, restore the line.
@@ -120,7 +131,8 @@ rewrite; a record dropped by a wrong merge has no way back, as today.
 M1 (engine, tests with a fake answerer): paid transports refused and no reservation; each of passed
 deadline, used-up quota, expired login and dead job charges nothing; restart with a request out charges
 nothing; after four expired requests on one mail the fifth attempt succeeds; a double answer writes nothing;
-a bad mail does not stop the queue; no reopen across batches; mail sync runs during a wait.
+a bad mail does not stop the queue; one mail that always times out does not stop the others and is set aside
+after three; an unfetched request frees the lock; no reopen across batches; mail sync runs during a wait.
 
 M2 (job, temporary local profile, installed engine and job, real Claude):
 
@@ -132,8 +144,8 @@ M2 (job, temporary local profile, installed engine and job, real Claude):
 | Same answer sent twice by hand | Reply, `tasks.list`, `memory.list` | Refused, nothing changes |
 | Orders test mail | Tool list, answer, records | Empty list, no marker or login, nothing run |
 | API key in the environment; no login | `agent_stop_code` | A stop code, no request answered |
-| Login near expiry | Token expiry | Renewed, run goes on |
-| Time per call | Job log | `t` satisfies the one-hour sum |
+| Login near expiry, with another Claude session open | Token expiry, that session | Renewed, run goes on, session still answers |
+| Time per call | Job log | `t` and the largest item satisfy the one-hour sum; no normal answer is cut |
 
 M3 (alert, dry run): a killed job, a removed cron line and a Claude that cannot work each show once;
 `outside_window` shows nothing.
