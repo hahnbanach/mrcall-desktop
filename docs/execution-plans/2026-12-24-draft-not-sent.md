@@ -33,7 +33,7 @@ rows stored before 1 August.
    - Not proven, 1,325: these stay, except six named below. At least 91 were really sent: a stored mail from
      someone else replies to them. None of the proven drafts has such a reply.
      Our ledger calls 24 others `unconfirmed` sends.
-5. **The 1,174 rows that the first run leaves**, settled with the whole mailbox (Trash and Spam too), the engine's log
+5. **The 1,175 rows that the first run leaves**, settled with the whole mailbox (Trash and Spam too), the engine's log
    of the folder each row came from, the other hosted mailboxes and the text of the mails around each row:
 
    | Profile | Rows | Draft | Sent | Undecided | Conversations that look answered only because of an undecided row |
@@ -41,10 +41,10 @@ rows stored before 1 August.
    | Support (9nXe) | 89 | 16 | 72 | 1 | 1 |
    | Café 124 (Gn9I) | 180 | 101 | 61 | 18 | 1 |
    | C06x | 36 | 35 | 0 | 1 | 0 |
-   | YZNI | 319 | 309 | 1 | 9 | 1 (two rows) |
+   | YZNI | 320 | 310 | 1 | 9 | 1 (two rows) |
    | x59G | 538 | 537 | 0 | 1 | 0 |
    | HxiZ | 12 | 9 | 0 | 3 | 1 |
-   | **Total** | **1,174** | **1,007** | **134** | **33** | **4 (five rows)** |
+   | **Total** | **1,175** | **1,008** | **134** | **33** | **4 (five rows)** |
 
    - Sent: 130 are addressed only to ourselves (reports, calendar notices), three were received in another hosted
      mailbox, and the log shows that sync read `70455572` from the Sent folder.
@@ -63,9 +63,10 @@ Tasks closed as `user_replied` because of such a row, our test mails excluded:
 | x59G, ZwpL | 1 each | 23 Aug, 12 Oct | 2 | 0 | 0 |
 | **Total** (HxiZ has none) | **35** | | **29** | **4** | **2** |
 
-- The four are `5b4abf8d`, `814146b4`, `66f40443` and `a8a2d103`. Two of them did get an answer: after the customer's
+- The four are `5b4abf8d`, `814146b4`, `66f40443` and `a8a2d103`. Only the last one still waits. After the customer's
   mail, colleagues wrote to the contact of `5b4abf8d` and of `66f40443` from their own addresses. The profile received
-  copies of those mails, but does not know the addresses as ours.
+  copies of those mails, but does not know the addresses as ours. `814146b4` is an automatic request to sign a document,
+  and the signature service wrote on the same day that everybody had signed.
 - Four customer mails were marked processed: three were answered later, one is gone from the server.
 - **Next in line:** 31 unprocessed customer mails sit under such a row. 16 of them, all on Café 124, have no answer.
   Preparation is paused there; when it resumes, the engine marks them as answered. Two of last night's test drafts, now
@@ -177,10 +178,9 @@ Named for the second run, because the script cannot read their evidence:
 - `reopen` checks each named task again: closed as `user_replied`, and after the customer's mail nothing in the Sent
   folder of any mailbox of the profile, in its conversation or to its sender, and nothing in All Mail from someone else
   to that sender. Only then does it call `reopen_task_item`. A colleague's mail gives `written_by_someone_else`.
-- **To reopen: `a8a2d103` after the first run, `814146b4` after the second.** The row under `814146b4`, `dc542b38`, is a
-  draft by its form, so nothing closes the task again. Its mail is an automatic request to sign a document. The same
-  service wrote twice more that day: if one of these mails says that it was signed, the task stays closed.
-- **Not to reopen: `66f40443` and `5b4abf8d`,** which colleagues answered. The row under `5b4abf8d`, `5499f91e`, stays
+- **To reopen: `a8a2d103`,** after the first run.
+- **Not to reopen: `814146b4`, `66f40443` and `5b4abf8d`,** which the paragraph on the harm explains. The row under
+  `814146b4`, `dc542b38`, is a draft by its form and moves in the second run. The row under `5b4abf8d`, `5499f91e`, stays
   undecided: it is in no folder, and its text equals a draft of the engine. A newer task, `d1be7232`, is open for that
   customer.
 - `7ffa3c96` and `45ceb908` sit under rows that the second run proves to be drafts, `38212e2f` and `da217246`. After it
@@ -225,7 +225,7 @@ Named for the second run, because the script cannot read their evidence:
    closing that file dropped its locks (`_archive_binding`, `services/task_assignment_sent_index.py`). When another
    process then closed the database, it deleted the log. **Accepted when** all seven engines run the release and still
    hold their lock and their log after such a check and after a read of the WhatsApp contacts.
-5. Second run in the order of the first. Then reopen `814146b4`, and repeat the comparison.
+5. Second run in the order of the first, then repeat the comparison.
 6. Final proof, only on a conversation between our own addresses. A draft leaves the task open and the mail in
    `emails.needs_reply` after a sync. Then the draft is sent to our own address; after the next sync the sent mail is
    stored and the task closed.
