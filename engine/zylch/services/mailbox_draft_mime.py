@@ -161,3 +161,18 @@ def update_raw(raw, fields):
             raise MailboxDraftError("unsupported_draft_body")
         msg.set_content(body, subtype=subtype)
     return msg.as_bytes(policy=policy.SMTP)
+
+
+def replace_raw(owner, raw, *, target, message_id, **fields):
+    """A plain message that takes the place of a draft; only the draft's Bcc survives.
+
+    A person replaces the whole text, so the draft may be the multipart that
+    Gmail saves after an edit, or one a strict parser refuses. Its headers and
+    parts are therefore read tolerantly.
+    """
+    from .person_drafts import answered_mail, has_attachments, people
+    if target not in answered_mail(raw):
+        raise MailboxDraftError("draft_source_changed_before_update")
+    if has_attachments(raw):
+        raise MailboxDraftError("draft_attachments_not_supported")
+    return build(owner, bcc=people(raw, "Bcc"), in_reply_to=target, message_id=message_id, **fields)

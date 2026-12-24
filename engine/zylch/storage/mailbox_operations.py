@@ -10,7 +10,7 @@ import secrets
 import time
 from uuid import uuid4
 
-from sqlalchemy import Column, Float, ForeignKey, MetaData, String, Table, Text, UniqueConstraint, select
+from sqlalchemy import Column, Float, ForeignKey, MetaData, String, Table, Text, UniqueConstraint, inspect, select
 from sqlalchemy.schema import CreateTable
 
 logger = logging.getLogger(__name__)
@@ -240,6 +240,22 @@ class MailboxOperations:
         logger.debug("[mailbox-receipt] advance kind=%s stage=%s", row["kind"], stage)
         return updated
 
+    def settle(self, receipt, stage, *, result, before) -> bool:
+        """Close an effect that can no longer arrive, unless its receipt moved after ``before``.
+
+        Only a person's request calls this, after reading the whole Drafts
+        folder. An executor still holding the receipt cannot dispatch
+        afterwards: no transition leaves these two stages for a dispatch.
+        """
+        if stage not in {"not_dispatched", "completed"}:
+            raise ReceiptConflict("invalid_mailbox_transition")
+        with self.writer() as conn:
+            return conn.execute(RECEIPTS.update().where(
+                RECEIPTS.c.id == receipt["id"], RECEIPTS.c.owner == receipt["owner"],
+                RECEIPTS.c.stage == receipt["stage"], RECEIPTS.c.updated_at <= before,
+            ).values(stage=stage, result=json.dumps(result, sort_keys=True, allow_nan=False),
+                     updated_at=time.time())).rowcount == 1
+
     def provenance(self, owner, draft_id):
         with self.engine.connect() as conn:
             rows = conn.execute(select(RECEIPTS).where(
@@ -282,6 +298,22 @@ class MailboxOperations:
                 RECEIPTS.c.stage.in_(["reserved", "dispatch_possible", "unconfirmed"]),
             )).mappings().all()
         return _public(rows[0]) if rows else None
+
+
+class RecordedOperations(MailboxOperations):
+    """The receipts as they are, for a request that must write nothing, not even the tables."""
+
+    def __init__(self, engine=None):
+        if engine is None:
+            from .database import get_engine
+            engine = get_engine()
+        self.engine = engine
+
+    def writer(self):
+        raise ReceiptConflict("read_only_mailbox_operations")
+
+    def pending_source(self, owner, source):
+        return super().pending_source(owner, source) if inspect(self.engine).has_table(RECEIPTS.name) else None
 
 
 def confirmed_message_ids(owner, ids, *, session=None) -> set[str]:

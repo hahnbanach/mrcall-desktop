@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from email import policy
 from email.utils import make_msgid
 import hashlib
@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from zylch.storage.mailbox_operations import MailboxOperations, ReceiptConflict, digest
 from .mailbox_draft_mime import (
-    MailboxDraftError, build, native_id, parse, row, update_raw,
+    MailboxDraftError, build, native_id, parse, replace_raw, row, update_raw,
 )
 
 logger = logging.getLogger(__name__)
@@ -193,7 +193,13 @@ class MailboxDrafts:
 
     def create(self, to, subject, body, *, cc=None, bcc=None, in_reply_to=None,
                references=None, thread_id=None, body_format="plain", request_key=None,
-               source_id=None, **kwargs):
+               source_id=None, answering=None, **kwargs):
+        """Create one draft, unless the mailbox already holds one for the same mail.
+
+        Without ``answering`` that draft is returned as it is. A person's reply
+        passes ``answering(client)``, its own tolerant lookup, and gets
+        ``draft_exists`` with nothing written, because its text is new.
+        """
         if kwargs.get("attachment_paths"):
             raise MailboxDraftError("draft_attachments_not_supported")
         fields = dict(to=to, subject=subject, body=body, cc=cc, bcc=bcc,
@@ -209,7 +215,10 @@ class MailboxDrafts:
         dispatched = False
         try:
             with self.provider() as client:
-                existing = self.existing_for_source(in_reply_to, thread_id) if in_reply_to else []
+                if answering is not None and (current := answering(client)) is not None:
+                    raise MailboxDraftError("draft_exists", existing=current)
+                existing = (self.existing_for_source(in_reply_to, thread_id)
+                            if in_reply_to and answering is None else [])
                 if existing:
                     selected = existing[0]
                     result = self._outcome(receipt, ok=True, state="draft", draft_id=selected["id"], source_id=source_id)
@@ -351,7 +360,14 @@ class MailboxDrafts:
         except Exception as error:
             return self._failure(receipt, token, error, dispatched=dispatched)
 
-    def update(self, draft_id, *, request_key=None, **fields):
+    def update(self, draft_id, *, request_key=None, reply=None, **fields):
+        """Change the named fields of one draft, or replace it whole.
+
+        ``reply`` (``in_reply_to``, ``references``, ``thread_id``, ``source_id``)
+        marks a person's replacement: To, Cc, subject and body are all given,
+        the result is plain text, and the write keeps the source checks of a
+        new draft.
+        """
         identifier = native_id(self.owner, draft_id)
         request_key = request_key or str(uuid4())
         previous = self.operation(request_key)
@@ -364,9 +380,12 @@ class MailboxDrafts:
                 return recovered["draft"]
             raise MailboxDraftError(recovered.get("cause") or "draft_update_unconfirmed", outcome=recovered)
         self._updates_safe(draft_id)
-        with self.provider() as client:
-            observed = client.get_draft(identifier)
-        source = self.present(observed).get("in_reply_to") if observed is not None else ""
+        if reply is not None:
+            source = reply["in_reply_to"]
+        else:
+            with self.provider() as client:
+                observed = client.get_draft(identifier)
+            source = self.present(observed).get("in_reply_to") if observed is not None else ""
         receipt, token = self._reserve(request_key, "update", draft_id, source or "", fields)
         if token is None:
             recovered = self.recover(receipt["request_key"])
@@ -379,11 +398,14 @@ class MailboxDrafts:
                 value = client.get_draft(identifier)
                 if value is None:
                     raise MailboxDraftError("named_draft_not_found", draft_id=draft_id)
-                old = self.present(value)
-                if (old.get("in_reply_to") or "") != receipt["source"]:
-                    raise MailboxDraftError("draft_source_changed_before_update")
-                if old["attachments"]:
-                    raise MailboxDraftError("draft_attachments_not_supported")
+                if reply is None:
+                    old = self.present(value)
+                    if (old.get("in_reply_to") or "") != receipt["source"]:
+                        raise MailboxDraftError("draft_source_changed_before_update")
+                    if old["attachments"]:
+                        raise MailboxDraftError("draft_attachments_not_supported")
+                else:
+                    old = {"source_id": reply["source_id"]}
                 allowed = {"to", "cc", "bcc", "subject", "body", "body_format"}
                 if set(fields) - allowed:
                     raise MailboxDraftError("unsupported_draft_update_fields")
@@ -391,7 +413,9 @@ class MailboxDrafts:
                     self.operations.advance(receipt, token, "completed", draft_id=draft_id,
                         result=self._outcome(receipt, ok=True, state="draft", draft_id=draft_id))
                     return old
-                raw = update_raw(value["raw"], fields)
+                raw = (update_raw(value["raw"], fields) if reply is None else
+                       replace_raw(self.owner, value["raw"], target=reply["in_reply_to"],
+                                   references=reply["references"], message_id=receipt["message_id"], **fields))
                 desired = self.present({**value, "raw": raw})
                 message = parse(raw)
                 for name, replacement in (("X-MrCall-Draft-Update", receipt["id"]),
@@ -409,9 +433,10 @@ class MailboxDrafts:
                                          source_id=old.get("source_id")))
                 # Both exact retirement and one APPEND may occur after this marker.
                 # Uncertainty never retries APPEND or releases the source fence.
-                dispatched = True
-                fresh = client.update_draft(identifier, raw, thread_id=value["thread_id"],
-                                             expected_identity=identity)
+                with self._policy(reply) if reply is not None else nullcontext():
+                    dispatched = True
+                    fresh = client.update_draft(identifier, raw, thread_id=value["thread_id"],
+                                                 expected_identity=identity)
                 if fresh is None:
                     found = client.find_drafts(receipt["message_id"])
                     fresh = found[0] if len(found) == 1 else None
