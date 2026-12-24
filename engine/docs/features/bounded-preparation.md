@@ -40,7 +40,7 @@ longer expires old pending task checkpoints merely because of their age.
 |---|---|---|
 | `person` | `preparation.pause` (and any saved pause with no cause, whose time is unknown) | only a person: `preparation.unpause` |
 | `budget` | the daily allowance has no room (`daily_budget`) | a later run with room |
-| `provider` | the provider refused the account: HTTP 401/402/403/429, spent credit, MrCall sign-in (`provider_*`) | the next paid call that succeeds |
+| `provider` | the provider refused the account: HTTP 401/402/403/429, spent credit, MrCall sign-in (`provider_*`) | the next paid call sent after the refusal that succeeds |
 | `engine` | any other local refusal, under its own `stop_code` (`ledger_unavailable`, `settings_unreadable`, `pricing_fault`, `settlement_overrun`, `context_bound`, `output_limit`, `model_unpriced`, `refused`) | the next paid call that succeeds, or an unpaused run with nothing pending |
 
 A run never overwrites or clears a person's cause, nor the text of the pause:
@@ -52,7 +52,10 @@ While the cause is `provider`, an automatic run does no paid work before
 `retry_at`, one hour after the refusal; mail sync goes on. The next run then
 reads the account for free (the provider's key and balance records, or the model
 list) and starts paid work only when that passes, one source at a time until a
-paid call succeeds. A direct Anthropic key has no free read that shows a spent
+paid call succeeds. A call sent before a stop was saved clears nothing, even
+when it comes back and is paid. The source whose call was refused is passed over
+by the next run that reaches it, so a refusal of that one request (moderation,
+a per-minute limit) does not keep the others waiting. A direct Anthropic key has no free read that shows a spent
 balance, so there one source an hour tries. A person's `preparation.resume` does
 not wait. A provider refusal never counts against a source: neither against the
 refused one, even when an earlier call for it was paid, nor against the others

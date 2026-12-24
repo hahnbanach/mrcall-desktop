@@ -568,6 +568,8 @@ def test_a_provider_refusal_is_checked_once_an_hour_and_ends_on_success(profile)
     tick(profile, worker)
     state = p.status("owner")
     assert (state["stop_cause"], state["stop_code"], state["stopped_at"]) == ("", "", None)
+    assert provider.paid == 3
+    tick(profile, worker)  # the refused mail, last
     assert provider.paid == 4
 
 
@@ -585,11 +587,11 @@ def test_a_direct_provider_refusal_tries_one_item_an_hour(profile):
         side_effect=anthropic.AuthenticationError("invalid x-api-key", response=response, body=None)
     )
     worker = Analyzer(client)
-    for attempt in (1, 2):
+    for attempt, source in ((1, "a"), (2, "b")):
         with pytest.raises(BudgetError):
             analyze(worker, "a", "b", "c")
         assert client._client.messages.create.call_count == attempt
-        assert worker.seen[-1] == "a"
+        assert worker.seen[-1] == source
         assert p.status("owner")["stop_code"] == "provider_401"
         assert set(failures().values()) == {0}
         profile.clock[0] += HOUR + 1
@@ -611,6 +613,7 @@ def test_a_provider_refusal_never_counts_against_a_mail_even_one_paid_for(profil
         with pytest.raises(BudgetError):
             analyze(Refused(profile.client), "paid")
         assert failures() == {"paid": 0}
+        analyze(Refused(profile.client), "paid")  # the next run passes it over once
         profile.clock[0] += HOUR + 1
 
 
@@ -692,6 +695,73 @@ def test_an_explicit_run_keeps_the_text_of_the_pause_it_runs_over(profile):
     profile.provider.status = 200
     analyze(Analyzer(profile.client), "b", explicit=True)
     assert p.status("owner")["stop_reason"] == "Paused for verified release activation."
+
+
+def test_a_call_sent_before_a_refusal_does_not_clear_it(profile):
+    import threading
+
+    sent, saved = threading.Event(), threading.Event()
+    provider = profile.provider
+
+    def handler(request):
+        if b"refused" in request.content:
+            assert sent.wait(10)
+            return httpx.Response(402, json={"error": {"message": "no credits"}})
+        sent.set()
+        assert saved.wait(10)
+        return provider(request)
+
+    profile.client._client._http._transport = httpx.MockTransport(handler)
+
+    class Worker(Analyzer):
+        @p.bounded_item("memory:email")
+        async def one(self, data):
+            try:
+                await self.client.create_message(
+                    messages=[{"role": "user", "content": data["id"]}], max_tokens=32
+                )
+            finally:
+                if data["id"] == "refused":
+                    saved.set()
+            return True
+
+    async def run():
+        worker = Worker(profile.client)
+        with p.preparation_run("owner"):
+            return await asyncio.gather(
+                worker.one({"id": "earlier"}),
+                worker.one({"id": "refused"}),
+                return_exceptions=True,
+            )
+
+    earlier, refused = asyncio.run(run())
+    assert earlier is True and isinstance(refused, BudgetError)
+    state = p.status("owner")
+    assert (state["stop_cause"], state["stop_code"]) == ("provider", "provider_402")
+    assert state["retry_at"] == profile.clock[0] + HOUR
+
+
+def test_a_mail_the_provider_refuses_is_taken_last_by_the_next_run(profile):
+    provider = profile.provider
+
+    def handler(request):
+        provider.status = 429 if b"bad" in request.content else 200
+        return provider(request)
+
+    profile.client._client._http._transport = httpx.MockTransport(handler)
+    worker = Analyzer(profile.client, text={"bad": "bad"})
+    with pytest.raises(BudgetError):
+        analyze(worker, "bad", "b", "c")
+    profile.clock[0] += HOUR + 1
+    worker.seen.clear()
+    analyze(worker, "bad", "b", "c")
+    assert worker.seen == ["b", "c"]
+    assert p.status("owner")["stop_cause"] == ""
+    worker.seen.clear()
+    with pytest.raises(BudgetError):
+        analyze(worker, "bad")
+    assert worker.seen == ["bad"]
+    assert failures()["bad"] == 0
 
 
 OLD_SCHEMA = """CREATE TABLE preparation_state (

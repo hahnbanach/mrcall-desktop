@@ -57,7 +57,8 @@ Who paused is not recorded. In neither reading did the daily budget set the flag
    spent-credit and sign-in raises, and Anthropic's 400 that names a low credit balance, code `provider_credits`): one
    classifier beside `provider_rejection`, applied at the dispatch `except`
    (`llm/client.py:400`); `cause=provider`, batch ends. It never counts against a mail: not against the refused one, even after
-   a paid call for it, nor against the items the refusal interrupts. The hourly pace bounds what is paid again. The money set aside is released for a refused
+   a paid call for it, nor against the items the refusal interrupts. The next run that reaches the refused mail passes it
+   over once, so a refusal of that one request does not hold the others. The hourly pace bounds what is paid again. The money set aside is released for a refused
    direct call (`:412-413,453-466`); an `OpenRouterHTTPError` keeps it (`:459-460`), and it weighs on the cap for one hour
    (`llm/budget.py:33`).
 5. While `cause=provider`, at most once an hour (`retry_at`) run the free account check (`llm/openrouter_client.py:152-195`, via
@@ -66,7 +67,7 @@ Who paused is not recorded. In neither reading did the daily budget set the flag
 6. The wait gates the AI stages only, beside the pre-flight (`process_pipeline.py:366-382`), not `preparation_run`, which wraps
    the whole pipeline including mail sync (`:143-144`). Sync goes on.
 7. Budget behaviour is unchanged; only `cause=budget` is saved, also by the pre-check.
-8. A settled paid call, or an unpaused tick with nothing pending, clears cause, code, time and `retry_at`. A run never
+8. A settled paid call that was sent after the stop was saved, or an unpaused tick with nothing pending, clears cause, code, time and `retry_at`. A run never
    overwrites or clears a person's cause.
 9. New `preparation.unpause(since=None, all_mail=False)` (RPC, preload, "Resume automatic analysis" button with an optional date; `cs rpc`
    reaches it). The scheduled operator of a clone can call it too while cs-kernel's cron deny list and
@@ -104,8 +105,9 @@ see only mail from that date analysed.
 ## Rollout, and return to dev88
 1. Both clones run the cs-kernel version that denies `preparation.unpause` to the scheduled operator (the one after v0.77.1)
    before this engine release goes live.
-2. Before the rollout, check that the release script on the host, `host-daemon-control.py`, accepts the new
-   `preparation_state` columns.
+2. The release script on the host, `host-daemon-control.py`, saves and restores the new `preparation_state` columns (seen
+   by the reviewer on a database made by `5a298da7`). It refuses to pause a profile that is already paused, so on Café 124
+   it cannot end the stop: `preparation.unpause` does.
 3. Before any return to dev88, pause the analysis: dev88 ignores the new columns, so it ignores the start date and takes
    the older mail again. Then return the units to the previous release.
 

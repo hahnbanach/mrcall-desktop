@@ -373,7 +373,7 @@ class LLMClient:
         )
         reservation = reserve(request_kwargs, self.transport, quote=quote)
         try:
-            record_dispatch()
+            sent_stop = record_dispatch()
             if before_source_disclosure is not None:
                 before_source_disclosure()
             if evidence_recheck is not None:
@@ -440,10 +440,10 @@ class LLMClient:
             # answer failed. Record what it actually cost rather than leaving
             # a hold for a call that is demonstrably over.
             _settle_from_raw(reservation, raw, receipt, settle)
-            record_payment()
+            record_payment(sent_stop)
             raise
         response.settled_micro_usd = settle(reservation, raw_usage, receipt=receipt)
-        record_payment()
+        record_payment(sent_stop)
         # The reasoning fields and cap the provider received, for the caller's receipt.
         response.sent_reasoning = {
             "thinking": (request_kwargs.get("thinking") or {}).get("type"),
