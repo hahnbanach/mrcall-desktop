@@ -21,7 +21,7 @@ description: |
 | HTTP Client | httpx | 0.28+ |
 | Config | Pydantic Settings | 2.0+ |
 | Email | IMAP/SMTP (auto-detect presets) | - |
-| WhatsApp | neonize (whatsmeow Go wrapper) | 0.3.15+ |
+| WhatsApp | neonize (whatsmeow Go wrapper) | 0.12.4+ |
 | Telegram | python-telegram-bot | 22.0+ |
 | Telephony | StarChat/MrCall HTTP with Firebase identity | - |
 | Terminal UI | Rich | 13.0+ |

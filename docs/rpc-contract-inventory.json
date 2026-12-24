@@ -1591,7 +1591,7 @@
     "whatsapp.status": {
       "accepted": [],
       "required": [],
-      "declared_return": "{connected, has_session, jid?}",
+      "declared_return": "{connected, has_session, jid?, refused?}",
       "open": false
     },
     "whatsapp.sync": {
