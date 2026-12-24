@@ -6,6 +6,14 @@ materialises) `app/docs/harness-backlog.md`.
 
 ## Open
 
+- [ ] **A hosted build keeps the package record of an old `zylch`.**
+  Discovered: 2026-12-24. A release environment is a copy of the previous one with
+  the `zylch` files replaced, so its `zylch-*.dist-info` is still the one of dev78.
+  `uv pip check` therefore reads old requirements and does not see a limit added
+  since, such as `neonize>=0.12.4`.
+  Recommendation: the hosted build installs the wheel so that the package record is
+  refreshed, and `uv pip check` then enforces the limits of `pyproject.toml`.
+
 - [ ] **The cs-kernel caller audit no longer matches the kernel checkout.**
   Discovered: 2026-12-17.
   `engine/tests/memory/test_mnemonic_kernel_inventory.py::test_kernel_rpc_chat_callers_and_transport_match_the_frozen_audit`
