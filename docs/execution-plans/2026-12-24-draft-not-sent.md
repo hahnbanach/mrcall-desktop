@@ -128,9 +128,10 @@ if their digest is not the one of the preview, writes a backup file (mode 600), 
 next one replaces its backup file. `restore` puts the rows back unless their Message-ID is stored again. ZwpL waits for
 a working login.
 
-**The engine is stopped for every command,** also for `preview` and `tasks`, until it runs the release of step 4 in
-section 5. An older one can lose its lock on `zylch.db`. The next process that closes the database then deletes the log
-into which the engine writes, even if that process only reads. So for each stop:
+**The engine is stopped for every command,** also for `preview` and `tasks`, unless it runs
+`hosted-engine-0.1.57.dev89` or newer (step 4 in section 5). An older one can lose its lock on `zylch.db`. The next
+process that closes the database then deletes the log into which the engine writes, even if that process only reads. So
+for each stop:
 
 - check from `/proc`, without SQLite, that the log which the engine has open is `zylch.db-wal` on disk: the same inode,
   and not deleted. If it is not, do not stop the engine:
@@ -238,11 +239,11 @@ Named for the second run, because the script cannot read their evidence:
    | YZNI | 1,337 | `a78cb55dc12a319231dce449c650ebfba07586e4733783f6338622efda701369` |
    | HxiZ | 5 | `603c14f94fcad061cc975895ec9f8d035dcbf0d8d12f896c4a6ebabdaf920e37` |
 
-4. **The engine keeps its lock on `zylch.db`:** branch `fix/engine-keeps-its-lock`, a release of its own. The first run
-   showed the defect. To check a conversation's assignment, the engine opened the live database outside SQLite, and
-   closing that file dropped its locks (`_archive_binding`, `services/task_assignment_sent_index.py`). When another
-   process then closed the database, it deleted the log. **Accepted when** all seven engines run the release and still
-   hold their lock and their log after such a check and after a read of the WhatsApp contacts.
+4. **The engine keeps its lock on `zylch.db`:** release `hosted-engine-0.1.57.dev89`. The first run showed the defect.
+   To check a conversation's assignment, the engine opened the live database outside SQLite, and closing that file
+   dropped its locks (`_archive_binding`, `services/task_assignment_sent_index.py`). When another process then closed
+   the database, it deleted the log. **Accepted when** all seven engines run the release and still hold their lock and
+   their log after such a check and after a read of the WhatsApp contacts.
 5. Second run: done on 24 December, 1,013 rows, five of them `undecided`. The script ran as reviewed (commit `6cd9c654`);
    after the review only the driver outside the repository changed. In every stop the preview named exactly the rows of
    the settled list with the same proofs, also on HxiZ, where the accepted change to `named` was not needed.

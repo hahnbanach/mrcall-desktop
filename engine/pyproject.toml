@@ -30,13 +30,22 @@ dependencies = [
     "pydantic-settings>=2.0.0",
     "phonenumbers>=9.0.32,<10",
     "beautifulsoup4>=4.12.0",
-    # Unconstrained ON PURPOSE, and the build installs it with --upgrade.
+    # No ceiling ON PURPOSE; the installer build installs it with --upgrade.
     # whatsmeow's protocol version is compiled into neonize; when it falls
     # behind, WhatsApp answers <failure reason="405"/> and closes the socket,
     # and the channel dies with no alarm anywhere — that is what killed the
-    # hosted engine from 2026-09-11 to 2026-09-23 on 0.3.18. Every release
-    # must ship the newest neonize, so never add a ceiling here.
-    "neonize",
+    # hosted engine from 2026-09-11 to 2026-09-23 on 0.3.18, and again from
+    # 2026-12-21 on 0.5.2. The floor protects a fresh installation and the
+    # installers. It does NOT protect a hosted release: that copies the previous
+    # environment, whose package record for zylch predates the floor, so
+    # `uv pip check` passes. The release build checks the installed neonize and
+    # its compiled library (gocode.GetVersion()). Never add a ceiling here.
+    "neonize>=0.12.4",
+    # neonize 0.12.4 does not import with protobuf older than 7.36.0: its
+    # generated modules refuse an older runtime (VersionError), while its own
+    # metadata asks only for >=6.32.1, so `pip check` accepts the broken pair.
+    # An environment upgraded in place keeps its old protobuf without this.
+    "protobuf>=7.36.0",
     "python-telegram-bot>=22.0",
     "rich>=13.0.0",
     "markdown-it-py>=2.2.0",

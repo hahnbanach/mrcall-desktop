@@ -242,6 +242,7 @@ User
 - **Embeddings**: stored as LargeBinary (BLOB), loaded into numpy for search
 - **No pgvector**: cosine similarity computed in-memory via numpy
 - **Migrations**: `storage/migrations.py` — idempotent steps recorded in `schema_version`, one owner at a time (`<db>.migrate.lock`), SQLite backup before a destructive step; new tables via `Base.metadata.create_all()`
+- **A live database is never opened as a plain file.** This covers `zylch.db`, the company memory store, `whatsapp.db`, `sessions.db` and their `-wal`, `-shm` and `-journal` files. On Linux and macOS, closing any descriptor of a file drops every POSIX lock the process holds on it. A second process then finds no user of the database and deletes the WAL while the engine still writes into it. Copying, hashing, reading or uploading such a file counts as opening it. Use `os.stat` for existence, type and size, and the engine's SQLite library for content; snapshots go through `backup_sqlite`. `whatsapp.db` belongs to the SQLite library inside neonize, so Python's `sqlite3` is a second library there and `zylch/whatsapp/session_db.py` reads it from a child process.
 - **WhatsApp session**: `~/.zylch/whatsapp.db` (neonize, separate from profile DB)
 
 ## Dependencies

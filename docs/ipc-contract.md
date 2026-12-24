@@ -502,7 +502,7 @@ Native bank methods and the additive managed finance-history contract are in
 | `whatsapp.list_threads` | `limit=200, offset=0` | {threads: [...]} |
 | `whatsapp.search_messages` | `query?, limit=200` | {threads, query} |
 | `whatsapp.send_message` | `chat_jid?, text?` | {ok, message?, error?} |
-| `whatsapp.status` | — | {connected, has_session, jid?} |
+| `whatsapp.status` | — | {connected, has_session, jid?, refused?} — `refused: "client_outdated"` when WhatsApp turns this client version away (405); only an engine update reconnects |
 | `whatsapp.sync` | — | {ok, contacts?, groups?, lid?, error?} — re-pulls what a linked device may ask for; never message history |
 
 ### Notification streams

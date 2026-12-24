@@ -10,6 +10,7 @@ import threading
 import time
 from collections import Counter
 from pathlib import Path
+from urllib.parse import quote
 from dataclasses import dataclass, field
 from contextlib import ExitStack, contextmanager
 
@@ -177,6 +178,12 @@ def _archive_namespace_unchanged(notification, watched, until):
 
 @contextmanager
 def _archive_binding(database, until):
+    """Watch the path of the live database and yield the address SQLite opens.
+
+    Only directories are ever opened. Closing any descriptor of a database
+    file would drop every POSIX lock the engine holds on it, so the file
+    itself is only stat'ed here and left to SQLite.
+    """
     notification = None
     descriptors = []
     try:
@@ -199,20 +206,21 @@ def _archive_binding(database, until):
         descriptors.append(current)
         watched = {}
         for position, name in enumerate(path.parts[1:], start=1):
+            last = position == len(path.parts) - 1
             if time.monotonic() >= until:
                 raise OSError("Archive observation deadline exceeded")
             watch = add(notification, os.fsencode(f"/proc/self/fd/{current}"), 0x01002FC0)
             if watch < 0:
                 raise OSError("Archive namespace observation unavailable")
             watched.setdefault(watch, set()).add(os.fsencode(name))
-            current = os.open(name, flags | (os.O_DIRECTORY if position < len(path.parts) - 1 else os.O_NONBLOCK),
-                              dir_fd=current)
-            descriptors.append(current)
-        if not stat.S_ISREG(os.fstat(current).st_mode):
+            if not last:
+                current = os.open(name, flags | os.O_DIRECTORY, dir_fd=current)
+                descriptors.append(current)
+        if not stat.S_ISREG(os.stat(path.name, dir_fd=current, follow_symlinks=False).st_mode):
             raise OSError("Archive binding is not a regular file")
         if not _archive_namespace_unchanged(notification, watched, until):
             raise OSError("Archive namespace changed during acquisition")
-        yield f"file:/proc/self/fd/{current}?mode=ro", notification, watched
+        yield f"file:/proc/self/fd/{current}/{quote(path.name)}?mode=ro", notification, watched
     finally:
         for descriptor in reversed(descriptors):
             try:

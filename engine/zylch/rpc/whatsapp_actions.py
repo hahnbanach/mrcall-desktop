@@ -109,6 +109,11 @@ def _format_me(me) -> Dict[str, Optional[str]]:
     }
 
 
+# Why WhatsApp refuses this engine's connection, or None. Outlives the client,
+# which is dropped after a failed connect; cleared by the next successful one.
+_refused: Optional[str] = None
+
+
 def _wa_db_path() -> str:
     """Mirror `WhatsAppClient._default_wa_db()` to peek at session
     presence without instantiating the client (which loads the Go
@@ -141,7 +146,10 @@ def _qr_to_png_b64(data_qr: bytes) -> Optional[str]:
 
 
 async def whatsapp_status(params: Dict[str, Any], notify: NotifyFn) -> Any:
-    """whatsapp.status() -> {connected, has_session, jid?}
+    """whatsapp.status() -> {connected, has_session, jid?, refused?}
+
+    ``refused`` is ``"client_outdated"`` when WhatsApp turned this client
+    version away: the channel stays down until the engine is updated.
 
     Cheap call — does not import neonize, just looks at module state
     and the on-disk session file. Renderer mounts this on every Settings
@@ -150,8 +158,11 @@ async def whatsapp_status(params: Dict[str, Any], notify: NotifyFn) -> Any:
     has_session = os.path.exists(_wa_db_path())
     with _state_lock:
         client = _active_client
+    down = {"connected": False, "has_session": has_session}
+    if _refused:
+        down["refused"] = _refused
     if client is None:
-        return {"connected": False, "has_session": has_session}
+        return down
     try:
         # ``is_connected`` is True as soon as the WS socket to the WA
         # server is up — including the QR-emitting phase when the local
@@ -164,6 +175,8 @@ async def whatsapp_status(params: Dict[str, Any], notify: NotifyFn) -> Any:
         connected = socket_up and logged_in
         me = client.get_me() if connected else None
         formatted = _format_me(me)
+        if not connected:
+            return down
         return {
             "connected": connected,
             "has_session": has_session,
@@ -172,7 +185,7 @@ async def whatsapp_status(params: Dict[str, Any], notify: NotifyFn) -> Any:
         }
     except Exception as e:
         logger.warning(f"[rpc:whatsapp.status] readback failed: {e}")
-        return {"connected": False, "has_session": has_session}
+        return down
 
 
 async def whatsapp_connect(params: Dict[str, Any], notify: NotifyFn) -> Any:
@@ -260,6 +273,7 @@ async def whatsapp_connect(params: Dict[str, Any], notify: NotifyFn) -> Any:
     qr_published = threading.Event()
     connected_ev = threading.Event()
     history_done_ev = threading.Event()
+    outdated_ev = threading.Event()
     _cancel_event = threading.Event()
 
     me_holder: Dict[str, Optional[str]] = {"phone": None, "display_name": None}
@@ -285,7 +299,14 @@ async def whatsapp_connect(params: Dict[str, Any], notify: NotifyFn) -> Any:
             {"png_base64": png_b64, "qr_text": text_payload},
         )
 
+    def _on_outdated() -> None:
+        global _refused
+        _refused = "client_outdated"
+        outdated_ev.set()
+
     def _on_connected() -> None:
+        global _refused
+        _refused = None
         try:
             formatted = _format_me(client.get_me())
             me_holder["phone"] = formatted["phone"]
@@ -341,6 +362,7 @@ async def whatsapp_connect(params: Dict[str, Any], notify: NotifyFn) -> Any:
     client = WhatsAppClient()
     client.set_qr_callback(_on_qr)
     client.on_connected(_on_connected)
+    client.on_outdated(_on_outdated)
     client.on_history_sync(_on_history)
     client.on_message(_on_message)
 
@@ -371,6 +393,18 @@ async def whatsapp_connect(params: Dict[str, Any], notify: NotifyFn) -> Any:
                 with _state_lock:
                     globals()["_active_client"] = None
                 return {"ok": False, "reason": "cancelled"}
+            if outdated_ev.is_set():
+                try:
+                    client.disconnect()
+                except Exception as e:
+                    logger.warning(f"[rpc:whatsapp.connect] disconnect after refusal: {e}")
+                with _state_lock:
+                    globals()["_active_client"] = None
+                return {
+                    "ok": False,
+                    "reason": "WhatsApp refuses this version of the app (client outdated). "
+                    "An update is needed.",
+                }
             if connected_ev.is_set():
                 # Give the history sync up to 30s to finish — usually
                 # arrives within a few seconds of CONNECTED on first

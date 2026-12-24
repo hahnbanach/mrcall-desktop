@@ -4,6 +4,15 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **The engine does not notice that the log it has open is gone (discovered 2026-12-24).**
+  - Wanted: at each sync round the engine checks that the `-wal` file it holds open for
+    each of its databases still exists on disk under the same inode. If it does not, the
+    engine ends at once without an ordinary close, so that no checkpoint writes old pages
+    into the good database. The service then starts again on the good file, and the
+    operator is told.
+  - It is a second line of defence for the rule that a live database is never opened as a
+    plain file ([ARCHITECTURE.md](ARCHITECTURE.md)).
+
 - [ ] **Stored rows of ours that no mailbox holds still count as our replies (discovered 2026-12-24).**
   - In All Mail, Gmail marks an unsent draft with the label `\Draft` and without the
     IMAP flag. Before `hosted-engine-0.1.57.dev88` mail sync tested only the flag and

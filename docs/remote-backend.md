@@ -374,12 +374,14 @@ request without a text. Return to `dev86` before the other two.
   root step, followed by `mrcall-tenant create` to re-own what root created.
   Recovery: `chown <daemon user>` the `-wal`/`-shm` (safe when `-wal` is
   0 bytes = nothing pending) and `systemctl restart` the unit.
-- **For diagnostics, ask the running daemon or read its journal; open the file
-  only with the daemon stopped.** A read-only RPC call answers most questions.
-  A daemon that has lost the lock on its own database looks healthy, but then
-  the next read-write connection that closes deletes the log into which the
-  daemon still writes, even if that connection only reads (`PRAGMA query_only`
-  included). Before the stop, check that the daemon holds its lock and its log:
+- **For diagnostics, ask the running daemon or read its journal.** A read-only
+  RPC call answers most questions. If only the file can answer, open it as the
+  daemon's user with `mode=ro`, or stop the daemon first. A read-write
+  connection is a risk even if it only reads (`PRAGMA query_only` included):
+  when the daemon has lost the lock on its database, that connection deletes the
+  daemon's log as it closes. Such a daemon looks healthy, but what it writes from
+  then on is lost. Releases before `hosted-engine-0.1.57.dev89` can lose the lock
+  by themselves. Before a stop, check that the daemon holds its lock and its log:
   `docs/known-issues/2026-12-24-engine-loses-database-lock.md` in the parent
   repository `hb` says how, and how to recover. Do not copy the file of a live
   database: without its `-wal` the copy is stale, and it holds customers' data.

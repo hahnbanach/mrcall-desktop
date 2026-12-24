@@ -22,6 +22,8 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 
 ## Index
 
+- [Hosted builds carry neonize 0.12.4 or newer](execution-plans/2026-12-24-whatsapp-neonize-floor.md)
+  — brief and plan: WhatsApp refuses an old client version, and a refusal is reported.
 - [A retired saved model never blocks a profile](briefs/2026-12-17-saved-model-retirement.md)
   — saved models give way to the role table once the price snapshot drops them,
   and the hosted profiles hold no hand-written models;
