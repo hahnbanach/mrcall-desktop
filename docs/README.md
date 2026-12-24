@@ -25,8 +25,6 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 - [Mail analysis on the operator's subscription](briefs/2026-12-24-analysis-on-subscription.md) — the engine
   keeps its pipeline and a job answers its model calls with Claude Code, with no paid call.
 - [Plan: analysis on subscription](execution-plans/2026-12-24-analysis-on-subscription.md) — milestones, jail trial and rollback for that brief
-
-
 - [Hosted builds carry neonize 0.12.4 or newer](execution-plans/2026-12-24-whatsapp-neonize-floor.md)
   — brief and plan: WhatsApp refuses an old client version, and a refusal is reported.
 - [A retired saved model never blocks a profile](briefs/2026-12-17-saved-model-retirement.md)
