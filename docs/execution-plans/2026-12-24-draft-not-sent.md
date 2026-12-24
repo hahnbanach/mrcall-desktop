@@ -89,8 +89,9 @@ All of them read `emails`, so the repair is at the entrance and in the stored ro
 
 - Where the server advertises `X-GM-EXT-1`, the archive search adds `NOT X-GM-LABELS "\\Draft"`. Run on five
   profiles with the real All Mail criteria, it removed exactly the labelled drafts.
-- **Sent is never filtered by label.** The engine sends a draft over SMTP with the draft's own Message-ID, so for a
-  moment one message can carry both labels. It was sent, and the Sent scan stores it.
+- **Sent is never filtered by label.** Every message in that folder was sent, so the scan stores it whatever labels it
+  carries. A draft that the engine sends leaves as a new message: `sending_raw` (`services/mailbox_draft_mime.py`)
+  gives it the Message-ID of the send operation.
 - **INBOX is not filtered either.** It holds no drafts, and a label problem must not stop the mailbox.
 - If the server refuses the capability question or the label search, the archive folder alone fails: it is reported and
   its cursor stays. INBOX and Sent are stored as usual.
@@ -104,7 +105,7 @@ All of them read `emails`, so the repair is at the entrance and in the stored ro
 ### 2. Rows already stored — a separate change, after dev88 and two sync rounds
 
 `engine/scripts/repair_draft_rows.py` is fed to the Python of the installed release, as the engine's own user and with
-the engine's own resolver. It needs dev88 for the label question, but no further release and no restart. Commands:
+the engine's own resolver. It needs dev88 for the label question, but no further release. Commands:
 `preview` (counts, IDs, digest), `apply DIGEST`, `restore DIGEST`, `tasks ID…` (check only), `reopen ID…`.
 It considers only our own rows stored since 1 August. It **never** moves a row whose Message-ID:
 
@@ -117,18 +118,25 @@ It moves the others only if one of these holds:
 - **label:** the live mailbox shows the message with the draft label;
 - **ledger:** our operation ledger created it as a draft;
 - **twin:** the Message-ID has Gmail's web form (`<CA…@mail.gmail.com>`), and a stored mail that is in Sent has the
-  same mailbox, recipient, subject and opening, dated from 2 minutes before to 14 days after it;
+  same mailbox, recipient, subject, opening and `In-Reply-To`, dated from 2 minutes before to 14 days after it;
 - **named:** it is `8ac41c38`, `487b69b9`, `24f159c8`, `d6c43a41`, `37fd4628` or `e490bc28`.
 
-`apply` reads the live mailbox again and writes a backup file (mode 600). Inside `BEGIN IMMEDIATE` it recomputes the
-digest over the selected rows and refuses if anything changed; then it copies the full rows to
-`quarantined_draft_rows` and deletes them from `emails`. `restore` puts them back unless their Message-ID is stored
-again. ZwpL waits for a working login.
+`apply` reads the live mailbox again. The rest is one transaction under `BEGIN IMMEDIATE`: it selects the rows, refuses
+if their digest is not the one of the preview, writes a backup file (mode 600), copies the full rows to
+`quarantined_draft_rows` and deletes them from `emails`. A run that is killed leaves the database as it was, and the
+next one replaces its backup file. `restore` puts the rows back unless their Message-ID is stored again. ZwpL waits for
+a working login.
 
-**Safe while the engine writes.** `BEGIN IMMEDIATE` holds SQLite's single write lock: the engine reads on, and its own
-writes wait for the short transaction. `preview` and `tasks` open the database with `query_only`. If a draft is sent
-under its own Message-ID in the meantime, the next sync finds it in Sent through the seven-day window and stores it.
-A detection run that read a draft row before the move can still close a task, so the tasks are checked last.
+**The engine is stopped for every command,** also for `preview` and `tasks`, until it runs the release of step 4 in
+section 5. An older one can lose its lock on `zylch.db`. The next process that closes the database then deletes the log
+into which the engine writes, even if that process only reads. Before the stop, check that the engine holds its lock
+and its log. `docs/known-issues/2026-12-24-engine-loses-database-lock.md` in the parent repository `hb` says how, and
+what to do if it does not. The tasks are checked last, because a detection run that had read a draft row before the
+move could still close one.
+
+**Backup files** are `draft-rows-<first 16 digits of the digest>.db` in the profile folder. They hold customers' mail,
+so they are deleted after the final review of this delivery. `restore` does not need them: it reads
+`quarantined_draft_rows`.
 
 **The second run** (`preview --second`, `apply --second DIGEST`) settles the rows that the first one leaves. It has its
 own digest and backup, uses the same table and `restore`, and refuses while a row of the first run is still in place.
@@ -170,7 +178,8 @@ Named for the second run, because the script cannot read their evidence:
   folder of any mailbox of the profile, in its conversation or to its sender, and nothing in All Mail from someone else
   to that sender. Only then does it call `reopen_task_item`. A colleague's mail gives `written_by_someone_else`.
 - **To reopen: `a8a2d103` after the first run, `814146b4` after the second.** The row under `814146b4`, `dc542b38`, is a
-  draft by its form, so nothing closes the task again.
+  draft by its form, so nothing closes the task again. Its mail is an automatic request to sign a document. The same
+  service wrote twice more that day: if one of these mails says that it was signed, the task stays closed.
 - **Not to reopen: `66f40443` and `5b4abf8d`,** which colleagues answered. The row under `5b4abf8d`, `5499f91e`, stays
   undecided: it is in no folder, and its text equals a draft of the engine. A newer task, `d1be7232`, is open for that
   customer.
@@ -190,18 +199,34 @@ Named for the second run, because the script cannot read their evidence:
   it `X-GM-EXT-1` and labels without the flag. Cover a labelled draft; three saves; a draft sent under a new and under
   the same Message-ID, found by cursor and by date; a message with both labels; a refused capability question; a
   refused label search; a server without the extension.
-- **Repair, on copies:** each proof moves its row; each guard keeps it; a changed digest refuses; `restore` is exact.
+- **Repair, on copies:** each proof moves its row; each guard keeps it; a changed digest refuses; a run that was killed
+  can be repeated; `restore` is exact.
 - **Second run:** each rule moves its row and stops at each of its limits; the guards hold; it refuses before the first
   run and counts what that run moved; the first run's selection does not change; a colleague's mail stops `reopen`.
 
 ### 5. Order, proof, rollback
 
-1. dev88 on all seven engines. HxiZ and YZNI were still on dev16 on 24 December at 10:20 UTC.
+1. dev88 on all seven engines: done on 24 December.
 2. After two sync rounds, repeat the comparison: no draft stored since the release, and **every mail in Sent since the
    release stored**.
-3. First run on Support and Café 124, then on the others; the second run in the same order; reopen the two tasks;
-   repeat the comparison.
-4. Final proof, only on a conversation between our own addresses. A draft leaves the task open and the mail in
+3. First run on Support and Café 124, then on the others: done on 24 December, 1,750 rows. Reopen `a8a2d103`: done.
+
+   | Profile | Rows | `restore` digest |
+   |---|---|---|
+   | Support (9nXe) | 11 | `a189d3d6fc0260ef0b2619edc74b2d24451c0cf098871f7d2093b39948a49cf3` |
+   | Café 124 (Gn9I) | 154 | `316fcc8818c4aafaa3856d10681f9cfbadec01d0f1f5139ad400232861987467` |
+   | C06x | 19 | `81e8d3955b6e33ba1a19e2103514ac3eed6c636434537a6e5120c4e840f0fcdc` |
+   | x59G | 224 | `1799b08712df23500b44b1097b65fa68a24b234acf54e7fc2271a863f47ac99f` |
+   | YZNI | 1,337 | `a78cb55dc12a319231dce449c650ebfba07586e4733783f6338622efda701369` |
+   | HxiZ | 5 | `603c14f94fcad061cc975895ec9f8d035dcbf0d8d12f896c4a6ebabdaf920e37` |
+
+4. **The engine keeps its lock on `zylch.db`:** branch `fix/engine-keeps-its-lock`, a release of its own. The first run
+   showed the defect. To check a conversation's assignment, the engine opened the live database outside SQLite, and
+   closing that file dropped its locks (`_archive_binding`, `services/task_assignment_sent_index.py`). When another
+   process then closed the database, it deleted the log. **Accepted when** all seven engines run the release and still
+   hold their lock and their log after such a check and after a read of the WhatsApp contacts.
+5. Second run in the order of the first. Then reopen `814146b4`, and repeat the comparison.
+6. Final proof, only on a conversation between our own addresses. A draft leaves the task open and the mail in
    `emails.needs_reply` after a sync. Then the draft is sent to our own address; after the next sync the sent mail is
    stored and the task closed.
 
