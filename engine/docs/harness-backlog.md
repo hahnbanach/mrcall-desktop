@@ -4,6 +4,16 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **An engine error after a request can be reported as a wrong answer.** Discovered: 2026-12-24.
+  In a subscription analysis run, a `ValueError` raised by the engine's own code
+  while it extracts memory, after the agent was asked, counts as `format`.
+  Impact: a defect in the engine can stop the batch and name the agent as its cause.
+
+- [ ] **A `deadline` stop code stands while the job waits for a login renewal.** Discovered: 2026-12-24.
+  Only an accepted `external_start` or an answer of the right form clears it.
+  Impact: the status keeps naming a passed deadline when the job is alive and
+  waits for its login.
+
 - [ ] **A mail over the model's context window is tried three times before it is suspended.** Discovered: 2026-12-24.
   `ContextBoundExceeded` counts one failure per run (`zylch/services/preparation.py`), though the same mail cannot fit
   on a later try. Recommendation: suspend it at the first refusal, and clear that when the model changes.

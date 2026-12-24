@@ -15,6 +15,9 @@ Both clones are on `cs-kernel` v0.77.0. They get v0.77.1, then the version that 
 list of allowed `cs rpc` methods; only then does this release go out. That list refuses every method of
 this change and `preparation.unpause` to the scheduled operator.
 
+The job is kernel code, so it ships in the first `cs-kernel` release after that version; the Café clone pins
+it with its `[analysis]` table. The host that runs the job needs `bubblewrap`.
+
 ## What the jail trial showed (2026-12-24, this host, test mail and test files)
 
 - In a `bubblewrap` jail holding the `claude` binary, the dynamic loader and libc, the only files with an
