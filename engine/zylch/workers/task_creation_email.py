@@ -17,6 +17,7 @@ import logging
 from typing import Dict, List, TYPE_CHECKING
 
 from zylch.llm import external
+from zylch.workers.task_answered import only_to_us
 from zylch.workers.task_contact_identity import resolve_contact_identity
 from zylch.workers.task_creation import (
     _pick_force_update_target,
@@ -264,17 +265,7 @@ async def analyze_recent_email_events(
                     f"from_email={from_email}"
                 )
                 return None
-            to_raw = email.get("to_email", "")
-            if isinstance(to_raw, list):
-                to_raw = ", ".join(to_raw)
-            to_addrs = set()
-            for addr in to_raw.split(","):
-                addr = addr.strip().lower()
-                if "<" in addr and ">" in addr:
-                    addr = addr.split("<")[1].split(">")[0].strip()
-                if addr:
-                    to_addrs.add(addr)
-            if not (to_addrs and to_addrs.issubset(user_emails)):
+            if not only_to_us(email.get("to_email"), user_emails):
                 return ("user_reply", email)
             # else: self-addressed — fall through to LLM path
 
@@ -481,7 +472,7 @@ async def analyze_recent_email_events(
         non_exception_items,
         key=lambda it: 1 if it[0] == "user_reply" else 0,
     )
-    consecutive_failures = 0
+    undecided = 0
     for item in ordered_items:
         kind = item[0]
         email = item[1]
@@ -581,21 +572,14 @@ async def analyze_recent_email_events(
             # from the 14-day expiry hygiene stage (task_hygiene.py), so
             # a permanently-failing row cannot be re-fetched without
             # bound.
-            consecutive_failures += 1
-            logger.warning(
-                f"[TASK] LLM analysis failed for thread {thread_id} — "
-                f"left unprocessed, will retry next tick"
-            )
-            # An external run goes on: its refused and unanswered items are not the
-            # provider failing, and later decisions are already made.
-            if consecutive_failures >= 3 and not external.current():
-                logger.error(
-                    "3+ LLM failures — stopping task analysis",
-                )
-                break
+            #
+            # The loop goes on after any number of them. Every call was
+            # made before it, and a refused one (the run's attempts are
+            # used up) says nothing about the model. Stopping here threw
+            # away the decisions already paid for and all the replies of
+            # ours, which come last.
+            undecided += 1
             continue
-
-        consecutive_failures = 0
 
         # NOTE: previously we skipped any LLM result whose from_email was
         # the user. That short-circuited self-sent reminders before the
@@ -743,5 +727,10 @@ async def analyze_recent_email_events(
         # so next run doesn't re-analyze them.
         _mark_thread_nonuser_processed(thread_id)
 
+    if undecided:
+        logger.warning(
+            f"[TASK] {undecided} threads without a decision (call failed or refused) — "
+            f"left unprocessed, will retry next tick"
+        )
     return analyzed_count, action_count
 

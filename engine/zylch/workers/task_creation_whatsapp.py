@@ -358,7 +358,7 @@ async def analyze_recent_whatsapp_events(
         return_exceptions=True,
     )
 
-    consecutive_failures = 0
+    undecided = 0
     for item in collected:
         if item is None or isinstance(item, Exception):
             if isinstance(item, Exception):
@@ -382,17 +382,10 @@ async def analyze_recent_whatsapp_events(
             # a customer's WhatsApp message. Leave the chat UNPROCESSED
             # so the next tick retries it. Boundedness comes from the
             # task_hygiene expiry rule, which now covers WhatsApp too.
-            consecutive_failures += 1
-            logger.warning(
-                f"[TASK-WA] LLM analysis failed for chat {chat_jid} — "
-                f"left unprocessed, will retry next tick"
-            )
-            if consecutive_failures >= 3 and not external.current():
-                logger.error("[TASK-WA] 3+ LLM failures — stopping WA branch")
-                break
+            # The loop goes on after any number of them, as the email
+            # branch does: every call was made before it.
+            undecided += 1
             continue
-
-        consecutive_failures = 0
 
         task_action = result.get("task_action", "none")
         target_task_id = result.get("target_task_id")
@@ -498,6 +491,11 @@ async def analyze_recent_whatsapp_events(
         # not just the winner — analogue of Fix C on the email side.
         _mark_chat_processed(chat_jid)
 
+    if undecided:
+        logger.warning(
+            f"[TASK-WA] {undecided} chats without a decision (call failed or refused) — "
+            f"left unprocessed, will retry next tick"
+        )
     logger.info(
         f"[TASK-WA] Analyzed {analyzed_count} WhatsApp messages, " f"found {action_count} actions"
     )
