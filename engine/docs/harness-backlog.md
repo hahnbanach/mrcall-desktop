@@ -35,6 +35,10 @@ Enforcement gaps, missing tooling, and documentation debt.
   - Action: let these readers find a draft by headers and transfer only the
     bodies they show, and use COPYUID as the Trash identity where Gmail's is missing.
 
+- [ ] **A person's reply without a text can leave its operation open (discovered 2026-12-24):** `_Reply.without_text` in `zylch/services/person_reply.py` skips `stop` when `note` fails; close the operation also then.
+- [ ] **A paid request that the operation does not allow is shown as `budget_reached` (discovered 2026-12-24):** the refusal `one_paid_dispatch_per_operation` is reported like an exhausted budget; give it its own cause.
+- [ ] **A draft whose headers a server always answers with `NIL` blocks replies in that mailbox (discovered 2026-12-24):** the folder reading fails, so each person's reply ends as `drafts_unreadable`; skip that draft with a `draft_unreadable` warning.
+
 - [ ] **`tests/server/test_qonto_egress_policy.py` errors at setup under pytest (discovered 2026-10-09).**
   - The root `tests/conftest.py` has an autouse `cleanup_test_data` fixture
     that requests `storage`, whose setup reads `settings.supabase_url`:
