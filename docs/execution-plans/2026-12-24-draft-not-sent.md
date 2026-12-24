@@ -69,11 +69,13 @@ All of them read `emails`, so the repair is at the entrance and in the stored ro
 
 ### 1. Exclusion at sync — release dev88, this rule and its tests only
 
-- Where the server advertises `X-GM-EXT-1`, the INBOX and archive searches add `NOT X-GM-LABELS "\\Draft"`. Run on five
+- Where the server advertises `X-GM-EXT-1`, the archive search adds `NOT X-GM-LABELS "\\Draft"`. Run on five
   profiles with the real All Mail criteria, it removed exactly the labelled drafts.
 - **Sent is never filtered by label.** The engine sends a draft over SMTP with the draft's own Message-ID, so for a
   moment one message can carry both labels. It was sent, and the Sent scan stores it.
-- If the server refuses the capability question or the search, the folder fails, is reported, and its cursor stays.
+- **INBOX is not filtered either.** It holds no drafts, and a label problem must not stop the mailbox.
+- If the server refuses the capability question or the label search, the archive folder alone fails: it is reported and
+  its cursor stays. INBOX and Sent are stored as usual.
 - Other servers keep `NOT DRAFT`, which is right there: their drafts carry the flag.
 - **Many saves** are labelled drafts, so none is stored. **A draft later sent** has a new UID above the Sent cursor and
   inside the seven-day window, so either route finds it. An excluded draft never enters `existing_ids`, so an equal
@@ -119,7 +121,7 @@ again. ZwpL waits for a working login.
 - **Sync, dev88:** `tests/email/fake_imap.py` sets the flag Gmail does not set, so the draft test passes on dev87. Teach
   it `X-GM-EXT-1` and labels without the flag. Cover a labelled draft; three saves; a draft sent under a new and under
   the same Message-ID, found by cursor and by date; a message with both labels; a refused capability question; a
-  server without the extension.
+  refused label search; a server without the extension.
 - **Repair, on copies:** each proof moves its row; each guard keeps it; a changed digest refuses; `restore` is exact.
 
 ### 5. Order, proof, rollback

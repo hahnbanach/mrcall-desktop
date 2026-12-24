@@ -260,20 +260,18 @@ def test_flagged_drafts_are_not_ingested_where_the_server_has_no_labels(storage)
     assert "X-GM-LABELS" not in "".join(_criteria_issued(client, ALL_MAIL))
 
 
-@pytest.mark.parametrize("folder", ["INBOX", ALL_MAIL])
-def test_a_draft_gmail_labels_but_does_not_flag_is_not_ingested(storage, folder):
+def test_a_draft_gmail_labels_but_does_not_flag_is_not_ingested(storage):
     """An unsent draft must never read as a reply we sent."""
-    place = FakeFolder(uidvalidity=303)
-    place.add(90, build_raw_message("<customer@example.com>", date=datetime.now(timezone.utc)))
-    place.add(91, _own("<draft@example.com>"))
-    place.labels = {91: {"\\Draft"}}
-    client = _gmail(**{"inbox" if folder == "INBOX" else "archive": place})
-    manager = _manager(client, storage)
+    archive = FakeFolder(uidvalidity=303)
+    archive.add(90, build_raw_message("<customer@example.com>", date=datetime.now(timezone.utc)))
+    archive.add(91, _own("<draft@example.com>"))
+    archive.labels = {91: {"\\Draft"}}
+    manager = _manager(_gmail(archive=archive), storage)
 
     seeded = manager.incremental_sync()
-    # The next run searches from the cursor, and a third save has arrived.
-    place.add(92, _own("<draft-saved-again@example.com>"))
-    place.labels[92] = {"\\Draft"}
+    # The next run searches from the cursor, and the draft was saved again.
+    archive.add(92, _own("<draft-saved-again@example.com>"))
+    archive.labels[92] = {"\\Draft"}
     by_cursor = manager.incremental_sync()
 
     assert seeded["folder_errors"] == by_cursor["folder_errors"] == []
@@ -321,20 +319,40 @@ def test_a_sent_draft_that_still_has_its_draft_label_is_stored(storage):
     assert _stored_ids(storage) == {"<sent-draft@example.com>"}
 
 
-def test_unknown_label_support_holds_the_folder_and_still_stores_sent(storage):
-    sent, archive = FakeFolder(uidvalidity=202), FakeFolder(uidvalidity=303)
+@pytest.mark.parametrize("refusal", ["capability_fails", "label_search_fails"])
+def test_a_label_refusal_holds_all_mail_alone(storage, refusal):
+    """All Mail waits and is reported; INBOX and Sent keep syncing."""
+    inbox, sent, archive = (FakeFolder(uidvalidity=v) for v in (101, 202, 303))
+    inbox.add(40, build_raw_message("<customer@example.com>", date=datetime.now(timezone.utc)))
     sent.add(10, _own("<sent@example.com>"))
     archive.add(91, _own("<draft@example.com>"))
     archive.labels = {91: {"\\Draft"}}
-    client = _gmail(sent=sent, archive=archive)
-    client._conn.capability_fails = True
+    client = _gmail(inbox=inbox, sent=sent, archive=archive)
+    manager = _manager(client, storage)
+    manager.incremental_sync()
+    before = _cursor(ALL_MAIL).last_uid
+    archive.add(92, _own("<draft-saved-again@example.com>"))
+    archive.labels[92] = {"\\Draft"}
+    setattr(client._conn, refusal, True)
 
-    result = _manager(client, storage).incremental_sync()
+    for uid in (41, 42):
+        inbox.add(uid, build_raw_message(f"<later-{uid}@example.com>", date=datetime.now(timezone.utc)))
+        sent.add(uid, _own(f"<sent-{uid}@example.com>"))
+        result = manager.incremental_sync()
 
-    assert result["success"] is False
-    assert [e["folder"] for e in result["folder_errors"]] == ["INBOX", ALL_MAIL]
-    assert _cursor(ALL_MAIL) is None
-    assert _stored_ids(storage) == {"<sent@example.com>"}
+        assert result["success"] is True
+        assert [e["folder"] for e in result["folder_errors"]] == [ALL_MAIL]
+        assert _cursor(ALL_MAIL).last_uid == before
+        assert {f"<later-{uid}@example.com>", f"<sent-{uid}@example.com>"} <= _stored_ids(storage)
+
+    assert not any("draft" in stored for stored in _stored_ids(storage))
+
+
+def test_inbox_and_sent_ask_nothing_about_labels(storage):
+    client = make_client({"INBOX": FakeFolder(uidvalidity=101), SENT: FakeFolder(uidvalidity=202)}, gmail=True)
+
+    assert _manager(client, storage).incremental_sync()["success"] is True
+    assert ("CAPABILITY",) not in client._conn.commands
 
 
 # ---------------------------------------------------------------------

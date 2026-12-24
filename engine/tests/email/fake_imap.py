@@ -96,6 +96,7 @@ class FakeIMAPConn:
         self.folders = folders
         self.gmail = gmail
         self.capability_fails = False
+        self.label_search_fails = False
         self.selected: Optional[str] = None
         self.readonly: Optional[bool] = None
         self._pending_codes: Dict[str, List[bytes]] = {}
@@ -176,7 +177,9 @@ class FakeIMAPConn:
             # Gmail finds `\Draft` only as a quoted string with its backslash
             # escaped; without the extension the search key does not exist.
             labels = re.findall(r"X-GM-LABELS (\S+?)\)?(?=\s|$)", str(criteria))
-            if labels and not (self.gmail and labels == [r'"\\Draft"']):
+            if labels and (
+                self.label_search_fails or not self.gmail or labels != [r'"\\Draft"']
+            ):
                 raise imaplib.IMAP4.error("UID command error: BAD [b'Could not parse command']")
             uids = self._apply_criteria(folder, criteria)
             return "OK", [" ".join(str(u) for u in uids).encode()]
