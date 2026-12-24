@@ -18,6 +18,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from email.utils import getaddresses
 
+from zylch.utils.msgid import unescape_ids
+
 from .task_assignment_types import AssignmentError, thread
 
 _request = ContextVar("person_request", default=None)
@@ -107,7 +109,7 @@ def usable_references(row) -> list:
     an answer; what cannot be named is left out of the reply's own header.
     """
     found = []
-    for part in (row.get("references") or "").split():
+    for part in unescape_ids(row.get("references") or "").split():
         try:
             found.append(thread(part))
         except AssignmentError:
@@ -140,7 +142,7 @@ def from_row(mailbox: str, row, *, drafted: bool = False) -> PersonRequest:
         raise AssignmentError("exact_source_required")
     references = tuple(usable_references(row))
     try:
-        root = thread(row["thread_id"])
+        root = thread(unescape_ids(row["thread_id"]))
     except AssignmentError:
         root = references[0] if references else target
     return PersonRequest(

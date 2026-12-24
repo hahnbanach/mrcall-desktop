@@ -8,6 +8,7 @@ from zylch.services import operator_reply_publication as publication
 from zylch.services import operator_rule_proposals as rules
 from zylch.services import person_request
 from zylch.services.task_assignment_types import AssignmentError
+from zylch.utils.msgid import plain_thread_id
 from .permissions import DRAFT_SCOPE, PROPOSAL_SCOPE
 
 
@@ -61,7 +62,7 @@ class GrantedEffects:
                 'body_html': raw.get('body_html') or '',
             }
             if (not isinstance(raw, dict) or raw.get('mailbox_id') != current_actor.mailbox_id
-                    or raw.get('thread_id') != source['thread_key']
+                    or plain_thread_id(raw.get('thread_id')) != plain_thread_id(source['thread_key'])
                     or any(presented.get(key) != selected[0].get(key) for key in
                            ('id', 'mailbox_id', 'from_email', 'subject', 'body_plain', 'body_html'))):
                 raise ReadError('selected_source_changed')
@@ -113,7 +114,7 @@ class GrantedEffects:
                 from zylch.services.mailbox_drafts import MailboxDrafts
                 rows = await asyncio.to_thread(MailboxDrafts(actor.mailbox_address).list)
                 return [{"folder": "Drafts", "uidvalidity": "native", "uid": row["id"]}
-                        for row in rows if row.get("thread_id") == root]
+                        for row in rows if row.get("thread_id") == plain_thread_id(root)]
             except EvidenceRefusal as error:
                 # The Drafts folder could not be read before any spending: the
                 # cause is the person's to act on, and no operation row exists.
@@ -141,7 +142,7 @@ class GrantedEffects:
 
         raw = Storage.get_instance().get_email_by_supabase_id(actor.mailbox_address, source_email_id)
         if (not isinstance(raw, dict) or raw.get('mailbox_id') != actor.mailbox_id
-                or raw.get('thread_id') != thread_key
+                or plain_thread_id(raw.get('thread_id')) != plain_thread_id(thread_key)
                 # This route reads ordinary mail only; certified mail is answered through
                 # drafts.compose_reply.
                 or raw.get('original_message_id') or raw.get('pec_markers')):

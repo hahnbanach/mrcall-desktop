@@ -114,6 +114,18 @@ lookup and the source fence. Receipts, and envelopes whose original is not
 stored, are refused with their own cause. Scheduled and MCP preparation refuse
 certified mail.
 
+One conversation can be stored under `<ID>` and under the HTML-escaped form of
+the same ID, `&lt;ID&gt;`, because replies that the engine sent in September 2026
+carried escaped threading headers and the customers' programs copied them.
+`Storage.get_thread_emails` returns both halves for either form, so the source,
+the history, later mail and an earlier answer are read from the whole
+conversation. The rule is `thread_id_forms` in `zylch/utils/msgid.py`: only the
+exact `html.escape` of the same Message-ID is equal to it. New rows store
+`<ID>`; stored rows keep the form they have. The result names the plain ID, and
+`In-Reply-To` and `References` of the draft carry the real IDs. A draft in the
+folder whose own threading headers are escaped still counts as an answer to its
+mail.
+
 ## Reply generation and recovery
 
 For a person, generation always asks for a text. The answer is one JSON object

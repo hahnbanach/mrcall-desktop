@@ -14,7 +14,13 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from zylch.services.preparation import task_checkpoint
-from zylch.utils.msgid import canonical_draft_thread_id, clean_message_id, clean_references
+from zylch.utils.msgid import (
+    canonical_draft_thread_id,
+    clean_message_id,
+    clean_references,
+    plain_thread_id,
+    thread_id_forms,
+)
 
 from .database import get_session
 from .models import (
@@ -467,7 +473,7 @@ class Storage:
             "owner_id": owner_id,
             "mailbox_id": mailbox,
             "gmail_id": email["id"],
-            "thread_id": email["thread_id"],
+            "thread_id": plain_thread_id(email["thread_id"]),
             "from_email": email.get("from_email"),
             "from_name": email.get("from_name"),
             "to_email": email.get("to_email"),
@@ -562,7 +568,7 @@ class Storage:
                 "owner_id": owner_id,
                 "mailbox_id": email.get("mailbox_id") or mailbox,
                 "gmail_id": email["id"],
-                "thread_id": email["thread_id"],
+                "thread_id": plain_thread_id(email["thread_id"]),
                 "from_email": email.get("from_email"),
                 "from_name": email.get("from_name"),
                 "to_email": email.get("to_email"),
@@ -720,14 +726,14 @@ class Storage:
             return results
 
     def get_thread_emails(self, owner_id: str, thread_id: str) -> List[Dict[str, Any]]:
-        """Get all emails in a thread."""
+        """Get all emails in a thread, whichever form of its ID a row is stored under."""
         with get_session() as session:
             rows = (
                 session.query(Email)
                 .filter(
                     Email.owner_id == owner_id,
                     Email.mailbox_id.in_(_active_mailboxes(owner_id)),
-                    Email.thread_id == thread_id,
+                    Email.thread_id.in_(thread_id_forms(thread_id)),
                 )
                 .order_by(Email.date_timestamp.asc())
                 .all()
@@ -2015,6 +2021,7 @@ class Storage:
                     # row is still queryable. Never crash on None thread_id
                     # (the column is NOT NULL).
                     resolved_tid = message_id or "(sent-no-thread)"
+                resolved_tid = plain_thread_id(resolved_tid)
 
                 # `gmail_id` is NOT NULL and uniquely constrained with
                 # owner_id. For local-only inserts of sent mail, reuse the

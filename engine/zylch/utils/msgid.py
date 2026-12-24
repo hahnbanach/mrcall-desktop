@@ -18,6 +18,14 @@ These helpers repair what can be repaired and drop what cannot, at the two
 boundaries that matter: persisting a draft, and building the MIME message.
 Dropping is the deliberate failure mode — a missing reference costs threading
 on one message, an invalid one also poisons every later match on that thread.
+
+Mail that left with such headers in September 2026 is still in the mailboxes,
+and the customers' programs copied the escaped ids into their own `References`.
+The rows of one conversation are therefore stored under `<ID>` and under
+`&lt;ID&gt;`. A reader asks for every form (`thread_id_forms`), a new row is
+stored under the plain one (`plain_thread_id`), and a header is written with the
+real ids (`unescape_ids`). Stored rows keep the form they have: the assignment
+evidence compares it with the header on the server.
 """
 
 import html
@@ -42,6 +50,46 @@ def canonical_draft_thread_id(value: Optional[str]) -> Optional[str]:
     if re.fullmatch(rf"{dot_atom}@{dot_atom}", value):
         return f"<{value}>"
     return value
+
+
+def unescape_ids(header: str) -> str:
+    """A threading header with the ids as their mail programs wrote them.
+
+    Undoes one `html.escape`, and the second pair of brackets that some servers
+    put around an escaped id. An id without an escaped bracket stays as it is,
+    because `&amp;` can be part of a real one.
+    """
+    if "&lt;" not in header and "&gt;" not in header:
+        return header
+    return re.sub(r"\S+", lambda found: _unescape_id(found.group()), header)
+
+
+def _unescape_id(value: str) -> str:
+    if "&lt;" not in value and "&gt;" not in value:
+        return value
+    for entity, char in (("&lt;", "<"), ("&gt;", ">"), ("&quot;", '"'), ("&#x27;", "'"), ("&amp;", "&")):
+        value = value.replace(entity, char)
+    return re.sub(r"<(<[^<>\s]+>)>", r"\1", value)
+
+
+def _escaped_forms(message_id: str) -> List[str]:
+    return [html.escape(message_id, quote=False), html.escape(message_id)]
+
+
+def plain_thread_id(value: Optional[str]) -> Optional[str]:
+    """`<ID>` for the exact escaped form of that same id, any other value unchanged."""
+    if not isinstance(value, str):
+        return value
+    plain = unescape_ids(value)
+    return plain if _MSGID.match(plain) and value in _escaped_forms(plain) else value
+
+
+def thread_id_forms(value: Optional[str]) -> List[Optional[str]]:
+    """Every form under which the rows of one conversation can be stored."""
+    plain = plain_thread_id(value)
+    if not isinstance(plain, str) or not _MSGID.match(plain):
+        return [value]
+    return list(dict.fromkeys([plain, *_escaped_forms(plain)]))
 
 
 def clean_message_id(value: Optional[str]) -> Optional[str]:

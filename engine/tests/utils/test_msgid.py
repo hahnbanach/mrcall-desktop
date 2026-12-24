@@ -7,7 +7,13 @@ which also made the local sent mirror miss its parent, so those conversations
 read as unanswered from then on.
 """
 
-from zylch.utils.msgid import clean_message_id, clean_references
+from zylch.utils.msgid import (
+    clean_message_id,
+    clean_references,
+    plain_thread_id,
+    thread_id_forms,
+    unescape_ids,
+)
 
 
 class TestCleanMessageId:
@@ -50,3 +56,21 @@ class TestCleanReferences:
     def test_nothing_salvageable_yields_an_empty_result(self):
         assert clean_references("junk") is None
         assert clean_references(["junk"]) == []
+
+
+class TestEscapedThreadId:
+    def test_only_the_exact_escaped_form_becomes_the_plain_id(self):
+        assert plain_thread_id("&lt;a+b@x.test&gt;") == "<a+b@x.test>"
+        assert plain_thread_id("&lt;a&amp;b@x.test&gt;") == "<a&b@x.test>"
+        assert plain_thread_id("&lt;o&#x27;b@x.test&gt;") == plain_thread_id("&lt;o'b@x.test&gt;") == "<o'b@x.test>"
+        for other in ("<a@x>", "<a&amp;b@x>", "<&lt;a@x&gt;>", "&lt;a@x", "&lt;a@x&gt; &lt;b@x&gt;", "a@x", "", None):
+            assert plain_thread_id(other) == other
+
+    def test_both_forms_of_one_id_name_the_same_rows(self):
+        for value in ("<a&b@x>", "&lt;a&amp;b@x&gt;"):
+            assert thread_id_forms(value) == ["<a&b@x>", "&lt;a&amp;b@x&gt;"]
+        assert thread_id_forms("chat-17") == ["chat-17"] and thread_id_forms(None) == [None]
+
+    def test_a_header_gets_its_real_ids_back(self):
+        assert unescape_ids("&lt;a@x&gt;\r\n <&lt;b@y&gt;>\r\n <c&amp;d@z>") == "<a@x>\r\n <b@y>\r\n <c&amp;d@z>"
+        assert unescape_ids("<a&amp;b@x>") == "<a&amp;b@x>"

@@ -22,7 +22,7 @@ def replay(reply, row) -> dict:
     payload, saved = row["payload"], row["result"] or {}
     notes, source = payload.get("notes") or {}, payload["context"]["source"]
     result = reply.result
-    result.update(operation_id=row["id"], source={**context.describe(source), "thread_id": source["thread_id"]},
+    result.update(operation_id=row["id"], source=context.named(source),
                   **{key: notes[key] for key in ("omitted", "review", "warnings") if notes.get(key) is not None})
     if row["state"] == "needs_review":
         # Stored by an engine that could answer a person without a text.

@@ -115,6 +115,27 @@ def test_dedup_and_parent_lookup_ignore_other_mailboxes(store):
     assert reply["thread_id"] == "primary-thread"
 
 
+def test_every_write_stores_the_plain_form_of_an_escaped_thread_id(store):
+    st, db_path = store
+    escaped = "&lt;root@client.test&gt;"
+    st.store_emails_batch(OWNER, [{**_row_for("<batch@client.test>", escaped), "references": escaped}])
+    st.store_email(OWNER, {**_row_for("<single@client.test>", escaped), "date": SENT_AT})
+    _sent(st, thread_id=escaped)
+    assert _rows(db_path, "SELECT DISTINCT thread_id FROM emails") == [("<root@client.test>",)]
+    # The header stays as it was received.
+    assert _rows(db_path, 'SELECT "references" FROM emails WHERE gmail_id = \'<batch@client.test>\'') == [(escaped,)]
+    assert len(st.get_thread_emails(OWNER, escaped)) == 3
+
+
+@pytest.mark.parametrize("thread_id", ["<a&amp;b@client.test>", "&lt;no-at-sign&gt;", "<&lt;root@client.test&gt;>",
+                                       "&amp;lt;root@client.test&amp;gt;", "native-thread-17"])
+def test_a_thread_id_that_is_not_an_exact_escaped_id_is_stored_as_it_is(store, thread_id):
+    st, db_path = store
+    st.store_emails_batch(OWNER, [_row_for("<batch@client.test>", thread_id)])
+    assert _rows(db_path, "SELECT thread_id FROM emails") == [(thread_id,)]
+    assert len(st.get_thread_emails(OWNER, thread_id)) == 1
+
+
 def _synced_sent_copy(message_id: str) -> dict:
     """The Sent-folder copy of our own reply, as the mail sync hands it over: flagged by its header."""
     return {

@@ -386,6 +386,17 @@ def test_nonterminal_graph_requires_independent_matching_ancestor():
             index.mail.belongs(message, ROOT, ancestry)
 
 
+def test_a_malformed_own_sent_row_stored_under_the_plain_id_is_still_observed(env, mail):
+    malformed, escaped = "<malformed-own-sent@example.test>", "&lt;historical-parent@example.test&gt;"
+    source = mail.add(malformed, "alice@example.test", "customer@example.test", folder='"Sent"',
+                      headers={"In-Reply-To": escaped, "References": escaped})
+    with db.get_session() as session:
+        session.query(Email).filter_by(id=source).update({"thread_id": "<historical-parent@example.test>"})
+    observed = result("project", thread_key=malformed)
+    assert not observed["complete"] and observed["hold_auto_reply"]
+    assert observed["state"] == "needs-assignment" and observed["hold_scope"] == "exact_observed_message"
+
+
 @pytest.mark.parametrize("fault", [None, "provider-missing", "recipient-drift"])
 def test_malformed_own_sent_is_only_an_exact_observation_hold(env, mail, fault):
     malformed = "<malformed-own-sent@example.test>"
