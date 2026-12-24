@@ -1696,6 +1696,26 @@ class IMAPClient:
         return state
 
     @_imap_serialized
+    def has_gmail_labels(self) -> bool:
+        """Whether the server can search Gmail's labels.
+
+        Asked on the authenticated connection: imaplib's own list is the one
+        the server gave before login.
+
+        Raises:
+            IMAPError: the server did not answer. "Unknown" must not read as
+                "no", or a sync would store Gmail's drafts as sent mail.
+        """
+        conn = self._ensure_connected()
+        try:
+            status, data = conn.capability()
+        except Exception as e:
+            raise IMAPError(f"CAPABILITY raised: {e}") from e
+        if status != "OK" or not data or not all(isinstance(line, bytes) for line in data):
+            raise IMAPError(f"CAPABILITY -> status={status!r} data={data!r}")
+        return b"X-GM-EXT-1" in b" ".join(data).upper().split()
+
+    @_imap_serialized
     def _uid_search_selected(self, folder: str, criteria: str) -> List[int]:
         """UID SEARCH in the ALREADY-selected folder.
 
