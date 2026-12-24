@@ -13,8 +13,10 @@ import json
 import time
 from pathlib import Path
 
-from sqlalchemy import Column, Integer, String, Text, create_engine, func, select
+from sqlalchemy import Column, Integer, String, Text, func, select
 from sqlalchemy.orm import declarative_base
+
+from .sqlite_engine import sqlite_engine
 
 Base = declarative_base()
 
@@ -58,7 +60,7 @@ class SmokeLedger:
         self.reservation = reservation
         self.max_calls = max_calls
         self.unlimited = unlimited
-        self.engine = create_engine(f"sqlite:///{path}", connect_args={"timeout": 2})
+        self.engine = sqlite_engine(f"sqlite:///{path}", connect_args={"timeout": 2})
         Base.metadata.create_all(self.engine)
         with self.engine.begin() as db:
             db.exec_driver_sql("BEGIN IMMEDIATE")

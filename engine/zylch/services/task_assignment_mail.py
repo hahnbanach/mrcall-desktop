@@ -178,15 +178,25 @@ def rows(actor, root: str, connection=None, schema=None, *, deadline=None) -> li
                        table.c.thread_id.in_(keys)]
             clauses.extend(table.c.references.contains(key, autoescape=True) for key in sorted(keys))
             query = select(*columns).where(table.c.owner_id == actor.mailbox, or_(*clauses)).limit(MAX_MESSAGES + 1)
-            for item in conn.execute(query).mappings():
-                row = dict(item)
-                found[row["id"]] = row
-                if len(found) > MAX_MESSAGES:
-                    raise AssignmentError("Mail thread exceeds evidence bounds")
-                mid = thread(row.get("message_id_header"))
-                pending.add(mid)
-                pending.update(references(row.get("references") or ""))
-                pending.update(references(row.get("in_reply_to") or ""))
+            # Closed on the way out: this loop raises, and the caller's connection
+            # may write next.
+            with conn.execute(query) as result:
+                for item in result.mappings():
+                    row = dict(item)
+                    found[row["id"]] = row
+                    if len(found) > MAX_MESSAGES:
+                        raise AssignmentError("Mail thread exceeds evidence bounds")
+                    try:
+                        mid = thread(row.get("message_id_header"))
+                        pending.add(mid)
+                        pending.update(references(row.get("references") or ""))
+                        pending.update(references(row.get("in_reply_to") or ""))
+                    except AssignmentError as error:
+                        logger.warning(
+                            f"[assignment-mail] mail id={row['id']} has an unreadable message "
+                            f"identifier; its conversation cannot be proven: {error}"
+                        )
+                        raise
             pending -= identities
         graph = Ancestry(root, found.values(), deadline=limit)
         matched = []

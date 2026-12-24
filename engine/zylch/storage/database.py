@@ -13,8 +13,10 @@ import os
 from contextlib import contextmanager
 from typing import Generator
 
-from sqlalchemy import create_engine, event, Engine
+from sqlalchemy import event, Engine
 from sqlalchemy.orm import sessionmaker, Session, DeclarativeBase
+
+from zylch.storage.sqlite_engine import sqlite_engine
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +61,7 @@ def get_engine() -> Engine:
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
         db_url = f"sqlite:///{db_path}"
 
-        _engine = create_engine(
+        _engine = sqlite_engine(
             db_url,
             echo=False,
         )
