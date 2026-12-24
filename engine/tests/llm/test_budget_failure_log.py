@@ -2,16 +2,19 @@
 
 import logging
 import sqlite3
+from contextlib import nullcontext
 
 import pytest
 from sqlalchemy import create_engine, text
 
 from zylch.llm import budget
 from zylch.llm.budget_pricing import BudgetError
+from zylch.qonto.logging import private_scope
 from zylch.storage import database
 
 
-def test_locked_ledger_logs_sqlite_code_and_hides_details(tmp_path, monkeypatch, caplog):
+@pytest.mark.parametrize("scope", [nullcontext, private_scope], ids=["plain", "inside a model request"])
+def test_locked_ledger_logs_sqlite_code_and_hides_details(tmp_path, monkeypatch, caplog, scope):
     path = tmp_path / "private-profile.db"
     engine = create_engine(f"sqlite:///{path}", connect_args={"timeout": 0})
     with engine.begin() as conn:
@@ -22,7 +25,7 @@ def test_locked_ledger_logs_sqlite_code_and_hides_details(tmp_path, monkeypatch,
     holder.execute("BEGIN IMMEDIATE")
     try:
         with caplog.at_level(logging.ERROR, logger="zylch.llm.budget"):
-            with pytest.raises(BudgetError) as refusal:
+            with scope(), pytest.raises(BudgetError) as refusal:
                 with budget._transaction():
                     pytest.fail("a locked ledger admitted a transaction")
     finally:

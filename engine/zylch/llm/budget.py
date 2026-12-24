@@ -3,6 +3,7 @@
 import logging
 import os
 from contextlib import contextmanager
+from contextvars import Context
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -88,7 +89,10 @@ def _transaction():
     except Exception as error:  # noqa: BLE001 — fail closed without leaking database details
         # The caller sees one neutral sentence. The class and SQLite's own code
         # name the cause here, without the statement, its values or the path.
-        logger.error(
+        # A model request logs in a private scope, which blanks every line. These
+        # two names hold no content, so the line is written outside that scope.
+        Context().run(
+            logger.error,
             "[budget] ledger transaction failed error=%s sqlite=%s",
             type(error).__name__,
             getattr(getattr(error, "orig", error), "sqlite_errorname", None),
