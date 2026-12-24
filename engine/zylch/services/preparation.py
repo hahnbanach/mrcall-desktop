@@ -89,7 +89,7 @@ def _db():
             inflight INTEGER NOT NULL DEFAULT 0, run_id TEXT,
             PRIMARY KEY(owner, stage, source))""")
         columns = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(preparation_attempts)")}
-        for name in ("dispatched", "external", "wrong"):
+        for name in ("dispatched", "external", "wrong", "yield_once"):
             if name not in columns:
                 conn.exec_driver_sql(
                     f"ALTER TABLE preparation_attempts ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0"
@@ -300,13 +300,16 @@ def stop_state(owner):
         )
 
 
-def clear_stop(owner):
-    """Forget a stop that no longer holds. A person's pause stays."""
+def clear_stop(owner, stopped_at=None):
+    """Forget a stop that no longer holds. A person's pause stays.
+
+    With ``stopped_at``, only the stop saved at that time.
+    """
     with _db() as conn:
         conn.exec_driver_sql(
             """UPDATE preparation_state SET stop_cause='', stop_code='', stopped_at=NULL, retry_at=0
-            WHERE owner=? AND paused=0 AND stop_cause<>''""",
-            (_account(owner),),
+            WHERE owner=? AND paused=0 AND stop_cause<>'' AND (? IS NULL OR stopped_at=?)""",
+            (_account(owner), stopped_at, stopped_at),
         )
 
 
@@ -372,13 +375,17 @@ def provider_refused(code):
     return error
 
 
-def record_payment():
-    """A paid call of this run settled: no stop holds."""
+def record_payment(sent_stop):
+    """A paid call of this run settled: the stop it was sent after no longer holds.
+
+    ``sent_stop`` is what :func:`record_dispatch` returned. A call sent before a
+    stop was saved proves nothing about it.
+    """
     active = _current.get()
-    if not active:
+    if not active or sent_stop is None:
         return
     try:
-        clear_stop(active[0])
+        clear_stop(active[0], sent_stop)
     except Exception:
         # The answer is already paid for: hand it to the caller all the same.
         logger.exception("[preparation] could not record a paid call")
@@ -482,6 +489,13 @@ def _admit(owner, stage, source):
         )
         if item and (item["failures"] >= 3 or item["retry_at"] > time.time() or item["inflight"]):
             return False
+        if item and item["yield_once"]:
+            # The provider refused this source's call: the others go first.
+            conn.exec_driver_sql(
+                "UPDATE preparation_attempts SET yield_once=0 WHERE owner=? AND stage=? AND source=?",
+                (owner, stage, source),
+            )
+            return False
         if state["attempted"] >= state["item_limit"]:
             return False
         if state["stop_cause"] == "provider" and not run:
@@ -552,6 +566,15 @@ def _stop(owner, run_id, reason):
             )
 
 
+def _yield_once(owner, stage, source):
+    """Let the next run take the other sources before this one."""
+    with _db() as conn:
+        conn.exec_driver_sql(
+            "UPDATE preparation_attempts SET yield_once=1 WHERE owner=? AND stage=? AND source=?",
+            (_account(owner), stage, source),
+        )
+
+
 def bounded_item(stage=None):
     """Decorate memory bool processors or the task dict processor."""
 
@@ -616,6 +639,7 @@ def bounded_item(stage=None):
                     self.owner_id, key, source, admitted, False,
                     refused=True, preserve_after_dispatch=True,
                 )
+                _yield_once(self.owner_id, key, source)
                 raise
             except PreparationStopped:
                 # The reason is already saved by whoever stopped the run. An item a
@@ -729,7 +753,10 @@ def bounded_operation(owner_from):
 
 
 def record_dispatch():
-    """Durably mark incurred/ambiguous work before the upstream HTTP dispatch."""
+    """Durably mark incurred/ambiguous work before the upstream HTTP dispatch.
+
+    Returns when the stop saved at that moment was saved, or ``None``.
+    """
     from zylch.llm import external
     from zylch.memory.mnemonic.authorization import note_dispatch
 
@@ -745,7 +772,8 @@ def record_dispatch():
     with _db() as conn:
         row = (
             conn.exec_driver_sql(
-                "SELECT run_id,running,stop_reason FROM preparation_state WHERE owner=?", (owner,)
+                "SELECT run_id,running,stop_reason,stopped_at FROM preparation_state WHERE owner=?",
+                (owner,),
             )
             .mappings()
             .one()
@@ -759,6 +787,7 @@ def record_dispatch():
                 "UPDATE preparation_attempts SET dispatched=1 WHERE owner=? AND stage=? AND source=? AND run_id=?",
                 (owner, stage, source, run_id),
             )
+        return row["stopped_at"]
 
 
 def task_checkpoint(stage):
