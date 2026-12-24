@@ -33,4 +33,5 @@ jobs:
             tests/assignments/test_person_request.py tests/assignments/test_person_reply.py \
             tests/assignments/test_person_reply_causes.py tests/assignments/test_person_reply_recovery.py \
             tests/assignments/test_person_reply_model.py tests/assignments/test_person_reply_folder.py \
+            tests/assignments/test_person_reply_every_mailbox.py \
             tests/email/test_imap_mailbox.py

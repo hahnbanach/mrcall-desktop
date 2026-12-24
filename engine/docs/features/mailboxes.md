@@ -138,9 +138,11 @@ per `message_id_header`.
 `mailboxes.remove` sets `removed_at`. A removed mailbox is out of the
 sync loop and its rows are absent from every list, search, picker, count,
 thread history and identity set: the one predicate is
-`Storage.active_mailbox_filter` over `active_mailbox_ids(owner_id)`. Rows,
-cursors and the memory extracted from them are kept: that memory is
-company knowledge. The attachment tools refuse a removed mailbox. Adding
+`Storage.active_mailbox_filter` over `active_mailbox_ids(owner_id)`. A person's
+reply is the exception: it reads the thread with
+`Storage.get_thread_emails(every_mailbox=True)`, because a mail in a mailbox that
+was switched off is still a customer's mail. Rows, cursors and the memory
+extracted from them are kept: that memory is company knowledge. The attachment tools refuse a removed mailbox. Adding
 an address that matches a removed row revives that row with its id, rows
 and cursors; the duplicate refusal applies to active rows and to the
 primary's address, compared case-insensitively. The primary cannot be
@@ -164,7 +166,9 @@ removed or edited through `mailboxes.*`.
   CLI's rule: the primary's domain counts as the user's, then exact match
   on `user_addresses`. Another mailbox's domain — a PEC provider's — is
   never the user's domain, so a third party on that provider is a contact.
-- A removed mailbox no longer identifies the user. `TaskWorker` derives
+- A removed mailbox no longer identifies the user. A person's reply
+  (`services/person_reply.py`) still counts what that mailbox sent itself as
+  ours, so that an answer goes to the customer. `TaskWorker` derives
   `user_email` from the primary when the caller passes none. The module
   never raises; what cannot be read contributes nothing.
 
@@ -292,7 +296,9 @@ steps are in [remote-backend.md](../../../docs/remote-backend.md).
   against the original's), so the first-copy rule does not pair them and
   both are processed.
 - Sending stays on the primary: replies and new mail go out through
-  `EMAIL_ADDRESS`, and the composer shows that From address. SMTP for an
+  `EMAIL_ADDRESS`, and the composer shows that From address. A person's reply
+  to mail of another mailbox says so in its warning `other_mailbox`
+  ([contract](../../../docs/ipc-contract.md#a-persons-reply)). SMTP for an
   additional mailbox, including implicit SSL on port 465, is not
   implemented; the PEC.net preset's `smtp.pec-email.com:465` is stored
   on the row and unused.

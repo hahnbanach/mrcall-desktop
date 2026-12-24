@@ -141,6 +141,11 @@ def for_owner(owner_id: str, include_removed: bool = False) -> list[MailboxInfo]
         return [_info(r) for r in rows]
 
 
+def ranked(owner_id: str) -> list[MailboxInfo]:
+    """Every mailbox the profile has or had: the primary, the other active ones, then the removed."""
+    return sorted(for_owner(owner_id, include_removed=True), key=lambda box: box.removed)
+
+
 def primary(owner_id: str) -> MailboxInfo | None:
     """The owner's active primary mailbox, or ``None`` (no ``EMAIL_ADDRESS``)."""
     from zylch.storage.database import get_session

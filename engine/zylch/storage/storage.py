@@ -758,14 +758,21 @@ class Storage:
             )
             return results
 
-    def get_thread_emails(self, owner_id: str, thread_id: str) -> List[Dict[str, Any]]:
-        """Get all emails in a thread, whichever form of its ID a row is stored under."""
+    def get_thread_emails(
+        self, owner_id: str, thread_id: str, *, every_mailbox: bool = False
+    ) -> List[Dict[str, Any]]:
+        """Get all emails in a thread, whichever form of its ID a row is stored under.
+
+        ``every_mailbox`` includes mail of a mailbox that was switched off: a person
+        may still answer it.
+        """
+        scope = [] if every_mailbox else [Email.mailbox_id.in_(_active_mailboxes(owner_id))]
         with get_session() as session:
             rows = (
                 session.query(Email)
                 .filter(
                     Email.owner_id == owner_id,
-                    Email.mailbox_id.in_(_active_mailboxes(owner_id)),
+                    *scope,
                     Email.thread_id.in_(thread_id_forms(thread_id)),
                 )
                 .order_by(Email.date_timestamp.asc())

@@ -7,6 +7,9 @@ this is a check, obtain the text, write. No model is paid before the drafts
 are known. Holds, assignments, other senders, later mail and long threads do
 not stop a person; what they should know about them is in the result.
 
+The mail may lie in any mailbox the profile has or had; the draft is always
+written in the primary one and leaves from its address.
+
 The operation row (``operator_reply_operations``) makes a request key
 repeatable. It keeps the hash of the person's own text, never the text.
 """
@@ -53,7 +56,7 @@ class _Reply:
     def __init__(self, owner, ask):
         self.owner, self.ask = owner.strip().lower(), ask
         self.result = outcome.blank(ask.key)
-        self.rows, self.source, self.documents, self.model_context = [], None, None, None
+        self.rows, self.copies, self.source, self.documents, self.model_context = [], {}, None, None, None
 
     async def run(self):
         ask = self.ask = self.ask.correct()
@@ -109,7 +112,10 @@ class _Reply:
             raise Refusal("profile_mismatch", "exact_owner_mailbox_required")
         self.actor = ActorBinding(self.native.uid, self.native.uid, self.space, self.box.id, self.owner,
                                   "desktop", "native-owner")
+        # Every mailbox the profile has or had, the primary one first.
+        self.boxes = {box.id: box.address.strip().lower() for box in mailboxes.ranked(self.owner)}
         self.own = user_addresses(self.owner) | {self.owner} | self.ask.own
+        self.former = set(self.boxes.values()) - self.own
         self.service = MailboxDrafts(self.owner, mailbox_id=self.box.id,
                                      operations=RecordedOperations() if self.ask.check else None)
         self.operations = PersonOperations(self.revalidate)
@@ -146,31 +152,53 @@ class _Reply:
             self.read_context()
 
     def thread(self) -> list:
+        """The mails of the conversation in every mailbox, once each, oldest first."""
         from zylch.storage.storage import Storage
 
-        rows = Storage.get_instance().get_thread_emails(self.owner, self.ask.thread)
-        return sorted((row for row in rows if row.get("mailbox_id") == self.box.id), key=context.order)
+        rows = Storage.get_instance().get_thread_emails(self.owner, self.ask.thread, every_mailbox=True)
+        self.copies = {row["id"]: person_request.mail_identity(row) for row in rows}
+        return sorted(person_request.one_mailbox_each(rows, self.boxes), key=context.order)
+
+    def refusal(self, row) -> str | None:
+        """Why this mail cannot be answered. What a mailbox sent itself stays ours when it is switched off."""
+        return person_request.unanswerable(row, self.own | {self.boxes.get(row.get("mailbox_id"))})
+
+    def ours(self, source) -> set:
+        """The addresses whose mail counts as our own beside the mail being answered. The user of a
+        switched-off mailbox counts too, unless that is who the reply goes to."""
+        return self.own | (self.former - set(person_request.senders(source)))
+
+    def newest(self) -> dict | None:
+        """The mail to answer when the person names none. The user of a switched-off mailbox comes after
+        everybody else: a reply must not go to a former colleague instead of the customer."""
+        return max((row for row in self.rows if self.refusal(row) is None), default=None,
+                   key=lambda row: (self.former.isdisjoint(person_request.senders(row)), context.order(row)))
+
+    def named(self) -> dict | None:
+        """The mail the person named: its own row, or the copy of it that counts."""
+        exact = next((row for row in self.rows if row["id"] == self.ask.source_id), None)
+        identity = self.copies.get(self.ask.source_id)
+        same = [row for row in self.rows if identity and person_request.mail_identity(row) == identity]
+        return exact or (same[-1] if same else None)
 
     def choose(self):
         self.rows = self.thread()
-        if self.ask.source_id is None:
-            self.source = next((row for row in reversed(self.rows)
-                                if person_request.unanswerable(row, self.own) is None), None)
-            if self.source is None:
-                raise Refusal("no_answerable_mail")
-        else:
-            self.source = next((row for row in self.rows if row["id"] == self.ask.source_id), None)
-            if self.source is None:
-                raise self.wrong_source("source_unknown", "exact_source_required")
+        self.source = self.newest() if self.ask.source_id is None else self.named()
+        if self.source is None:
+            raise (Refusal("no_answerable_mail") if self.ask.source_id is None
+                   else self.wrong_source("source_unknown", "exact_source_required"))
         self.result["source"] = context.named(self.source)
-        cause = person_request.unanswerable(self.source, self.own)
+        cause = self.refusal(self.source)
         if cause is not None:
             raise self.wrong_source(cause)
         self.request = person_request.from_row(self.owner, self.source)
-        self.result["newer_messages"] = context.newer(self.rows, self.source, self.own)
+        self.result["newer_messages"] = context.newer(self.rows, self.source, self.ours(self.source))
         answered = [row for row in self.result["newer_messages"] if row["own"]]
         if answered:
             self.warn("already_answered", answered[-1]["date"])
+        if self.source["mailbox_id"] != self.box.id:
+            came = self.boxes.get(self.source["mailbox_id"], "another mailbox")
+            self.warn("other_mailbox", f"the mail came to {came}, and the reply leaves from {self.owner}")
         if self.source.get("pec_markers") or self.source.get("original_message_id"):
             self.warn("certified_source", self.result["source"]["from_email"])
 
@@ -179,8 +207,7 @@ class _Reply:
 
     def wrong_source(self, cause, detail=None) -> Refusal:
         """A refusal about the mail itself offers the other mails of the thread."""
-        listed = [context.describe(row) for row in reversed(self.rows)
-                  if person_request.unanswerable(row, self.own) is None]
+        listed = [context.describe(row) for row in reversed(self.rows) if self.refusal(row) is None]
         fields = {"answerable": listed[:MAX_ANSWERABLE]}
         if cause == "certified_receipt":
             fields["refers_to"] = self.certified_mail()
@@ -198,14 +225,15 @@ class _Reply:
             return None
         with get_session() as session:
             found = session.query(Email).filter(
-                Email.owner_id == self.owner, Email.mailbox_id == self.box.id, Email.id != self.source["id"],
+                Email.owner_id == self.owner, Email.id != self.source["id"],
                 or_(Email.message_id_header == named, Email.original_message_id == named)).all()
             rows = [row.to_dict() for row in found]
-        rows = [row for row in rows if person_request.certified_refusal(row) != "certified_receipt"]
+        rows = [row for row in person_request.one_mailbox_each(rows, self.boxes)
+                if person_request.certified_refusal(row) != "certified_receipt"]
         if not rows:
             return None
         row = max(rows, key=context.order)
-        return {**context.named(row), "answerable": person_request.unanswerable(row, self.own) is None}
+        return {**context.named(row), "answerable": self.refusal(row) is None}
 
     def address(self):
         """To, Cc, subject and threading, proved writable before any text exists."""
@@ -277,7 +305,8 @@ class _Reply:
         if self.ask.versions is not None and self.ask.versions != _versions(self.documents):
             raise Refusal("instructions_changed", "current_instruction_versions_required")
         self.model_context, self.result["omitted"] = context.build(
-            self.rows, self.source, [{key: row[key] for key in ("path", "text")} for row in self.documents], self.own)
+            self.rows, self.source, [{key: row[key] for key in ("path", "text")} for row in self.documents],
+            self.ours(self.source))
 
     # The text
 
@@ -349,7 +378,7 @@ class _Reply:
             raise stop from error
         try:
             self.operations.finish(self.actor, operation, draft_id, body, replaced=self.ask.replace)
-            self.result["newer_messages"] = context.newer(self.thread(), self.source, self.own)
+            self.result["newer_messages"] = context.newer(self.thread(), self.source, self.ours(self.source))
         except Exception as error:
             # The draft is saved and its mailbox receipt says so; a repeated key reads it from there.
             logger.error("[person-reply] operation=%s saved its draft, but not its own record\n%s", operation,

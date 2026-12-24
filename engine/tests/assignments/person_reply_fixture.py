@@ -135,9 +135,9 @@ def add_mail(number, *, thread=ROOT, sender="other@example.test", minutes=0, **v
 
     with db.get_session() as session:
         box = session.query(Mailbox).filter(Mailbox.owner_id == OWNER, Mailbox.is_primary.is_(True)).one()
-        row = Email(owner_id=OWNER, mailbox_id=box.id, gmail_id=f"<added-{number}@example.test>", thread_id=thread,
+        row = Email(owner_id=OWNER, gmail_id=f"<added-{number}@example.test>", thread_id=thread,
                     from_email=sender, to_email=OWNER, subject="Later", snippet="",
-                    **{"date": datetime(2026, 10, 9) + timedelta(minutes=minutes or number),
+                    **{"mailbox_id": box.id, "date": datetime(2026, 10, 9) + timedelta(minutes=minutes or number),
                        "body_plain": f"Later mail {number}",
                        "message_id_header": f"<added-{number}@example.test>", **values})
         session.add(row)

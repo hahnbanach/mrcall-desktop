@@ -244,9 +244,10 @@ def _bounded(value, limit) -> str:
 def reply_fields(source, actor):
     from zylch.services import person_request
     from zylch.services.task_assignment_mail import references
-    if not isinstance(source, dict) or source.get("mailbox_id") != actor.mailbox_id:
-        raise ReplyRefusal("exact_authorized_mailbox_required")
     request = person_request.active()
+    # A person may answer mail of any mailbox; the request names the one the mail lies in.
+    if not isinstance(source, dict) or source.get("mailbox_id") != (request or actor).mailbox_id:
+        raise ReplyRefusal("exact_authorized_mailbox_required")
     source_id = source.get("id")
     target, root = person_request.reply_target(source), source.get("thread_id")
     if not all(isinstance(value, str) and value for value in (source_id, target, root)):

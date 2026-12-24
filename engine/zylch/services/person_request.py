@@ -7,9 +7,10 @@ and inbound-coverage refusal: those protect the scheduled operator, and the
 person is the authority here. Only the request handlers set it, around one
 request, and a scheduled origin cannot carry it.
 
-This module also owns the two questions every person's route asks about a
-stored row: which Message-ID a reply to it names (:func:`reply_target`) and
-whether it can be answered at all (:func:`unanswerable`).
+This module also owns the questions every person's route asks about a stored
+row: which Message-ID a reply to it names (:func:`reply_target`), whether it
+can be answered at all (:func:`unanswerable`), and which copy counts when the
+same mail lies in several mailboxes (:func:`one_mailbox_each`).
 """
 
 import re
@@ -63,6 +64,35 @@ def certified_refusal(row) -> str | None:
     if isinstance(markers, dict) and markers.get("kind") == "receipt":
         return "certified_receipt"
     return None if row.get("original_message_id") else "certified_original_unavailable"
+
+
+def mail_identity(row) -> str:
+    """The Message-ID that every stored copy of one mail shares.
+
+    A certified receipt names the mail it is about as its original; it is
+    still a mail of its own.
+    """
+    if certified_refusal(row) == "certified_receipt":
+        return row.get("message_id_header") or ""
+    return reply_target(row)
+
+
+def one_mailbox_each(rows, mailbox_ids) -> list:
+    """The rows without the further copies of a mail that lies in several mailboxes.
+
+    The first of ``mailbox_ids`` that holds a mail keeps it. Several rows of
+    one mail inside one mailbox stay, and so does a row without a Message-ID.
+    """
+    rank = {identifier: position for position, identifier in enumerate(mailbox_ids)}
+
+    def position(row):
+        return rank.get(row.get("mailbox_id"), len(rank))
+
+    best = {}
+    for row in rows:
+        identity = mail_identity(row)
+        best[identity] = min(position(row), best.get(identity, len(rank)))
+    return [row for row in rows if not mail_identity(row) or position(row) == best[mail_identity(row)]]
 
 
 def addresses(row) -> list:

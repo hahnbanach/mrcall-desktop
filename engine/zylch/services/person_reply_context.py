@@ -123,11 +123,13 @@ def named(row) -> dict:
 
 def newer(rows, source, own) -> list:
     """The mails written after the one being answered, oldest first. Certified receipts are not mail
-    somebody wrote."""
+    somebody wrote, and another copy of the answered mail is not a later one."""
+    answered = person_request.mail_identity(source)
     return [{"id": row["id"], "from_email": describe(row)["from_email"], "date": _date(row),
              "own": any(address in own for address in person_request.senders(row))}
             for row in sorted(rows, key=order)
-            if order(row) > order(source) and person_request.certified_refusal(row) != "certified_receipt"]
+            if order(row) > order(source) and person_request.mail_identity(row) != answered
+            and person_request.certified_refusal(row) != "certified_receipt"]
 
 
 def frozen(source) -> dict:
