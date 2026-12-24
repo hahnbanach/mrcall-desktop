@@ -294,8 +294,8 @@ class EmailArchiveManager:
         since = format_imap_date(floor)
         # An unsent draft stored here would read as a reply that was never
         # sent. Gmail does not flag the drafts All Mail shows: it labels them.
-        # Sent is never filtered by label: a draft sent with its own
-        # Message-ID can carry both labels for a moment, and it was sent.
+        # Sent is never filtered by label: every message there was sent,
+        # whatever other labels it carries.
         # INBOX holds no drafts, and a label problem must not stop it.
         unsent = "NOT DRAFT"
         if (

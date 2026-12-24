@@ -22,51 +22,105 @@ Enforcement gaps, missing tooling, and documentation debt.
   `zylch/memory/join.py` `_unprocessed` takes the first start date among the profile's current owners, sorted, and
   applies it to every owner's mail. Recommendation: apply each owner's own date to that owner's rows.
 
-### The engine ends at once when the log it has open is gone (2026-12-24)
+- [ ] **The engine does not notice that the log it has open is gone (discovered 2026-12-24).**
+  - Wanted: at each sync round the engine checks that the `-wal` file it holds open for
+    each of its databases still exists on disk under the same inode. If it does not, the
+    engine ends at once without an ordinary close, so that no checkpoint writes old pages
+    into the good database. The service then starts again on the good file, and the
+    operator is told.
+  - It is a second line of defence for the rule that a live database is never opened as a
+    plain file ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
-At each sync round the engine checks that the `-wal` file it holds open for each
-of its databases still exists on disk under the same inode. If it does not, the
-engine ends at once without an ordinary close, so that no checkpoint writes old
-pages into the good database, the service starts again on the good file, and the
-operator is told. This is a second line of defence for the rule that a live
-database is never opened as a plain file (`ARCHITECTURE.md`).
+- [ ] **The repair of the lost database lock leaves five points open (discovered 2026-12-24).**
+  The rule behind them is in [ARCHITECTURE.md](ARCHITECTURE.md): no process that has a
+  database open may open and close the same file by hand.
+  - `_connection` in `zylch/operator_mcp/broker_store.py` opens the store of the grants with
+    `os.open` and closes that descriptor after the SQLite connection. Any other connection
+    of the same process to that store then loses its locks. Take the owner and mode with
+    `os.stat`, and let SQLite alone open the file.
+  - `refuse_live_database` in `zylch/utils/safe_paths.py` recognises a database by its real
+    path and its name. A hard link, or a database under another name, passes. Compare device
+    and inode with the databases that the engine has open.
+  - `whatsapp.connect` calls `sync_lid_contacts` directly in the event loop
+    (`zylch/rpc/whatsapp_actions.py`). That call waits for a child process, for up to 60
+    seconds, and the engine answers nobody meanwhile. `whatsapp.sync` runs the same step in
+    an executor; do the same here.
+  - `snapshot` in `zylch/whatsapp/session_db.py` starts the child process also when
+    `whatsapp.db` does not exist. Check that first and skip the child.
+  - A packaged Desktop starts that child as `--read-whatsapp-session`
+    (`zylch/cli/main.py`). No packaged build has run it yet: open the WhatsApp contacts in
+    one before the next Desktop release.
 
-- [ ] **HIGH PRIORITY: an unsent Gmail draft is stored as mail our side sent, and the customer's mail can disappear from the tasks (discovered 2026-12-24).**
-  - Cause: in All Mail, Gmail marks a draft with the label `\Draft` and without the
-    IMAP flag. The sync criterion `NOT DRAFT` in `zylch/tools/email_archive.py`
-    tests the flag, so the draft passes. Own mail is recognized by its sender only.
-  - Measured on 2026-12-24: all 13 current drafts of Café 124 (8) and Support (5)
-    pass `NOT DRAFT` in All Mail and have no flag there. The 8 of Café 124 come from
-    Gmail's own composer. One of Support's has a Message-ID of the form the engine
-    writes, and the flag in the Drafts folder but not in All Mail. So the drafts
-    that `cs draft-reply` creates are affected too.
-  - Eight of the 13 are stored as sent mail (7 and 1). Each is newer than every
-    customer mail of its thread, and none of these threads has an open task.
-  - Impact, read in the code and confirmed by a second reader: when the stored draft
-    is newer than the customer's mail, `zylch/workers/task_creation_email.py` takes it
-    for our reply. It completes the open tasks of the thread and the open task of the
-    contact, with actor `detect.email.user_replied`. It also marks the mails of the
-    thread as processed, and `unprocessed_email_filters` in `zylch/storage/storage.py`
-    never offers them again, so the customer's mail never becomes a task.
-  - Not established: that a real task was closed this way. The eight threads may have
-    needed none, and `tasks.list` with closed tasks was refused to the reader.
-  - Smaller effects: the warning `already_answered` of a person's reply is false (5 of
-    50 Café 124 threads) and does not refuse it; `emails.needs_reply` can take the row
-    for an earlier answer of ours; the reply model reads the draft as an outbound mail;
-    the writing-style trainer (`zylch/agents/trainers/emailer.py`) can learn from
-    unsent text.
+- [ ] **`tasks.list` with completed tasks fails on a mailbox with many tasks (discovered 2026-12-24).**
+  - `enrich` in `zylch/services/task_source_roots.py` finds the conversation of every task
+    that comes from mail. It has 10 seconds for the whole list, and it also refuses more than
+    200 tasks or 1,000 source mails. Past any of these limits the whole call fails with
+    -32060 "Task source authority is unavailable", which does not name the cause.
+  - Measured on 24 December on `dev88`. Support: 140 tasks take 10.1 seconds, and 150 are
+    refused. Café 124: 100 tasks take 8.5 seconds, and 120 are refused. That is 70 to 85 ms
+    per task. The default limit of the method is 200, so both mailboxes fail with it.
+  - Impact: the Desktop's Tasks view shows an error under the filter for closed tasks, open
+    conversations do not get back their link to a closed task, and `cs tasks --all` fails
+    unless `--limit` is about 100. Lists of open tasks work: 49 on Support, 21 on Café 124.
+  - Where the time goes: for each conversation `component` in
+    `zylch/services/task_assignment_mail.py` runs twice, once directly and once in
+    `authority`. Each run searches `references` for a substring in all stored mail.
+  - Action: read the mail identities once and resolve all tasks of the list from them. When
+    the time runs out, return the remaining tasks as `unresolved`, as the method already
+    does for a task whose source is incomplete.
+
+- [ ] **Stored rows of ours that no mailbox holds still count as our replies (discovered 2026-12-24).**
+  - In All Mail, Gmail marks an unsent draft with the label `\Draft` and without the
+    IMAP flag. Before `hosted-engine-0.1.57.dev88` mail sync tested only the flag and
+    stored such drafts as mail our side sent. It now
+    [excludes the label](features/email-archive.md#key-features).
+  - On the six profiles whose mailbox answers, 2,763 stored rows are in
+    `quarantined_draft_rows` of the same database and no longer in `emails`. 2,758 of them
+    are drafts. Nothing settles the other five, which alone made a conversation look
+    answered. `restore DIGEST` of `scripts/repair_draft_rows.py` puts them back, with the
+    digests in the [plan](../../docs/execution-plans/2026-12-24-draft-not-sent.md).
+  - Still in `emails`: 162 rows of ours stored since 1 August that are in none of All
+    Mail, Sent and Trash. By the evidence in the plan 134 of them were sent, and 28 cannot
+    be told apart. With or without those 28 the same conversations count as answered.
+  - Not repaired: `ZwpL…`, because its mailbox refuses the login; and drafts written under
+    an address of ours that the profile does not know as its own. Three of these carry the
+    draft label today: `97fad77c` on `x59G…`, `7ba14acc` and `0cd34fa6` on `Gn9I…` (Café
+    124). The engine takes them for mail from someone else. They close no task, but
+    `emails.needs_reply` judges the draft instead of the customer's mail before it.
+  - Impact: when such a row is newer than the customer's mail,
+    `zylch/workers/task_creation_email.py` takes it for our reply. It completes the open
+    tasks of the thread and the open task of the contact, with actor
+    `detect.email.user_replied`. It also marks the mails of the thread as processed, and
+    `unprocessed_email_filters` in `zylch/storage/storage.py` never offers them again.
+  - Smaller effects: the warning `already_answered` of a person's reply can be false, and
+    does not refuse it; `emails.needs_reply` can take the row for an earlier answer of
+    ours; the reply model reads the row as an outbound mail; the writing-style trainer
+    (`zylch/agents/trainers/emailer.py`) can learn from unsent text.
   - Not affected: `cs unanswered`, the answered check of a scheduled reply and the
     evidence behind an assignment read the live Sent folder. Memory extraction
     skips our own mail.
-  - Action: read `X-GM-LABELS` in the scan and exclude a message that holds `\Draft`.
-    Then remove the stored rows, and offer again the customer mails that were marked
-    as processed because of them. The label finds only drafts that still exist: 41
-    more rows of ours on 50 Café 124 threads, and 11 on 50 Support threads, are in
-    none of Drafts, Sent, Trash and All Mail. Many look like earlier saves of a draft,
-    which is not proven, so compare each Message-ID with Sent before removing a row.
-  - Diagnosis: take the Message-ID of a stored row of ours and search it in Sent. If
-    Sent does not hold it, run `UID SEARCH NOT DRAFT HEADER Message-ID "<id>"` in All
-    Mail and `UID FETCH <uid> (FLAGS X-GM-LABELS)`: the label is there, the flag is not.
+  - Action: before detection closes a task on a stored reply, confirm that the mailbox
+    holds that Message-ID as mail. Repair `ZwpL…` when its mailbox accepts the login, and
+    the three drafts once the engine knows their sender address (next entry).
+  - Diagnosis, read-only: `repair_draft_rows.py preview --second` lists the rows that
+    would move and counts the others as `not_proven`. `tasks ID` says whether a closed task
+    was answered since. The head of the script shows how to run it on a hosted profile.
+
+- [ ] **An answer that a colleague sends from another address of the company does not count as ours (discovered 2026-12-24).**
+  - `emails.needs_reply` and `is_user_sent` know the addresses of the primary and of the
+    active mailboxes ([identity](features/mailboxes.md#identity-who-the-user-is)). To them
+    a colleague who answers from any other address is an outsider: `emails.needs_reply`
+    takes the answer for the newest mail of the other side and judges that one. Task
+    detection does not see a reply either.
+  - Known case on `Gn9I…` (Café 124): a colleague answered the customer mail `a7a8f946`
+    with `87518f27`, in the same conversation. The task `d1be7232` was analysed again
+    after that and stayed open.
+  - `EMAIL_ALIASES` is no way out. `emails.needs_reply` leaves aliases out on purpose. And
+    the memory takes a mail from an alias for the user's own: it marks the mail as
+    processed for good and extracts nothing (`zylch/workers/memory.py`), so what the
+    colleague and the customer wrote in it is lost to the memory.
+  - Action, in a plan of its own: count such a mail as our answer, and still read it for
+    the memory.
 
 - [ ] **The engine releases install a kernel package that matches no commit (discovered 2026-12-23).**
   - Their `cs_kernel 0.51.0` is a local build. Its `cs/operator_read.py`, which

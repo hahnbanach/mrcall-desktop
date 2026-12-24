@@ -48,6 +48,20 @@ A lost APPEND acknowledgement is reconciled without another APPEND. Body-free
 progress proof and source reservations retain uncertainty through an empty-Drafts
 gap. Desktop, task/chat approval and campaigns adopt the returned new handle.
 
+## Drafts and the mail archive
+
+A draft lives in the mailbox.
+[Sync leaves drafts out](../engine/docs/features/email-archive.md#key-features) of
+`emails`, the archive whose readers take every row for sent or received mail. Sending a
+draft creates a new message with its own UID, and sync stores that one like any sent mail.
+
+Releases before `hosted-engine-0.1.57.dev88` stored Gmail's drafts as mail that our side had
+sent. `engine/scripts/repair_draft_rows.py` moves such rows to the table
+`quarantined_draft_rows` of the profile database, which no reader of `emails` sees. Each row
+is complete there, with its proof and the digest of the run that moved it, and the script
+puts a run back by that digest. Its [plan](execution-plans/2026-12-24-draft-not-sent.md)
+holds the proofs, the digests and the rows that remain in `emails`.
+
 ## Public paths
 
 | Surface | Operations |

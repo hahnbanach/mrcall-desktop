@@ -49,6 +49,14 @@ interface shows connected and new messages arrive; the WhatsApp tests pass.
 Rollback: return the engine to dev88. `whatsapp.db` goes from schema 15 to 16 on
 first open, and 0.5.2 reopens the upgraded file.
 
+`engine/pyproject.toml` also requires `protobuf>=7.36.0`. neonize 0.12.4 does not
+import with an older runtime (`VersionError`, gencode 7.36.0), and its metadata
+asks only for 6.32.1, so `pip check` accepts the pair. An environment upgraded in
+place, as `update-daemons.sh` does with `pip install -e`, keeps its old protobuf
+without this limit; a fresh installation takes the newest one. As with neonize, a
+copied hosted environment keeps the old package record of `zylch`, so the release
+build's check of `import neonize` (step 1) is what covers it.
+
 Limits: the refusal handler is tested against `neonize`'s handler table, not against
 a refusal from WhatsApp. `neonize` delivers events only to a paired client, so a new
 pairing on a refused version ends in `timeout`.

@@ -17,7 +17,10 @@ stop it, the model's opinion that no reply is needed is returned beside the text
 and scheduled replies keep their checks. The read-only `memory.list`
 ([entity memory](features/entity-memory-system.md#listing-the-people-and-companies)) and the
 [saved-model retirement](../../docs/execution-plans/2026-12-17-saved-model-retirement.md)
-are in the same source. The
+are in the same source. Mail sync stores no unsent Gmail draft
+([email archive](features/email-archive.md#key-features)); 2,763 rows that earlier releases
+stored, all but five of them proven drafts, are in `quarantined_draft_rows`, outside every
+reader of `emails`. The
 [paused R5 measurement](../../docs/execution-plans/2026-12-15-r5-evidence-coverage.md)
 owns its spending windows. IMAP and SMTP use
 existing app passwords. Firebase and Calendar OAuth remain separate.
@@ -97,9 +100,10 @@ production and Mario's Café profile hold no hand-written models.
   `.env`. Anthropic economy ranks no NARRATION model. One Support opus-5-5 source
   audit hit its 3,072-token output cap and is retried.
 
-- **High priority:** an unsent Gmail draft is stored as mail our side sent, the
-  drafts of `cs draft-reply` included. It can close a customer's open task and keep
-  the customer's mail from ever becoming one. A paid call
+- Detection still closes a task on a stored reply without asking whether the mailbox
+  holds it. The [repair](../../docs/execution-plans/2026-12-24-draft-not-sent.md) of the
+  stored drafts is done on six profiles. `ZwpL…` is not repaired, because its mailbox
+  refuses the login. A paid call
   on Support was refused once with "budget ledger is unavailable"; the cause is
   unknown. A draft whose headers the server never delivers blocks a person's
   replies in that mailbox. `drafts.list` and scheduled preparation download the

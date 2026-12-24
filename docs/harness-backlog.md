@@ -6,6 +6,14 @@ materialises) `app/docs/harness-backlog.md`.
 
 ## Open
 
+- [ ] **A process that connected to WhatsApp may not exit by itself.**
+  Discovered: 2026-12-24. With neonize 0.12.4, a Python process that started a
+  WhatsApp connection and then ends normally stays alive on a non-daemon thread
+  of the library (named after the session file). A hosted engine is stopped by
+  signal and is not affected; a command-line run or the desktop sidecar may be.
+  Recommendation: run a connecting CLI command and quit the desktop app with
+  WhatsApp connected, and end the thread on disconnect if the process stays.
+
 - [ ] **A hosted build keeps the package record of an old `zylch`.**
   Discovered: 2026-12-24. A release environment is a copy of the previous one with
   the `zylch` files replaced, so its `zylch-*.dist-info` is still the one of dev78.

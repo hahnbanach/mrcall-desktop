@@ -303,11 +303,8 @@ def test_a_draft_seen_before_is_stored_once_it_is_sent(storage, sent_id, days_ag
     assert stored == {"<earlier@example.com>": "Our reply", sent_id: "Finished"}
 
 
-def test_a_sent_draft_that_still_has_its_draft_label_is_stored(storage):
-    """The engine sends a draft with the draft's own Message-ID.
-
-    Until Gmail drops the label, the message in Sent carries both.
-    """
+def test_a_sent_mail_that_carries_the_draft_label_is_stored(storage):
+    """A message in Sent was sent, whatever other labels it carries."""
     sent, archive = FakeFolder(uidvalidity=202), FakeFolder(uidvalidity=303)
     for folder, uid in ((sent, 10), (archive, 90)):
         folder.add(uid, _own("<sent-draft@example.com>"))

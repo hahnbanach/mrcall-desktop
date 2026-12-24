@@ -367,15 +367,25 @@ request without a text. Return to `dev86` before the other two.
   as your login user (or as root, or as `mrcalld` on a migrated profile)
   creates a `zylch.db-shm` owned by *you*; the daemon then can't write the
   WAL and every write dies with `attempt to write a readonly database` (the
-  `.db` itself looks fine — check the `-wal`/`-shm` owners). For diagnostics,
-  copy the DB out first, or read via `sudo -u <daemon user> sqlite3 <db>`
-  (`mrcalld` unmigrated, `mc-…` migrated; `mrcall-tenant names <uid>` prints
-  it; `?immutable=1` only on a copy — it ignores the WAL, so it shows a stale
-  snapshot of a live DB). Every store-touching operator command runs as the
-  tenant with `umask 007` (the helper's `as_tenant`, `join-company.sh`);
-  `rekey` is the one root step, followed by `mrcall-tenant create` to re-own
-  what root created. Recovery: `chown <daemon user>` the `-wal`/`-shm` (safe when `-wal` is
+  `.db` itself looks fine — check the `-wal`/`-shm` owners). The daemon's user
+  is `mrcalld` unmigrated and `mc-…` migrated; `mrcall-tenant names <uid>`
+  prints it. Every store-touching operator command runs as the tenant with
+  `umask 007` (the helper's `as_tenant`, `join-company.sh`); `rekey` is the one
+  root step, followed by `mrcall-tenant create` to re-own what root created.
+  Recovery: `chown <daemon user>` the `-wal`/`-shm` (safe when `-wal` is
   0 bytes = nothing pending) and `systemctl restart` the unit.
+- **For diagnostics, ask the running daemon or read its journal.** A read-only
+  RPC call answers most questions. If only the file can answer, open it as the
+  daemon's user with `mode=ro`, or stop the daemon first. A read-write
+  connection is a risk even if it only reads (`PRAGMA query_only` included):
+  when the daemon has lost the lock on its database, that connection deletes the
+  daemon's log as it closes. Such a daemon looks healthy, but what it writes from
+  then on is lost. Releases before `hosted-engine-0.1.57.dev89` can lose the lock
+  by themselves. Before a stop, check that the daemon holds its lock and its log:
+  `docs/known-issues/2026-12-24-engine-loses-database-lock.md` in the parent
+  repository `hb` says how, and how to recover. Do not copy the file of a live
+  database: without its `-wal` the copy is stale, and it holds customers' data.
+  `?immutable=1` ignores the WAL too.
 
 ## Agent runbook — exact commands
 

@@ -149,6 +149,8 @@ class FakeIMAPConn:
                 flags += " \\Sent"
             if name.strip('"').lower().endswith("all mail"):
                 flags += " \\All"
+            if name.strip('"').lower().endswith("trash"):
+                flags += " \\Trash"
             lines.append(f'({flags}) "/" "{name.strip(chr(34))}"'.encode())
         return "OK", lines
 
@@ -263,8 +265,9 @@ class FakeIMAPConn:
 
         if "NOT DRAFT" in text.upper():
             selected -= folder.drafts
-        if "NOT X-GM-LABELS" in text:
-            selected -= {uid for uid, labels in folder.labels.items() if "\\Draft" in labels}
+        if "X-GM-LABELS" in text:
+            drafts = {uid for uid, labels in folder.labels.items() if "\\Draft" in labels}
+            selected = selected - drafts if "NOT X-GM-LABELS" in text else selected & drafts
 
         return sorted(selected)
 
