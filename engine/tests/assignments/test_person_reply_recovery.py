@@ -162,14 +162,14 @@ def test_a_session_renewed_during_the_generation_is_the_same_person(person, monk
 
 
 def test_a_folder_that_moves_while_it_is_read_is_read_again(person, monkeypatch):
-    listed, calls = NativeMailbox.list_drafts, []
+    listed, calls = NativeMailbox.draft_headers, []
 
     def moving(self):
         calls.append(1)
         if len(calls) % 2:
             raise MailboxProviderError("imap_inventory_changed")
         return listed(self)
-    monkeypatch.setattr(NativeMailbox, "list_drafts", moving)
+    monkeypatch.setattr(NativeMailbox, "draft_headers", moving)
     assert person.ask(source_email_id=person.source)["ok"]
 
 

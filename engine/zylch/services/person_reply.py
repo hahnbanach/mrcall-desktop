@@ -238,14 +238,15 @@ class _Reply:
         current = drafts.answering(self.request.target)
         if self.ask.replace is not None:
             named = drafts.values.get(self.ask.replace)
-            if named is None:
-                raise Refusal("named_draft_gone", "named_draft_not_found", existing_draft=current)
-            if self.request.target not in person_drafts.answered_mail(named["raw"]):
+            if named is not None and self.request.target not in person_drafts.answered_mail(named["headers"]):
                 raise Refusal("named_draft_answers_another_mail", existing_draft=current)
-            if person_drafts.has_attachments(named["raw"]):
+            raw = person_drafts.whole(self.service, self.ask.replace) if named is not None else None
+            if raw is None:
+                raise Refusal("named_draft_gone", "named_draft_not_found", existing_draft=current)
+            if person_drafts.has_attachments(raw):
                 raise Refusal("named_draft_has_attachments", "draft_attachments_not_supported",
                               existing_draft=person_drafts.outline(self.owner, named))
-            self.result["bcc"] = person_drafts.people(named["raw"], "Bcc")
+            self.result["bcc"] = person_drafts.people(named["headers"], "Bcc")
         elif current is not None:
             raise Refusal("draft_exists", existing_draft=current)
         held = self.held(drafts, self.request.target, read_only=self.ask.check)

@@ -30,6 +30,15 @@ Sent and Draft/Drafts labels retain their meaning. Malformed metadata refuses.
 Trash uses exact UID and UIDVALIDITY proof plus recoverable destination evidence;
 COPY/global EXPUNGE is never a fallback.
 
+A message is complete when its bytes match the length announced for that
+transfer. `RFC822.SIZE` is no proof: Gmail reports another size for some drafts
+whose body arrives whole. One session lasts at most 120 seconds, so it transfers
+the body of a named draft once: a later look at the same message, in Drafts or
+in Trash after the move, compares headers, reported size and Gmail identity, and
+reads the body again only when they differ. Gmail folds the long lines of
+`BODY[HEADER]` differently from those of the whole message, so the comparison
+ignores folding.
+
 Existing drafts with attachments remain visible and recoverably deletable;
 unsupported editing or sending refuses before dispatch. Sparse header changes
 preserve omitted MIME alternatives. An edit moves the exact old message to
@@ -68,8 +77,19 @@ The order is fixed: choose the mail, look for a draft that already answers it,
 build the context, obtain the text, write. No model is paid before the drafts
 are known. After the text exists the engine compares the mail being answered
 and the instructions again, not the rest of the thread. The person's own text
-needs neither a model nor instructions. The Drafts folder is read tolerantly: a
-draft that cannot be presented stops only the reply to the mail it names.
+needs neither a model nor instructions.
+
+For a person the Drafts folder is read by headers alone
+(`IMAPMailbox.draft_headers`, `services/person_drafts.py`): one request for the
+whole folder, whatever its drafts weigh. The reading is complete when a search
+names no draft whose headers are missing; a draft saved meanwhile is read in one
+more round. A listed draft whose headers the server never delivers is a failure
+to read the folder, because it could answer the same mail. A draft whose headers
+cannot be presented stops only the reply to the mail it names. The only whole
+drafts transferred are the one named by `replace_draft_id` and the one the
+request wrote. `drafts.list`, `drafts.get`, scheduled and MCP preparation read
+whole messages and present them strictly.
+
 Direct `mode=send` requires a scheduled origin; interactive sending names an
 existing draft.
 

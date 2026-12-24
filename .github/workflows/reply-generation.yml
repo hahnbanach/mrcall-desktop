@@ -32,4 +32,5 @@ jobs:
           python -m pytest -q tests/assignments/test_scheduled_reply_generation.py \
             tests/assignments/test_person_request.py tests/assignments/test_person_reply.py \
             tests/assignments/test_person_reply_causes.py tests/assignments/test_person_reply_recovery.py \
-            tests/assignments/test_person_reply_model.py
+            tests/assignments/test_person_reply_model.py tests/assignments/test_person_reply_folder.py \
+            tests/email/test_imap_mailbox.py

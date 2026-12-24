@@ -24,6 +24,17 @@ Enforcement gaps, missing tooling, and documentation debt.
   - Action: read those two messages again from the server and store them
     unwrapped. No existing path repairs a row that is already stored.
 
+- [ ] **One draft can still slow or stop the readers of whole drafts (discovered 2026-12-24).**
+  - `drafts.list`, `MailboxDrafts.preflight` (scheduled replies) and `create`
+    without the person's lookup go through `MailboxDrafts.list`, which transfers
+    every body and presents each draft strictly. One draft of 24.5 MB makes each
+    list take 40 seconds, and one malformed draft fails the whole list. A person's
+    reply uses `draft_headers` and is not affected.
+  - On a server without Gmail's identifiers, moving a draft without a readable
+    Message-ID to Trash ends as `imap_trash_identity_unavailable` after the move.
+  - Action: let these readers find a draft by headers and transfer only the
+    bodies they show, and use COPYUID as the Trash identity where Gmail's is missing.
+
 - [ ] **`tests/server/test_qonto_egress_policy.py` errors at setup under pytest (discovered 2026-10-09).**
   - The root `tests/conftest.py` has an autouse `cleanup_test_data` fixture
     that requests `storage`, whose setup reads `settings.supabase_url`:

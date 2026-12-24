@@ -60,10 +60,10 @@ def references(value):
     return parsed(" ".join(value) if isinstance(value, (list, tuple)) else value or "")
 
 
-def parse(raw):
+def parse(raw, *, headersonly=False):
     if not isinstance(raw, bytes):
         raise MailboxDraftError("mailbox_mime_unavailable")
-    msg = BytesParser(policy=policy.default).parsebytes(raw)
+    msg = BytesParser(policy=policy.default).parsebytes(raw, headersonly=headersonly)
     if msg.defects or any(part.defects for part in msg.walk()):
         raise MailboxDraftError("malformed_mailbox_mime")
     return msg
@@ -78,6 +78,10 @@ def attachments(msg):
             or part.get_content_type() not in {"text/plain", "text/html"}
         )
     ]
+
+
+def recipients(msg):
+    return {header.lower(): addresses([str(v) for v in msg.get_all(header, [])]) for header in ("To", "Cc", "Bcc")}
 
 
 def row(owner, draft, *, provenance=None):
@@ -104,9 +108,8 @@ def row(owner, draft, *, provenance=None):
         "provider_thread_id": draft["thread_id"],
         "message_id_header": str(msg.get("Message-ID") or ""),
     }
-    for header in ("To", "Cc", "Bcc"):
-        values = addresses([str(v) for v in msg.get_all(header, [])])
-        result[header.lower()] = result[header.lower() + "_addresses"] = values
+    for name, values in recipients(msg).items():
+        result[name] = result[name + "_addresses"] = values
     if provenance:
         result["operation_id"] = provenance["id"]
         result["source_id"] = provenance["source"]

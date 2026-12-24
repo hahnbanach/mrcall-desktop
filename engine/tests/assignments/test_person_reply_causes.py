@@ -221,7 +221,7 @@ def test_a_draft_that_appears_meanwhile_keeps_the_written_text(person):
 def test_a_folder_that_cannot_be_read(person, monkeypatch):
     def fail(self):
         raise MailboxProviderError("imap_inventory_incomplete")
-    monkeypatch.setattr(NativeMailbox, "list_drafts", fail)
+    monkeypatch.setattr(NativeMailbox, "draft_headers", fail)
     refused(person.ask(source_email_id=person.source), "drafts_unreadable", "imap_inventory_incomplete")
     assert not person.model.calls
 

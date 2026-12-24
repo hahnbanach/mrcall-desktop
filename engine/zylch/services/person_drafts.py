@@ -1,8 +1,9 @@
 """The Drafts folder as a person's reply reads it.
 
-Somebody else's broken draft must not stop an answer, so a draft is matched on
-its raw threading headers first and presented afterwards. Only a failure to
-read the folder itself stops the request.
+A draft of another mail must not stop an answer, whatever it weighs and
+however broken it is. The folder is therefore read by its headers alone, and a
+draft is matched on its raw threading headers. Only the draft a person names is
+read whole, and only a failure to read the folder itself stops the request.
 """
 
 from __future__ import annotations
@@ -12,12 +13,13 @@ import re
 import time
 from dataclasses import dataclass, field
 from email import policy
+from email.errors import HeaderParseError
 from email.parser import BytesParser
 from email.utils import parsedate_to_datetime
 
 from zylch.email.mailbox_errors import MailboxProviderError
 
-from .mailbox_draft_mime import attachments, handle, row
+from .mailbox_draft_mime import MailboxDraftError, attachments, handle, native_id, parse, recipients
 from .person_reply_result import Refusal, internal_name
 
 logger = logging.getLogger(__name__)
@@ -55,44 +57,58 @@ def outline(owner, value) -> dict:
     """What the person needs to recognize a draft, read from headers a strict parser may refuse."""
     from zylch.email.imap_client import _decode_header_value
 
-    raw = value["raw"]
-    message = _headers(raw)
+    headers = value["headers"]
+    message = _headers(headers)
     try:
         saved = parsedate_to_datetime(str(message.get("Date") or "")).isoformat()
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         saved = None
-    return {"id": handle(owner, value["id"]), "to": people(raw, "To"), "cc": people(raw, "Cc"),
-            "subject": " ".join(_decode_header_value(str(message.get("Subject") or "")).split()),
-            "updated_at": saved}
+    subject = str(message.get("Subject") or "")
+    try:
+        subject = _decode_header_value(subject)
+    except (HeaderParseError, ValueError):  # A broken encoded word is shown as it is written.
+        pass
+    return {"id": handle(owner, value["id"]), "to": people(headers, "To"), "cc": people(headers, "Cc"),
+            "subject": " ".join(subject.split()), "updated_at": saved}
+
+
+def _presentable(headers) -> None:
+    """Raise what presenting these headers raises. The body is not judged: nothing here reads it."""
+    if headers.splitlines()[-1:] != [b""]:
+        raise MailboxDraftError("mailbox_headers_incomplete")
+    message = parse(headers, headersonly=True)
+    recipients(message)
+    for name in ("Subject", "In-Reply-To", "References"):
+        str(message.get(name) or "")
 
 
 @dataclass
 class Folder:
-    """One complete reading of Drafts."""
+    """One complete reading of Drafts: the ``id`` and the ``headers`` of each draft, by handle."""
 
     owner: str
     values: dict = field(default_factory=dict)
 
     def answering(self, target) -> dict | None:
         """The newest draft that answers one mail."""
-        found = [value for value in self.values.values() if target in answered_mail(value["raw"])]
+        found = [value for value in self.values.values() if target in answered_mail(value["headers"])]
         return outline(self.owner, found[-1]) if found else None
 
     def warnings(self) -> list:
         """The drafts nobody can read and that do not say which mail they answer."""
         found = []
         for identifier, value in self.values.items():
-            if answered_mail(value["raw"]):
+            if answered_mail(value["headers"]):
                 continue
             try:
-                row(self.owner, value)
+                _presentable(value["headers"])
             except Exception as error:
                 logger.info("[person-reply] draft skipped, not readable: %s", internal_name(error))
                 found.append({"code": "draft_unreadable", "value": identifier})
         return found
 
     def holds(self, message_id) -> bool:
-        return any(" ".join(str(_headers(value["raw"]).get("Message-ID") or "").split()) == message_id
+        return any(" ".join(str(_headers(value["headers"]).get("Message-ID") or "").split()) == message_id
                    for value in self.values.values())
 
 
@@ -100,11 +116,11 @@ def folder(owner, client) -> Folder:
     """Every draft of the mailbox. Gmail saves while a person types, so a folder that
     moved during the reading is read once more."""
     try:
-        values = client.list_drafts()
+        values = client.draft_headers()
     except MailboxProviderError as error:
         if error.reason not in {"imap_inventory_changed", "imap_inventory_incomplete"}:
             raise
-        values = client.list_drafts()
+        values = client.draft_headers()
     return Folder(owner, {handle(owner, value["id"]): value for value in values})
 
 
@@ -114,6 +130,16 @@ def read(service) -> Folder:
             return folder(service.owner, client)
     except Exception as error:
         raise Refusal("drafts_unreadable", internal_name(error)) from error
+
+
+def whole(service, draft_id) -> bytes | None:
+    """The complete message of the one draft a person names, or None when it is gone."""
+    try:
+        with service.provider() as client:
+            value = client.get_draft(native_id(service.owner, draft_id))
+    except Exception as error:
+        raise Refusal("drafts_unreadable", internal_name(error)) from error
+    return value["raw"] if value is not None else None
 
 
 def settlement(receipt, drafts: Folder) -> tuple | None:

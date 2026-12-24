@@ -2,6 +2,7 @@
 from email import policy
 from email.parser import BytesParser
 from hashlib import sha256
+import re
 
 OWNER = "alice@example.test"
 
@@ -19,6 +20,9 @@ class NativeMailbox:
         pass
     def list_drafts(self):
         return [self.get_draft(identifier) for identifier in self.drafts]
+    def draft_headers(self):
+        return [{"id": identifier, "headers": re.split(rb"(?<=\n)\r?\n", row["raw"], maxsplit=1)[0] + b"\r\n"}
+                for identifier, row in self.drafts.items()]
     def get_draft(self, identifier):
         row = self.drafts.get(identifier)
         if row is None:
