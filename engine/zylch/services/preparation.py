@@ -103,6 +103,11 @@ def _db():
 
 
 def _account(owner):
+    """The key of the preparation tables: the signed-in account on a hosted engine.
+
+    Mail, tasks and memory are stored under the profile's mail address instead,
+    so a query on them takes the caller's ``owner`` as it is.
+    """
     return os.environ.get("OWNER_ID") or owner
 
 
@@ -460,7 +465,7 @@ def check_dispatch(*, count_auxiliary=True):
 
 
 def _admit(owner, stage, source):
-    owner = _account(owner)
+    mail_owner, owner = owner, _account(owner)
     active = _current.get()
     if not active:
         return None
@@ -469,7 +474,7 @@ def _admit(owner, stage, source):
     from zylch.llm import external
 
     run = external.current()
-    if run and _batch_over(owner, run):
+    if run and _batch_over(mail_owner, run):
         return False
     with _db() as conn:
         state = (
@@ -692,7 +697,7 @@ def bounded_item(stage=None):
 
 
 def status(owner):
-    owner = _account(owner)
+    mail_owner, owner = owner, _account(owner)
     with _db() as conn:
         _ensure(conn, owner)
         row = dict(
@@ -738,7 +743,7 @@ def status(owner):
         # Paused by an earlier release or by SQL: a person, at an unknown time.
         row.update(stop_cause="person", stop_code="", stopped_at=None, retry_at=0)
     row["running"] = bool(row["running"])
-    _external_status(owner, row)
+    _external_status(mail_owner, row)
     row["next_run_limit"] = batch_limit()
     if not row["running"]:
         row["limit"] = row["next_run_limit"]

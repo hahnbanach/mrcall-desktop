@@ -99,7 +99,8 @@ async def start(owner, since, until=None, limit=None, max_seconds=None, clock=ti
     with _guard:
         if _active(owner) or pipeline_running_for() is not None:
             return busy
-        run = external.ExternalRun(account, since, until, limit, max_seconds, clock=clock)
+        # The pipeline reads the mail of ``run.owner``; ``account`` only keys the run.
+        run = external.ExternalRun(owner, since, until, limit, max_seconds, clock=clock)
         _runs[account] = run
     await asyncio.to_thread(_start, run)
     if not run.admitted.is_set():

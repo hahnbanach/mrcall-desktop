@@ -640,3 +640,32 @@ def test_a_backlog_batch_reads_its_range_and_makes_way_for_new_mail(mailbox):
     assert not [r for r in requests if "body-" in r["prompt"]], requests
     status = preparation.status(OWNER)
     assert status["pending_backlog"] == 2 and status["pending_new"] is None
+
+
+def test_a_hosted_engine_keeps_the_mail_under_another_owner_than_the_account(mailbox, monkeypatch):
+    # OWNER_ID is the signed-in account; mail lies under the e-mail address,
+    # which is the owner every caller passes.
+    account = "hosted-account"
+    monkeypatch.setenv("OWNER_ID", account)
+    monkeypatch.setenv("EMAIL_ADDRESS", OWNER)
+    mail(mailbox, "new", "t1", 20)
+    mail(mailbox, "older", "t2", 3)
+
+    # The older mail is a backlog batch, which makes way while new mail waits.
+    requests = asyncio.run(drive(plain_reply, since="2026-12-01", until="2026-12-10", limit=50))
+    assert not [r for r in requests if "body-" in r["prompt"]], requests
+
+    requests = asyncio.run(drive(plain_reply, since="2026-12-10", limit=50))
+    assert any("body-new" in r["prompt"] for r in requests), requests
+    assert marks() == {"new": (True, True), "older": (False, False)}
+    status = preparation.status(OWNER)
+    assert status["pending_new"] == 0 and status["pending_backlog"] == 1, status
+
+    mail(mailbox, "later", "t3", 21)
+    assert preparation.status(OWNER)["pending_new"] == 1
+    from zylch.storage.database import get_engine
+
+    with get_engine().connect() as conn:
+        for table in ("preparation_state", "preparation_attempts"):
+            owners = conn.exec_driver_sql(f"SELECT DISTINCT owner FROM {table}").fetchall()
+            assert [r[0] for r in owners] == [account], table
