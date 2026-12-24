@@ -33,6 +33,22 @@ rows stored before 1 August.
    - Not proven, 1,325: these stay, except six named below. At least 91 were really sent: a stored mail from
      someone else replies to them. None of the proven drafts has such a reply.
      Our ledger calls 24 others `unconfirmed` sends.
+5. **The 1,174 rows that the first run leaves**, settled with the whole mailbox (Trash and Spam too), the engine's log
+   of the folder each row came from, the other hosted mailboxes and the text of the mails around each row:
+
+   | Profile | Rows | Draft | Sent | Undecided | Conversations that look answered only because of an undecided row |
+   |---|---|---|---|---|---|
+   | Support (9nXe) | 89 | 16 | 72 | 1 | 1 |
+   | Café 124 (Gn9I) | 180 | 101 | 61 | 18 | 1 |
+   | C06x | 36 | 35 | 0 | 1 | 0 |
+   | YZNI | 319 | 309 | 1 | 9 | 1 (two rows) |
+   | x59G | 538 | 537 | 0 | 1 | 0 |
+   | HxiZ | 12 | 9 | 0 | 3 | 1 |
+   | **Total** | **1,174** | **1,007** | **134** | **33** | **4 (five rows)** |
+
+   - Sent: 130 are addressed only to ourselves (reports, calendar notices), three were received in another hosted
+     mailbox, and the log shows that sync read `70455572` from the Sent folder.
+   - The other 28 undecided rows hide nobody: with or without them, the same conversations count as answered.
 
 ### Harm
 
@@ -47,7 +63,9 @@ Tasks closed as `user_replied` because of such a row, our test mails excluded:
 | x59G, ZwpL | 1 each | 23 Aug, 12 Oct | 2 | 0 | 0 |
 | **Total** (HxiZ has none) | **35** | | **29** | **4** | **2** |
 
-- The four are `5b4abf8d`, `814146b4`, `66f40443` and `a8a2d103`.
+- The four are `5b4abf8d`, `814146b4`, `66f40443` and `a8a2d103`. Two of them did get an answer: after the customer's
+  mail, colleagues wrote to the contact of `5b4abf8d` and of `66f40443` from their own addresses. The profile received
+  copies of those mails, but does not know the addresses as ours.
 - Four customer mails were marked processed: three were answered later, one is gone from the server.
 - **Next in line:** 31 unprocessed customer mails sit under such a row. 16 of them, all on Café 124, have no answer.
   Preparation is paused there; when it resumes, the engine marks them as answered. Two of last night's test drafts, now
@@ -112,13 +130,54 @@ writes wait for the short transaction. `preview` and `tasks` open the database w
 under its own Message-ID in the meantime, the next sync finds it in Sent through the seven-day window and stores it.
 A detection run that read a draft row before the move can still close a task, so the tasks are checked last.
 
+**The second run** (`preview --second`, `apply --second DIGEST`) settles the rows that the first one leaves. It has its
+own digest and backup, uses the same table and `restore`, and refuses while a row of the first run is still in place.
+The three guards hold here too. It moves a row if one of these holds:
+
+- **form:** the Message-ID has Gmail's web form, the message had no text part (the stored text is its converted HTML),
+  and none of at least 50 mails really sent from that mailbox begins with the same HTML tag, attribute values aside;
+- **series:** it is one of at least five mails with Gmail's web form in one mailbox, each at most 60 seconds after the
+  one before, and none of them was sent. A program saved them;
+- **version:** a mail in Sent, or one that a guard proves sent, repeats at least 80% of the typed text's three-word
+  runs, in the same conversation or to the same outside recipient with the same subject, within the time limits of the
+  twin. The row is an earlier version of that mail;
+- **named:** it is one of the rows below;
+- **undecided:** nothing proves it either way, and without it the last word in the conversation is the other side's. This
+  is not a proof, and the row carries `undecided` in the table. It moves because a customer nobody answers costs more
+  than a conversation checked twice. The conversation counts as unanswered again, and a person looks at it.
+
+Every other row stays. Absence from the mailbox alone proves nothing: 115 mails that were really sent are missing there
+too, two of them stored before August. With the reply or ledger entry that proves them sent hidden from the script, the
+first three rules still take none of the 115; 66 of them have Gmail's web form.
+
+Named for the second run, because the script cannot read their evidence:
+
+| Profile | Rows | Evidence |
+|---|---|---|
+| Gn9I | `695e7d86` `858d2759` `594b0d16` `61c337fd` | the engine's log: stored from All Mail, while a sent mail comes from the Sent or INBOX scan |
+| C06x | `919ed484` `3ffb42f8` `929c2dad` `fd0f5897` `bcd71b38` `769a1f8e` `604d799b` `b98c2ecb` `d5fb1ae0` `ad2c693c` `ca3c3b11` | the same |
+| YZNI | `f7c0f01d` `071af1a0` `c462d8e5` | the same |
+| YZNI | `c1838ea3` `ee44cf83` `40336885` | a mail sent within 2 minutes 5 seconds repeats at least 80% of the words, just under the script's measure |
+| Gn9I | `ca7cc021` `2c06a385` `17e53600` | a later row of ours repeats 99% or more of the words, so they are earlier versions of it, whether or not it was sent |
+| Support | `ae45b244` `567e39d7` `ccb5e3d4` `e56f2677` | saved by a phone's mail program in a form that no sent mail of the mailbox has; two are repeated by a later mail, one is empty |
+| HxiZ | `bd67c332` `71ff8659` | another mail program, in a form that no sent mail of the mailbox has |
+
+`70455572` never moves, because the log shows it in Sent.
+
 ### 3. Tasks and marks
 
-- `reopen` checks each of the four named tasks again: closed as `user_replied`, and nothing in the Sent folder of any
-  mailbox of the profile after the customer's mail, in its conversation or to its sender. Only then does it call
-  `reopen_task_item`. The rows under
-  `814146b4` and `5b4abf8d` are not proven and stay, so the daily reanalysis may close those two again.
-- `7ffa3c96` and `45ceb908` also sit under unproven rows. They go to a person as a list, with the other waiting mails.
+- `reopen` checks each named task again: closed as `user_replied`, and after the customer's mail nothing in the Sent
+  folder of any mailbox of the profile, in its conversation or to its sender, and nothing in All Mail from someone else
+  to that sender. Only then does it call `reopen_task_item`. A colleague's mail gives `written_by_someone_else`.
+- **To reopen: `a8a2d103` after the first run, `814146b4` after the second.** The row under `814146b4`, `dc542b38`, is a
+  draft by its form, so nothing closes the task again.
+- **Not to reopen: `66f40443` and `5b4abf8d`,** which colleagues answered. The row under `5b4abf8d`, `5499f91e`, stays
+  undecided: it is in no folder, and its text equals a draft of the engine. A newer task, `d1be7232`, is open for that
+  customer.
+- `7ffa3c96` and `45ceb908` sit under rows that the second run proves to be drafts, `38212e2f` and `da217246`. After it
+  they count as unanswered.
+- Of the four conversations behind an undecided row, three contacts were written to later in another conversation. The
+  one on Support, row `418d01a7`, was not: a person looks at it.
 - **Cost:** a reopening triggers one paid dedup sweep. The paid daily reanalysis runs only where preparation runs.
   The Café 124 operator reads open tasks even under `CS_PAUSE`, so it sees the reopened one.
 - Clear no `task_processed_at`: no marked mail is both present and unanswered.
@@ -132,13 +191,16 @@ A detection run that read a draft row before the move can still close a task, so
   the same Message-ID, found by cursor and by date; a message with both labels; a refused capability question; a
   refused label search; a server without the extension.
 - **Repair, on copies:** each proof moves its row; each guard keeps it; a changed digest refuses; `restore` is exact.
+- **Second run:** each rule moves its row and stops at each of its limits; the guards hold; it refuses before the first
+  run and counts what that run moved; the first run's selection does not change; a colleague's mail stops `reopen`.
 
 ### 5. Order, proof, rollback
 
 1. dev88 on all seven engines. HxiZ and YZNI were still on dev16 on 24 December at 10:20 UTC.
 2. After two sync rounds, repeat the comparison: no draft stored since the release, and **every mail in Sent since the
    release stored**.
-3. Repair Support and Café 124, then the others; reopen the tasks; repeat the comparison.
+3. First run on Support and Café 124, then on the others; the second run in the same order; reopen the two tasks;
+   repeat the comparison.
 4. Final proof, only on a conversation between our own addresses. A draft leaves the task open and the mail in
    `emails.needs_reply` after a sync. Then the draft is sent to our own address; after the next sync the sent mail is
    stored and the task closed.
