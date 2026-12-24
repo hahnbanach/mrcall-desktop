@@ -12,7 +12,7 @@ materialises) `app/docs/harness-backlog.md`.
   last drop-in in the sort order. Each rollout adds one drop-in named after the
   last one plus the release, such as `….dev88.dev89.conf`, and a rollback adds
   another. The file system allows 255 bytes for a name. On the Café 124 unit the
-  name has 226 with `dev89`; `dev92` is the last release for which the name of its
+  name has 232 with `dev90`; `dev92` is the last release for which the name of its
   own rollback still fits. Beyond that the switch stops before it changes the
   unit, so the engine keeps running, but it can move neither forward nor back.
   Recommendation: one release drop-in with a fixed name that sorts last, rewritten

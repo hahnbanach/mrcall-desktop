@@ -35,18 +35,39 @@ Enforcement gaps, missing tooling, and documentation debt.
   - After each mail sync `record_sync_result` in `zylch/email/mailboxes.py` writes
     `last_sync_at`. On 24 December at 17:49:20 UTC this write failed once on Support
     (`9nXe…`). The mail of that sync was stored, and the next sync wrote the time ten
-    minutes later. It was the only such error in the journals of all seven engines since
-    17 December.
-  - The cause is not proven. The write failed 3 ms after the previous log line, although a
-    connection waits up to 30 seconds for a lock. So SQLite refused it at once, as it does
-    when another connection has written since the transaction read. Eight runs with
-    concurrent readers and writers on throwaway databases did not reproduce it.
+    minutes later.
+  - The likely cause is a read that stayed open on a pooled connection, which
+    `zylch/storage/sqlite_engine.py` prevents ([ARCHITECTURE.md](ARCHITECTURE.md)). A
+    `tasks.list` had run 24 seconds earlier, and SQLite refused the write within 3 ms, as
+    it does over such a connection. From 18:36 UTC the same engine was in that state for
+    ten minutes, and the open query was found in the running process.
   - The journal does not name the cause because mail sync runs in the private scope of
     `zylch/qonto/logging.py`. That scope replaces every message by
     `[finance] logger=… level=… event=processing` and removes the exception.
   - Action: pass the exception to the logger, and let the scope keep its class and SQLite's
-    error name (`sqlite_errorname`), which hold no customer data. Then try this write a
-    second time when SQLite refuses it.
+    error name (`sqlite_errorname`), which hold no customer data.
+
+- [ ] **Deleting an account's memory can fail when another engine writes at that moment (discovered 2026-12-24).**
+  - `delete_all_blobs` in `zylch/memory/blob_storage.py` reads the ids and then deletes the
+    rows, in a session of the company store that does not take the store's write lock first.
+    When another engine of the same company writes between the two steps, SQLite refuses the
+    deletion at once with `database is locked`, and nothing is deleted.
+  - Action: take the lock as the first statement (`take_write_lock` in
+    `zylch/memory/store.py`), as `company_transaction(write=True)` in
+    `zylch/memory/mnemonic/session.py` does.
+
+- [ ] **A reply ignores the customer's `Reply-To` address (discovered 2026-12-24).**
+  - The engine neither reads nor stores this header. A person's reply and a scheduled reply
+    both go to the address in `From` (`reply_fields` in
+    `zylch/services/operator_reply_generation.py`). A customer whose program asks for the
+    answer at another address does not get it there.
+  - 38 received mails of Café 124 and 37 of Support were checked in Gmail. One mail, of
+    Café 124, names another address in `Reply-To`.
+  - A person sees the recipient in the answer of `cs draft-reply --check` before anything is
+    written. A scheduled reply in send mode has no such look.
+  - Action: store the header at mail sync and name it in that answer, so that the person
+    chooses. A scheduled reply should not follow it by itself, because the writer of a mail
+    can put any address there; it can leave such a mail to a person.
 
 - [ ] **The repair of the lost database lock leaves five points open (discovered 2026-12-24).**
   The rule behind them is in [ARCHITECTURE.md](ARCHITECTURE.md): no process that has a

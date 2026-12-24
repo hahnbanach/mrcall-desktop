@@ -120,7 +120,8 @@ A reply a person asks for, through the kernel, Desktop or the operator MCP, goes
 to the source's sender and keeps the source's Cc addresses. The primary mailbox,
 its declared aliases and the profile's other mailboxes are left out. A malformed
 Cc keeps every address that can be read and reports the rest. A scheduled reply
-goes to the sender alone.
+goes to the sender alone. The sender is the address in `From`; the engine does not
+read `Reply-To` ([open point](../engine/docs/harness-backlog.md)).
 
 A person's reply to certified mail answers the original inside the envelope:
 its Message-ID is the reply target of `In-Reply-To`, `References`, the draft

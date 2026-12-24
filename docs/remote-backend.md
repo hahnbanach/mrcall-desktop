@@ -306,6 +306,18 @@ request without a text. Return to `dev86` before the other two.
 Every release before `dev89` can lose the lock on its own `zylch.db`
 ([Caveats](#caveats)) and carries `neonize` 0.5.2, which WhatsApp refuses.
 
+Every release before `dev90` can refuse its own writes with `database is locked`.
+`tasks.list` over a conversation with an unreadable reference leaves a read open on a
+pooled connection, and SQLite then refuses each write over that connection as soon as
+another connection has written. It ends by itself after some minutes, or with a restart.
+
+To return an engine from `dev90` to an older release, first remove the clone's
+subscription job (`cs analysis uninstall`), then pause the mail analysis
+(`preparation.pause`), then change the release. An older release ignores the start date
+and the mode that `dev90` stores. Without the pause, its first automatic run, 60 seconds
+after its socket opens, analyses the older mail with paid calls. If the engine does not
+answer before the change, pause the analysis within that minute.
+
 ---
 
 ## Caveats

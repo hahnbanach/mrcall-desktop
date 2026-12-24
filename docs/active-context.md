@@ -21,21 +21,24 @@ what is *current*, targeting ≤ ~120 lines.
 
 ### Hosted engines
 
-This table is the only place that names the release of each engine. `dev89` is
-`hosted-engine-0.1.57.dev89-d3654d68ba5a`, built from the tag
-`hosted-engine-0.1.57.dev89`. It keeps the lock on its own databases
+This table is the only place that names the release of each engine. `dev90` is
+`hosted-engine-0.1.57.dev90-8be2bb3a77ae`, built from the tag
+`hosted-engine-0.1.57.dev90`. There a mail analysis that the provider refused
+starts again by itself, and a Claude subscription can answer the analysis
+([bounded preparation](../engine/docs/features/bounded-preparation.md)).
+Every engine keeps the lock on its own databases
 ([caveats](remote-backend.md#caveats)) and carries `neonize` 0.12.4, with which
 WhatsApp is connected on `HxiZ…`, the only engine that uses it.
 
 | Engine | Profile | Release | Running since (UTC) | Rollback release |
 |---|---|---|---|---|
-| `9nXe…` | Support | `dev89` | 2026-12-24 17:37 | `dev88-2bbe9d2ae74e` |
-| `Gn9I…` | Café 124 production | `dev89` | 2026-12-24 18:09 | `dev88-2bbe9d2ae74e` |
-| `C06x…` | Mario, Café 124 | `dev89` | 2026-12-24 18:05 | `dev88-2bbe9d2ae74e` |
-| `YZNI…` | Café 124 staff | `dev89` | 2026-12-24 18:04 | `dev88-2bbe9d2ae74e` |
-| `ZwpL…` | Café 124 staff | `dev89` | 2026-12-24 18:04 | `dev88-2bbe9d2ae74e` |
-| `x59G…` | Mario, MrCall | `dev89` | 2026-12-24 17:37 | `dev88-2bbe9d2ae74e` |
-| `HxiZ…` | Mario, personal mailbox | `dev89` | 2026-12-24 17:21 | `dev88-2bbe9d2ae74e` |
+| `9nXe…` | Support | `dev90` | 2026-12-24 19:38 | `dev89-d3654d68ba5a` |
+| `Gn9I…` | Café 124 production | `dev90` | 2026-12-24 19:55 | `dev89-d3654d68ba5a` |
+| `C06x…` | Mario, Café 124 | `dev90` | 2026-12-24 19:55 | `dev89-d3654d68ba5a` |
+| `YZNI…` | Café 124 staff | `dev90` | 2026-12-24 19:21 | `dev89-d3654d68ba5a` |
+| `ZwpL…` | Café 124 staff | `dev90` | 2026-12-24 19:21 | `dev89-d3654d68ba5a` |
+| `x59G…` | Mario, MrCall | `dev90` | 2026-12-24 19:38 | `dev89-d3654d68ba5a` |
+| `HxiZ…` | Mario, personal mailbox | `dev90` | 2026-12-24 19:22 | `dev89-d3654d68ba5a` |
 
 ### Capabilities and boundaries
 
