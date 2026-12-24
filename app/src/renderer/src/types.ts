@@ -329,6 +329,12 @@ export interface PreparationStatus {
   suspended: number
   retry_waiting: number
   stop_reason: string
+  stop_cause?: '' | 'person' | 'budget' | 'provider' | 'engine'
+  stop_code?: string
+  stopped_at?: number | null
+  retry_at?: number
+  analyze_since?: string | null
+  left_out?: number
   failed_items: Array<{ stage: string; source: string; attempts: number; retry_at: number }>
 }
 
@@ -346,6 +352,7 @@ export interface ZylchAPI {
   preparation: {
     status: () => Promise<PreparationStatus>
     pause: () => Promise<PreparationStatus>
+    unpause: (since?: string) => Promise<PreparationStatus>
     resume: () => Promise<PreparationResult>
     resetFailures: (stage: string, source: string) => Promise<{ reset: boolean }>
   }
