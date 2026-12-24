@@ -123,7 +123,8 @@ export default function PreparationPanel({ disabled, hasData, onBusy, onFinished
       if (epoch !== generation.current) return
       request.current++
       setState(result)
-      setNotice(since ? `Automatic analysis resumed for mail from ${since}.` : 'Automatic analysis resumed.')
+      const from = result.analyze_since?.slice(0, 10)
+      setNotice(from ? `Automatic analysis resumed for mail from ${from}.` : 'Automatic analysis resumed.')
       callbacks.current.onAvailability(true, false)
     } catch (cause) {
       if (epoch === generation.current) setError(`Resume could not be confirmed: ${errorMessage(cause)}`)
@@ -166,7 +167,7 @@ export default function PreparationPanel({ disabled, hasData, onBusy, onFinished
       <button onClick={() => void unpause()} disabled={active}
         className="px-4 py-2 border rounded disabled:opacity-50">Resume automatic analysis</button>
       <label className="text-sm">Only mail from (optional){' '}
-        <input type="date" value={since} onChange={(event) => setSince(event.target.value)}
+        <input type="date" value={since || state.analyze_since?.slice(0, 10) || ''} onChange={(event) => setSince(event.target.value)}
           className="px-2 py-1 border rounded" />
       </label>
     </div>}

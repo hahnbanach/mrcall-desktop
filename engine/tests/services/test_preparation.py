@@ -4,6 +4,7 @@ import asyncio
 from datetime import datetime
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from sqlalchemy import create_engine
 
@@ -594,23 +595,103 @@ def test_a_direct_provider_refusal_tries_one_item_an_hour(profile):
         profile.clock[0] += HOUR + 1
 
 
-def test_a_provider_refusal_counts_only_against_a_mail_already_paid_for(profile):
+def test_a_provider_refusal_never_counts_against_a_mail_even_one_paid_for(profile):
     provider = profile.provider
 
     class Refused(Analyzer):
         @p.bounded_item("memory:email")
         async def one(self, data):
-            await self.client.create_message(
-                messages=[{"role": "user", "content": "mail"}], max_tokens=32
+            for status in (200, 402):
+                provider.status = status
+                await self.client.create_message(
+                    messages=[{"role": "user", "content": "mail"}], max_tokens=32
+                )
+
+    for _ in range(4):
+        with pytest.raises(BudgetError):
+            analyze(Refused(profile.client), "paid")
+        assert failures() == {"paid": 0}
+        profile.clock[0] += HOUR + 1
+
+
+def test_a_provider_refusal_does_not_count_against_the_mails_it_interrupts(profile):
+    provider = profile.provider
+    client = profile.client
+
+    async def run():
+        first_paid, refused = asyncio.Event(), asyncio.Event()
+
+        class Worker:
+            owner_id = "owner"
+
+            @p.bounded_item("memory:email")
+            async def one(self, data):
+                if data["id"] == "sibling":
+                    await client.create_message(
+                        messages=[{"role": "user", "content": "mail"}], max_tokens=32
+                    )
+                    first_paid.set()
+                    await refused.wait()
+                else:
+                    await first_paid.wait()
+                    provider.status = 402
+                try:
+                    await client.create_message(
+                        messages=[{"role": "user", "content": "mail"}], max_tokens=32
+                    )
+                finally:
+                    refused.set()
+
+        worker = Worker()
+        with p.preparation_run("owner"):
+            return await asyncio.gather(
+                worker.one({"id": "sibling"}),
+                worker.one({"id": "refused"}),
+                return_exceptions=True,
             )
-            provider.status = 402
+
+    results = asyncio.run(run())
+    assert all(isinstance(result, BudgetError) for result in results)
+    assert failures() == {"sibling": 0, "refused": 0}
+
+
+def test_a_refusal_after_a_person_paused_keeps_the_persons_text(profile):
+    provider = profile.provider
+
+    class Worker(Analyzer):
+        @p.bounded_item("memory:email")
+        async def one(self, data):
+            def pause_then_refuse(request):
+                p.pause("owner")
+                provider.status = 402
+                return provider(request)
+
+            self.client._client._http._transport = httpx.MockTransport(pause_then_refuse)
             await self.client.create_message(
                 messages=[{"role": "user", "content": "mail"}], max_tokens=32
             )
 
     with pytest.raises(BudgetError):
-        analyze(Refused(profile.client), "paid")
-    assert failures() == {"paid": 1}
+        analyze(Worker(profile.client), "held")
+    state = p.status("owner")
+    assert state["stop_reason"] == "Paused by user."
+    assert (state["paused"], state["stop_cause"]) == (True, "person")
+
+
+def test_an_explicit_run_keeps_the_text_of_the_pause_it_runs_over(profile):
+    p.pause("owner")
+    with p._db() as conn:
+        conn.exec_driver_sql(
+            "UPDATE preparation_state SET stop_reason='Paused for verified release activation.'"
+        )
+    profile.provider.status = 402
+    with pytest.raises(BudgetError):
+        analyze(Analyzer(profile.client), "a", explicit=True)
+    assert p.status("owner")["stop_reason"] == "Paused for verified release activation."
+    (profile.dir / ".env").write_text("LLM_DAILY_BUDGET_USD=5\nPREPARATION_BATCH_SIZE=1\n")
+    profile.provider.status = 200
+    analyze(Analyzer(profile.client), "b", explicit=True)
+    assert p.status("owner")["stop_reason"] == "Paused for verified release activation."
 
 
 OLD_SCHEMA = """CREATE TABLE preparation_state (
@@ -666,7 +747,16 @@ def test_a_start_date_leaves_older_mail_alone_until_an_earlier_one(profile, monk
     tick(profile, worker)
     assert worker.seen == ["new"]
     assert join._unprocessed("email") == set()
+    # No date keeps the saved one, also over a later pause.
+    p.pause("owner")
     result = asyncio.run(rpc.METHODS["preparation.unpause"]({}, None))
+    assert (result["paused"], result["analyze_since"]) == (False, "2026-12-01T00:00:00")
+    assert result["left_out"] == 2
+    with pytest.raises(ValueError):
+        asyncio.run(
+            rpc.METHODS["preparation.unpause"]({"since": "2026-01-01", "all_mail": True}, None)
+        )
+    result = asyncio.run(rpc.METHODS["preparation.unpause"]({"all_mail": True}, None))
     assert result["analyze_since"] is None and result["left_out"] == 0
     tick(profile, worker)
     assert worker.seen == ["new", "old"]

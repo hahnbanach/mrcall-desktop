@@ -70,8 +70,10 @@ async def preparation_pause(params, notify):
 
 
 async def preparation_unpause(params, notify):
-    """preparation.unpause(since?) -> preparation state or result."""
-    preparation.unpause(get_owner_id(), params.get("since") or None)
+    """preparation.unpause(since?, all_mail?) -> preparation state or result."""
+    preparation.unpause(
+        get_owner_id(), params.get("since") or None, params.get("all_mail") is True
+    )
     return await preparation_status({}, notify)
 
 
