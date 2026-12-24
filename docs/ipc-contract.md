@@ -893,24 +893,36 @@ Every field is always present; an unknown value is `null` or empty.
 `cc_invalid`, `instructions_missing`, `instructions_changed`, `budget_reached`,
 `provider_error`, `generation_cut_off`, `generation_unusable`, `draft_not_saved`,
 `effect_unconfirmed`, `request_key_conflict` and `profile_mismatch`. `detail`
-carries the engine's internal name of the failure. The map is
+carries the engine's internal name of the failure. For `cc_invalid` it is
+`invalid_recipients_cc_N`, where N is the position in `cc` of the address that no
+draft can carry, counted from 1. The map is
 `engine/zylch/services/person_reply_result.py`.
 
 - `answerable` lists up to 20 `{id, from_email, date, subject}`, newest first, for a cause about the chosen mail.
 - `existing_draft` is `{id, to, cc, subject, updated_at}`. `refers_to` is the stored mail a certified receipt is about, with `answerable`.
 - `review` holds the model's doubts and missing facts. They never replace the text and are never in it.
 - `unsaved_body` returns the text when it was written and no draft holds it. It is never stored or logged.
-- `newer_messages` and the warning `already_answered` report mail that is later than the one being answered. The other warnings are `cc_unreadable`, `cc_read_leniently`, `certified_source` and `draft_unreadable`.
+- `newer_messages` and the warning `already_answered` report mail that is later than the one being answered. The other warnings are `cc_unreadable`, `cc_read_leniently`, `certified_source` and `draft_unreadable`. An unusable address in the customer's Cc is left out with one of the two `cc_` warnings; it never stops the draft.
 - `omitted` counts the other mail left out of the model's context, which holds at most 100 mails and 196,608 bytes. A text over 65,536 bytes of the mail being answered is cut.
 
 The same `request_key` with the same arguments returns the stored outcome, a
 stored refusal included, and generates nothing. To, Cc, Bcc and subject are then
 read from the draft as it is now; `current_draft.exists` is false once it left
-the folder. Other arguments give `request_key_conflict`. An earlier write on the
-same mail whose outcome is still open gives `effect_unconfirmed` with a null
-`operation_id` and stores nothing, so the same key can be tried again. A person's
-request settles an interrupted create or update from a complete reading of
-Drafts five minutes after its last recorded step; a send is settled by Sent only.
+the folder. Other arguments give `request_key_conflict`.
+
+An earlier operation on the same mail whose outcome is still open gives
+`effect_unconfirmed`, and so does `replace_draft_id` on a draft the engine has
+already sent. `operation_id` then names the mailbox operation that must end, not
+this request, which wrote nothing. The model is not called and nothing is stored,
+so the same key can be tried again. If that operation starts while the text is
+being written, `unsaved_body` returns the text; the same key keeps naming the
+operation, and gives `draft_not_saved` once it has ended.
+
+A person's request settles an interrupted create or update from a complete
+reading of Drafts five minutes after its last recorded step; a send is settled by
+Sent only. A request of another engine process that has reserved no mailbox
+write after 15 minutes is closed as `draft_not_saved` when its key is repeated.
+If that engine was only slow, it finds its request closed and writes nothing.
 
 ### Mailbox authentication
 
