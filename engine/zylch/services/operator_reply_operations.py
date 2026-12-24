@@ -226,9 +226,10 @@ def check_mailbox_write(owner, conn):
     if actor.mailbox_address != owner:
         raise ReplyRefusal("mailbox_reply_owner_changed")
     service._check(actor)
-    current_instructions = service.locked_instruction_reader(SimpleNamespace(get_bind=lambda: conn), actor)
-    if _instruction_identity(current_instructions) != _instruction_identity(active[5]):
-        raise ReplyRefusal("instructions_changed_before_mailbox_effect")
+    if active[5] is not None:  # A person's own text reads no instructions.
+        current_instructions = service.locked_instruction_reader(SimpleNamespace(get_bind=lambda: conn), actor)
+        if _instruction_identity(current_instructions) != _instruction_identity(active[5]):
+            raise ReplyRefusal("instructions_changed_before_mailbox_effect")
     source = Storage.get_instance().get_email_by_supabase_id(owner, active[4]["id"])
     keys = ("id", "mailbox_id", "thread_id", "message_id_header", "from_email", "subject", "body_plain", "body_html")
     if source is None or any(source.get(key) != active[4].get(key) for key in keys):

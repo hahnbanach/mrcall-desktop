@@ -1,0 +1,384 @@
+"""A person asks for a reply and gets a draft, or one named cause and the next step.
+
+``drafts.compose_reply`` hands every request without a scheduled origin to
+:func:`compose`. The order is fixed: choose the mail, look for a draft that
+already answers it (or verify the one to replace), build the context, stop if
+this is a check, obtain the text, write. No model is paid before the drafts
+are known. Holds, assignments, other senders, later mail and long threads do
+not stop a person; what they should know about them is in the result.
+
+The operation row (``operator_reply_operations``) makes a request key
+repeatable. It keeps the hash of the person's own text, never the text.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from base64 import b64decode
+
+from . import person_drafts, person_request
+from . import person_reply_context as context
+from . import person_reply_result as outcome
+from .operator_reply_operations import ActorBinding, ReplyRefusal
+from .person_reply_operations import PersonOperations
+from .person_reply_request import Ask
+from .person_reply_result import Refusal, contract_cause, internal_name, uncertain
+from .task_assignment_types import AssignmentError
+
+logger = logging.getLogger(__name__)
+
+MAX_ANSWERABLE = 20
+
+
+async def compose(owner, params) -> dict:
+    """One result in the contract's shape; only malformed parameters raise."""
+    ask = Ask.read(params)
+    reply = _Reply(owner, ask)
+    try:
+        value = await reply.run()
+    except Refusal as stop:
+        value = outcome.refused(reply.result, stop)
+    except Exception as error:
+        # A write names its own failures, so nothing was written here.
+        logger.error("[person-reply] stopped before the write\n%s", outcome.where(error))
+        value = outcome.refused(reply.result, reply.failure(error, None))
+    logger.info("[person-reply] state=%s cause=%s detail=%s operation=%s check=%s own_text=%s",
+                value["state"], value["cause"], value["detail"], value["operation_id"], ask.check,
+                ask.body is not None)
+    return value
+
+
+class _Reply:
+    def __init__(self, owner, ask):
+        self.owner, self.ask = owner.strip().lower(), ask
+        self.result = outcome.blank(ask.key)
+        self.rows, self.source, self.documents, self.model_context = [], None, None, None
+
+    async def run(self):
+        ask = self.ask = self.ask.correct()
+        await asyncio.to_thread(self.admit)
+        if not ask.check:
+            stored = await asyncio.to_thread(self.stored)
+            if stored is not None:
+                return stored
+        await asyncio.to_thread(self.prepare)
+        if ask.check:
+            return outcome.checked(self.result)
+        operation = await asyncio.to_thread(self.begin)
+        if operation is None:  # Another request with this key came first.
+            return await asyncio.to_thread(self.stored)
+        self.result["operation_id"] = operation
+        body = ask.body
+        with self.operations.running(self.actor, operation, self.source, self.documents):
+            if body is None:
+                try:
+                    await asyncio.to_thread(self.recheck)
+                    body = await self.generate()
+                except BaseException as error:
+                    stop = error if isinstance(error, Refusal) else self.failure(
+                        error, None, prefix="reply_generation_failed:")
+                    await asyncio.shield(asyncio.to_thread(self.operations.stop, self.actor, operation, stop))
+                    if stop is error or not isinstance(error, Exception):
+                        raise
+                    logger.error("[person-reply] operation=%s generation failed\n%s", operation, outcome.where(error))
+                    raise stop from error
+            # The thread records its own outcome, so a caller that leaves cannot lose it.
+            return await asyncio.to_thread(self.write, operation, body)
+
+    # Who asks
+
+    def admit(self):
+        from zylch.email import mailboxes
+        from zylch.email.identity import user_addresses
+        from zylch.storage.mailbox_operations import RecordedOperations
+
+        from . import task_assignment_evidence as evidence
+        from .mailbox_drafts import MailboxDrafts
+        from .project_store import ProjectError
+        from .request_policy import ReadOnlyViolation, assert_tool_allowed
+
+        try:
+            assert_tool_allowed("create_draft")
+            self.native, self.space, _ = evidence.admission()
+        except (AssignmentError, ProjectError, ReadOnlyViolation) as error:
+            raise Refusal("profile_mismatch", str(error)) from error
+        self.box = mailboxes.primary(self.owner)
+        if (self.native.mailbox != self.owner or self.box is None or self.box.removed_at is not None
+                or self.box.address.strip().lower() != self.owner):
+            raise Refusal("profile_mismatch", "exact_owner_mailbox_required")
+        self.actor = ActorBinding(self.native.uid, self.native.uid, self.space, self.box.id, self.owner,
+                                  "desktop", "native-owner")
+        self.own = user_addresses(self.owner) | {self.owner} | self.ask.own
+        self.service = MailboxDrafts(self.owner, mailbox_id=self.box.id,
+                                     operations=RecordedOperations() if self.ask.check else None)
+        self.operations = PersonOperations(self.revalidate)
+
+    def revalidate(self, actor):
+        """The same person on the same profile. The session token may have been renewed since."""
+        from . import task_assignment_identity as identity
+
+        fresh = identity.actor()
+        identity.recheck(fresh, self.space)
+        if (actor != self.actor or (fresh.uid, fresh.mailbox, fresh.binding)
+                != (self.native.uid, self.native.mailbox, self.native.binding)):
+            raise ReplyRefusal("profile_binding_changed")
+
+    # The same key again
+
+    def stored(self):
+        from .person_reply_replay import replay
+
+        row = self.operations.known(self.actor, self.ask)
+        if row is None:
+            if self.ask.recover_only:
+                raise Refusal("request_key_conflict", "reply_operation_not_found")
+            return None
+        return replay(self, row)
+
+    # Everything before the text
+
+    def prepare(self):
+        self.choose()
+        self.address()
+        self.look()
+        if self.ask.body is None:
+            self.read_context()
+
+    def thread(self) -> list:
+        from zylch.storage.storage import Storage
+
+        rows = Storage.get_instance().get_thread_emails(self.owner, self.ask.thread)
+        return sorted((row for row in rows if row.get("mailbox_id") == self.box.id), key=context.order)
+
+    def choose(self):
+        self.rows = self.thread()
+        if self.ask.source_id is None:
+            self.source = next((row for row in reversed(self.rows)
+                                if person_request.unanswerable(row, self.own) is None), None)
+            if self.source is None:
+                raise Refusal("no_answerable_mail")
+        else:
+            self.source = next((row for row in self.rows if row["id"] == self.ask.source_id), None)
+            if self.source is None:
+                raise self.wrong_source("source_unknown", "exact_source_required")
+        self.result["source"] = {**context.describe(self.source), "thread_id": self.source["thread_id"]}
+        cause = person_request.unanswerable(self.source, self.own)
+        if cause is not None:
+            raise self.wrong_source(cause)
+        self.request = person_request.from_row(self.owner, self.source)
+        self.result["newer_messages"] = context.newer(self.rows, self.source, self.own)
+        answered = [row for row in self.result["newer_messages"] if row["own"]]
+        if answered:
+            self.warn("already_answered", answered[-1]["date"])
+        if self.source.get("pec_markers") or self.source.get("original_message_id"):
+            self.warn("certified_source", self.result["source"]["from_email"])
+
+    def warn(self, code, value):
+        self.result["warnings"].append({"code": code, "value": value})
+
+    def wrong_source(self, cause, detail=None) -> Refusal:
+        """A refusal about the mail itself offers the other mails of the thread."""
+        listed = [context.describe(row) for row in reversed(self.rows)
+                  if person_request.unanswerable(row, self.own) is None]
+        fields = {"answerable": listed[:MAX_ANSWERABLE]}
+        if cause == "certified_receipt":
+            fields["refers_to"] = self.certified_mail()
+        return Refusal(cause, detail, **fields)
+
+    def certified_mail(self):
+        """The stored mail a certified receipt is about."""
+        from sqlalchemy import or_
+
+        from zylch.storage.database import get_session
+        from zylch.storage.models import Email
+
+        named = (self.source.get("pec_markers") or {}).get("reference_message_id")
+        if not named:
+            return None
+        with get_session() as session:
+            found = session.query(Email).filter(
+                Email.owner_id == self.owner, Email.mailbox_id == self.box.id, Email.id != self.source["id"],
+                or_(Email.message_id_header == named, Email.original_message_id == named)).all()
+            rows = [row.to_dict() for row in found]
+        rows = [row for row in rows if person_request.certified_refusal(row) != "certified_receipt"]
+        if not rows:
+            return None
+        row = max(rows, key=context.order)
+        return {**context.describe(row), "thread_id": row["thread_id"],
+                "answerable": person_request.unanswerable(row, self.own) is None}
+
+    def address(self):
+        """To, Cc, subject and threading, proved writable before any text exists."""
+        from .mailbox_draft_mime import build, row
+        from .operator_reply_generation import copied, reply_fields
+
+        try:
+            with person_request.scope(self.request):
+                fields = reply_fields(self.source, self.actor)
+            if self.ask.cc is None:
+                _, unread = copied(self.source, self.owner)
+                if unread:
+                    self.warn(unread, " ".join((self.source.get("cc_email") or "").split()))
+            else:
+                fields["cc"] = self.ask.cc
+            written = build(self.owner, body="-", **fields)
+            row(self.owner, {"id": "-", "message_id": "-", "thread_id": "-", "raw": written})
+        except (ValueError, LookupError) as error:
+            name = internal_name(error)
+            cause = "source_sender_unusable" if name == "invalid_recipients" else contract_cause(name)
+            raise (self.wrong_source(cause, name) if cause in outcome.SOURCE_CAUSES else Refusal(cause, name)) from error
+        self.fields = fields
+        self.result.update(to=fields["to"], cc=fields.get("cc") or [], subject=fields["subject"].strip())
+
+    def look(self):
+        """The drafts that answer this mail. An unfinished earlier write counts as one."""
+        drafts = person_drafts.read(self.service)
+        self.result["warnings"] += drafts.warnings()
+        current = drafts.answering(self.request.target)
+        if self.ask.replace is not None:
+            named = drafts.values.get(self.ask.replace)
+            if named is None:
+                raise Refusal("named_draft_gone", "named_draft_not_found", existing_draft=current)
+            if self.request.target not in person_drafts.answered_mail(named["raw"]):
+                raise Refusal("named_draft_answers_another_mail", existing_draft=current)
+            if person_drafts.has_attachments(named["raw"]):
+                raise Refusal("named_draft_has_attachments", "draft_attachments_not_supported",
+                              existing_draft=person_drafts.outline(self.owner, named))
+            self.result["bcc"] = person_drafts.people(named["raw"], "Bcc")
+        elif current is not None:
+            raise Refusal("draft_exists", existing_draft=current)
+        held = person_drafts.fence(self.service, self.request.target, drafts, read_only=self.ask.check)
+        if held is not None:
+            kind = "send" if held["kind"] in {"send", "send_message"} else held["kind"]
+            logger.warning("[person-reply] unfinished %s receipt=%s stage=%s", kind, held["id"], held["stage"])
+            raise uncertain(f"source_{kind}_unconfirmed")
+
+    def instructions(self) -> list:
+        """The published identity and procedures, exactly as the caller named them if it did."""
+        from . import operator_instructions
+
+        rows = operator_instructions.documents(self.owner)
+        if len(rows) != 2:
+            raise Refusal("instructions_missing", "published_identity_and_procedures_required")
+        return [{"path": row["path"], "revision": row["revision"], "sha256": row["sha256"],
+                 "text": b64decode(row["content_base64"], validate=True).decode("utf-8")} for row in rows]
+
+    def read_context(self):
+        self.documents = self.instructions()
+        if self.ask.versions is not None and self.ask.versions != _versions(self.documents):
+            raise Refusal("instructions_changed", "current_instruction_versions_required")
+        self.model_context, self.result["omitted"] = context.build(
+            self.rows, self.source, [{key: row[key] for key in ("path", "text")} for row in self.documents], self.own)
+
+    # The text
+
+    def begin(self):
+        kept = {"source": context.frozen(self.source), "instructions": self.documents or []}
+        if self.model_context is not None:
+            kept["correspondence"] = self.model_context["correspondence"]
+        payload = {"source": {"thread_key": self.ask.thread, "source_email_id": self.source["id"]},
+                   "instructions": _versions(self.documents or []), "request": self.ask.request, "mode": "draft",
+                   "arguments": self.ask.arguments, "profile": self.actor.profile_uid,
+                   "company": self.actor.company_space_id, "mailbox": self.actor.mailbox_id,
+                   "mailbox_address": self.owner, "context": kept, "notes": self.notes()}
+        return self.operations.begin(self.actor, self.ask.key, payload)
+
+    def notes(self) -> dict:
+        """What a repeated key shows again. Addresses and subject are read from the draft instead."""
+        return {**{key: self.result[key] for key in ("omitted", "review", "warnings")}, "replaces": self.ask.replace}
+
+    def recheck(self):
+        """The mail being answered and the instructions are still the ones that were read.
+        Other mail of the thread may arrive at any time."""
+        from zylch.storage.storage import Storage
+
+        stored = Storage.get_instance().get_email_by_supabase_id(self.owner, self.source["id"])
+        if stored is None or any(stored.get(key) != self.source.get(key) for key in context.IDENTITY):
+            raise self.wrong_source("source_changed", "source_changed_before_mailbox_effect")
+        if self.documents is not None and _versions(self.instructions()) != _versions(self.documents):
+            raise Refusal("instructions_changed", "current_instruction_versions_required")
+
+    async def generate(self) -> str:
+        from . import operator_reply_generation as generation
+
+        written = await generation.generate_for_person(self.model_context, self.ask.request)
+        self.result["review"] = {"reason": written.reason, "missing_facts": written.missing_facts}
+        if written.refused:
+            raise Refusal(contract_cause(written.refused), written.refused)
+        return written.body
+
+    # The write
+
+    def write(self, operation, body) -> dict:
+        try:
+            draft_id = self.save("prepare:" + operation, operation, body)
+        except Exception as error:
+            stop = error if isinstance(error, Refusal) else self.failure(error, body, default="draft_not_saved")
+            stop.fields.setdefault("unsaved_body", body)
+            self.operations.stop(self.actor, operation, stop)
+            if stop is error:
+                raise
+            raise stop from error
+        try:
+            self.operations.finish(self.actor, operation, draft_id, body, replaced=self.ask.replace)
+            self.result["newer_messages"] = context.newer(self.thread(), self.source, self.own)
+        except Exception as error:
+            # The draft is saved and its mailbox receipt says so; a repeated key reads it from there.
+            logger.error("[person-reply] operation=%s saved its draft, but not its own record\n%s", operation,
+                         outcome.where(error))
+        return outcome.completed(self.result, draft_id, created=self.ask.replace is None, replaced=self.ask.replace)
+
+    def save(self, key, operation, body) -> str:
+        """Write the draft and return its handle, or raise the refusal that says what is left."""
+        if self.ask.body is None:
+            self.recheck()
+        self.operations.note(self.actor, operation, self.notes())
+        try:
+            with person_request.scope(self.request):
+                if self.ask.replace is None:
+                    saved = self.service.create(
+                        **self.fields, body=body, body_format="plain", request_key=key,
+                        answering=lambda client: person_drafts.folder(self.owner, client).answering(self.request.target))
+                else:
+                    reply = {name: self.fields[name] for name in ("in_reply_to", "references", "thread_id", "source_id")}
+                    saved = self.service.update(
+                        self.ask.replace, request_key=key, reply=reply, to=self.fields["to"],
+                        cc=self.fields.get("cc") or [], subject=self.fields["subject"], body=body)
+            return saved["id"]
+        except Exception as error:
+            return self.after_failure(key, error, body)
+
+    def after_failure(self, key, error, body) -> str:
+        """Decide from the receipt what a failed write left behind; return the draft it did save."""
+        origin = error.__cause__ or error
+        logger.warning("[person-reply] write failed: %s", internal_name(origin))
+        receipt = self.service.operation(key)
+        if receipt is None or receipt["stage"] in {"reserved", "not_dispatched"}:
+            raise self.failure(origin, body, default="draft_not_saved") from error
+        try:
+            recovered = self.service.recover(key)
+        except Exception as failure:
+            raise uncertain(internal_name(failure), unsaved_body=body) from error
+        if recovered.get("ok") and recovered.get("draft"):
+            return recovered["draft"]["id"]
+        raise uncertain(recovered.get("cause") or internal_name(origin), unsaved_body=body) from error
+
+    def failure(self, error, body, default="generation_unusable", prefix="") -> Refusal:
+        """The cause of a failure that wrote nothing. The text, if there is one, goes back to the person."""
+        name = "reply_operation_cancelled" if isinstance(error, asyncio.CancelledError) else internal_name(error)
+        known = name in outcome.CAUSES or name in outcome.CONTRACT
+        cause = contract_cause(name) if known else default
+        if cause == "effect_unconfirmed":  # Another operation's effect; this one wrote nothing.
+            cause = "draft_not_saved"
+        if isinstance(error, AssignmentError) and not known:
+            cause = "profile_mismatch"
+        fields = {"existing_draft": error.details["existing"]} if cause == "draft_exists" else {}
+        if cause in outcome.SOURCE_CAUSES:
+            fields = self.wrong_source(cause).fields
+        return Refusal(cause, name if known else prefix + name, unsaved_body=body, **fields)
+
+
+def _versions(documents) -> list:
+    return sorted(({key: row[key] for key in ("path", "revision", "sha256")} for row in documents),
+                  key=lambda row: row["path"])

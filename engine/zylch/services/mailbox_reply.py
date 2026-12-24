@@ -1,4 +1,9 @@
-"""One bounded reply operation: a mailbox draft or a direct confirmed send."""
+"""The one entry of ``drafts.compose_reply``: a person's draft, or one bounded scheduled reply.
+
+A request without a scheduled origin belongs to ``person_reply``. What follows
+here is the unattended operator's operation: a mailbox draft or a direct
+confirmed send, with every hold and correspondence check.
+"""
 import asyncio
 import base64
 
@@ -17,26 +22,30 @@ async def compose(owner, params, notify):
     from . import task_assignment_evidence as evidence
     from . import task_assignment_identity as identity
     from . import operator_instructions
-    from . import person_request
+    from . import person_reply
+    from .person_reply_request import PERSON_ONLY, invalid, validate_types
     from .operator_reply_context import snapshot
     from .mailbox_drafts import MailboxDrafts
     from .request_policy import assert_tool_allowed
 
+    validate_types(params)
     mode = params.get("mode", "draft")
-    if mode not in {"draft", "send"}:
-        raise ValueError("mode must be draft or send")
+    if not origin.validate(params):
+        if mode == "send":
+            raise invalid("scheduled_direct_send_required")
+        # A person's request has its own flow, checks and result.
+        return await person_reply.compose(owner, params)
     assert_tool_allowed("create_draft" if mode == "draft" else "send_draft")
-    if "recover_only" in params and not isinstance(params["recover_only"], bool):
-        raise ValueError("recover_only must be boolean")
-    scheduled = origin.validate(params)
-    if mode == "send" and not scheduled:
-        from .task_assignment_types import AssignmentError
-        raise AssignmentError("scheduled_direct_send_required", -32602)
+    refused = [name for name in PERSON_ONLY if name in params]
+    if refused:
+        raise invalid(f"a scheduled request cannot carry {', '.join(refused)}")
+    if not isinstance(params.get("source_email_id"), str) or not params["source_email_id"].strip():
+        raise invalid("source_email_id is required")
     native, space, _ = await asyncio.to_thread(evidence.admission)
     box = await asyncio.to_thread(mailboxes.primary, owner)
     if native.mailbox != owner or box is None or box.address != owner or box.removed_at is not None:
         raise ReplyRefusal("exact_owner_mailbox_required")
-    actor = ActorBinding(native.uid, native.uid, space, box.id, owner, "scheduled" if scheduled else "desktop", "native-owner")
+    actor = ActorBinding(native.uid, native.uid, space, box.id, owner, "scheduled", "native-owner")
     root, source_id = params["thread_key"], params["source_email_id"]
     mailbox = MailboxDrafts(owner)
     store = Storage.get_instance()
@@ -71,14 +80,13 @@ async def compose(owner, params, notify):
         expected = [{key: doc[key] for key in ("path", "revision", "sha256")} for doc in docs]
         if sorted(versions, key=lambda doc: doc["path"]) != sorted(expected, key=lambda doc: doc["path"]):
             raise ReplyRefusal("current_instruction_versions_required")
-        if scheduled:
-            from zylch.rpc.methods import _admit_operator_reply
-            await _admit_operator_reply(owner, {"thread_id": root,
-                "in_reply_to": row["message_id_header"],
-                "references": list(dict.fromkeys([root, row["message_id_header"]]))}, notify)
-            preflight = await asyncio.to_thread(mailbox.preflight, row)
-            if preflight["state"] != "eligible":
-                raise ReplyRefusal("scheduled_" + preflight["state"])
+        from zylch.rpc.methods import _admit_operator_reply
+        await _admit_operator_reply(owner, {"thread_id": root,
+            "in_reply_to": row["message_id_header"],
+            "references": list(dict.fromkeys([root, row["message_id_header"]]))}, notify)
+        preflight = await asyncio.to_thread(mailbox.preflight, row)
+        if preflight["state"] != "eligible":
+            raise ReplyRefusal("scheduled_" + preflight["state"])
         history = await asyncio.to_thread(store.get_thread_emails, owner, root)
         history = [item for item in history if item.get("mailbox_id") == box.id]
         return {"source": row, "instructions": docs, "correspondence": snapshot(history, actor, root)}
@@ -103,11 +111,8 @@ async def compose(owner, params, notify):
         versions = [{key: doc[key] for key in ("path", "revision", "sha256")} for doc in docs]
     if not isinstance(versions, list):
         raise ValueError("instruction_versions must be an array")
-    # A person may name a held thread. A scheduled call retains all eligibility.
-    row = await asyncio.to_thread(source)
-    scope = (origin.scope(lambda *args: None) if scheduled
-             else person_request.scope(person_request.from_row(owner, row)))
-    with scope:
+    await asyncio.to_thread(source)
+    with origin.scope(lambda *args: None):
         try:
             result = await service.prepare(params["request_key"],
                 {"thread_key": root, "source_email_id": source_id}, versions, request, actor)

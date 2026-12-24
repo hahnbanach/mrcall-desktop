@@ -69,10 +69,8 @@ async def drafts_discard(params, notify):
 
 
 async def drafts_compose_reply(params, notify):
-    """drafts.compose_reply(source_email_id, thread_key, request_key, mode?, request_text?, instruction_versions?, operator_origin?, operator_origin_version?, recover_only?) -> reply operation outcome."""
+    """drafts.compose_reply(thread_key, request_key, source_email_id?, mode?, request_text?, instruction_versions?, operator_origin?, operator_origin_version?, recover_only?, body?, cc?, replace_draft_id?, check?, own_addresses?) -> reply operation outcome."""
     from zylch.services.mailbox_reply import compose
-    for key in ("source_email_id", "thread_key", "request_key"):
-        _required(params, key)
     return await compose(_owner_id(), params, notify)
 
 

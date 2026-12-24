@@ -42,10 +42,13 @@ def mailbox_effect(owner, fields):
         return
     if not root:
         raise AssignmentError("Exact mailbox effect thread required")
-    root = thread(root)
-    target = thread(fields.get("in_reply_to"))
-    refs = fields.get("references") or []
-    refs = mail.references(" ".join(refs) if isinstance(refs, list) else refs)
+    target, refs = fields.get("in_reply_to"), fields.get("references") or []
+    if request is None:
+        root, target = thread(root), thread(target)
+        refs = mail.references(" ".join(refs) if isinstance(refs, list) else refs)
+    elif isinstance(refs, str):
+        # The person's identifiers are compared with the ones of the mail they named, as they are.
+        refs = refs.split()
     actor, space, _ = evidence.admission()
     if owner != actor.mailbox or fields.get("thread_id") != root:
         raise AssignmentError("Mailbox effect profile or thread mismatch")
