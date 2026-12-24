@@ -316,11 +316,16 @@ async def _run_pipeline(
         if errors_out is not None:
             errors_out.append({"stage": "gating", "error": e})
 
+    from zylch.llm import external
     from zylch.services import preparation
 
     llm_ok = True
+    # An external run asks a job outside the engine: the paid path's budget,
+    # provider check and saved stop are neither read nor changed.
+    subscription = external.current() is not None
     if plan.idle:
-        preparation.clear_stop(owner_id)
+        if not subscription:
+            preparation.clear_stop(owner_id)
         # --- IDLE TICK: zero LLM calls (support-llm-cost-fix / P3) ─────
         # Nothing pending, no open task with new activity, open-set
         # fingerprint unchanged, no daily pass due. Skip the budget
@@ -331,7 +336,7 @@ async def _run_pipeline(
         # still run in the task stage below.
         logger.info("[update] idle tick — zero LLM calls")
         console.print("[dim]  idle tick — zero LLM calls[/dim]")
-    else:
+    elif not subscription:
         # This early check avoids entering known-paused AI stages. The
         # authoritative reservation gate runs before EVERY transport request.
         from zylch.llm.budget import BudgetError, DailyBudgetExceeded

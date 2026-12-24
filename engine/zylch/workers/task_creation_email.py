@@ -16,6 +16,7 @@ import asyncio  # noqa: F401  — imported here so callers can reference
 import logging
 from typing import Dict, List, TYPE_CHECKING
 
+from zylch.llm import external
 from zylch.workers.task_contact_identity import resolve_contact_identity
 from zylch.workers.task_creation import (
     _pick_force_update_target,
@@ -58,6 +59,18 @@ async def analyze_recent_email_events(
     all_emails = worker.storage.get_unprocessed_emails_for_task(
         worker.owner_id,
     )
+
+    # Read before this pass marks anything: how far each thread was already decided.
+    decided_up_to: Dict[str, float] = {}
+    if external.current():
+        for row in worker.storage.task_processed_in_threads(
+            worker.owner_id, list({e.get("thread_id") for e in all_emails if e.get("thread_id")})
+        ):
+            # The user's own auto-reply is marked without any decision.
+            if (row["from_email"] or "").lower() in user_emails and worker._is_auto_reply(row):
+                continue
+            thread_id, ts = row["thread_id"], row["date_timestamp"] or 0
+            decided_up_to[thread_id] = max(decided_up_to.get(thread_id, 0), ts)
 
     # Build index: thread_id -> ALL unprocessed emails (user + non-user)
     # so we can mark every sibling processed once a thread's outcome is
@@ -150,6 +163,13 @@ async def analyze_recent_email_events(
             if eid:
                 worker.storage.mark_email_task_processed(worker.owner_id, eid)
 
+    # A later batch must not reopen what a newer mail of the thread closed: an
+    # older one keeps its memory and gets no task decision.
+    for thread_id, email in list(threads.items()):
+        if (email.get("date_timestamp") or 0) < decided_up_to.get(thread_id, 0):
+            _mark_thread_nonuser_processed(thread_id)
+            del threads[thread_id]
+
     # Remove threads where user replied after the contact's
     # last email — the task is already handled
     for thread_id in list(threads.keys()):
@@ -208,6 +228,8 @@ async def analyze_recent_email_events(
         f" (concurrency={concurrency})",
     )
 
+    if external.current():
+        concurrency = 1  # one request is outstanding at a time
     sem = asyncio.Semaphore(concurrency)
 
     # Phase 1: per thread, classify user-authored replies to contacts as
@@ -564,7 +586,9 @@ async def analyze_recent_email_events(
                 f"[TASK] LLM analysis failed for thread {thread_id} — "
                 f"left unprocessed, will retry next tick"
             )
-            if consecutive_failures >= 3:
+            # An external run goes on: its refused and unanswered items are not the
+            # provider failing, and later decisions are already made.
+            if consecutive_failures >= 3 and not external.current():
                 logger.error(
                     "3+ LLM failures — stopping task analysis",
                 )

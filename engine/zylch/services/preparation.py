@@ -3,6 +3,7 @@
 import contextvars
 import functools
 import inspect
+import json
 import logging
 import os
 import time
@@ -16,6 +17,11 @@ from zylch.llm.budget_pricing import ContextBoundExceeded
 logger = logging.getLogger(__name__)
 _current = contextvars.ContextVar("preparation_run", default=None)
 _in_item = contextvars.ContextVar("preparation_item", default=False)
+_external_item = contextvars.ContextVar("preparation_external_item", default=None)
+# Wrong answers or timeouts on different mails, with no success between, that stop the agent.
+AGENT_STREAK = 5
+# Wrong answers after which a mail is set aside, once the agent has answered another.
+WRONG_ANSWERS = 3
 _INTERRUPTED = "Run interrupted; incomplete items remain pending."
 # How long automatic analysis waits after the provider refused the account.
 PROVIDER_RETRY_SECONDS = 3600
@@ -65,6 +71,15 @@ def _db():
             ("stopped_at", "REAL"),
             ("retry_at", "REAL NOT NULL DEFAULT 0"),
             ("analyze_since", "TEXT"),
+            ("mode", "TEXT NOT NULL DEFAULT 'paid'"),
+            ("job_last_contact", "REAL"),
+            ("job_last_success", "REAL"),
+            ("agent_stop_code", "TEXT NOT NULL DEFAULT ''"),
+            ("wrong_streak", "TEXT NOT NULL DEFAULT '{}'"),
+            ("backlog_state", "TEXT"),
+            ("new_since", "TEXT"),
+            ("backlog_since", "TEXT"),
+            ("backlog_until", "TEXT"),
         ):
             if name not in columns:
                 conn.exec_driver_sql(f"ALTER TABLE preparation_state ADD COLUMN {name} {kind}")
@@ -74,10 +89,11 @@ def _db():
             inflight INTEGER NOT NULL DEFAULT 0, run_id TEXT,
             PRIMARY KEY(owner, stage, source))""")
         columns = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(preparation_attempts)")}
-        if "dispatched" not in columns:
-            conn.exec_driver_sql(
-                "ALTER TABLE preparation_attempts ADD COLUMN dispatched INTEGER NOT NULL DEFAULT 0"
-            )
+        for name in ("dispatched", "external", "wrong"):
+            if name not in columns:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE preparation_attempts ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0"
+                )
         try:
             yield conn
             conn.commit()
@@ -123,7 +139,10 @@ def _alive(pid):
 @contextmanager
 def preparation_run(owner, *, explicit=False):
     """Admit one run across processes. Explicit run does not clear saved pause."""
+    from zylch.llm import external
+
     owner = _account(owner)
+    run = external.current()
     if _current.get():
         if _current.get()[0] != owner:
             raise PreparationStopped("Preparation owner cannot change during a run.")
@@ -139,10 +158,16 @@ def preparation_run(owner, *, explicit=False):
         )
         if row["running"] and _alive(row["pid"]):
             raise PreparationStopped("Preparation is already running.")
-        if row["paused"] and not explicit:
+        # An external run pays nothing: it neither obeys nor clears the pause.
+        if row["paused"] and not explicit and not run:
             raise PreparationStopped("Preparation is paused. Resume starts one bounded run.")
-        # An interrupted item may already have incurred cost. Count it as an
-        # unsuccessful attempt; never erase it by restarting the daemon.
+        # An interrupted paid item may already have incurred cost. Count it as an
+        # unsuccessful attempt; never erase it by restarting the daemon. An
+        # external one cost nothing and pays nothing.
+        conn.exec_driver_sql(
+            "UPDATE preparation_attempts SET inflight=0 WHERE owner=? AND inflight=1 AND external=1",
+            (owner,),
+        )
         conn.exec_driver_sql(
             """UPDATE preparation_attempts SET failures=failures+1,
             retry_at=?, inflight=0 WHERE owner=? AND inflight=1""",
@@ -152,11 +177,13 @@ def preparation_run(owner, *, explicit=False):
             """UPDATE preparation_state SET run_id=?, running=1,
             attempted=0, completed=0, failed=0, item_limit=?, stop_reason='', pid=?, started=?
             WHERE owner=?""",
-            (run_id, batch_limit(), os.getpid(), time.time(), owner),
+            (run_id, (run and run.limit) or batch_limit(), os.getpid(), time.time(), owner),
         )
         # An explicit run over a pause reports into stop_reason; the pause's text comes back after it.
         held = (row["stop_reason"], row["stopped_at"]) if row["paused"] else None
     token = _current.set((owner, run_id))
+    if run:
+        run.admitted.set()
     try:
         yield
     except BaseException as exc:
@@ -170,6 +197,11 @@ def preparation_run(owner, *, explicit=False):
     finally:
         _current.reset(token)
         with _db() as conn:
+            conn.exec_driver_sql(
+                "UPDATE preparation_attempts SET inflight=0 "
+                "WHERE owner=? AND run_id=? AND inflight=1 AND external=1",
+                (owner, run_id),
+            )
             unfinished = conn.exec_driver_sql(
                 "SELECT count(*) FROM preparation_attempts WHERE owner=? AND run_id=? AND inflight=1",
                 (owner, run_id),
@@ -427,6 +459,11 @@ def _admit(owner, stage, source):
         return None
     check_dispatch(count_auxiliary=False)
     run_id = active[1]
+    from zylch.llm import external
+
+    run = external.current()
+    if run and _batch_over(owner, run):
+        return False
     with _db() as conn:
         state = (
             conn.exec_driver_sql("SELECT * FROM preparation_state WHERE owner=?", (owner,))
@@ -447,7 +484,7 @@ def _admit(owner, stage, source):
             return False
         if state["attempted"] >= state["item_limit"]:
             return False
-        if state["stop_cause"] == "provider":
+        if state["stop_cause"] == "provider" and not run:
             # Until a paid call succeeds, try one item at a time.
             if conn.exec_driver_sql(
                 "SELECT 1 FROM preparation_attempts WHERE owner=? AND run_id=? AND inflight=1",
@@ -459,8 +496,9 @@ def _admit(owner, stage, source):
             (owner, stage, source),
         )
         conn.exec_driver_sql(
-            "UPDATE preparation_attempts SET inflight=1,dispatched=0,run_id=? WHERE owner=? AND stage=? AND source=?",
-            (run_id, owner, stage, source),
+            "UPDATE preparation_attempts SET inflight=1,dispatched=0,external=?,run_id=? "
+            "WHERE owner=? AND stage=? AND source=?",
+            (1 if run else 0, run_id, owner, stage, source),
         )
         conn.exec_driver_sql(
             "UPDATE preparation_state SET attempted=attempted+1 WHERE owner=?", (owner,)
@@ -534,8 +572,41 @@ def bounded_item(stage=None):
             if admitted is False:
                 return None
             item_token = _in_item.set((_account(self.owner_id), key, source, admitted))
+            from zylch.llm import external
+
+            run = external.current()
+            answers = {"asked": False, "wrong": None} if run else None
+            answers_token = _external_item.set(answers)
+
+            def release():
+                _finish(
+                    self.owner_id, key, source, admitted, False,
+                    refused=True, preserve_after_dispatch=True,
+                )
+
             try:
-                result = await fn(self, *args, **kwargs)
+                try:
+                    result = await fn(self, *args, **kwargs)
+                except BaseException:
+                    # A stopped agent is nobody's fault, whatever the stop looks like here.
+                    if run and run.stopped:
+                        release()
+                        raise run.stopped
+                    if not (answers and answers["wrong"]):
+                        raise
+                    result = None
+                if run and run.stopped:
+                    release()
+                    raise run.stopped
+                if answers and answers["asked"]:
+                    if not result:
+                        _agent_wrong(
+                            self.owner_id, key, source, admitted, answers["wrong"] or "format"
+                        )
+                        return result
+                    agent_right(self.owner_id, source)
+            except external.AgentStopped:
+                raise
             except RetrievalDeferred:
                 _finish(self.owner_id, key, source, admitted, False, refused=True, preserve_after_dispatch=True)
                 return None
@@ -572,6 +643,7 @@ def bounded_item(stage=None):
                 raise
             finally:
                 _in_item.reset(item_token)
+                _external_item.reset(answers_token)
             # A task decision is not durable until its caller writes the
             # resulting task mutation and processing checkpoint.
             if stage is not None or not result:
@@ -590,7 +662,9 @@ def status(owner):
         row = dict(
             conn.exec_driver_sql(
                 "SELECT paused,running,attempted,completed,failed,item_limit AS 'limit',stop_reason,pid,"
-                "stop_cause,stop_code,stopped_at,retry_at,analyze_since FROM preparation_state WHERE owner=?",
+                "stop_cause,stop_code,stopped_at,retry_at,analyze_since,mode,job_last_contact,"
+                "job_last_success,agent_stop_code,backlog_state,new_since,backlog_since,backlog_until "
+                "FROM preparation_state WHERE owner=?",
                 (owner,),
             )
             .mappings()
@@ -621,6 +695,7 @@ def status(owner):
         # Paused by an earlier release or by SQL: a person, at an unknown time.
         row.update(stop_cause="person", stop_code="", stopped_at=None, retry_at=0)
     row["running"] = bool(row["running"])
+    _external_status(owner, row)
     row["next_run_limit"] = batch_limit()
     if not row["running"]:
         row["limit"] = row["next_run_limit"]
@@ -655,9 +730,11 @@ def bounded_operation(owner_from):
 
 def record_dispatch():
     """Durably mark incurred/ambiguous work before the upstream HTTP dispatch."""
+    from zylch.llm import external
     from zylch.memory.mnemonic.authorization import note_dispatch
 
-    if note_dispatch() == "interactive":
+    # An external request costs nothing: the allowance is spent when it is answered.
+    if not external.current() and note_dispatch() == "interactive":
         # The interactive contract never marks an automatic source dispatched;
         # the grant itself records that this event has now incurred cost.
         return
@@ -715,3 +792,148 @@ def task_checkpoint(stage):
         return wrapped
 
     return decorate
+
+
+# ─── External runs: the agent's record ────────────────────────────────
+
+
+def external_item():
+    """What the admitted item of an external run got from the agent, or ``None``."""
+    return _external_item.get()
+
+
+def _iso(stamp):
+    return datetime.fromtimestamp(stamp, UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if stamp else None
+
+
+def _update_state(owner, assignments, values=()):
+    owner = _account(owner)
+    with _db() as conn:
+        _ensure(conn, owner)
+        conn.exec_driver_sql(
+            f"UPDATE preparation_state SET {assignments} WHERE owner=?", (*values, owner)
+        )
+
+
+def external_accepted(owner, since, until):
+    """Save the range of an accepted external run; ``status`` counts from it."""
+    if until is None:
+        _update_state(owner, "mode='external', new_since=?", (since.isoformat(),))
+    else:
+        _update_state(
+            owner,
+            "mode='external', backlog_since=?, backlog_until=?",
+            (since.isoformat(), until.isoformat()),
+        )
+
+
+def job_contact(owner, backlog_state=None):
+    _update_state(
+        owner,
+        "job_last_contact=?, backlog_state=COALESCE(?, backlog_state)",
+        (time.time(), backlog_state),
+    )
+
+
+def agent_stopped(owner, code, reason):
+    """End the active run for the agent's sake and keep its stop code."""
+    active = _current.get()
+    if active:
+        _stop(owner, active[1], reason)
+    if code:
+        _update_state(owner, "agent_stop_code=?", (code,))
+
+
+def agent_right(owner, source):
+    """An accepted answer of the right form: the agent works.
+
+    With ``source`` (a mail), the other mails that reached their wrong answers
+    are set aside: the agent answers others, so they are the trouble.
+    """
+    owner = _account(owner)
+    _update_state(
+        owner, "agent_stop_code='', wrong_streak='{}', job_last_success=?", (time.time(),)
+    )
+    if source is None:
+        return
+    with _db() as conn:
+        conn.exec_driver_sql(
+            "UPDATE preparation_attempts SET wrong=0 WHERE owner=? AND source=?", (owner, source)
+        )
+        conn.exec_driver_sql(
+            "UPDATE preparation_attempts SET failures=3 WHERE owner=? AND wrong>=? AND source<>?",
+            (owner, WRONG_ANSWERS, source),
+        )
+
+
+def _agent_wrong(owner, stage, source, run_id, kind):
+    """A wrong answer or a timeout: the mail stays pending and collects no failure yet."""
+    from zylch.llm import external
+
+    owner = _account(owner)
+    with _db() as conn:
+        conn.exec_driver_sql(
+            """UPDATE preparation_attempts SET inflight=0, wrong=wrong+1,
+            retry_at=? + 60 * (wrong+1) WHERE owner=? AND stage=? AND source=? AND run_id=?""",
+            (time.time(), owner, stage, source, run_id),
+        )
+        streak = json.loads(
+            conn.exec_driver_sql(
+                "SELECT wrong_streak FROM preparation_state WHERE owner=?", (owner,)
+            ).scalar_one()
+        )
+        streak[source] = kind
+        conn.exec_driver_sql(
+            "UPDATE preparation_state SET failed=failed+1, wrong_streak=? WHERE owner=?",
+            (json.dumps(streak), owner),
+        )
+    if len(streak) >= AGENT_STREAK:
+        # Any timeout in the streak names the stop: a slow service must not be
+        # reported as wrong answers.
+        code = "timeout" if "timeout" in streak.values() else "format"
+        external.current().stop(
+            code,
+            f"The external agent stopped: {len(streak)} mails in a row got no usable answer ({code}).",
+        )
+
+
+def _waiting_mail(owner, since, until=None, *, now_only=False):
+    """``[(id, date)]`` of mail in the range still to analyse and not set aside."""
+    from zylch.storage.storage import Storage
+
+    with _db() as conn:
+        held = {
+            r[0]
+            for r in conn.exec_driver_sql(
+                "SELECT source FROM preparation_attempts "
+                "WHERE owner=? AND (failures>=3 OR retry_at>?)",
+                (_account(owner), time.time() if now_only else float("inf")),
+            )
+        }
+    return [
+        row
+        for row in Storage.get_instance().pending_mail(owner, since, until)
+        if row[0] not in held
+    ]
+
+
+def _batch_over(owner, run):
+    """Time is up, or a backlog batch makes way for new mail."""
+    if run.time_over():
+        return True
+    if run.until is not None and _waiting_mail(owner, run.until, now_only=True):
+        run.yielded = True
+    return run.yielded
+
+
+def _external_status(owner, row):
+    new_since, since, until = (row.pop(k) for k in ("new_since", "backlog_since", "backlog_until"))
+    new = _waiting_mail(owner, parse_since(new_since)) if new_since else None
+    row["pending_new"] = None if new is None else len(new)
+    row["pending_backlog"] = (
+        len(_waiting_mail(owner, parse_since(since), parse_since(until))) if until else None
+    )
+    oldest = min((date for _, date in new or () if date), default=None)
+    row["oldest_new_waiting"] = oldest.strftime("%Y-%m-%dT%H:%M:%SZ") if oldest else None
+    row["job_last_contact"] = _iso(row["job_last_contact"])
+    row["job_last_success"] = _iso(row["job_last_success"])

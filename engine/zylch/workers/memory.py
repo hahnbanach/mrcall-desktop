@@ -20,6 +20,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from zylch.memory.extraction_format import structured_content_error
 from zylch.memory.response_validation import complete_memory_text
 from zylch.llm import LLMClient, make_llm_client, routed_model
+from zylch.llm import external
 from zylch.llm.usage import call_site
 from zylch.storage import Storage
 from zylch.memory import (
@@ -573,6 +574,9 @@ class MemoryWorker:
         """
         import asyncio
 
+        if external.current():
+            concurrency = 1  # one request is outstanding at a time
+
         logger.info(
             f"Processing batch of {len(emails)} emails" f" (concurrency={concurrency})",
         )
@@ -600,7 +604,7 @@ class MemoryWorker:
                     failures = 0
                 else:
                     failures += 1
-                    if failures >= 3:
+                    if failures >= 3 and not external.current():
                         logger.error(
                             "3 consecutive failures — stopping" " batch (check API key)",
                         )
@@ -865,6 +869,9 @@ class MemoryWorker:
         """
         import asyncio
 
+        if external.current():
+            concurrency = 1  # one request is outstanding at a time
+
         if not messages:
             return 0
         logger.info(f"Processing batch of {len(messages)} WA messages (concurrency={concurrency})")
@@ -892,7 +899,7 @@ class MemoryWorker:
                     failures = 0
                 else:
                     failures += 1
-                    if failures >= 3:
+                    if failures >= 3 and not external.current():
                         logger.error("3 consecutive WA failures — stopping batch (check API key)")
                         stop = True
 

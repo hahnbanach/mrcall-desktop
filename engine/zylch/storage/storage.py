@@ -13,6 +13,7 @@ from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from zylch.llm import external
 from zylch.services.preparation import analyze_since, task_checkpoint
 from zylch.utils.msgid import (
     canonical_draft_thread_id,
@@ -438,14 +439,44 @@ class Storage:
         so a test can check the query plan of exactly what the pickers run.
         """
         mark = Email.memory_processed_at if stage == "memory" else Email.task_processed_at
-        since = analyze_since(owner_id)
+        run = external.current()
+        # An external run reads its own range: the saved start date belongs to paid runs.
+        since = run.since if run else analyze_since(owner_id)
+        until = run.until if run else None
         return [
             Email.owner_id == owner_id,
             Email.mailbox_id.in_(_active_mailboxes(owner_id)),
             _first_copy_only(owner_id),
             mark.is_(None),
             *([Email.date >= since] if since else []),
+            *([Email.date < until] if until else []),
         ]
+
+    def pending_mail(self, owner_id: str, since: datetime, until: Optional[datetime] = None) -> list:
+        """``[(id, date)]`` of mail in the range that an analysis stage still has to read."""
+        filters = [
+            Email.owner_id == owner_id,
+            Email.mailbox_id.in_(_active_mailboxes(owner_id)),
+            _first_copy_only(owner_id),
+            or_(Email.memory_processed_at.is_(None), Email.task_processed_at.is_(None)),
+            Email.date >= since,
+            *([Email.date < until] if until else []),
+        ]
+        with get_session() as session:
+            return [(str(r.id), r.date) for r in session.query(Email.id, Email.date).filter(*filters)]
+
+    def task_processed_in_threads(self, owner_id: str, thread_ids: list) -> List[Dict[str, Any]]:
+        """The rows of these threads that task detection already processed."""
+        with get_session() as session:
+            rows = session.query(
+                Email.thread_id, Email.from_email, Email.date_timestamp, Email.is_auto_reply,
+                Email.subject, Email.snippet, Email.body_plain,
+            ).filter(
+                Email.owner_id == owner_id,
+                Email.thread_id.in_(thread_ids),
+                Email.task_processed_at.isnot(None),
+            )
+            return [dict(r._mapping) for r in rows]
 
     def _primary_or(self, owner_id: str, mailbox_id: Optional[str]) -> str:
         """The mailbox a write belongs to; ``None`` is the primary.

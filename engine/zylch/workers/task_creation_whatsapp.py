@@ -15,6 +15,7 @@ other way around at module-load time).
 import logging
 from typing import Any, Dict, List, TYPE_CHECKING
 
+from zylch.llm import external
 from zylch.workers.task_creation import _pick_force_update_target
 
 if TYPE_CHECKING:
@@ -224,6 +225,8 @@ async def analyze_recent_whatsapp_events(
         logger.debug("[TASK-WA] no contact-winner chats to analyse")
         return
 
+    if external.current():
+        concurrency = 1  # one request is outstanding at a time
     sem = asyncio.Semaphore(concurrency)
     analyzed_count = 0
     action_count = 0
@@ -384,7 +387,7 @@ async def analyze_recent_whatsapp_events(
                 f"[TASK-WA] LLM analysis failed for chat {chat_jid} — "
                 f"left unprocessed, will retry next tick"
             )
-            if consecutive_failures >= 3:
+            if consecutive_failures >= 3 and not external.current():
                 logger.error("[TASK-WA] 3+ LLM failures — stopping WA branch")
                 break
             continue
