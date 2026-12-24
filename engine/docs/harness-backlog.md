@@ -68,13 +68,30 @@ Enforcement gaps, missing tooling, and documentation debt.
     the time runs out, return the remaining tasks as `unresolved`, as the method already
     does for a task whose source is incomplete.
 
-- [ ] **A conversation that the user deletes is still analysed (discovered 2026-12-24).**
-  - `emails.delete` stamps `deleted_at` and hides the conversation from the mail views. The
-    filter that chooses mail for the memory and for task detection
-    (`unprocessed_email_filters` in `zylch/storage/storage.py`) does not look at that column.
-    The next analysis run therefore makes paid calls for a deleted mail, and can create a
-    memory or a task from it.
-  - Action: leave rows with `deleted_at` out of that filter.
+- [ ] **Mail that somebody puts in the mailbox's trash is still analysed (discovered 2026-12-24).**
+  - The store does not know that such a mail is in the trash or gone. The sync only adds
+    mail, so what is trashed after it was stored gets its paid calls as usual, and can
+    become a memory or a task.
+  - `deleted_at` does not say it. Only "Delete (local)" in the app's Email tab sets it
+    (`emails.delete`): it hides the conversation from the app's lists, and the mail stays
+    in the mailbox. On the seven hosted profiles 17 rows have it, the newest from June
+    2026, and none of them waits for an analysis. The selection of mail
+    (`unprocessed_email_filters` in `zylch/storage/storage.py`) ignores the column, so a
+    conversation hidden before its analysis is analysed too.
+  - Mail that was archived in the app has a column of its own, `archived_at`. Mail that
+    was filed, archived or moved in the mailbox has no mark. All of it must still be
+    analysed.
+  - Action: leave out only mail whose copy the mailbox holds in the trash, or no longer
+    holds. The engine has to ask the mailbox for this before it analyses a mail.
+  - Our own answers stay in the selection for tasks, also in a trashed or hidden
+    conversation: they close its task (`detect.email.user_replied`).
+  - The counts must follow the same rule, or an alert counts mail that nobody will
+    analyse. None of them uses that selection today: the plain count in
+    `zylch/rpc/preparation.py` (`pending`, `channels`), `_pending_email_counts` in
+    `zylch/rpc/methods.py` and, from release dev90, `pending_mail` in
+    `zylch/storage/storage.py` (`pending_new`, `pending_backlog` and `oldest_new_waiting`
+    in `preparation.status`). `suspended`, `retry_waiting` and `failed_items` come from
+    `preparation_attempts`, which knows nothing about the mail itself.
 
 - [ ] **Stored rows of ours that no mailbox holds still count as our replies (discovered 2026-12-24).**
   - In All Mail, Gmail marks an unsent draft with the label `\Draft` and without the
