@@ -171,7 +171,7 @@ Named for the second run, because the script cannot read their evidence:
 | Support | `ae45b244` `567e39d7` `ccb5e3d4` `e56f2677` | saved by a phone's mail program in a form that no sent mail of the mailbox has; two are repeated by a later mail, one is empty |
 | HxiZ | `bd67c332` `71ff8659` | another mail program, in a form that no sent mail of the mailbox has |
 
-`70455572` never moves, because the log shows it in Sent.
+`70455572` never moves and counts as a sent mail in every rule, because the log shows it in Sent.
 
 ### 3. Tasks and marks
 
