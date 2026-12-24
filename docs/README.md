@@ -22,6 +22,9 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 
 ## Index
 
+- [Mail analysis on the operator's subscription](briefs/2026-12-24-analysis-on-subscription.md) — the engine
+  keeps its pipeline and a job answers its model calls with Claude Code, with no paid call.
+
 - [A retired saved model never blocks a profile](briefs/2026-12-17-saved-model-retirement.md)
   — saved models give way to the role table once the price snapshot drops them,
   and the hosted profiles hold no hand-written models;
