@@ -131,6 +131,12 @@ BUILT_SQL = Counter(
         ("zylch/storage/step_memory_split.py", "apply", "exec_driver_sql"): 1,
         ("zylch/storage/step_memory_split.py", "copy_if_absent", "exec_driver_sql"): 2,
         ("zylch/storage/step_memory_split.py", "reverse_into_profile", "exec_driver_sql"): 2,
+        # Table and column names are the fixed keys and values of ``COLUMNS``
+        # (an unknown name raises before the statement is built) and rows are
+        # bound parameters. Reads neonize's session database, fills ``:memory:``.
+        ("zylch/whatsapp/session_db.py", "main", "execute"): 1,
+        ("zylch/whatsapp/session_db.py", "snapshot", "execute"): 2,
+        ("zylch/whatsapp/session_db.py", "snapshot", "executemany"): 1,
         ("zylch/workflows/document_snapshot.py", "commit", "exec_driver_sql"): 1,
         ("zylch/workflows/document_snapshot.py", "receipt_rows", "text"): 1,
         ("zylch/workflows/document_snapshot.py", "sources", "text"): 1,
