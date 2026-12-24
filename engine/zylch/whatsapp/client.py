@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, List, Optional
 from neonize.client import NewClient
 from neonize.events import (
     EVENT_TO_INT,
+    ClientOutdatedEv,
     ConnectedEv,
     DisconnectedEv,
     HistorySyncEv,
@@ -55,6 +56,7 @@ class WhatsAppClient:
         self._connected_callback: Optional[Callable] = None
         self._disconnected_callback: Optional[Callable] = None
         self._receipt_callback: Optional[Callable] = None
+        self._outdated_callback: Optional[Callable] = None
         self._logged_out = False
 
     def _ensure_db_dir(self):
@@ -86,6 +88,7 @@ class WhatsAppClient:
             DisconnectedEv: self._on_disconnected,
             ReceiptEv: self._on_receipt,
             LoggedOutEv: self._on_logged_out,
+            ClientOutdatedEv: self._on_outdated,
         }
         for ev_type, handler in handlers.items():
             code = EVENT_TO_INT.get(ev_type)
@@ -144,6 +147,16 @@ class WhatsAppClient:
         logger.warning("[whatsapp] logged out — session invalidated")
         self._logged_out = True
 
+    def _on_outdated(self, client: NewClient, event: ClientOutdatedEv):
+        """WhatsApp refused this client version (405). The session stays
+        valid; only a newer neonize gets the connection back."""
+        logger.error("[whatsapp] refused by WhatsApp: client outdated (405), update neonize")
+        if self._outdated_callback:
+            try:
+                self._outdated_callback()
+            except Exception as e:
+                logger.error(f"[whatsapp] outdated callback error: {e}")
+
     # -- Public API ----------------------------------------------------
 
     def on_message(self, callback: Callable):
@@ -161,6 +174,10 @@ class WhatsAppClient:
     def on_disconnected(self, callback: Callable):
         """Register callback for disconnection events."""
         self._disconnected_callback = callback
+
+    def on_outdated(self, callback: Callable):
+        """Register callback for a refused (outdated) client version."""
+        self._outdated_callback = callback
 
     def on_receipt(self, callback: Callable):
         """Register callback for delivery/read receipts."""
