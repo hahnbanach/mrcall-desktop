@@ -295,7 +295,8 @@ def test_process_whatsapp_message_merges_into_existing_email_blob(profile):
         },
     )
     assert ok is True
-    shown = json.loads(worker.decision_client._client.messages.create.call_args.kwargs["messages"][0]["content"])
+    first_call = worker.decision_client._client.messages.create.call_args_list[0]
+    shown = json.loads(first_call.kwargs["messages"][0]["content"])
     assert shown["candidates"][0]["blob_id"] == pre_blob_id
 
     # Still exactly ONE blob — merged into the pre-existing email-derived blob.
