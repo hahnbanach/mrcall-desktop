@@ -68,7 +68,7 @@ def _completed(reply, saved, source) -> dict:
         reply.result.update(to=current["to"], cc=current["cc"], subject=current["subject"],
                             bcc=person_drafts.people(value["headers"], "Bcc"))
     reply.result["newer_messages"] = context.newer(
-        [row for row in reply.thread() if row["id"] != source["id"]], source, reply.own)
+        [row for row in reply.thread() if row["id"] != source["id"]], source, reply.ours(source))
     return outcome.completed(reply.result, draft_id, created=saved.get("created", True),
                              replaced=saved.get("replaced"), exists=value is not None)
 

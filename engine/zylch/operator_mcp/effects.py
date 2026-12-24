@@ -183,11 +183,14 @@ class GrantedEffects:
             draft = await asyncio.to_thread(mailbox.get, draft_id)
             if draft is None:
                 raise ReadError("draft_not_found:" + str(draft_id))
+            from zylch.email import mailboxes
             from zylch.storage.storage import Storage
-            rows = await asyncio.to_thread(Storage.get_instance().get_thread_emails,
-                                          actor.mailbox_address, draft.get("thread_id"))
-            selected = [row for row in rows if row.get("mailbox_id") == actor.mailbox_id
-                        and person_request.reply_target(row) == draft.get("in_reply_to")]
+            # The mail a person answered may lie in any mailbox the profile has or had.
+            rows = await asyncio.to_thread(Storage.get_instance().get_thread_emails, actor.mailbox_address,
+                                          draft.get("thread_id"), every_mailbox=True)
+            boxes = await asyncio.to_thread(mailboxes.ranked, actor.mailbox_address)
+            selected = [row for row in person_request.one_mailbox_each(rows, [box.id for box in boxes])
+                        if person_request.reply_target(row) == draft.get("in_reply_to")]
             if len(selected) > 1:
                 # The same message, delivered both certified and as ordinary mail.
                 selected = [row for row in selected if not row.get("pec_markers")]

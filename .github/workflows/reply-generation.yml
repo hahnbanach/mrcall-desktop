@@ -35,4 +35,5 @@ jobs:
             tests/assignments/test_person_reply_model.py tests/assignments/test_person_reply_folder.py \
             tests/assignments/test_person_reply_thread_forms.py \
             tests/assignments/test_person_reply_without_text.py \
+            tests/assignments/test_person_reply_every_mailbox.py \
             tests/email/test_imap_mailbox.py

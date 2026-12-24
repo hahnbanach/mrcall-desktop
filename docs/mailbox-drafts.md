@@ -10,7 +10,7 @@ The engine's `services/mailbox_drafts.py:MailboxDrafts` is the shared draft
 surface for Desktop, chat, MCP and kernel RPC callers. Editable content lives
 in the authenticated primary mailbox, accessed with its existing IMAP app password.
 Additional IMAP/PEC archive sources continue to sync; draft mutations are scoped
-to the primary mailbox.
+to the primary mailbox, also when the mail being answered lies in another one.
 The engine's `mailbox_operation_receipts` contains immutable effect
 identity and hashes, without editable message bodies.
 
@@ -122,6 +122,12 @@ its declared aliases and the profile's other mailboxes are left out. A malformed
 Cc keeps every address that can be read and reports the rest. A scheduled reply
 goes to the sender alone. The sender is the address in `From`; the engine does not
 read `Reply-To` ([open point](../engine/docs/harness-backlog.md)).
+
+`services/person_reply.py` answers mail of every mailbox the profile has or had;
+[the reply contract](ipc-contract.md#a-persons-reply) says which copy counts and
+whose addresses are the company's. Sending such a draft closes the task of the
+mail as for mail of the primary mailbox. Scheduled replies and MCP preparation
+answer mail of the primary mailbox only.
 
 A person's reply to certified mail answers the original inside the envelope:
 its Message-ID is the reply target of `In-Reply-To`, `References`, the draft
