@@ -38,6 +38,16 @@ Enforcement gaps, missing tooling, and documentation debt.
 - [ ] **A person's reply without a text can leave its operation open (discovered 2026-12-24):** `_Reply.without_text` in `zylch/services/person_reply.py` skips `stop` when `note` fails; close the operation also then.
 - [ ] **A paid request that the operation does not allow is shown as `budget_reached` (discovered 2026-12-24):** the refusal `one_paid_dispatch_per_operation` is reported like an exhausted budget; give it its own cause.
 - [ ] **A draft whose headers a server always answers with `NIL` blocks replies in that mailbox (discovered 2026-12-24):** the folder reading fails, so each person's reply ends as `drafts_unreadable`; skip that draft with a `draft_unreadable` warning.
+- [ ] **Parts of Desktop still read a conversation stored under two forms of its ID as two (discovered 2026-12-24):**
+  `Storage.get_thread_emails` joins `<ID>` and `&lt;ID&gt;`; the thread lists, search, pin, read, archive and delete,
+  `get_tasks_by_thread`, `thread_presenter` and `task_gating` compare `Email.thread_id` as stored. Only rows of
+  September 2026 have the escaped form. Use `thread_id_forms` there too, all in one change, so that a list and the
+  actions on its entries agree. Rows under `<&lt;ID&gt;>`, a form some servers produced, stay separate everywhere.
+- [ ] **A mail whose `References` is MIME-encoded starts a conversation of its own (discovered 2026-12-24):** some
+  programs write the header as RFC 2047 encoded words. `_parse_message_bytes` splits it at spaces and stores the first
+  encoded word as the thread ID, so a reply to the real thread does not see that mail. 4 rows of the Support store, the
+  latest of December 2026. Decode the whole header before the thread ID is taken from it; the stored rows need
+  their own repair, because no query can list the encoded forms of an ID.
 
 - [ ] **`tests/server/test_qonto_egress_policy.py` errors at setup under pytest (discovered 2026-10-09).**
   - The root `tests/conftest.py` has an autouse `cleanup_test_data` fixture
