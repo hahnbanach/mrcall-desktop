@@ -3,7 +3,7 @@
 import asyncio
 
 from zylch.cli.utils import get_owner_id
-from zylch.services import preparation
+from zylch.services import external_analysis, preparation
 
 
 async def preparation_status(params, notify):
@@ -113,10 +113,42 @@ async def preparation_reset_failures(params, notify):
     return preparation.reset_failure(get_owner_id(), stage, source)
 
 
+async def preparation_external_start(params, notify):
+    """preparation.external_start(since, until?, limit?, max_seconds?) -> started or busy."""
+    return await external_analysis.start(
+        get_owner_id(),
+        params.get("since"),
+        params.get("until"),
+        params.get("limit"),
+        params.get("max_seconds"),
+    )
+
+
+async def preparation_external_next(params, notify):
+    """preparation.external_next(wait?, backlog_state?) -> the next request of the run."""
+    return await external_analysis.next_request(
+        get_owner_id(), params.get("wait"), params.get("backlog_state")
+    )
+
+
+async def preparation_external_answer(params, notify):
+    """preparation.external_answer(request_id, answer?, failure?, usage?) -> accepted or not."""
+    return external_analysis.answer(
+        get_owner_id(),
+        params.get("request_id"),
+        params.get("answer"),
+        params.get("failure"),
+        params.get("usage"),
+    )
+
+
 METHODS = {
     "preparation.status": preparation_status,
     "preparation.pause": preparation_pause,
     "preparation.resume": preparation_resume,
     "preparation.unpause": preparation_unpause,
     "preparation.reset_failures": preparation_reset_failures,
+    "preparation.external_start": preparation_external_start,
+    "preparation.external_next": preparation_external_next,
+    "preparation.external_answer": preparation_external_answer,
 }

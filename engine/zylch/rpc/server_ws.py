@@ -442,6 +442,7 @@ def _mail_sync_interval_seconds() -> int:
 async def _mail_sync_tick() -> None:
     """One interval of the mail loop: at most one intake, exactly one log line."""
     from zylch.rpc.setup import email_intake_from_daemon
+    from zylch.services import external_analysis
     from zylch.services import process_pipeline
 
     if _mail_sync_interval_seconds() == 0:
@@ -450,7 +451,7 @@ async def _mail_sync_tick() -> None:
     if not (os.environ.get("EMAIL_ADDRESS") and os.environ.get("EMAIL_PASSWORD")):
         logger.info("[mail-sync] skipped: no mail credentials")
         return
-    if process_pipeline._pipeline_lock.locked():
+    if process_pipeline._pipeline_lock.locked() and not external_analysis.holds_pipeline():
         # The paid pipeline fetches mail itself as its first stage.
         logger.info("[mail-sync] skipped: pipeline run in flight")
         return
