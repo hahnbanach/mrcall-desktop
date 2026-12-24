@@ -483,7 +483,9 @@ def _parse_message_bytes(raw: Any) -> Optional[Dict[str, Any]]:
     subject = _decode_header_value(source.get("Subject"))
     from_header = _decode_header_value(source.get("From"))
     to_header = _decode_header_value(source.get("To", ""))
-    cc_header = _decode_header_value(source.get("Cc", ""))
+    # Some programs repeat the header instead of listing everybody in one.
+    cc_header = ", ".join(filter(None, (_decode_header_value(value).strip()
+                                        for value in source.get_all("Cc", []))))
     date_header = source.get("Date", "") or msg.get("Date", "")
     message_id = msg.get("Message-ID", "")
     in_reply_to = source.get("In-Reply-To", "")
