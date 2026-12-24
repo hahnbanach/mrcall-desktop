@@ -10,6 +10,8 @@ import os
 import re
 from collections.abc import Iterable
 
+from zylch.home import zylch_home
+
 # Split on both separators: `os.path.basename` only knows the host's, and
 # an attachment named `..\\..\\x` must not survive on a POSIX host either.
 _SEPARATORS = re.compile(r"[\\/]+")
@@ -36,6 +38,29 @@ def confine(path: str, roots: Iterable[str]) -> str:
         if real == real_root or real.startswith(real_root.rstrip(os.sep) + os.sep):
             return real
     raise PathRefused(f"path is outside the allowed folders: {', '.join(allowed) or '(none)'}")
+
+
+_DATABASE_NAME = re.compile(r"\.db(-wal|-shm|-journal)?$", re.IGNORECASE)
+
+
+def refuse_live_database(path: str) -> None:
+    """Raise if `path` is one of the engine's own databases.
+
+    Opening and closing a database file as a plain file drops every POSIX
+    lock the engine holds on it. Documents saved in the profile's downloads
+    and scratch folders are ordinary files, whatever their name.
+    """
+    real = os.path.realpath(path)
+    if not _DATABASE_NAME.search(real):
+        return
+    profile = os.environ.get("ZYLCH_PROFILE_DIR", "")
+    for name in ("downloads", "scratch"):
+        folder = os.path.join(os.path.realpath(profile), name) if profile else ""
+        if folder and real.startswith(folder + os.sep):
+            return
+    for root in (zylch_home(), profile, os.environ.get("MEMORY_DB_DIR", "")):
+        if root and real.startswith(os.path.realpath(root).rstrip(os.sep) + os.sep):
+            raise PathRefused("the engine's own databases cannot be attached")
 
 
 def safe_attachment_name(raw: str, index: int) -> str:

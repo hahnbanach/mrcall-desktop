@@ -26,13 +26,17 @@ class CallSessions:
         self.business_id = business_id
         self.called = called
         self.path = profile / "sessions.db"
-        fd = os.open(self.path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        # Only a file created here is opened as a plain file: closing a
+        # descriptor of an existing database drops the engine's locks on it.
         try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-                raise ValueError("Private transcript file required")
-        finally:
-            os.close(fd)
+            os.close(os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        except FileExistsError:
+            pass
+        info = os.lstat(self.path)
+        if stat.S_ISLNK(info.st_mode):
+            raise OSError("Symlinked transcript file refused")
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("Private transcript file required")
         self.db = sqlite3.connect(self.path, timeout=2)
         self.db.execute("PRAGMA journal_mode=DELETE")
         self.db.execute("PRAGMA synchronous=FULL")

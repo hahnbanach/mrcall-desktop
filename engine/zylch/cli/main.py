@@ -8,6 +8,7 @@ import atexit
 import logging
 import os
 from pathlib import Path
+import sys
 
 import click
 
@@ -641,6 +642,13 @@ def telegram():
 
 def main():
     """Entry point for pipx / setuptools console_scripts."""
+    # The packaged binary is its own interpreter: this is how the engine
+    # reads the WhatsApp session database from a second process.
+    from zylch.whatsapp import session_db
+
+    if sys.argv[1:2] == [session_db.CHILD_FLAG]:
+        sys.exit(session_db.main(sys.argv[2:]))
+
     # Suppress multiprocessing resource_tracker warnings
     # (fastembed/onnxruntime spawn processes that die on exit)
     import warnings
