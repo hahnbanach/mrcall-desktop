@@ -4,42 +4,42 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
-- [ ] **HIGH PRIORITY: an unsent Gmail draft is stored as mail our side sent, and the customer's mail can disappear from the tasks (discovered 2026-12-24).**
-  - Cause: in All Mail, Gmail marks a draft with the label `\Draft` and without the
-    IMAP flag. The sync criterion `NOT DRAFT` in `zylch/tools/email_archive.py`
-    tests the flag, so the draft passes. Own mail is recognized by its sender only.
-  - Measured on 2026-12-24: all 13 current drafts of Café 124 (8) and Support (5)
-    pass `NOT DRAFT` in All Mail and have no flag there. The 8 of Café 124 come from
-    Gmail's own composer. One of Support's has a Message-ID of the form the engine
-    writes, and the flag in the Drafts folder but not in All Mail. So the drafts
-    that `cs draft-reply` creates are affected too.
-  - Eight of the 13 are stored as sent mail (7 and 1). Each is newer than every
-    customer mail of its thread, and none of these threads has an open task.
-  - Impact, read in the code and confirmed by a second reader: when the stored draft
-    is newer than the customer's mail, `zylch/workers/task_creation_email.py` takes it
-    for our reply. It completes the open tasks of the thread and the open task of the
-    contact, with actor `detect.email.user_replied`. It also marks the mails of the
-    thread as processed, and `unprocessed_email_filters` in `zylch/storage/storage.py`
-    never offers them again, so the customer's mail never becomes a task.
-  - Not established: that a real task was closed this way. The eight threads may have
-    needed none, and `tasks.list` with closed tasks was refused to the reader.
-  - Smaller effects: the warning `already_answered` of a person's reply is false (5 of
-    50 Café 124 threads) and does not refuse it; `emails.needs_reply` can take the row
-    for an earlier answer of ours; the reply model reads the draft as an outbound mail;
-    the writing-style trainer (`zylch/agents/trainers/emailer.py`) can learn from
-    unsent text.
+- [ ] **Stored rows of ours that no mailbox holds still count as our replies (discovered 2026-12-24).**
+  - In All Mail, Gmail marks an unsent draft with the label `\Draft` and without the
+    IMAP flag. Before `hosted-engine-0.1.57.dev88` mail sync tested only the flag and
+    stored such drafts as mail our side sent. It now
+    [excludes the label](features/email-archive.md#key-features).
+  - On the six profiles whose mailbox answers, the 1,751 stored rows that are proven
+    drafts are in `quarantined_draft_rows` of the same database and no longer in `emails`
+    ([repair](../../docs/execution-plans/2026-12-24-draft-not-sent.md)).
+    `restore DIGEST` of `scripts/repair_draft_rows.py` puts them back.
+  - Still in `emails`: 1,174 rows of ours stored since 1 August that are in none of All
+    Mail, Sent and Trash, and that nothing proves unsent. They are 538 on `x59G…`, 319 on
+    `YZNI…`, 180 on `Gn9I…` (Café 124), 89 on `9nXe…` (Support), 36 on `C06x…` and 12 on
+    `HxiZ…`. Most have a Message-ID of Gmail's web composer. A draft that was saved again
+    or deleted looks like that, and so does a sent mail that was deleted for good.
+  - Not repaired: `ZwpL…`, because its mailbox refuses the login.
+  - Impact: when such a row is newer than the customer's mail,
+    `zylch/workers/task_creation_email.py` takes it for our reply. It completes the open
+    tasks of the thread and the open task of the contact, with actor
+    `detect.email.user_replied`. It also marks the mails of the thread as processed, and
+    `unprocessed_email_filters` in `zylch/storage/storage.py` never offers them again.
+  - Known cases: the daily reanalysis can close the tasks `5b4abf8d` (`Gn9I…`) and
+    `814146b4` (`C06x…`) again. No answer was found for the customer mails `7ffa3c96` and
+    `45ceb908` (`Gn9I…`), and they sit under such rows: detection will mark them as
+    answered, so a person has to look at them.
+  - Smaller effects: the warning `already_answered` of a person's reply can be false, and
+    does not refuse it; `emails.needs_reply` can take the row for an earlier answer of
+    ours; the reply model reads the row as an outbound mail; the writing-style trainer
+    (`zylch/agents/trainers/emailer.py`) can learn from unsent text.
   - Not affected: `cs unanswered`, the answered check of a scheduled reply and the
     evidence behind an assignment read the live Sent folder. Memory extraction
     skips our own mail.
-  - Action: read `X-GM-LABELS` in the scan and exclude a message that holds `\Draft`.
-    Then remove the stored rows, and offer again the customer mails that were marked
-    as processed because of them. The label finds only drafts that still exist: 41
-    more rows of ours on 50 Café 124 threads, and 11 on 50 Support threads, are in
-    none of Drafts, Sent, Trash and All Mail. Many look like earlier saves of a draft,
-    which is not proven, so compare each Message-ID with Sent before removing a row.
-  - Diagnosis: take the Message-ID of a stored row of ours and search it in Sent. If
-    Sent does not hold it, run `UID SEARCH NOT DRAFT HEADER Message-ID "<id>"` in All
-    Mail and `UID FETCH <uid> (FLAGS X-GM-LABELS)`: the label is there, the flag is not.
+  - Action: before detection closes a task on a stored reply, confirm that the mailbox
+    holds that Message-ID as mail. Repair `ZwpL…` when its mailbox accepts the login.
+  - Diagnosis, read-only: `repair_draft_rows.py preview` counts these rows as
+    `not_proven`, and `tasks ID` says whether a closed task was answered since. The
+    head of the script shows how to run it on a hosted profile.
 
 - [ ] **The engine releases install a kernel package that matches no commit (discovered 2026-12-23).**
   - Their `cs_kernel 0.51.0` is a local build. Its `cs/operator_read.py`, which
