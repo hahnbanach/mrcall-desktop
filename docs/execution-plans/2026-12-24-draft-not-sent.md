@@ -261,16 +261,16 @@ Named for the second run, because the script cannot read their evidence:
 
    Each time `quick_check` was clean, no task changed, and the engine started with its lock and its log. The sync rounds
    after it put no moved row back.
-6. Final proof, only on a conversation between our own addresses, once, on the versions that stay in production:
-   cs-kernel `v0.78.0` and engine release `hosted-engine-0.1.57.dev90`.
+6. Final proof, only on a conversation between our own addresses, on the versions that stay in production: cs-kernel
+   `v0.78.1` and the engine release with section 6, `hosted-engine-0.1.57.dev91`.
    - The mail to answer has the Outlook format, with the quoted conversation below the new text. `cs draft-reply`
      writes the answer as a draft.
-   - With the draft in place and after a sync, `emails.needs_reply` still names the mail, and the analysis of its task
-     leaves the task open.
-   - `cs draft-send` sends the draft. The next sync stores the sent mail, and the same analysis closes the task.
+   - With the draft in place and after a sync, `emails.needs_reply` still names the mail, and the task is open.
+   - `cs draft-send` sends the draft. The next sync stores the sent mail and closes the task (section 6).
    - Between the sending and that sync, an assignment check of the conversation leaves the engine's lock and log in
      place (step 4).
-   - The analysis is `tasks.reanalyze`, which reads this one task. `cs catchup` would analyse up to 25 other mails too.
+   - No model reads the task. The hosted engines refuse `tasks.reanalyze`, and `cs catchup` would pay for up to 25 other
+     mails.
    - The clone counts the test address among our own, so `cs draft-reply` rightly refuses a mail from it. The commands of
      the proof run with a `SELF_EMAILS` that leaves this address out. No file of the clone changes.
 
@@ -278,6 +278,48 @@ Named for the second run, because the script cannot read their evidence:
    `database is locked`, and the mail did not leave. A `tasks.list` had left a read open on one of the engine's
    connections, and that connection could no longer write. Commit `8be2bb3a` closes such reads, and the proof waits for
    the release that carries it.
+
+### 6. The task of an answered conversation closes at the next mail sync
+
+The proof of step 6 showed that a sent reply closes no task on Support. The task detection closes the tasks of a
+conversation when it reads our reply (`workers/task_creation_email.py`, `user_reply`). It asks no model for that, but it
+runs only inside a paid run, and it reads the replies after the conversations that need the model.
+
+- On Support, no reply has closed a task since 28 September. The memory stage uses up the 25 attempts of a run. The
+  engine then refuses every conversation for the model, the detection counts each refusal as a failure of the model, and
+  after three it stops before the first reply (journal of 17 December, 14:59:38 UTC).
+- Where preparation is paused or nobody starts it, nothing closes at all.
+
+**Accepted when** on every profile the first mail sync after our reply closes the task of that conversation, no matter
+whether the reply left through the engine or from Gmail; no model call and no person is needed for it, and a pause of
+preparation does not stop it; an unsent draft closes nothing; used-up attempts no longer stop the detection.
+
+**Design.** `workers/task_answered.py` runs at the end of `SyncService.sync_emails`, which every sync goes through.
+
+- **"Answered" keeps its meaning:** the newest mail of the conversation is ours and goes to somebody else. Our automatic
+  replies do not count, and a mail only to ourselves answers nobody. Both places use one function for the recipients.
+- **One more condition, because the step repeats at every sync:** the reply is newer than everything the task stands for.
+  That is its source mails and WhatsApp messages, its last closing, snooze and reopening, and its creation, unless the
+  detection made the task from a mail. So a task that a person creates, snoozes or reopens after the reply stays open.
+- The closing goes through `complete_task_item` with the actor `sync.email.user_replied`. Its reason names the reply, its
+  date and the conversation, so that the closings can be found and undone with `tasks.reopen`.
+- The step marks no mail as read. The paid detection still reads the reply and closes the other tasks of its recipients.
+  This closing by contact does not move: repeated at every sync, it would close other matters of the same person.
+- A failure of the step is logged and recorded as an event. It never fails the sync.
+- The detection of mail and of WhatsApp goes on after conversations without a decision. All calls are made before the
+  first decision is applied, so stopping only threw paid answers away.
+- `repair_draft_rows.py reopen` accepts both actors.
+
+**Tests.** A draft in the mailbox and one sync: the task is open. The reply sent and one sync: the task is closed. The same
+while preparation is paused, and without any LLM client. A task that is reopened, snoozed or created after the reply, a
+newer mail of the customer, our automatic reply and a mail to ourselves: open. With all attempts used up and more than
+three conversations waiting, the detection still closes an answered one and applies the paid answers.
+
+**Before the release** the step's own selection runs read-only on all seven engines. It gives the number of tasks that the
+first pass closes, a few are read by eye, and the list of their ids is kept for the way back.
+
+**Not in this release:** `tasks.reanalyze`, which the hosted engines refuse, and a share of the attempts reserved for the
+task detection. Both concern the protection of the spending and stand in `engine/docs/harness-backlog.md`.
 
 **Rollback:** previous release, then `restore`. **Documents:** `engine/docs/features/email-archive.md`,
 `docs/mailbox-drafts.md`, and the open entry in `engine/docs/harness-backlog.md` that arrives with branch `person-reply`.
