@@ -152,9 +152,8 @@ The model:
   profile's `downloads/` and `scratch/` folders on a hosted engine (M1, on
   `main` since `c2b3ca5`). All seven existing profiles run as `mc-…`, use
   derived company-store paths and have their own
-  egress enforcement. Current immutable release identities and all seven
-  process bindings live in [the active context](active-context.md) and the
-  [mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md).
+  egress enforcement. The release each engine runs is in
+  [the active context](active-context.md#hosted-engines).
   Six units, production voice included, retain command-line drop-ins that sort
   after `tenant.conf`, set `ExecStart` to the release interpreter and unset
   `PYTHONPATH`; `create` refuses such a unit, so reconcile exits 3 for them.
@@ -291,6 +290,18 @@ sudo /home/mrcalld/mrcall-desktop/engine/scripts/server/update-daemons.sh       
 sudo /home/mrcalld/mrcall-desktop/engine/scripts/server/update-daemons.sh --prune   # + remove orphans
 ```
 
+### Engine release and operator kernel
+
+A clone's `cs draft-reply` needs `person_reply: 1` from the engine it composes with:
+releases from `hosted-engine-0.1.57.dev84` on, and kernel `v0.77.0` on the clone.
+Upgrade the engine first. To return an engine to an older release, first return its
+clone to `v0.76.1`, which works with every release above; `v0.77.0` refuses a
+person's request on an older engine.
+
+`dev84`, `dev85` and `dev86` stay on disk. `dev85` refuses every reply in a mailbox
+that holds a draft whose size Gmail reports wrongly, and `dev86` can end a person's
+request without a text. Return to `dev86` before the other two.
+
 ---
 
 ## Caveats
@@ -346,6 +357,11 @@ sudo /home/mrcalld/mrcall-desktop/engine/scripts/server/update-daemons.sh --prun
   `zylch-reconcile.path` watches `/home/mrcalld/.zylch/profiles`, and
   `mrcall-tenant create` changes it. With a commit on `main` that the base
   checkout has not pulled, every daemon then restarts at that moment.
+- **An unattended system upgrade can restart every unit.** When
+  `apt-daily-upgrade.service` replaces a library the daemons use, such as `libc6`,
+  the host restarts them all within seconds, with no check for a telephone call or
+  for a release move in progress. Compare `ActiveEnterTimestamp` with
+  `/var/log/dpkg.log` before blaming a release for a restart.
 - **Never open a live profile DB or company store as any user but the
   daemon's — not even read-only.** `sqlite3 'file:.../zylch.db?mode=ro'` run
   as your login user (or as root, or as `mrcalld` on a migrated profile)

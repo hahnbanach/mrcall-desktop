@@ -19,26 +19,48 @@ what is *current*, targeting ≤ ~120 lines.
 
 ## State now
 
-Support runs `dev83-3ba8d3b55876`, which is `dev81` plus the acceptance of the
-reasoning block the reply model always returns and the customer's Cc on a reply
-a person asks for. Production and Mario run
-`dev81-5c5ffe7b2ccf`, where every generated operator reply still refuses with
-`incomplete_or_tool_generation_refused`. `dev81` is the
-[company memory plan](execution-plans/2026-12-03-memory-quality.md)'s `dev79`
-plus the free, read-only [memory listing](execution-plans/2026-12-17-memory-list-rpc.md)
-an operator outside Desktop pages through with `cs rpc memory.list`, and the
-[saved-model retirement](execution-plans/2026-12-17-saved-model-retirement.md).
-Read through the MrCall workspace, Support's memory lists 1,482 people and
-company records, matching an independent count of the store. A saved model the price snapshot no longer lists gives way to the role
-table, and the three profiles' `.env` files hold no hand-written models. The
-[R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
-The source holds the flow for a reply a person asks for
-([mailbox drafts](mailbox-drafts.md#public-paths), capability `person_reply: 1`):
-one draft or one named cause. No engine runs it yet; its plan and release are
+### Hosted engines
+
+This table is the only place that names the release of each engine. `dev87` is
+`hosted-engine-0.1.57.dev87-efc21fef7380`, built from the tag
+`hosted-engine-0.1.57.dev87`.
+
+<!-- FINAL VALUES PENDING: replace every `PENDING` in this table with the value
+read from the unit after its move, then delete this comment. Read them with
+`systemctl show zylch-server@<uid> -p ExecStart -p ActiveEnterTimestamp`. -->
+
+| Engine | Profile | Release | Running since (UTC) | Rollback release |
+|---|---|---|---|---|
+| `9nXe…` | Support | `PENDING` | `PENDING` | `dev86-5e8607d265ff` |
+| `Gn9I…` | Café 124 production | `PENDING` | `PENDING` | `dev86-5e8607d265ff` |
+| `C06x…` | Mario, Café 124 | `PENDING` | `PENDING` | `dev81-5c5ffe7b2ccf` |
+| `YZNI…` | Café 124 staff | `PENDING` | `PENDING` | `dev16-626d303db35c` |
+| `ZwpL…` | Café 124 staff | `PENDING` | `PENDING` | `dev16-626d303db35c` |
+| `x59G…` | Mario, MrCall | `PENDING` | `PENDING` | `dev16-626d303db35c` |
+| `HxiZ…` | Mario, personal mailbox | `PENDING` | `PENDING` | `dev16-626d303db35c` |
+
+### Capabilities and boundaries
+
+A reply that a person asks for returns one mailbox draft or one named cause
+([mailbox drafts](mailbox-drafts.md#public-paths), capability `person_reply: 1`,
+from `dev84` on). The quoted text of the customer's mail is compared with
+nothing. The Drafts folder is read by headers, so a draft of another mail does
+not stop the reply, and an answer of the model without a text is asked for once
+more. Both operator clones use public HTTPS `v0.77.0`, which needs that
+capability for a person's request; [the order of a rollback](remote-backend.md#engine-release-and-operator-kernel)
+follows from it. The brief and the plan are
 `2026-12-23-person-reply-never-refused.md` in the `cs-kernel` repository.
-Four engines retain dev16. The owner test windows are closed and the
-original daily limits are restored. Both operator clones use public HTTPS
-`v0.76.1`. Café Production is the routed operator MCP profile.
+
+The engines carry the [company memory](execution-plans/2026-12-03-memory-quality.md)
+work, the free, read-only [memory listing](execution-plans/2026-12-17-memory-list-rpc.md)
+an operator outside Desktop pages through with `cs rpc memory.list`, and the
+[saved-model retirement](execution-plans/2026-12-17-saved-model-retirement.md):
+a saved model the price snapshot no longer lists gives way to the role table.
+Support, Café 124 production and Mario's Café profile hold no hand-written models
+in `.env`; the other four do. The
+[R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
+The owner test windows are closed and the original daily limits are restored.
+Café Production is the routed operator MCP profile.
 
 The [mailbox implementation](mailbox-drafts.md) uses existing primary IMAP/SMTP
 app passwords. The engine owns the current mailbox draft, SMTP transmission and
@@ -115,8 +137,7 @@ installed gateway and ordinary clone receipts.
 
 ## Next
 
-Support's memory backlog continues under the [memory plan](execution-plans/2026-12-03-memory-quality.md);
-the four `dev16` engines keep their saved models until promoted.
+Support's memory backlog continues under the [memory plan](execution-plans/2026-12-03-memory-quality.md).
 The credits unit retains its route check after the first post-switch chat
 reservation with account-holder agreement.
 The private credits test needs a funded business, and the public Mac installer
