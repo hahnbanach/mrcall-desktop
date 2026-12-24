@@ -13,6 +13,44 @@ Enforcement gaps, missing tooling, and documentation debt.
   - It is a second line of defence for the rule that a live database is never opened as a
     plain file ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
+- [ ] **The repair of the lost database lock leaves five points open (discovered 2026-12-24).**
+  The rule behind them is in [ARCHITECTURE.md](ARCHITECTURE.md): no process that has a
+  database open may open and close the same file by hand.
+  - `_connection` in `zylch/operator_mcp/broker_store.py` opens the store of the grants with
+    `os.open` and closes that descriptor after the SQLite connection. Any other connection
+    of the same process to that store then loses its locks. Take the owner and mode with
+    `os.stat`, and let SQLite alone open the file.
+  - `refuse_live_database` in `zylch/utils/safe_paths.py` recognises a database by its real
+    path and its name. A hard link, or a database under another name, passes. Compare device
+    and inode with the databases that the engine has open.
+  - `whatsapp.connect` calls `sync_lid_contacts` directly in the event loop
+    (`zylch/rpc/whatsapp_actions.py`). That call waits for a child process, for up to 60
+    seconds, and the engine answers nobody meanwhile. `whatsapp.sync` runs the same step in
+    an executor; do the same here.
+  - `snapshot` in `zylch/whatsapp/session_db.py` starts the child process also when
+    `whatsapp.db` does not exist. Check that first and skip the child.
+  - A packaged Desktop starts that child as `--read-whatsapp-session`
+    (`zylch/cli/main.py`). No packaged build has run it yet: open the WhatsApp contacts in
+    one before the next Desktop release.
+
+- [ ] **`tasks.list` with completed tasks fails on a mailbox with many tasks (discovered 2026-12-24).**
+  - `enrich` in `zylch/services/task_source_roots.py` finds the conversation of every task
+    that comes from mail. It has 10 seconds for the whole list, and it also refuses more than
+    200 tasks or 1,000 source mails. Past any of these limits the whole call fails with
+    -32060 "Task source authority is unavailable", which does not name the cause.
+  - Measured on 24 December on `dev88`. Support: 140 tasks take 10.1 seconds, and 150 are
+    refused. Café 124: 100 tasks take 8.5 seconds, and 120 are refused. That is 70 to 85 ms
+    per task. The default limit of the method is 200, so both mailboxes fail with it.
+  - Impact: the Desktop's Tasks view shows an error under the filter for closed tasks, open
+    conversations do not get back their link to a closed task, and `cs tasks --all` fails
+    unless `--limit` is about 100. Lists of open tasks work: 49 on Support, 21 on Café 124.
+  - Where the time goes: for each conversation `component` in
+    `zylch/services/task_assignment_mail.py` runs twice, once directly and once in
+    `authority`. Each run searches `references` for a substring in all stored mail.
+  - Action: read the mail identities once and resolve all tasks of the list from them. When
+    the time runs out, return the remaining tasks as `unresolved`, as the method already
+    does for a task whose source is incomplete.
+
 - [ ] **Stored rows of ours that no mailbox holds still count as our replies (discovered 2026-12-24).**
   - In All Mail, Gmail marks an unsent draft with the label `\Draft` and without the
     IMAP flag. Before `hosted-engine-0.1.57.dev88` mail sync tested only the flag and
