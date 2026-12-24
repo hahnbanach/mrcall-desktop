@@ -27,7 +27,10 @@ BLOCKS = ("text", "tool_use") + REASONING
 
 class OpenRouterHTTPError(BudgetError):
     def __init__(self, operation, status_code, detail=""):
-        super().__init__(f"{operation} request failed (HTTP {status_code}); no automatic retry.")
+        super().__init__(
+            f"{operation} request failed (HTTP {status_code}); no automatic retry.",
+            code=f"provider_{status_code}" if status_code in (401, 402, 403, 429) else None,
+        )
         self.status_code = status_code
         # The provider's own reason, when its error body states one (`error_detail`).
         self.detail = detail
@@ -180,7 +183,9 @@ class OpenRouterClient:
         data = response.json().get("data")
         left = data.get("limit_remaining") if isinstance(data, dict) else None
         if type(left) in (int, float) and left <= 0:
-            raise BudgetError("OpenRouter key has no credit left: its limit is spent.")
+            raise BudgetError(
+                "OpenRouter key has no credit left: its limit is spent.", code="provider_credits"
+            )
         response = read("credits")
         if response.status_code == 403:
             logger.debug("[openrouter] check_account: balance not readable with this key (403)")
@@ -193,7 +198,8 @@ class OpenRouterClient:
         if type(total) in (int, float) and type(used) in (int, float) and total - used <= 0:
             raise BudgetError(
                 "OpenRouter account has no credit left: its balance is spent. "
-                "Add credits at https://openrouter.ai/settings/credits."
+                "Add credits at https://openrouter.ai/settings/credits.",
+                code="provider_credits",
             )
 
     def _create_k3(self, request):

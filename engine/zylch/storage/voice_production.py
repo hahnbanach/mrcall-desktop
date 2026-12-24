@@ -9,8 +9,9 @@ import time
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from pathlib import Path
 
-from sqlalchemy import Column, Integer, JSON, String, create_engine, select
+from sqlalchemy import Column, Integer, JSON, String, select
 
+from .sqlite_engine import sqlite_engine
 from .voice_smoke import Base, SmokeCall, SmokeCarrier, SmokeLedger, SmokeRun
 
 
@@ -42,7 +43,7 @@ class ProductionVoiceLedger(SmokeLedger):
         self.rate_per_minute = rate_per_minute
         self.max_calls = 1  # active capacity; unlimited mode ignores lifetime count
         self.unlimited = True
-        self.engine = create_engine(f"sqlite:///{path}", connect_args={"timeout": 2})
+        self.engine = sqlite_engine(f"sqlite:///{path}", connect_args={"timeout": 2})
         Base.metadata.create_all(self.engine)
         with self.engine.begin() as db:
             db.exec_driver_sql("BEGIN IMMEDIATE")

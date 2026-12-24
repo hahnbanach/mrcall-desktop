@@ -23,9 +23,12 @@ def llm_available() -> bool:
     """True when the saved provider has its credential: a probe for callers
     that only ask whether AI can run. No model is resolved, no client built,
     and it never raises (unreadable settings read as unavailable)."""
+    from . import external
     from .budget_pricing import BudgetError
     from .model_policy import profile_values, resolve_provider
 
+    if external.current():
+        return True
     try:
         values = profile_values()
         provider = resolve_provider(values)

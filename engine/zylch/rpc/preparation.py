@@ -3,7 +3,7 @@
 import asyncio
 
 from zylch.cli.utils import get_owner_id
-from zylch.services import preparation
+from zylch.services import external_analysis, preparation
 
 
 async def preparation_status(params, notify):
@@ -14,6 +14,8 @@ async def preparation_status(params, notify):
 
     # Count checkpoint slots, not messages: email memory and task are two units.
     counts = {}
+    since = preparation.analyze_since(owner)
+    left_out = 0
     with get_engine().connect() as conn:
         tables = {
             r[0] for r in conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'")
@@ -29,6 +31,14 @@ async def preparation_status(params, notify):
                     f"SELECT count(*)-count({column}),count({column}) FROM {table} WHERE owner_id=?",
                     (owner,),
                 ).one()
+                if since and table == "emails" and "date" in columns:
+                    older = conn.exec_driver_sql(
+                        f"SELECT count(*) FROM emails WHERE owner_id=? AND {column} IS NULL "
+                        "AND datetime(date) < datetime(?)",
+                        (owner, since.isoformat()),
+                    ).scalar_one()
+                    pending -= older
+                    left_out += older
                 counts[f"{table}:{column}"] = {"pending": pending, "completed": complete}
     if {"qonto_connections", "qonto_transactions", "qonto_checkpoints"} <= tables:
         from zylch.qonto.errors import QontoError
@@ -48,12 +58,22 @@ async def preparation_status(params, notify):
     result["checkpoints_completed"] = sum(c["completed"] for c in counts.values())
     result["channels"] = counts
     result["unit"] = "source-stage attempts"
+    # Older than the start date a person chose: kept unprocessed, not waiting.
+    result["left_out"] = left_out
     return result
 
 
 async def preparation_pause(params, notify):
     """preparation.pause() -> preparation state or result."""
     preparation.pause(get_owner_id())
+    return await preparation_status({}, notify)
+
+
+async def preparation_unpause(params, notify):
+    """preparation.unpause(since?, all_mail?) -> preparation state or result."""
+    preparation.unpause(
+        get_owner_id(), params.get("since") or None, params.get("all_mail") is True
+    )
     return await preparation_status({}, notify)
 
 
@@ -93,9 +113,42 @@ async def preparation_reset_failures(params, notify):
     return preparation.reset_failure(get_owner_id(), stage, source)
 
 
+async def preparation_external_start(params, notify):
+    """preparation.external_start(since, until?, limit?, max_seconds?) -> started or busy."""
+    return await external_analysis.start(
+        get_owner_id(),
+        params.get("since"),
+        params.get("until"),
+        params.get("limit"),
+        params.get("max_seconds"),
+    )
+
+
+async def preparation_external_next(params, notify):
+    """preparation.external_next(wait?, backlog_state?) -> the next request of the run."""
+    return await external_analysis.next_request(
+        get_owner_id(), params.get("wait"), params.get("backlog_state")
+    )
+
+
+async def preparation_external_answer(params, notify):
+    """preparation.external_answer(request_id, answer?, failure?, usage?) -> accepted or not."""
+    return external_analysis.answer(
+        get_owner_id(),
+        params.get("request_id"),
+        params.get("answer"),
+        params.get("failure"),
+        params.get("usage"),
+    )
+
+
 METHODS = {
     "preparation.status": preparation_status,
     "preparation.pause": preparation_pause,
     "preparation.resume": preparation_resume,
+    "preparation.unpause": preparation_unpause,
     "preparation.reset_failures": preparation_reset_failures,
+    "preparation.external_start": preparation_external_start,
+    "preparation.external_next": preparation_external_next,
+    "preparation.external_answer": preparation_external_answer,
 }

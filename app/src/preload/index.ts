@@ -393,6 +393,8 @@ const api = {
   preparation: {
     status: () => call<any>('preparation.status', {}),
     pause: () => call<any>('preparation.pause', {}),
+    // A person ends the pause; `since` (YYYY-MM-DD) leaves older mail alone.
+    unpause: (since?: string) => call<any>('preparation.unpause', since ? { since } : {}),
     // Bounded work may still take time; a transport timeout does not cancel it.
     resume: () => call<any>('preparation.resume', {}, 60 * 60 * 1000),
     resetFailures: (stage: string, source: string) =>

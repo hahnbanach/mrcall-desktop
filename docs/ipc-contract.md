@@ -1614,6 +1614,14 @@ Method names all carry the `preparation.` prefix. See the
 fields, concurrency, retry limits and checkpoint semantics. Sync-only remains
 separate and free of LLM inference.
 
+### `preparation.external_start(since, until?, limit?, max_seconds?)` / `external_next(wait?, backlog_state?)` / `external_answer(request_id, answer?, failure?, usage?)`
+
+One analysis batch whose model requests a job outside the engine answers, on the
+operator's subscription. `external_start` returns `{started}` or
+`{started: false, reason: "busy"}`, `external_next` returns `{running, request}`
+and `external_answer` returns `{accepted}`. Fields, deadlines, failure and stop
+codes: [preparation contract](../engine/docs/features/bounded-preparation.md).
+
 ### `memory.reconsolidate_now()` / `tasks.dedup_now()`
 
 The two manual-maintenance buttons in Settings; both return a worker

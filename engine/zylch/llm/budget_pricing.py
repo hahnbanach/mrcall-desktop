@@ -18,11 +18,27 @@ from .roles.prices import priced
 
 
 class BudgetError(RuntimeError):
-    """Paid work is paused; callers must preserve unfinished work."""
+    """Paid work is paused; callers must preserve unfinished work.
+
+    ``code`` names the refusal in the saved preparation state.
+    """
+
+    code = "refused"
+
+    def __init__(self, *args, code=None):
+        super().__init__(*args)
+        if code:
+            self.code = code
 
 
 class DailyBudgetExceeded(BudgetError):
-    pass
+    code = "daily_budget"
+
+
+class ContextBoundExceeded(BudgetError):
+    """This one request is too large: the only refusal that belongs to one source."""
+
+    code = "context_bound"
 
 
 # Direct-transport prices come from the one price source (`roles/prices.py`:
@@ -166,10 +182,12 @@ def validate_features(request, *, model_prices=None):
         raise BudgetError("AI paused: only standard service-tier pricing is supported.")
     model = request.get("model")
     if model_prices is not None and model not in model_prices:
-        raise BudgetError("AI paused: model pricing is not configured for this model.")
+        raise BudgetError(
+            "AI paused: model pricing is not configured for this model.", code="model_unpriced"
+        )
     output = request.get("max_tokens")
     if type(output) is not int or not 1 <= output <= 131072:
-        raise BudgetError("AI paused: a supported output-token limit is required.")
+        raise BudgetError("AI paused: a supported output-token limit is required.", code="output_limit")
     _content(request.get("system", ""))
     messages = request.get("messages")
     if not isinstance(messages, list) or not messages:
@@ -221,7 +239,9 @@ def request_bound(request, transport):
     messages, tools = request["messages"], request.get("tools") or []
     input_bound = payload_bytes + 4096 + 1024 * (len(messages) + len(tools))
     if _context_tokens(payload_bytes) + output > CONTEXT_WINDOW_TOKENS:
-        raise BudgetError("AI paused: request exceeds the supported 200000-token context window.")
+        raise ContextBoundExceeded(
+            "AI paused: request exceeds the supported 200000-token context window."
+        )
     in_rate, out_rate = PRICES[model]
     # All input at one-hour cache-write rate: no assumed cache hit savings.
     bound = input_bound * in_rate * 2 + output * out_rate

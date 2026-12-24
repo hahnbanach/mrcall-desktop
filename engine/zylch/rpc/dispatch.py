@@ -172,6 +172,8 @@ def _redact_params(method: Optional[str], params: Dict[str, Any]) -> Dict[str, A
         return {key: "<redacted chat>" for key in params}
     if method in {"narration.predict", "narration.summarize"}:
         return {key: "<redacted narration>" for key in params}
+    if method == "preparation.external_answer":
+        return {key: "<redacted analysis>" for key in params}
     if (method or "").startswith("workflows."):
         return {"payload": "<redacted private workflow>"}
     if (method or "").startswith(("qonto.", "stripe.", "tasks.", "drafts.", "campaign.")):

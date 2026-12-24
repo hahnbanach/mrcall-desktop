@@ -1,8 +1,8 @@
 {
   "version": 1,
   "source_sha256": {
-    "preload": "e2d496d7ad26fa9683d52b179de6a90fbdd78bbce75ab37a78dd552258e6e238",
-    "renderer": "1d8483e55e627ad0226b5c03306038bd195633e34c16fded411e87d6872c0be4",
+    "preload": "b782e7fc8dd57be51ee4e9fa3ae1316c4cd258bb008f82388445e9e67a18bd7c",
+    "renderer": "88b23b33934153fa19dfbd8a452f4f829ff41b33788baf883e01e28c5b1a9b96",
     "finance": "85643cf1d0e4848ca801c5d177ef50451ad043ea86e25c8c16039e2bf246db6e"
   },
   "command": "ENGINE_PYTHON=../engine/venv/bin/python CS_KERNEL_ROOT=../../cs-kernel npm run test:rpc-contracts",
@@ -825,6 +825,14 @@
     },
     "preparation.status": {
       "accepted": [],
+      "required": [],
+      "declared_return": "preparation state or result.",
+      "open": false
+    },
+    "preparation.unpause": {
+      "accepted": [
+        "since"
+      ],
       "required": [],
       "declared_return": "preparation state or result.",
       "open": false
@@ -2321,6 +2329,16 @@
     },
     {
       "line": 397,
+      "method": "preparation.unpause",
+      "payload_keys": [
+        "since"
+      ],
+      "guaranteed_keys": [],
+      "dynamic_payload": false,
+      "declared_return": "Promise<any>"
+    },
+    {
+      "line": 399,
       "method": "preparation.resume",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2328,7 +2346,7 @@
       "declared_return": "Promise<any>"
     },
     {
-      "line": 399,
+      "line": 401,
       "method": "preparation.reset_failures",
       "payload_keys": [
         "source",
@@ -2342,7 +2360,7 @@
       "declared_return": "Promise<{ reset: boolean; }>"
     },
     {
-      "line": 406,
+      "line": 408,
       "method": "update.run",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2350,7 +2368,7 @@
       "declared_return": "Promise<any>"
     },
     {
-      "line": 413,
+      "line": 415,
       "method": "sync.run",
       "payload_keys": [
         "days_back"
@@ -2360,7 +2378,7 @@
       "declared_return": "Promise<{ success: boolean; summary: string; result: { sync_new: number; wa_messages: number; wa_contacts: number; wa_skipped_reason?: string | null | undefined; }; errors: { severity?: string | undefined; title?: string | undefined; detail?: string | undefined; action?: string | undefined; mailbox?: string | undefined; }[]; }>"
     },
     {
-      "line": 437,
+      "line": 439,
       "method": "setup.state",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2368,7 +2386,7 @@
       "declared_return": "Promise<{ has_synced: boolean; has_trained: boolean; emails_count: number; whatsapp_messages_count: number; agents_trained: string[]; emails_analyzed_count?: number | null | undefined; emails_pending_analysis?: number | null | undefined; last_email_analyzed_at?: string | null | undefined; mailboxes?: { mailbox_id: string; address: string; emails_count: number; emails_pending_analysis: number; }[] | undefined; }>"
     },
     {
-      "line": 468,
+      "line": 470,
       "method": "agents.train_all",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2376,7 +2394,7 @@
       "declared_return": "Promise<{ ok: boolean; error?: string | undefined; results: Record<string, { ok: boolean; error?: string | undefined; threads_analyzed?: number | undefined; whatsapp_chats_analyzed?: number | undefined; }>; }>"
     },
     {
-      "line": 484,
+      "line": 486,
       "method": "emails.list_by_thread",
       "payload_keys": [
         "thread_id"
@@ -2388,7 +2406,7 @@
       "declared_return": "Promise<any>"
     },
     {
-      "line": 488,
+      "line": 490,
       "method": "emails.list_inbox",
       "payload_keys": [
         "limit",
@@ -2403,7 +2421,7 @@
       "declared_return": "Promise<{ threads: any[]; }>"
     },
     {
-      "line": 498,
+      "line": 500,
       "method": "emails.list_sent",
       "payload_keys": [
         "limit",
@@ -2418,7 +2436,7 @@
       "declared_return": "Promise<{ threads: any[]; }>"
     },
     {
-      "line": 517,
+      "line": 519,
       "method": "emails.search",
       "payload_keys": [
         "folder",
@@ -2437,7 +2455,7 @@
       "declared_return": "Promise<{ threads: any[]; }>"
     },
     {
-      "line": 529,
+      "line": 531,
       "method": "emails.pin",
       "payload_keys": [
         "pinned",
@@ -2451,7 +2469,7 @@
       "declared_return": "Promise<{ ok: boolean; affected: number; }>"
     },
     {
-      "line": 535,
+      "line": 537,
       "method": "emails.mark_read",
       "payload_keys": [
         "thread_id"
@@ -2463,7 +2481,7 @@
       "declared_return": "Promise<{ ok: boolean; affected: number; }>"
     },
     {
-      "line": 546,
+      "line": 548,
       "method": "emails.archive",
       "payload_keys": [
         "thread_id"
@@ -2475,7 +2493,7 @@
       "declared_return": "Promise<{ ok: boolean; archived: number; mailboxes: { mailbox_id: string; attempted: number; moved: number; error: string | null; }[]; }>"
     },
     {
-      "line": 560,
+      "line": 562,
       "method": "emails.delete",
       "payload_keys": [
         "thread_id"
@@ -2487,7 +2505,7 @@
       "declared_return": "Promise<{ ok: boolean; deleted: number; }>"
     },
     {
-      "line": 571,
+      "line": 573,
       "method": "mailboxes.list",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2495,7 +2513,7 @@
       "declared_return": "Promise<{ mailboxes: any[]; }>"
     },
     {
-      "line": 572,
+      "line": 574,
       "method": "mailboxes.presets",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2503,7 +2521,7 @@
       "declared_return": "Promise<{ presets: any[]; }>"
     },
     {
-      "line": 580,
+      "line": 582,
       "method": "mailboxes.test",
       "payload_keys": [
         "address",
@@ -2521,7 +2539,7 @@
       "declared_return": "Promise<MailboxTestResult>"
     },
     {
-      "line": 590,
+      "line": 592,
       "method": "mailboxes.add",
       "payload_keys": [
         "address",
@@ -2540,7 +2558,7 @@
       "declared_return": "Promise<MailboxMutationResult>"
     },
     {
-      "line": 604,
+      "line": 606,
       "method": "mailboxes.update",
       "payload_keys": [
         "imap_host",
@@ -2558,7 +2576,7 @@
       "declared_return": "Promise<MailboxMutationResult>"
     },
     {
-      "line": 610,
+      "line": 612,
       "method": "mailboxes.remove",
       "payload_keys": [
         "mailbox_id"
@@ -2570,7 +2588,7 @@
       "declared_return": "Promise<MailboxMutationResult>"
     },
     {
-      "line": 641,
+      "line": 643,
       "method": "profiles.create",
       "payload_keys": [
         "email",
@@ -2584,7 +2602,7 @@
       "declared_return": "Promise<{ ok: boolean; profile: string; }>"
     },
     {
-      "line": 653,
+      "line": 655,
       "method": "narration.summarize",
       "payload_keys": [
         "context",
@@ -2598,7 +2616,7 @@
       "declared_return": "Promise<{ text: string; paused?: string | undefined; }>"
     },
     {
-      "line": 655,
+      "line": 657,
       "method": "narration.predict",
       "payload_keys": [
         "context",
@@ -2612,7 +2630,7 @@
       "declared_return": "Promise<{ text: string; paused?: string | undefined; }>"
     },
     {
-      "line": 659,
+      "line": 661,
       "method": "settings.schema",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2620,7 +2638,7 @@
       "declared_return": "Promise<{ fields: { key: string; label: string; type: \"number\" | \"text\" | \"password\" | \"select\" | \"textarea\"; group: string; optional?: boolean | undefined; options?: string[] | undefined; help?: string | undefined; secret?: boolean | undefined; }[]; }>"
     },
     {
-      "line": 671,
+      "line": 673,
       "method": "settings.get",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2628,7 +2646,7 @@
       "declared_return": "Promise<{ values: Record<string, string>; }>"
     },
     {
-      "line": 677,
+      "line": 679,
       "method": "settings.get_secret",
       "payload_keys": [
         "key"
@@ -2640,7 +2658,7 @@
       "declared_return": "Promise<{ key: string; value: string; }>"
     },
     {
-      "line": 679,
+      "line": 681,
       "method": "settings.update",
       "payload_keys": [
         "updates"
@@ -2652,7 +2670,7 @@
       "declared_return": "Promise<{ ok: boolean; applied: string[]; skipped_unchanged: string[]; }>"
     },
     {
-      "line": 788,
+      "line": 790,
       "method": "account.set_firebase_token",
       "payload_keys": [
         "email",
@@ -2670,7 +2688,7 @@
       "declared_return": "Promise<{ ok: boolean; }>"
     },
     {
-      "line": 796,
+      "line": 798,
       "method": "account.sign_out",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2678,7 +2696,7 @@
       "declared_return": "Promise<{ ok: boolean; }>"
     },
     {
-      "line": 804,
+      "line": 806,
       "method": "account.who_am_i",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2686,7 +2704,7 @@
       "declared_return": "Promise<{ signed_in: boolean; uid?: string | undefined; email?: string | null | undefined; expires_at_ms?: number | undefined; }>"
     },
     {
-      "line": 819,
+      "line": 821,
       "method": "account.balance",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2694,7 +2712,7 @@
       "declared_return": "Promise<{ balance_credits: number; balance_micro_usd: number; balance_usd: number; granularity_micro_usd?: number | undefined; estimate_messages_remaining?: number | undefined; } | { error: \"auth_expired\"; }>"
     },
     {
-      "line": 826,
+      "line": 828,
       "method": "sms.get_sender",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2702,7 +2720,7 @@
       "declared_return": "Promise<{ sender: string; business_id?: string | undefined; } | { error: \"auth_expired\"; }>"
     },
     {
-      "line": 830,
+      "line": 832,
       "method": "sms.set_sender",
       "payload_keys": [
         "sender"
@@ -2714,7 +2732,7 @@
       "declared_return": "Promise<{ sender: string; business_id?: string | undefined; } | { error: \"auth_expired\"; }>"
     },
     {
-      "line": 839,
+      "line": 841,
       "method": "mrcall.list_my_businesses",
       "payload_keys": [
         "limit",
@@ -2728,7 +2746,7 @@
       "declared_return": "Promise<{ businesses: unknown[]; role: string; }>"
     },
     {
-      "line": 865,
+      "line": 867,
       "method": "mrcall.search_businesses",
       "payload_keys": [
         "address",
@@ -2753,7 +2771,7 @@
       "declared_return": "Promise<{ businesses: unknown[]; role: string; }>"
     },
     {
-      "line": 880,
+      "line": 882,
       "method": "google.calendar.connect",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2761,7 +2779,7 @@
       "declared_return": "Promise<{ ok: boolean; email: string; scope: string; }>"
     },
     {
-      "line": 886,
+      "line": 888,
       "method": "google.calendar.disconnect",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2769,7 +2787,7 @@
       "declared_return": "Promise<{ ok: boolean; }>"
     },
     {
-      "line": 893,
+      "line": 895,
       "method": "google.calendar.status",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2777,7 +2795,7 @@
       "declared_return": "Promise<{ connected: boolean; signed_in?: boolean | undefined; email?: string | null | undefined; }>"
     },
     {
-      "line": 898,
+      "line": 900,
       "method": "google.calendar.cancel",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2785,7 +2803,7 @@
       "declared_return": "Promise<{ cancelled: boolean; }>"
     },
     {
-      "line": 909,
+      "line": 911,
       "method": "whatsapp.connect",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2793,7 +2811,7 @@
       "declared_return": "Promise<{ ok: boolean; phone?: string | null | undefined; display_name?: string | null | undefined; reason?: string | undefined; }>"
     },
     {
-      "line": 918,
+      "line": 920,
       "method": "whatsapp.disconnect",
       "payload_keys": [
         "forget_session"
@@ -2805,7 +2823,7 @@
       "declared_return": "Promise<{ ok: boolean; forgot: boolean; error?: string | undefined; }>"
     },
     {
-      "line": 925,
+      "line": 927,
       "method": "whatsapp.status",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2813,7 +2831,7 @@
       "declared_return": "Promise<{ connected: boolean; has_session: boolean; phone?: string | null | undefined; display_name?: string | null | undefined; }>"
     },
     {
-      "line": 931,
+      "line": 933,
       "method": "whatsapp.cancel",
       "payload_keys": [],
       "guaranteed_keys": [],
@@ -2821,7 +2839,7 @@
       "declared_return": "Promise<{ cancelled: boolean; }>"
     },
     {
-      "line": 933,
+      "line": 935,
       "method": "whatsapp.list_threads",
       "payload_keys": [
         "limit",
@@ -2835,7 +2853,7 @@
       "declared_return": "Promise<{ threads: WhatsAppThread[]; total_messages?: number | undefined; owner_id?: string | undefined; breakdown_by_server?: Record<string, number> | undefined; error?: string | undefined; }>"
     },
     {
-      "line": 944,
+      "line": 946,
       "method": "whatsapp.list_messages",
       "payload_keys": [
         "chat_jid",
@@ -2851,7 +2869,7 @@
       "declared_return": "Promise<{ messages: WhatsAppMessage[]; error?: string | undefined; }>"
     },
     {
-      "line": 956,
+      "line": 958,
       "method": "whatsapp.search_messages",
       "payload_keys": [
         "limit",
@@ -2865,7 +2883,7 @@
       "declared_return": "Promise<{ threads: WhatsAppThread[]; query?: string | undefined; error?: string | undefined; }>"
     },
     {
-      "line": 966,
+      "line": 968,
       "method": "whatsapp.send_message",
       "payload_keys": [
         "chat_jid",
@@ -3038,6 +3056,13 @@
       "api": "preparation.pause",
       "renderer": "() => Promise<PreparationStatus>",
       "preload": "() => Promise<any>",
+      "renderer_arguments_accepted": true,
+      "declared_return_assignable": true
+    },
+    {
+      "api": "preparation.unpause",
+      "renderer": "(since?: string | undefined) => Promise<PreparationStatus>",
+      "preload": "(since?: string | undefined) => Promise<any>",
       "renderer_arguments_accepted": true,
       "declared_return_assignable": true
     },

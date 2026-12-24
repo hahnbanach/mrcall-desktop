@@ -4,6 +4,24 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **An engine error after a request can be reported as a wrong answer.** Discovered: 2026-12-24.
+  In a subscription analysis run, a `ValueError` raised by the engine's own code
+  while it extracts memory, after the agent was asked, counts as `format`.
+  Impact: a defect in the engine can stop the batch and name the agent as its cause.
+
+- [ ] **A `deadline` stop code stands while the job waits for a login renewal.** Discovered: 2026-12-24.
+  Only an accepted `external_start` or an answer of the right form clears it.
+  Impact: the status keeps naming a passed deadline when the job is alive and
+  waits for its login.
+
+- [ ] **A mail over the model's context window is tried three times before it is suspended.** Discovered: 2026-12-24.
+  `ContextBoundExceeded` counts one failure per run (`zylch/services/preparation.py`), though the same mail cannot fit
+  on a later try. Recommendation: suspend it at the first refusal, and clear that when the model changes.
+
+- [ ] **A memory join reads one owner's analysis start date for all owners.** Discovered: 2026-12-24.
+  `zylch/memory/join.py` `_unprocessed` takes the first start date among the profile's current owners, sorted, and
+  applies it to every owner's mail. Recommendation: apply each owner's own date to that owner's rows.
+
 - [ ] **The engine does not notice that the log it has open is gone (discovered 2026-12-24).**
   - Wanted: at each sync round the engine checks that the `-wal` file it holds open for
     each of its databases still exists on disk under the same inode. If it does not, the
@@ -338,6 +356,13 @@ Enforcement gaps, missing tooling, and documentation debt.
   - Recommended: rewrite this file as a harness pass, against a real
     Storage backend (in-memory SQLite is fine) instead of MagicMock —
     the LLMClient is the only piece worth mocking.
+
+- [ ] **A record dropped by a wrong merge cannot be brought back (discovered 2026-12-24):** its text is retained as
+  a `consolidate` version, but `memory.restore_version` needs a live record. Let it recreate the record under its
+  old ID.
+- [ ] **No method lists what a run wrote (discovered 2026-12-24):** a person reconstructs it from the run's times,
+  the closed tasks and the retained versions. A read method that lists a run's closed tasks, rewrites and merges
+  would answer it.
 
 ## Resolved
 

@@ -31,14 +31,129 @@ attempt only after the task mutation commits. An incomplete decision, truncated
 output or failed persistence leaves its source pending. The update pipeline no
 longer expires old pending task checkpoints merely because of their age.
 
+## Why analysis stops and what starts it again
+
+`preparation_state` holds the stop: `stop_reason` (the refusal's own message),
+`stop_cause`, `stop_code`, `stopped_at`, `retry_at`.
+
+| `stop_cause` | Saved for | What ends it |
+|---|---|---|
+| `person` | `preparation.pause` (and any saved pause with no cause, whose time is unknown) | only a person: `preparation.unpause` |
+| `budget` | the daily allowance has no room (`daily_budget`) | a later run with room |
+| `provider` | the provider refused the account: HTTP 401/402/403/429, spent credit, MrCall sign-in (`provider_*`) | the next paid call sent after the refusal that succeeds |
+| `engine` | any other local refusal, under its own `stop_code` (`ledger_unavailable`, `settings_unreadable`, `pricing_fault`, `settlement_overrun`, `context_bound`, `output_limit`, `model_unpriced`, `refused`) | the next paid call that succeeds, or an unpaused run with nothing pending |
+
+A run never overwrites or clears a person's cause, nor the text of the pause:
+`stop_reason` of a paused profile is the pause's own text, and after an explicit
+run over a pause it is that text again. A pause saved in an existing profile
+stays until a person ends it.
+
+While the cause is `provider`, an automatic run does no paid work before
+`retry_at`, one hour after the refusal; mail sync goes on. The next run then
+reads the account for free (the provider's key and balance records, or the model
+list) and starts paid work only when that passes, one source at a time until a
+paid call succeeds. A call sent before a stop was saved clears nothing, even
+when it comes back and is paid. The source whose call was refused is passed over
+by the next run that reaches it, so a refusal of that one request (moderation,
+a per-minute limit) does not keep the others waiting. A direct Anthropic key has no free read that shows a spent
+balance, so there one source an hour tries. A person's `preparation.resume` does
+not wait. A provider refusal never counts against a source: neither against the
+refused one, even when an earlier call for it was paid, nor against the others
+the refusal interrupts. The money set aside for a refused direct call is released; a
+refused OpenRouter call keeps it, so it weighs on the daily allowance for one
+hour.
+
+A request over the model's context window belongs to its source: it counts as
+that source's failure, so the queue moves on. Every other local refusal is
+charged to no source unless a paid request was already dispatched for it.
+
+`preparation.unpause(since?)` ends a person's pause. `since` (ISO date or
+date-time, stored as UTC in `analyze_since`) leaves older mail alone: the
+pickers, the pending counts, the ETA and a memory join's unprocessed set skip it,
+its processing marks stay empty, and status reports the number of source-stage
+steps left out as `left_out`. A call without `since` keeps the saved date; only
+`all_mail: true` removes it and takes everything, and it cannot go with `since`.
+The panel shows the saved date. The date applies to mail only. From a
+`<company>-cs` clone:
+
+```
+cs rpc preparation.unpause '{"since": "2026-12-01"}'
+cs rpc preparation.unpause '{"all_mail": true}'
+```
+
+cs-kernel up to v0.77.1 names only `preparation.resume` in the deny list of its
+cron and in `DENIED_RPC`, so the scheduled operator of a clone on those versions
+can call `preparation.unpause` by itself.
+
+## Analysis on the operator's subscription (the external transport)
+
+An external batch is the same analysis-only pipeline, with every model request
+answered by a job outside the engine instead of a paid provider. The job calls
+three methods: `preparation.external_start`, `preparation.external_next` and
+`preparation.external_answer`
+(`zylch/services/external_analysis.py`, `zylch/llm/external.py`).
+
+- `external_start(since, until?, limit?, max_seconds?)` starts a batch on its own
+  thread and returns `{started: true}`, or `{started: false, reason: "busy"}`
+  while another run holds the pipeline. `since` is a date, inclusive; `until` is
+  exclusive and makes the run a backlog run. `limit` defaults to
+  `PREPARATION_BATCH_SIZE`, `max_seconds` to 600.
+- `external_next(wait?, backlog_state?)` waits at most 30 seconds and returns
+  `{running, request}`; a request is `{request_id, system, prompt, max_tokens}`.
+  A tool schema is part of `prompt`, and the engine builds the tool call itself
+  from the JSON object answered. `running: false` means no batch is running.
+- `external_answer(request_id, answer?, failure?, usage?)` returns `{accepted}`.
+  `answer` is the reply as one string; `failure` is `timeout`, `quota`, `login`,
+  `isolation` or `error`; `usage` holds the four token counts. Only the
+  outstanding request is accepted, once.
+
+Inside the run no other transport can be built or used, nothing is reserved on
+the dollar ledger, and `llm_usage` gets rows of transport and model
+`claude-subscription` with zero cost. The provider stop, the budget pre-check and
+a person's pause are neither obeyed nor changed. Chat and other work keep the
+paid path, and the mail sync loop runs during an external batch.
+
+One request is out at a time. A request nobody fetches within 60 seconds ends the
+batch; the 60 seconds start when the request is offered, not while it waits
+behind another. A handed-out request has 300 seconds. A batch also ends at its
+item limit or after `max_seconds`, and a backlog batch ends when new mail waits.
+A mail older than one already decided in its thread gets memory extraction and no
+task decision.
+
+No item pays for the agent. A passed deadline, `quota`, `login`, `isolation`,
+`error`, an unfetched request or a restart release the items in flight without a
+failure; a memory event's dispatch allowance is spent only by an answer of the
+right form. A `timeout` or an answer of the wrong form leaves the item pending:
+after three of them on one item, and an accepted answer for another, the item is
+suspended. Five different items in a row without a usable answer stop the batch
+with `timeout` (if any of them timed out) or `format`. An answer is of the wrong
+form when it misses its schema or the engine cannot read it. An item whose answers
+are right and that the engine still leaves unsettled, such as a memory merge that
+is put off, collects a failure as in a paid run and stops nothing. The next
+`external_start` starts again whatever the stop code. `agent_stop_code` stands
+until an answer of the right form is accepted, except `deadline`, which the next
+accepted `external_start` clears.
+
+`preparation.status` adds `mode` (`paid` or `external`), `job_last_contact`,
+`job_last_success`, `agent_stop_code`, `pending_new`, `pending_backlog`,
+`oldest_new_waiting`, `backlog_state`, which the job reports, and
+`failed_since_success`: the number of mails, without a cap, that got no usable
+result since the last accepted answer about a mail, with
+`first_failure_since_success`, the time of the first of those failures (null when
+the count is 0).
+
 ## RPC contract
 
 - `preparation.status()` returns `paused`, `running`, current/last-run `attempted`,
   `completed`, `failed`, `limit`, `next_run_limit`, `stop_reason`, `suspended`,
   `retry_waiting`, up to 100 `failed_items` (stage/source/attempts/retry time), source checkpoint `pending`, `checkpoints_completed`, and a
-  `channels` breakdown. Counts use source-stage units, not unique messages.
+  `channels` breakdown, plus `stop_cause`, `stop_code`, `stopped_at`,
+  `retry_at`, `analyze_since` and `left_out`. Counts use source-stage units, not
+  unique messages.
 - `preparation.pause()` persists a pause. New dispatches in the active run stop;
   already dispatched requests may finish and are still charged/accounted.
+- `preparation.unpause(since?, all_mail?)` ends the pause; `since` sets the start
+  date and `all_mail: true` removes it.
 - `preparation.resume()` performs one bounded **analysis-only** run, returning
   the status plus `success`, `summary`, and stage `errors`. It does not fetch
   messages or enable recurring automatic processing, and preserves saved pause.
@@ -103,7 +218,9 @@ the scratch home, `MNEMONIC_CORPUS_PROFILE_DIR` reopens a profile,
 
 `tests/services/test_preparation.py` exercises real SQLite transactions,
 concurrent run refusal, shared limits, durable backoff, interrupted work,
-pause/resume, uncertain dispatched failures, immutable account identity and
+pause/resume, saved stop causes, provider retry, the start date, uncertain dispatched failures, immutable account identity and
 actual MemoryWorker/Storage checkpoint writes with fake semantic extraction.
+`tests/services/test_external_analysis.py` runs external batches, the real
+pipeline included, against a fake answerer and a controlled clock.
 RPC contract and existing memory/task worker suites exercise integration. No
 customer analysis or paid upstream call is needed by these tests.

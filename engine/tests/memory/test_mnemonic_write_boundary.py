@@ -119,9 +119,12 @@ BUILT_SQL = Counter(
         ("zylch/memory/join_import.py", "_rows", "exec_driver_sql"): 1,
         # Fixed table/column/type constants add columns to private profile tables.
         ("zylch/qonto/migration.py", "sync_columns", "exec_driver_sql"): 1,
-        ("zylch/rpc/preparation.py", "preparation_status", "exec_driver_sql"): 2,
+        ("zylch/rpc/preparation.py", "preparation_status", "exec_driver_sql"): 3,
         ("zylch/services/command_handlers.py", "handle_email", "text"): 2,
+        # Fixed column names and assignments on the preparation tables only.
+        ("zylch/services/preparation.py", "_db", "exec_driver_sql"): 2,
         ("zylch/services/preparation.py", "_finish", "exec_driver_sql"): 1,
+        ("zylch/services/preparation.py", "_update_state", "exec_driver_sql"): 1,
         ("zylch/storage/database.py", "_apply_column_migrations", "exec_driver_sql"): 4,
         ("zylch/storage/migrations.py", "applied_step_ids", "text"): 1,
         ("zylch/storage/migrations.py", "ensure_schema_version_table", "exec_driver_sql"): 1,

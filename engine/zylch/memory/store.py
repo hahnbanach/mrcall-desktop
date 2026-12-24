@@ -41,10 +41,11 @@ import logging
 import os
 from typing import Any, Dict, Optional
 
-from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy import Engine, event, text
 from sqlalchemy.orm import Session
 
 from zylch.storage.migrations import run_migrations
+from zylch.storage.sqlite_engine import sqlite_engine
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +174,7 @@ def open_memory_engine(company_key: str, *, create: bool) -> Engine:
         os.makedirs(memory_dir(), mode=0o700, exist_ok=True)
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         logger.info("[memory] creating a new company store")
-    engine = create_engine(f"sqlite:///{path}", echo=False)
+    engine = sqlite_engine(f"sqlite:///{path}", echo=False)
     _install_pragmas(engine)
     return engine
 
@@ -185,7 +186,7 @@ def refused_engine(reason: str) -> Engine:
     call fails loudly at the first statement instead of reading an empty
     scratch database as if it were the company's knowledge.
     """
-    engine = create_engine("sqlite://", echo=False)
+    engine = sqlite_engine("sqlite://", echo=False)
 
     @event.listens_for(engine, "connect")
     def _refuse(_dbapi_conn, _record):

@@ -88,7 +88,7 @@ def _with_datetime(
 # ─── Client ───────────────────────────────────────────────────────────
 
 
-Transport = Literal["direct", "proxy", "openrouter", "openai_voice"]
+Transport = Literal["direct", "proxy", "openrouter", "openai_voice", "external"]
 
 # The direct SDK's wait for a reply; a request whose cap needs longer waits longer
 # (`sdk_request.reply_timeout`).
@@ -123,7 +123,13 @@ class LLMClient:
     ) -> None:
         from zylch.config import settings
 
-        if transport == "direct":
+        from .external import require_transport
+
+        require_transport(transport)
+        if transport == "external":
+            self._client = None
+            self.model = model
+        elif transport == "direct":
             if not api_key:
                 raise ValueError("api_key is required for transport='direct'")
             import anthropic
@@ -250,6 +256,9 @@ class LLMClient:
 
     def _prepare_message(self, messages, system=None, tools=None, tool_choice=None, max_tokens=4096,
                          model=None, run_clock=None, before_source_disclosure=None, **kwargs):
+        from .external import require_transport
+
+        require_transport(self.transport)
         if getattr(self, "_saved_policy_fingerprint", None) is not None:
             from .model_policy import policy_fingerprint
             from .budget_pricing import BudgetError
@@ -278,7 +287,7 @@ class LLMClient:
             request_kwargs["tool_choice"] = tool_choice
         for key, value in kwargs.items():
             request_kwargs[key] = value
-        if self.transport != "openai_voice":
+        if self.transport not in ("openai_voice", "external"):
             # The one shape (request_shape.py), before quote and admission, so
             # the reserved dict is the dict sent; adapters come back untouched.
             from .request_shape import shaped
@@ -359,14 +368,43 @@ class LLMClient:
         from zylch.memory.mnemonic.authorization import MnemonicAuthorizationError
         from zylch.qonto import history as finance_history
         from zylch.qonto import publication_guard
-        from zylch.services.preparation import RetrievalDeferred, company_fenced, record_dispatch
+        from zylch.services.preparation import (
+            RetrievalDeferred,
+            company_fenced,
+            current_run,
+            provider_refused,
+            record_dispatch,
+            record_payment,
+        )
 
         request_kwargs, quote, evidence_recheck = self._prepare_message(
             messages, system, tools, tool_choice, max_tokens, model, run_clock, before_source_disclosure, **kwargs
         )
+        if self.transport == "external":
+            from .external import dispatch
+
+            record_dispatch()
+            if before_source_disclosure is not None:
+                before_source_disclosure()
+            if evidence_recheck is not None:
+                evidence_recheck()
+            finance_history.check_before_disclosure()
+            publication_guard.check_before_disclosure()
+            response = LLMResponse(dispatch(request_kwargs))
+            response.settled_micro_usd = 0
+            response.sent_reasoning = {
+                "thinking": None,
+                "effort": None,
+                "max_tokens": request_kwargs.get("max_tokens"),
+            }
+            finance_history.check_before_disclosure()
+            publication_guard.check_before_disclosure()
+            if before_source_disclosure is not None:
+                before_source_disclosure()
+            return response
         reservation = reserve(request_kwargs, self.transport, quote=quote)
         try:
-            record_dispatch()
+            sent_stop = record_dispatch()
             if before_source_disclosure is not None:
                 before_source_disclosure()
             if evidence_recheck is not None:
@@ -411,6 +449,10 @@ class LLMClient:
             # given back.
             if _rejected_before_inference(exc):
                 _release_hold(reservation, settle)
+            code = provider_refusal(exc)
+            if code and current_run():
+                # An account refusal ends the batch; the request itself is fine.
+                raise provider_refused(code) from exc
             raise
         try:
             if self.transport == "direct":
@@ -429,8 +471,10 @@ class LLMClient:
             # answer failed. Record what it actually cost rather than leaving
             # a hold for a call that is demonstrably over.
             _settle_from_raw(reservation, raw, receipt, settle)
+            record_payment(sent_stop)
             raise
         response.settled_micro_usd = settle(reservation, raw_usage, receipt=receipt)
+        record_payment(sent_stop)
         # The reasoning fields and cap the provider received, for the caller's receipt.
         response.sent_reasoning = {
             "thinking": (request_kwargs.get("thinking") or {}).get("type"),
@@ -500,6 +544,35 @@ def provider_rejection(exc: BaseException) -> Optional[Dict[str, Any]]:
     }
 
 
+# Account refusals: no request of this account succeeds until someone or something
+# changes the account or its credential.
+_PROVIDER_STATUSES = (401, 402, 403, 429)
+
+
+def provider_refusal(exc: BaseException) -> Optional[str]:
+    """``provider_*`` code when the provider refused the account, or None.
+
+    Credentials, credit and rate limits: HTTP 401/402/403/429, MrCall's
+    spent-credit and sign-in raises, and Anthropic's spent balance, which it
+    answers with a 400 that names it.
+    """
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and code.startswith("provider_"):
+        return code
+    status = getattr(exc, "status_code", None)
+    from .proxy_client import MrCallProxyError
+
+    if isinstance(exc, MrCallProxyError):
+        status = exc.status
+    else:
+        rejected = provider_rejection(exc)
+        if rejected is None:
+            return None
+        if status == 400 and "credit balance is too low" in rejected["detail"].lower():
+            return "provider_credits"
+    return f"provider_{status}" if status in _PROVIDER_STATUSES else None
+
+
 def _release_hold(reservation, settle) -> None:
     """Give back a hold for a call that was refused before it cost anything.
 
@@ -547,8 +620,11 @@ def make_llm_client(model: Optional[str] = None) -> LLMClient:
     """Resolve saved billing and model policy without credential-driven fallback."""
     from .model_policy import client_fingerprint, credits_client, profile_values, resolve_model
     from .model_policy import resolve_provider
+    from . import external
 
     values = profile_values()
+    if external.current():
+        return LLMClient(transport="external", model=resolve_model(model=model, values=values))
     provider = resolve_provider(values)
     selected_model = resolve_model(model=model, values=values)
     if provider in ("anthropic", "openrouter"):

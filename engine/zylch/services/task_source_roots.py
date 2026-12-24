@@ -1,5 +1,6 @@
 """Read-only canonical identities for owner-scoped email task sources."""
 
+import logging
 import time
 
 from sqlalchemy import select
@@ -12,6 +13,8 @@ from . import task_assignment_identity as identity
 from . import task_assignment_mail as mail
 from . import task_assignment_store as assignments
 from .task_assignment_types import AssignmentError, identifier, thread
+
+logger = logging.getLogger(__name__)
 
 
 class TaskSourceRootError(AssignmentError):
@@ -115,7 +118,11 @@ def _enrich(actor, rows, deadline):
                 if any(thread(value) != root for value in _roots(row)):
                     raise AssignmentError('Conflicting task roots')
                 output[index] = {**row, 'source_root_state': 'resolved', 'thread_key': root}
-            except AssignmentError:
+            except AssignmentError as error:
+                logger.warning(
+                    f"[task-roots] task id={row.get('id')} stays unresolved: {error} "
+                    f"(source mail ids={sorted(source_ids or ())})"
+                )
                 _check(deadline)
         _check(deadline)
         assignments._admit(actor, space, company)

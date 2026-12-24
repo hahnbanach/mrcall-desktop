@@ -6,6 +6,7 @@
   "allowances": [
     {"file": "zylch/llm/bounded_proxy.py", "line": 93, "literal": "moonshotai/kimi-k3", "purpose": "adapter", "note": "K3 reasoning: long execute timeout"},
     {"file": "zylch/llm/client.py", "line": 287, "literal": "moonshotai/kimi-k3", "purpose": "adapter", "note": "K3 reasoning branches"},
+    {"file": "zylch/llm/external.py", "line": 26, "literal": "claude-subscription", "purpose": "label", "note": "provider label of usage rows for requests an outside job answers; the job picks the model"},
     {"file": "zylch/llm/k3_reasoning.py", "line": 16, "literal": "moonshotai/kimi-k3", "purpose": "adapter", "note": "K3 reasoning contract MODEL"},
     {"file": "zylch/llm/model_policy.py", "line": 23, "literal": "anthropic/claude-sonnet-5.5", "purpose": "default", "note": "R5 answer chain: the stages after the discovery tool loop run it where the table in force picks it for CHAT (chain_model)"},
     {"file": "zylch/llm/openai_voice.py", "line": 17, "literal": "gpt-6-sol", "purpose": "voice", "note": "out of scope"},

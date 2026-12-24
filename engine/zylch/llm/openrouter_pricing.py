@@ -46,7 +46,14 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from decimal import ROUND_CEILING, Decimal
 
-from .budget_pricing import CONTEXT_WINDOW_TOKENS, BudgetError, _context_tokens, micro_usd, validate_features
+from .budget_pricing import (
+    CONTEXT_WINDOW_TOKENS,
+    BudgetError,
+    ContextBoundExceeded,
+    _context_tokens,
+    micro_usd,
+    validate_features,
+)
 from .roles import label
 from .roles.catalogue import endpoint_tags, metadata
 from .roles.prices import margin, price, priced, quantizations
@@ -145,11 +152,12 @@ def validate_output_limit(request):
     """
     output = request.get("max_tokens")
     if type(output) is not int or not 1 <= output <= 131072:
-        raise BudgetError("AI paused: a supported output-token limit is required.")
+        raise BudgetError("AI paused: a supported output-token limit is required.", code="output_limit")
     context = (metadata(request.get("model")) or {}).get("context_length")
     if type(context) is int and context > 0 and output >= context:
         raise BudgetError(
-            "AI paused: output-token limit leaves no room in the model context window."
+            "AI paused: output-token limit leaves no room in the model context window.",
+            code="output_limit",
         )
 
 
@@ -158,7 +166,9 @@ def validate_context(request, payload_bytes):
     if type(window) is not int or window <= 0:
         window = CONTEXT_WINDOW_TOKENS
     if _context_tokens(payload_bytes) + request["max_tokens"] > window:
-        raise BudgetError("AI paused: OpenRouter request exceeds the supported context bound.")
+        raise ContextBoundExceeded(
+            "AI paused: OpenRouter request exceeds the supported context bound."
+        )
 
 
 def request_bound(request):
@@ -170,12 +180,18 @@ def request_bound(request):
         return reasoning_bound(request)
     model = request.get("model")
     if model not in RATES:
-        raise BudgetError("AI paused: OpenRouter model has no verified price ceiling.")
+        raise BudgetError(
+            "AI paused: OpenRouter model has no verified price ceiling.", code="model_unpriced"
+        )
     if model == "anthropic/claude-sonnet-5":
         temperature = request.get("temperature", 1)
         if (type(temperature) not in (int, float) or temperature != 1
                 or "top_p" in request or "top_k" in request):
-            raise BudgetError("AI paused: OpenRouter Sonnet 5 supports only default sampling (temperature 1, no top_p/top_k).")
+            raise BudgetError(
+                "AI paused: OpenRouter Sonnet 5 supports only default sampling "
+                "(temperature 1, no top_p/top_k).",
+                code="unsupported_sampling",
+            )
     payload = validate_features(request)
     validate_output_limit(request)
     from .openrouter_client import messages_request

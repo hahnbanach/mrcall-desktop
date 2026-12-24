@@ -14,7 +14,12 @@ owner TEXT PRIMARY KEY, paused INTEGER NOT NULL DEFAULT 0,
 run_id TEXT, running INTEGER NOT NULL DEFAULT 0, attempted INTEGER NOT NULL DEFAULT 0,
 completed INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
 item_limit INTEGER NOT NULL DEFAULT 25, stop_reason TEXT NOT NULL DEFAULT '',
-pid INTEGER, started REAL)"""
+pid INTEGER, started REAL, stop_cause TEXT NOT NULL DEFAULT '',
+stop_code TEXT NOT NULL DEFAULT '', stopped_at REAL, retry_at REAL NOT NULL DEFAULT 0,
+analyze_since TEXT, mode TEXT NOT NULL DEFAULT 'paid', job_last_contact REAL,
+job_last_success REAL, agent_stop_code TEXT NOT NULL DEFAULT '',
+wrong_streak TEXT NOT NULL DEFAULT '{}', backlog_state TEXT, new_since TEXT,
+backlog_since TEXT, backlog_until TEXT)"""
 COLUMNS = (
     "owner",
     "paused",
@@ -27,6 +32,20 @@ COLUMNS = (
     "stop_reason",
     "pid",
     "started",
+    "stop_cause",
+    "stop_code",
+    "stopped_at",
+    "retry_at",
+    "analyze_since",
+    "mode",
+    "job_last_contact",
+    "job_last_success",
+    "agent_stop_code",
+    "wrong_streak",
+    "backlog_state",
+    "new_since",
+    "backlog_since",
+    "backlog_until",
 )
 STATS = ("attempted", "completed", "failed", "item_limit")
 MARKER = "Paused for owned M10 acceptance; restoration never starts a run."

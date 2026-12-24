@@ -15,6 +15,7 @@ export default function PreparationPanel({ disabled, hasData, onBusy, onFinished
   const [notice, setNotice] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
   const [pausing, setPausing] = useState(false)
+  const [since, setSince] = useState('')
   const localBusy = useRef(false)
   const generation = useRef(0)
   const request = useRef(0)
@@ -114,6 +115,22 @@ export default function PreparationPanel({ disabled, hasData, onBusy, onFinished
     }
   }
 
+  const unpause = async (): Promise<void> => {
+    const epoch = generation.current
+    setError(null)
+    try {
+      const result = await window.zylch.preparation.unpause(since || undefined)
+      if (epoch !== generation.current) return
+      request.current++
+      setState(result)
+      const from = result.analyze_since?.slice(0, 10)
+      setNotice(from ? `Automatic analysis resumed for mail from ${from}.` : 'Automatic analysis resumed.')
+      callbacks.current.onAvailability(true, false)
+    } catch (cause) {
+      if (epoch === generation.current) setError(`Resume could not be confirmed: ${errorMessage(cause)}`)
+    }
+  }
+
   const active = working || !!state?.running
   return <section aria-labelledby="preparation-heading">
     <h2 id="preparation-heading" className="text-2xl font-semibold mb-2">Analyze one batch</h2>
@@ -129,6 +146,9 @@ export default function PreparationPanel({ disabled, hasData, onBusy, onFinished
         <div><dt className="text-brand-grey-80">Batch progress</dt><dd className="font-semibold">{state.attempted} / {state.limit} steps</dd></div>
       </dl>
       <p role="status" className="text-sm mb-3">{active ? 'Analysis is running.' : state.paused ? 'Automatic analysis is paused.' : 'Ready for a bounded batch.'} {state.stop_reason}</p>
+      {!!state.analyze_since && <p className="text-sm mb-3">
+        Mail before {state.analyze_since.slice(0, 10)} is left unanalyzed ({state.left_out ?? 0} steps).
+      </p>}
       {(state.suspended > 0 || state.retry_waiting > 0) && <p className="text-sm text-brand-orange mb-3">
         {state.suspended} items stopped after three failures. {state.retry_waiting} items are waiting before another attempt.
         Failed items stay pending; the engine continues with eligible messages.
@@ -143,6 +163,14 @@ export default function PreparationPanel({ disabled, hasData, onBusy, onFinished
         className="px-4 py-2 border rounded disabled:opacity-50">{pausing ? 'Saving pause…' : 'Pause analysis'}</button>
       <button onClick={() => void refresh()} className="px-4 py-2 border rounded">Refresh status</button>
     </div>
+    {state?.paused && <div className="flex flex-wrap items-center gap-3 mt-3">
+      <button onClick={() => void unpause()} disabled={active}
+        className="px-4 py-2 border rounded disabled:opacity-50">Resume automatic analysis</button>
+      <label className="text-sm">Only mail from (optional){' '}
+        <input type="date" value={since || state.analyze_since?.slice(0, 10) || ''} onChange={(event) => setSince(event.target.value)}
+          className="px-2 py-1 border rounded" />
+      </label>
+    </div>}
     {!hasData && <p className="text-sm mt-2">Sync messages first. Analysis will train missing assistant guidance automatically.</p>}
     <p className="text-xs text-brand-grey-80 mt-3">Each click starts one batch. It does not turn recurring analysis on. Adjust the daily allowance and batch size in Settings.</p>
     {notice && <p role="status" className="p-3 mt-3 border rounded text-sm">{notice}</p>}

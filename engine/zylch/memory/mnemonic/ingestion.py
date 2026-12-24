@@ -46,7 +46,9 @@ import logging
 from dataclasses import dataclass, replace
 from typing import Any, Callable, List, Optional, Sequence, Tuple
 
+from zylch.llm import external
 from zylch.llm.budget import BudgetError
+from zylch.memory.response_validation import MemoryResponseError
 from zylch.services.preparation import RetrievalDeferred
 
 from . import journal, manifest
@@ -352,6 +354,8 @@ def ingest(
         except (BudgetError, CompanyFenced, RetrievalDeferred):
             raise
         except Exception as exc:  # noqa: BLE001 - extraction failed; the source is retried
+            if isinstance(exc, (ValueError, MemoryResponseError)):
+                external.unusable_answer()
             logger.error(f"[ingestion] extraction failed source={parent.source_ref}: {exc}")
             return Ingestion(RETRYABLE_FAILURE, parent.event_id, f"extraction failed: {exc}")
         oversized = _oversized(entities)

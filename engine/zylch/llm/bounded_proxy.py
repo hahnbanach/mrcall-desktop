@@ -153,7 +153,7 @@ class BoundedProxyClient:
     def _call(self, method, path, body=None, prefix=PREFIX):
         token = getattr(self.session, "id_token", None)
         if not isinstance(token, str) or not token:
-            raise BudgetError("Sign in again to check MrCall billing.")
+            raise BudgetError("Sign in again to check MrCall billing.", code="provider_sign_in")
 
         def send(client):
             response = client.request(
@@ -185,7 +185,12 @@ class BoundedProxyClient:
                     f"MrCall billing HTTP {response.status_code}"
                     + (f" ({reason})" if reason else "")
                     + ". "
-                    + hint
+                    + hint,
+                    code=(
+                        f"provider_{response.status_code}"
+                        if response.status_code in (401, 402, 403, 429)
+                        else None
+                    ),
                 )
             return response.json()
 
@@ -237,7 +242,10 @@ class BoundedProxyClient:
         balance = self._call("GET", path, prefix="/api/desktop/llm")
         credits = balance.get("balance_credits") if isinstance(balance, dict) else None
         if type(credits) is int and credits <= 0:
-            raise BudgetError("MrCall credits are exhausted. Top up at dashboard.mrcall.ai/plan.")
+            raise BudgetError(
+                "MrCall credits are exhausted. Top up at dashboard.mrcall.ai/plan.",
+                code="provider_credits",
+            )
 
     def quote(self, request):
         body = {"protocol": PROTOCOL, "request": wire_request(request)}

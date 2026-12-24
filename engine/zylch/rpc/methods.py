@@ -1288,14 +1288,18 @@ def _pending_email_counts(owner_id: str) -> Dict[str, int]:
     """
     from sqlalchemy import or_
 
+    from zylch.services.preparation import analyze_since
     from zylch.storage.database import get_session
     from zylch.storage.models import Email
     from zylch.storage.storage import Storage
 
     active = Storage.active_mailbox_filter(owner_id)
     first_copy = Storage.first_copy_filter(owner_id)
+    since = analyze_since(owner_id)
     with get_session() as session:
         pending = session.query(Email).filter(Email.owner_id == owner_id, active, first_copy)
+        if since:
+            pending = pending.filter(Email.date >= since)
         return {
             "pending_memory": pending.filter(Email.memory_processed_at.is_(None)).count(),
             "pending_tasks": pending.filter(Email.task_processed_at.is_(None)).count(),

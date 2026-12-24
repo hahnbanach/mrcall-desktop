@@ -51,10 +51,14 @@ def _budget():
         try:
             content = (Path(profile_dir) / ".env").read_text(encoding="utf-8")
             if any(binding.error for binding in parse_stream(StringIO(content))):
-                raise BudgetError("AI paused: saved profile settings are malformed.")
+                raise BudgetError(
+                    "AI paused: saved profile settings are malformed.", code="settings_unreadable"
+                )
             values = dotenv_values(stream=StringIO(content), interpolate=False)
         except (OSError, UnicodeError):
-            raise BudgetError("AI paused: the saved budget setting is unavailable.") from None
+            raise BudgetError(
+                "AI paused: the saved budget setting is unavailable.", code="settings_unreadable"
+            ) from None
         if isolated_voice_unlimited(values, profile_dir):
             return None
         raw = values.get("LLM_DAILY_BUDGET_USD", "")
@@ -74,7 +78,8 @@ def _transaction():
                 "llm_reservations"
             ):
                 raise BudgetError(
-                    "AI paused: budget ledger is unavailable; initialize the engine database."
+                    "AI paused: budget ledger is unavailable; initialize the engine database.",
+                    code="ledger_unavailable",
                 )
             conn.commit()
             conn.exec_driver_sql("BEGIN IMMEDIATE")
@@ -98,7 +103,8 @@ def _transaction():
             getattr(getattr(error, "orig", error), "sqlite_errorname", None),
         )
         raise BudgetError(
-            "AI paused: budget ledger is unavailable; no new paid call was authorized."
+            "AI paused: budget ledger is unavailable; no new paid call was authorized.",
+            code="ledger_unavailable",
         ) from None
 
 
@@ -192,7 +198,8 @@ def reserve(request_kwargs, transport, *, quote=None):
         spent, held, reset, _stale = _totals(conn, owner_id, now)
         if _pricing_fault(conn):
             raise BudgetError(
-                "AI paused: recorded provider usage exceeded its bound; pricing reconciliation is required."
+                "AI paused: recorded provider usage exceeded its bound; pricing reconciliation is required.",
+                code="pricing_fault",
             )
         if cap is not None and (cap == 0 or spent + held + amount > cap):
             raise DailyBudgetExceeded(
@@ -292,7 +299,8 @@ def settle(reservation, response_usage, *, receipt=None):
         # future calls see it. Do not roll back an already incurred charge.
     if amount > reservation.reserved_micro_usd:
         raise BudgetError(
-            "AI paused: provider usage exceeded its reserved estimate; recorded in full."
+            "AI paused: provider usage exceeded its reserved estimate; recorded in full.",
+            code="settlement_overrun",
         )
     return amount
 
