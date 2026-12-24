@@ -552,6 +552,33 @@ def test_labels_nobody_can_read_do_not_hide_a_draft(labels):
     assert len(provider(wire).draft_headers()) == 2
 
 
+@pytest.mark.parametrize("always", [False, True], ids=["once", "always"])
+def test_headers_answered_with_nil_are_not_delivered(always):
+    class Absent(Wire):
+        def fetched(self, uid, value, items):
+            if uid == "2" and (always or len(self.fetches) == 1):
+                return [b"2 (UID 2 FLAGS () X-GM-LABELS () BODY[HEADER] NIL)"]
+            return super().fetched(uid, value, items)
+    wire = Absent()
+    wire.add(mime())
+    wire.add(mime("<two@example.test>"))
+    if always:
+        with pytest.raises(MailboxProviderError, match="imap_inventory_incomplete"):
+            provider(wire).draft_headers()
+    else:
+        assert b"<two@example.test>" in provider(wire).draft_headers()[1]["headers"]
+
+
+def test_a_deleted_draft_asked_for_alone_is_not_current():
+    class Deleted(LabelsWire):
+        def fetched(self, uid, value, items):
+            (text, sent), end = super().fetched(uid, value, items)
+            return [(text.replace(b"FLAGS ()", b"FLAGS (\\Deleted)"), sent), end]
+    wire = Deleted(b"(unquoted*label)")
+    wire.add(mime())
+    assert provider(wire).draft_headers() == [] and len(wire.fetches) == 2
+
+
 def test_labels_sent_as_literals_and_responses_nobody_asked_for_are_read():
     class Chatty(Wire):
         def fetched(self, uid, value, items):

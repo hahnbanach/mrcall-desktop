@@ -331,7 +331,8 @@ class IMAPProtocol(RetirementMailbox):
             except MailboxProviderError:
                 continue
             uid, flags = attributes.get(b"UID"), attributes.get(b"FLAGS")
-            if not isinstance(uid, bytes) or b"BODY[HEADER]" not in attributes:
+            # NIL is a server saying that it has no headers to give.
+            if not isinstance(uid, bytes) or not isinstance(attributes.get(b"BODY[HEADER]"), bytes):
                 continue
             uid = uid.decode("latin-1")
             rows[uid] = {
@@ -339,7 +340,7 @@ class IMAPProtocol(RetirementMailbox):
                 "labels": self._labels(special_use, attributes.get(b"X-GM-LABELS")),
                 "flags": [flag.decode("latin-1") for flag in flags if isinstance(flag, bytes)]
                 if isinstance(flags, list) else [],
-                "headers": attributes[b"BODY[HEADER]"] or b""}
+                "headers": attributes[b"BODY[HEADER]"]}
         return rows
 
     def _headers(self, special_use: str) -> list[dict[str, Any]]:
@@ -348,8 +349,8 @@ class IMAPProtocol(RetirementMailbox):
         The reading is complete when a SEARCH names no message whose headers
         are missing, so a message saved meanwhile costs one more round and not a
         failure. A message that was not delivered readably with the others is asked
-        for alone, without flags and labels. One that is never delivered is a
-        failure to read the folder.
+        for alone, without labels but with flags, so that a deleted draft never counts
+        as current. One that is never delivered is a failure to read the folder.
         """
         validity = self._select(special_use)
         folder, rows, asked = self.folder, {}, set()
@@ -363,7 +364,7 @@ class IMAPProtocol(RetirementMailbox):
                 rows.update(self._fetch_headers(fresh[start:start + self.HEADER_BATCH], validity, special_use,
                                                 "FLAGS", "X-GM-LABELS"))
             for uid in asked.intersection(missing):
-                rows.update(self._fetch_headers([uid], validity, special_use))
+                rows.update(self._fetch_headers([uid], validity, special_use, "FLAGS"))
             asked.update(missing)
             if self._select(special_use) != validity or self.folder != folder:
                 raise MailboxProviderError("imap_inventory_changed")
