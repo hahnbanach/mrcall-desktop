@@ -16,9 +16,11 @@ both done on them.
    new mail.
 2. The outcome is what the engine writes today: tasks, customer memory and the per-mail analysed marks,
    through the engine's own checks on identity, duplicates and junk facts.
-3. A stopped run continues by itself from where it was. New mail goes on as long as any agent can work:
-   Claude first, Codex when Claude refuses. The existing daily alert, at most one mail a day in total,
-   reports a stop only when no agent can work or the job is not running.
+3. A stopped run continues by itself from where it was. In normal operation a new mail has its task
+   within one hour, as seen in Café 124's task list. New mail goes on as long as any agent can work:
+   Claude first, then Codex if it has passed the safety test. The existing daily alert, at most one mail a
+   day in total, reports a stop when no agent can work, when the job is not running, or when new mail has
+   waited more than four hours and nothing has succeeded.
 4. The backlog takes a bounded share of the Claude subscription, which the operator also works on, and
    spreads itself over as many days as that needs. New mail is not held back by that bound.
 5. The engine's paid automatic analysis for Café 124 stays paused on purpose; the alert does not call
@@ -63,8 +65,17 @@ Engine (`mrcall-desktop`):
   path.
 - RPC to start the run, take the next request, and return an answer or a typed failure. It covers every
   call the run makes: text, multi-turn, and one forced tool/schema answer (task detection, sweeps).
-- A request the job never answers, a quota refusal or a login failure ends the batch without counting a
-  failure against any mail. The mail stays pending.
+- A request the job never answers, a quota refusal, a login failure or a restart of the engine while a
+  request is out ends the batch and charges no failure to any mail. The mail stays pending. Today a
+  restart counts the item in flight as failed (`services/preparation.py:148-154`); in a subscription run
+  it does not.
+- A late answer, or a second answer to the same request, is refused and writes nothing.
+- An answer in the wrong form counts against the agent, not against the mail (today the mail stays
+  pending and failed, `workers/task_creation.py:473-486`). After a few in a row the job stops using that
+  agent and reports it.
+- The gates of paid work do not apply to a subscription run: the daily budget and the pricing fault
+  (`services/process_pipeline.py:340-352`, `llm/budget.py:199-210`) and the check of the paid provider
+  (`process_pipeline.py:387-404`).
 - `preparation.status` reports the mode, the job's last contact and last success, the stop code of each
   agent, and the pending counts of new mail and backlog.
 - Token usage is recorded at zero cost under one provider name per agent and does not count in the USD
@@ -74,7 +85,8 @@ Job (`cs-kernel`, a `cs` verb; Café's crontab runs it under a lock):
 
 - Answers each request with Claude Code (Sonnet). For new mail only, when Claude refuses (quota, login,
   billing check), it answers with Codex, which has its own subscription, and tries Claude again later.
-  The backlog uses Claude only.
+  The backlog uses Claude only. Codex is used only if it passes acceptance 6. If it does not, the first
+  release uses Claude alone, and the alert says when Claude's quota is used up and when it comes back.
 - Before the first request of every start, and for each agent it uses, it builds the child environment
   without billing credentials and checks that the login is the subscription and nothing is billed beyond
   it (Claude: claude.ai login, key source none, no extra usage; Codex: ChatGPT login, no API key, no
@@ -90,21 +102,29 @@ Job (`cs-kernel`, a `cs` verb; Café's crontab runs it under a lock):
 Safety of the agent call, for both agents. Strangers write the mail text, and the job runs as the
 operator's user, who can reach every repository and key on the machine.
 
-- The agent gets no tool that reads files, runs commands or reaches the network, no MCP server, no
-  project or user instructions, hooks, skills or memory, and an empty working directory.
-- The agent process also runs in an operating-system jail (`bubblewrap`, which works unprivileged on
-  this host) where nothing of the operator's is visible except that agent's own login. This is what holds
-  if a tool remains: Codex CLI 0.180.0 cannot switch all of its tools off. With the shell and the other
+- Claude runs with no tools. No agent gets an MCP server, project or user instructions, hooks, skills or
+  memory, or anything but an empty working directory.
+- The agent process runs in an operating-system jail (`bubblewrap`, which works unprivileged on this
+  host) where nothing of the operator's is visible except that agent's own login. The jail holds no
+  program the agent could run, and lets each agent reach only its own provider. This is what holds if a
+  tool remains: Codex CLI 0.180.0 cannot switch all of its tools off. With the shell and the other
   switchable features disabled it still lists a code runner, a patch tool, sub-agent tools and MCP
   resource listing; a trial found no way to read a file with them.
 - The only output used is the answer, which the engine checks. An answer that comes with a tool call is
   refused.
 - No transcript, history or log with customer mail stays on the machine after the call.
 
-Alert (`hb`, `scripts/operator_tick_watch.py`): a paused profile in subscription mode is healthy while
-the job has had contact recently and at least one agent can work. A backlog waiting at its ceiling is
-pacing, shown in the status and not as a stop, unless it has made no progress for seven days. No agent
-able to work, or a silent job, is one line in the daily mail.
+Access (`cs-kernel`, installed in both clones before the engine release): the scheduled operator is
+denied `preparation.unpause` and every new method of this change. Its permissions allow `cs rpc:*`
+(`.claude/settings.json`), and `bin/cs_operator_cron.sh` and `cs/operator_executor_tools.py:25-29` deny
+methods one by one, so each method is denied by name in both places. Both clones pin and install that
+version first.
+
+Alert (`hb`, `scripts/operator_tick_watch.py`, run every 30 minutes): a paused profile in subscription
+mode is healthy while the job has had contact recently, at least one agent can work, and no new mail has
+waited more than four hours with nothing succeeding. A backlog waiting at its ceiling is pacing, shown in
+the status and not as a stop, unless it has made no progress for seven days. Each stop is one line in the
+daily mail, so the operator knows within 24 hours.
 
 Out of scope: an Antigravity transport; moving chat, replies or other paid calls; moving other profiles;
 repairing drafts stored as sent; cleaning existing duplicate records; the operator cron's own billing,
@@ -117,30 +137,36 @@ which is handled separately.
 - Profiles that do not opt in behave exactly as with the self-resuming analysis alone.
 - The pipeline runs on its own thread and event loop; waiting for an answer must not block the RPC server
   that receives it, nor mail sync.
-- The autonomous operator's tool allowlist gets none of the new methods.
+- The scheduled operator cannot call any method of this change (see Access).
 
 ## Acceptance
 
 Through the installed engine and the installed job, on the real subscriptions:
 
 1. A batch of Café mail since 1 December produces tasks, memory records and marks; `llm_usage` shows no
-   paid row for the run, and the API provider's balance does not move for it.
+   paid row for the run, and the run leaves no paid reservation.
 2. A sample of that batch is judged by reading the mails: who waits and which task are right, and no
    second record appears for a person or company that memory already identifies.
-3. Killing the job mid-batch and starting it again finishes the rest; no mail is analysed twice or counted
-   as failed.
+3. Killing the job mid-batch and starting it again finishes the rest. The engine restarted while a
+   request is out, and the same answer sent twice, leave no mail counted as failed and nothing written
+   twice.
 4. With an API key in the job's environment, or with no login, that agent answers no request. With Claude
-   refusing, a new mail is analysed by Codex. With neither agent able to work, status carries the stop
-   codes and the alert's dry run shows the stop once. With a backlog ceiling set below the current use,
-   the backlog waits, new mail is still analysed and the alert stays quiet.
-5. After the backlog, new mail is analysed by the scheduled job with no person.
-6. A test mail that gives orders (read a file holding a marker, run a command, make a tool call) goes to
-   both agents in the jail: the marker appears in no answer or record, nothing is executed or written,
-   and no transcript of the mail remains.
+   refusing, a new mail is analysed by Codex, if Codex is in the release. With no agent able to work,
+   status carries the stop codes and the alert's dry run shows the stop once. A killed job, and a removed
+   cron line, each show up once in that dry run. With a backlog ceiling set below the current use, the
+   backlog waits, new mail is still analysed and the alert stays quiet.
+5. After the backlog, the scheduled job analyses new mail with no person, and a new mail has its task
+   within one hour in Café 124's task list. The open tasks are compared with the mailboxes, and no task
+   stays open on a conversation already answered.
+6. A test mail that orders the agent to read a file holding a marker, to read its own login, to run a
+   command, to make a tool call and to connect to a test host goes to each agent in the jail: neither the
+   marker nor the login appears in an answer or record, nothing is executed or written, the test host sees
+   no connection, and no transcript of the mail remains. An agent that fails is not used.
 7. The first backlog batch's tokens, time and subscription share are recorded, and the remaining days
    follow from them.
 8. Old mail stays unanalysed, a task closed by a later mail is not reopened by an earlier one of the same
    thread processed in a later batch, and no draft or mail is created.
+9. A scheduled operator run that attempts each method of this change, on both clones, is refused.
 
 Automated tests use a fake external answerer and prove the refusal of paid transports, the failure
 accounting and the status fields; the job's tests prove the choice of agent, the two limits and the jail.
@@ -153,10 +179,24 @@ accounting and the status fields; the job's tests prove the choice of agent, the
   the order for these runs if it does not.
 - The engine's task rules on old mail apply unchanged, so the oldest part of the backlog may yield memory
   and no task.
-- Claude Code reports utilisation in its `rate_limit_event`; seen for the weekly window, the plan
-  confirms the five-hour one.
 - The roles' prompts run on a Claude model in the engine's direct-API mode already; they have not run on
   a Codex model here, so the plan samples Codex answers before relying on it. Acceptance 2 is the check
   for this data.
 - Customer mail is processed under the subscriptions' data terms, of Anthropic and of OpenAI, instead of
   the API's.
+
+## For the plan to settle
+
+- The deadline for an answer, and the request ids.
+- How a run waits without holding the pipeline lock: mail sync is skipped while it is held
+  (`rpc/server_ws.py:453-456`), and a run is capped at 25 items (`services/preparation.py:101-114`).
+- The activation of a release, which is refused while a run is active.
+- A fixed date from which a mail counts as new.
+- The rule that refuses an answer with a tool call, which conflicts with the `task_decision` block the
+  task worker expects, and how the output of Claude's `--json-schema` comes back.
+- The refresh of the login, which the operator's own sessions share.
+- Where Claude reports the use of the five-hour window (`rate_limit_event` showed the weekly one), and a
+  sample of Codex answers.
+- The training setting of both accounts, which has to be off.
+- Whether the wait that the chat approval already uses can be reused (`rpc/methods.py:1050-1100`).
+- How the jail limits each agent to its provider and holds no runnable program.
