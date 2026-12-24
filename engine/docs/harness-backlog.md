@@ -4,6 +4,14 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **A mail over the model's context window is tried three times before it is suspended.** Discovered: 2026-12-24.
+  `ContextBoundExceeded` counts one failure per run (`zylch/services/preparation.py`), though the same mail cannot fit
+  on a later try. Recommendation: suspend it at the first refusal, and clear that when the model changes.
+
+- [ ] **A memory join reads one owner's analysis start date for all owners.** Discovered: 2026-12-24.
+  `zylch/memory/join.py` `_unprocessed` takes the first start date among the profile's current owners, sorted, and
+  applies it to every owner's mail. Recommendation: apply each owner's own date to that owner's rows.
+
 - [ ] **HIGH PRIORITY: an unsent Gmail draft is stored as mail our side sent, and the customer's mail can disappear from the tasks (discovered 2026-12-24).**
   - Cause: in All Mail, Gmail marks a draft with the label `\Draft` and without the
     IMAP flag. The sync criterion `NOT DRAFT` in `zylch/tools/email_archive.py`

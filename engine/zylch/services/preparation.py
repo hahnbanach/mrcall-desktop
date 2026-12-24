@@ -78,10 +78,6 @@ def _db():
             conn.exec_driver_sql(
                 "ALTER TABLE preparation_attempts ADD COLUMN dispatched INTEGER NOT NULL DEFAULT 0"
             )
-        if "paid" not in columns:
-            conn.exec_driver_sql(
-                "ALTER TABLE preparation_attempts ADD COLUMN paid INTEGER NOT NULL DEFAULT 0"
-            )
         try:
             yield conn
             conn.commit()
@@ -158,6 +154,8 @@ def preparation_run(owner, *, explicit=False):
             WHERE owner=?""",
             (run_id, batch_limit(), os.getpid(), time.time(), owner),
         )
+        # An explicit run over a pause reports into stop_reason; the pause's text comes back after it.
+        held = (row["stop_reason"], row["stopped_at"]) if row["paused"] else None
     token = _current.set((owner, run_id))
     try:
         yield
@@ -190,6 +188,13 @@ def preparation_run(owner, *, explicit=False):
                 WHERE owner=? AND run_id=?""",
                 (owner, run_id),
             )
+            if held and held[0]:
+                # Unless a person paused again meanwhile.
+                conn.exec_driver_sql(
+                    "UPDATE preparation_state SET stop_reason=? "
+                    "WHERE owner=? AND run_id=? AND paused=1 AND stopped_at IS ?",
+                    (held[0], owner, run_id, held[1]),
+                )
 
 
 def pause(owner):
@@ -214,16 +219,23 @@ def parse_since(value):
     return moment
 
 
-def unpause(owner, since=None):
-    """A person ends the pause. ``since`` leaves older mail alone; none analyzes all."""
+def unpause(owner, since=None, all_mail=False):
+    """A person ends the pause.
+
+    ``since`` leaves older mail alone. Without it a saved start date stays;
+    only ``all_mail`` removes it.
+    """
+    if since is not None and all_mail:
+        raise ValueError("Give a start date or ask for all mail, not both.")
     owner = _account(owner)
     saved = None if since is None else parse_since(since).isoformat()
     with _db() as conn:
         _ensure(conn, owner)
         conn.exec_driver_sql(
             """UPDATE preparation_state SET paused=0, stop_reason='', stop_cause='', stop_code='',
-            stopped_at=NULL, retry_at=0, analyze_since=? WHERE owner=?""",
-            (saved, owner),
+            stopped_at=NULL, retry_at=0,
+            analyze_since=CASE WHEN ? THEN NULL ELSE COALESCE(?, analyze_since) END WHERE owner=?""",
+            (bool(all_mail), saved, owner),
         )
 
 
@@ -329,19 +341,11 @@ def provider_refused(code):
 
 
 def record_payment():
-    """A paid call of this run settled: its item has been paid for and no stop holds."""
+    """A paid call of this run settled: no stop holds."""
     active = _current.get()
     if not active:
         return
-    item = _in_item.get()
     try:
-        if item and item[3]:
-            owner, stage, source, run_id = item
-            with _db() as conn:
-                conn.exec_driver_sql(
-                    "UPDATE preparation_attempts SET paid=1 WHERE owner=? AND stage=? AND source=? AND run_id=?",
-                    (owner, stage, source, run_id),
-                )
         clear_stop(active[0])
     except Exception:
         # The answer is already paid for: hand it to the caller all the same.
@@ -503,19 +507,11 @@ def _stop(owner, run_id, reason):
     if run_id:
         with _db() as conn:
             conn.exec_driver_sql(
-                "UPDATE preparation_state SET stop_reason=? WHERE owner=? AND run_id=?",
+                # A person's pause keeps its own text.
+                "UPDATE preparation_state SET stop_reason=? "
+                "WHERE owner=? AND run_id=? AND (paused=0 OR stop_reason='')",
                 (reason, _account(owner), run_id),
             )
-
-
-def _paid(owner, stage, source):
-    with _db() as conn:
-        return bool(
-            conn.exec_driver_sql(
-                "SELECT paid FROM preparation_attempts WHERE owner=? AND stage=? AND source=?",
-                (_account(owner), stage, source),
-            ).scalar()
-        )
 
 
 def bounded_item(stage=None):
@@ -544,15 +540,19 @@ def bounded_item(stage=None):
                 _finish(self.owner_id, key, source, admitted, False, refused=True, preserve_after_dispatch=True)
                 return None
             except ProviderStopped:
-                # Not the source's fault, unless its earlier calls were paid for.
+                # Never the source's fault, even after calls that were paid for.
                 _finish(
                     self.owner_id, key, source, admitted, False,
-                    refused=not _paid(self.owner_id, key, source), preserve_after_dispatch=True,
+                    refused=True, preserve_after_dispatch=True,
                 )
                 raise
             except PreparationStopped:
-                # The reason is already saved by whoever stopped the run.
-                _finish(self.owner_id, key, source, admitted, False, refused=True)
+                # The reason is already saved by whoever stopped the run. An item a
+                # provider refusal interrupts is not charged either.
+                _finish(
+                    self.owner_id, key, source, admitted, False,
+                    refused=True, preserve_after_dispatch=stop_state(self.owner_id)[0] == "provider",
+                )
                 raise
             except ContextBoundExceeded as exc:
                 # This source alone is too large: count it, so the queue moves on.
@@ -605,7 +605,8 @@ def status(owner):
         ).scalar_one()
     if row["running"] and not _alive(row["pid"]):
         row["running"] = False
-        row["stop_reason"] = "Previous run was interrupted; incomplete items remain pending."
+        if not row["paused"]:
+            row["stop_reason"] = "Previous run was interrupted; incomplete items remain pending."
     row.pop("pid")
     with _db() as conn:
         row["failed_items"] = [
@@ -623,7 +624,7 @@ def status(owner):
     row["next_run_limit"] = batch_limit()
     if not row["running"]:
         row["limit"] = row["next_run_limit"]
-    if row["attempted"] >= row["limit"] and not row["running"]:
+    if row["attempted"] >= row["limit"] and not row["running"] and not row["paused"]:
         row["stop_reason"] = "Batch limit reached; resume starts another bounded run."
     return row
 
