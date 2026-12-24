@@ -1,6 +1,7 @@
-"""Real private SQLite + registered dispatcher + hostile Sent fixtures."""
+"""Registered dispatcher over the synthetic mailbox, retired private routes, hostile Sent fixtures."""
 
 import asyncio
+import contextlib
 import json
 from datetime import datetime
 from email.message import EmailMessage
@@ -9,17 +10,24 @@ from concurrent.futures import ThreadPoolExecutor
 import threading
 import time
 import pytest
+from tests.assignments.native_mailbox import NativeMailbox, install
+from zylch.services.mailbox_draft_mime import build, handle
 from zylch.storage import database as db
 from zylch.storage.models import Draft
-from zylch.storage.storage import Storage
 from zylch.rpc import exact_drafts as rpc
 from zylch.services import exact_draft_delivery as evidence
-from zylch.services.request_policy import policy_scope, ReadOnlyViolation
+from zylch.services.request_policy import policy_scope
 
 OWNER = "alice@example.test"
 UID = "owner-uid"
 ID = "12345678-1234-1234-1234-123456789abc"
 MID = "<sent@example.test>"
+
+
+def legacy_row():
+    """A private draft an older engine kept: retained evidence, never an editable draft."""
+    return Draft(id=ID, owner_id=OWNER, to_addresses=["customer@example.test"], subject="Quote",
+                 body="Hello", body_format="plain", status="draft")
 
 
 @pytest.fixture
@@ -32,24 +40,26 @@ def row(tmp_path, monkeypatch):
     monkeypatch.setenv("ZYLCH_DB_PATH", str(tmp_path / "private.sqlite"))
     monkeypatch.setenv("EMAIL_ADDRESS", OWNER)
     monkeypatch.setenv("OWNER_ID", UID)
-    Draft.__table__.create(db.get_engine())
+    db.Base.metadata.create_all(db.get_engine(), tables=db.profile_tables())
     with db.get_session() as current:
-        current.add(
-            Draft(
-                id=ID,
-                owner_id=OWNER,
-                to_addresses=["customer@example.test"],
-                subject="Quote",
-                body="Hello",
-                body_format="plain",
-                status="draft",
-            )
-        )
-    store = object.__new__(Storage)
-    monkeypatch.setattr(Storage, "get_instance", lambda: store)
-    yield store.get_draft(OWNER, ID)
+        current.add(legacy_row())
+    install(monkeypatch)
+    yield {"id": ID, "to_addresses": ["customer@example.test"], "subject": "Quote", "body": "Hello",
+           "body_format": "plain"}
     clear_session()
     db.dispose_engine()
+
+
+def mailbox_draft(**changes):
+    fields = {"to": ["customer@example.test"], "subject": "Quote", "body": "Hello", **changes}
+    return NativeMailbox(OWNER).create_draft(build(OWNER, **fields))["id"]
+
+
+def untouched(before):
+    with db.get_session() as current:
+        legacy = current.query(Draft).one()
+        assert (legacy.id, legacy.status, legacy.body) == (ID, "draft", "Hello")
+    assert NativeMailbox.drafts == before and not NativeMailbox.trash and not NativeMailbox.delivered
 
 
 def call(method, **params):
@@ -114,64 +124,64 @@ def provider(monkeypatch):
     return state
 
 
-def test_inspect_discard_ack_stale(row):
-    first = call("drafts.inspect", draft_id=ID)
-    assert first["engine_owner_uid"] == UID and first["owner_id"] == OWNER
-    assert first["automatic_reconciliation"] is False
-    with db.get_session() as current:
-        current.query(Draft).filter_by(id=ID).one().body = "Changed"
-    assert (
-        call("drafts.discard_exact", draft_id=ID, expected_snapshot=first["expected_snapshot"])[
-            "reason"
-        ]
-        == "stale_snapshot"
-    )
-    current = call("drafts.inspect", draft_id=ID)
-    deleted = call(
-        "drafts.discard_exact", draft_id=ID, expected_snapshot=current["expected_snapshot"]
-    )
-    assert deleted["discarded"] and deleted["consumed_snapshot"] == current["expected_snapshot"]
-    assert call("drafts.inspect", draft_id=ID)["reason"] == "not_found"
+def test_inspect_reads_the_current_mailbox_draft_and_never_the_private_row(row):
+    assert call("drafts.inspect", draft_id=ID)["cause"] == "draft_mailbox_mismatch"
+    native = mailbox_draft()
+    identifier = handle(OWNER, native)
+    first = call("drafts.inspect", draft_id=identifier)
+    assert first["ok"] and first["draft"]["owner_id"] == OWNER
+    assert first["draft"]["body"].strip() == "Hello" and first["draft"]["to"] == ["customer@example.test"]
+    NativeMailbox.drafts[native]["raw"] = build(OWNER, to=["customer@example.test"], subject="Quote", body="Changed")
+    assert call("drafts.inspect", draft_id=identifier)["draft"]["body"].strip() == "Changed"
+    NativeMailbox.drafts.clear()
+    gone = call("drafts.inspect", draft_id=identifier)
+    assert not gone["ok"] and gone["draft"] is None and gone["cause"] == "draft_not_found"
 
 
-def test_full_id_owner(row):
-    assert call("drafts.inspect", draft_id=ID[:8])["reason"] == "not_found"
-    with db.get_session() as current:
-        current.query(Draft).filter_by(id=ID).one().owner_id = "other@example.test"
-    assert call("drafts.inspect", draft_id=ID)["reason"] == "not_found"
+def test_a_handle_of_another_owner_or_a_shortened_one_is_not_read(row):
+    native = mailbox_draft()
+    foreign = handle("other@example.test", native)
+    for identifier in (foreign, handle(OWNER, native)[:-2], native):
+        answer = call("drafts.inspect", draft_id=identifier)
+        assert not answer["ok"] and "draft" not in answer or answer["draft"] is None, answer
 
 
-@pytest.mark.parametrize(
-    "method,params",
-    [
-        (rpc.drafts_discard_exact, {"draft_id": ID, "expected_snapshot": "x"}),
-        (rpc.drafts_reconcile_external, {"draft_id": ID, "sent_message_id": MID}),
-    ],
-)
-def test_read_only_mutation_refusal(row, method, params):
-    with policy_scope("read_only"), pytest.raises(ReadOnlyViolation):
-        asyncio.run(method(params, None))
+RETIRED = {
+    "drafts.discard_exact": {"draft_id": ID, "expected_snapshot": "x"},
+    "drafts.reconcile_external": {"draft_id": ID, "sent_message_id": MID},
+    "drafts.publish_review": {"draft_id": ID, "expected_snapshot": "x"},
+    "drafts.retire_sent_mirror": {"draft_id": ID, "expected_snapshot": "x", "commit": True},
+    "drafts.operator_send_inspect": {"draft_id": ID},
+    "drafts.send_operator": {"draft_id": ID, "expected_snapshot": "x", "operation_id": "o"},
+}
 
 
-def test_exact_sent_actual_date_idempotence(row, provider):
+@pytest.mark.parametrize("mode", ["read_only", None])
+@pytest.mark.parametrize("method", sorted(RETIRED))
+def test_retired_private_routes_refuse_and_change_nothing(row, provider, method, mode):
+    mailbox_draft()
+    before = dict(NativeMailbox.drafts)
+    with policy_scope(mode) if mode else contextlib.nullcontext():
+        answer = asyncio.run(rpc.METHODS[method](RETIRED[method], None))
+    assert answer["ok"] is False and answer["cause"] == "legacy_private_draft_route_retired"
+    assert answer["effect_certainty"] == "not-dispatched"
+    assert answer["next_action"] == "use-mailbox-draft-operations"
+    assert not provider.commands
+    untouched(before)
+
+
+def verify(row):
+    return evidence.verify_sent(OWNER, row, MID)
+
+
+def test_exact_sent_evidence_returns_the_actual_date(row, provider):
     provider.payloads = [raw(row)]
-    answer = call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)
-    assert answer["reconciled"] and not answer["idempotent"]
-    assert answer["sent_at"] == "2026-10-13T10:00:00" and provider.disconnected
-    assert call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["idempotent"]
-    assert (
-        call("drafts.reconcile_external", draft_id=ID, sent_message_id="<other@example.test>")[
-            "reason"
-        ]
-        == "conflicting_sent_evidence"
-    )
+    assert verify(row) == datetime(2026, 10, 13, 10) and provider.disconnected
 
 
 def test_gmail_subject_fold_preserves_exact_sent_identity(row, provider):
     provider.payloads = [raw(row).replace(b"Subject: Quote\n", b"Subject:\n Quote\n")]
-    answer = call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)
-    assert answer["ok"] and answer["reconciled"]
-    assert Storage.get_instance().get_draft(OWNER, ID)["sent_message_id"] == MID
+    assert verify(row) == datetime(2026, 10, 13, 10)
 
 
 @pytest.mark.parametrize(
@@ -186,116 +196,66 @@ def test_gmail_subject_fold_preserves_exact_sent_identity(row, provider):
 )
 def test_hostile_evidence(row, provider, header, value, reason):
     provider.payloads = [raw(row, **{header: value})]
-    assert call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["reason"] == reason
-    assert Storage.get_instance().get_draft(OWNER, ID)["status"] == "draft"
+    with pytest.raises(evidence.EvidenceRefusal, match="^" + reason + "$"):
+        verify(row)
+    assert provider.disconnected
 
 
-def test_substring_ambiguity(row, provider):
-    provider.payloads = [raw(row, **{"Message-ID": "<prefixsent@example.test>"})]
-    assert (
-        call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["reason"]
-        == "sent_message_not_found"
-    )
-    provider.payloads = [raw(row), raw(row)]
-    assert (
-        call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["reason"]
-        == "ambiguous_sent_evidence"
-    )
-
-
-def test_claim_during_verification(row, monkeypatch):
-    def verification(owner, draft, mid):
-        with db.get_session() as current:
-            current.query(Draft).filter_by(id=ID).one().status = "sending"
-        return datetime(2026, 10, 13)
-
-    monkeypatch.setattr(evidence, "verify_sent", verification)
-    assert (
-        call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["reason"]
-        == "stale_snapshot"
-    )
-    assert Storage.get_instance().get_draft(OWNER, ID)["status"] == "sending"
+def test_substring_ambiguity_and_changed_body(row, provider):
+    for payloads, changed, reason in (
+        ([raw(row, **{"Message-ID": "<prefixsent@example.test>"})], {}, "sent_message_not_found"),
+        ([raw(row), raw(row)], {}, "ambiguous_sent_evidence"),
+        ([raw(row)], {"body": "Changed"}, "body_mismatch"),
+    ):
+        provider.payloads = payloads
+        with pytest.raises(evidence.EvidenceRefusal, match="^" + reason + "$"):
+            verify({**row, **changed})
 
 
 def test_writer_reservation(row):
-    from zylch.services.task_assignment_draft_transaction import locked_row, session
+    """A held private row keeps every other writer out until its transaction ends."""
+    from zylch.services.exact_draft_transaction import locked_row, session
 
+    with db.get_session() as current:
+        stored = current.query(Draft).one().to_dict()
     started = threading.Event()
 
     def claim():
         started.set()
-        return Storage.get_instance().claim_draft_for_send(OWNER, ID)
+        with db.get_session() as current:
+            return current.query(Draft).filter_by(id=ID, status="draft").update({"status": "sending"})
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        with locked_row(OWNER, ID, row):
+        with locked_row(OWNER, ID, stored):
             future = pool.submit(claim)
             assert started.wait(2) and not future.done()
             with session() as current:
                 current.delete(current.query(Draft).filter_by(id=ID).one())
-        assert future.result(timeout=5) is False
+        assert future.result(timeout=5) == 0
 
 
 def test_authenticated_owner_mismatch(row):
     from zylch.auth import set_session
 
+    assert call("drafts.operation_status", operation_id="unknown") == {"ok": False, "operation": None}
     set_session("foreign-uid", OWNER, "fixture-token", int((time.time() + 3600) * 1000))
-    assert call("drafts.inspect", draft_id=ID)["reason"] == "owner_profile_mismatch"
-    assert (
-        call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["reason"]
-        == "owner_profile_mismatch"
-    )
-
-
-def test_assignment_scoped_origin_refuses_mutations(row):
-    from zylch.services.task_assignment_draft_policy import scope
-
-    with scope("<root@example.test>"), pytest.raises(ReadOnlyViolation):
-        asyncio.run(rpc.drafts_reconcile_external({"draft_id": ID, "sent_message_id": MID}, None))
-
-
-def test_live_claim_and_body_change(row, provider):
-    with db.get_session() as current:
-        current.query(Draft).filter_by(id=ID).one().body = "Changed"
-    provider.payloads = [raw(row)]
-    assert (
-        call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["reason"]
-        == "body_mismatch"
-    )
-    with db.get_session() as current:
-        current.query(Draft).filter_by(id=ID).one().status = "sending"
-    first = call("drafts.inspect", draft_id=ID)
-    assert (
-        call("drafts.discard_exact", draft_id=ID, expected_snapshot=first["expected_snapshot"])[
-            "reason"
-        ]
-        == "send_in_flight"
-    )
-    assert (
-        call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["reason"]
-        == "send_in_flight"
-    )
+    answer = call("drafts.operation_status", operation_id="unknown")
+    assert answer["cause"] == "owner_profile_mismatch" and answer["operation"] is None
 
 
 @pytest.mark.parametrize(
     "html",
     ["<p>Entirely different edited proposal.</p>", '<a href="https://foreign.example">Hello</a>'],
 )
-def test_alternative_cannot_hide_material_change_direct_and_rpc(row, provider, html):
+def test_alternative_cannot_hide_material_change(row, provider, html):
     from email.parser import BytesParser
     from email import policy
 
     message = BytesParser(policy=policy.default).parsebytes(raw(row))
     message.add_alternative(html, subtype="html")
-    changed = message.as_bytes()
-    with pytest.raises(evidence.EvidenceRefusal, match="ambiguous_body"):
-        evidence.verify_message(changed, row, MID, UID, OWNER)
-    provider.payloads = [changed]
-    result = call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)
-    assert result["reason"] == "ambiguous_body" and not result["reconciled"]
-    saved = Storage.get_instance().get_draft(OWNER, ID)
-    assert (
-        saved["status"] == "draft" and saved["sent_message_id"] is None and saved["sent_at"] is None
-    )
+    provider.payloads = [message.as_bytes()]
+    with pytest.raises(evidence.EvidenceRefusal, match="^ambiguous_body$"):
+        verify(row)
 
 
 def test_simple_consistent_alternative_accepted(row, provider):
@@ -305,41 +265,4 @@ def test_simple_consistent_alternative_accepted(row, provider):
     message = BytesParser(policy=policy.default).parsebytes(raw(row))
     message.add_alternative("<p>Hello</p>", subtype="html")
     provider.payloads = [message.as_bytes()]
-    assert call("drafts.reconcile_external", draft_id=ID, sent_message_id=MID)["reconciled"]
-
-
-def test_discard_preflight_is_same_guarded_snapshot_without_writes(row):
-    inspected = call("drafts.inspect", draft_id=ID)
-    answer = call(
-        "drafts.discard_exact",
-        draft_id=ID,
-        expected_snapshot=inspected["expected_snapshot"],
-        dry_run=True,
-    )
-    assert answer["would_discard"] and not answer["discarded"]
-    assert answer["expected_snapshot"] == inspected["expected_snapshot"]
-    assert call("drafts.inspect", draft_id=ID) == inspected
-
-
-def test_discard_preflight_refuses_assignment_authority(row, monkeypatch):
-    import contextlib
-    from zylch.services import task_assignment_email_effect as effects
-    from zylch.services.task_assignment_types import AssignmentError
-
-    @contextlib.contextmanager
-    def refuse(owner, draft):
-        raise AssignmentError("Assignment holds this email")
-        yield
-
-    monkeypatch.setattr(effects, "effect", refuse)
-    inspected = call("drafts.inspect", draft_id=ID)
-    assert (
-        call(
-            "drafts.discard_exact",
-            draft_id=ID,
-            expected_snapshot=inspected["expected_snapshot"],
-            dry_run=True,
-        )["reason"]
-        == "state_or_authority_changed"
-    )
-    assert call("drafts.inspect", draft_id=ID) == inspected
+    assert verify(row) == datetime(2026, 10, 13, 10)
