@@ -14,10 +14,10 @@ Wilson/Rossi incident). All of that logic moves here verbatim;
 
 import asyncio  # noqa: F401  — imported here so callers can reference
 import logging
-from typing import Dict, List, TYPE_CHECKING
+from typing import Dict, List, Optional, TYPE_CHECKING
 
 from zylch.llm import external
-from zylch.workers.task_answered import only_to_us
+from zylch.workers.task_answered import OpenTask, addresses, only_to_us, open_tasks
 from zylch.workers.task_contact_identity import resolve_contact_identity
 from zylch.workers.task_creation import (
     _pick_force_update_target,
@@ -81,9 +81,7 @@ async def analyze_recent_email_events(
     thread_all_emails: Dict[str, List[Dict]] = {}
 
     # Deduplicate: latest email per thread
-    # Also track if user replied after the contact's last email
     threads: Dict[str, Dict] = {}
-    user_replied: Dict[str, float] = {}  # thread_id → latest user reply ts
     for email in all_emails:
         email_id = email.get("id")
         thread_id = email.get("thread_id") or email_id
@@ -99,32 +97,16 @@ async def analyze_recent_email_events(
         # re-analyze them.
         thread_all_emails.setdefault(thread_id, []).append(email)
 
-        # Auto-reply guard (2026-05-06):
-        #
-        # 1. user_replied: tracks LATEST REAL user reply per
-        #    thread. A user-from auto-response (out-of-office,
-        #    vacation responder, server auto-ack like
-        #    support@example.com) is NOT user engagement and must
-        #    not trigger the "user replied after contact → close"
-        #    path. Without this guard, support@'s auto-ack would
-        #    have closed any task on its thread on the next
-        #    update — silent regression.
-        #
-        # 2. threads-winner: a user-from auto-reply MUST NOT
-        #    shadow a real contact email behind it. Real case:
-        #    customer mails "please configure X", server auto-acks
-        #    "we received your request"; latest-by-ts is the
-        #    auto-ack, so without filtering threads[tid] would be
-        #    the auto-ack, _collect would return None (skip), and
-        #    the customer's actionable email C1 would never be
-        #    analyzed. Skip user-auto from the threads dedup so
-        #    the previous contact email surfaces as the winner
-        #    and gets analyzed normally.
-        if is_user and not is_auto:
-            prev = user_replied.get(thread_id, 0)
-            if ts > prev:
-                user_replied[thread_id] = ts
-
+        # Auto-reply guard (2026-05-06): a user-from auto-reply MUST NOT
+        # shadow a real contact email behind it. Real case:
+        # customer mails "please configure X", server auto-acks
+        # "we received your request"; latest-by-ts is the
+        # auto-ack, so without filtering threads[tid] would be
+        # the auto-ack, _collect would return None (skip), and
+        # the customer's actionable email C1 would never be
+        # analyzed. Skip user-auto from the threads dedup so
+        # the previous contact email surfaces as the winner
+        # and gets analyzed normally.
         if is_user and is_auto:
             # Don't promote user-auto into the threads winner.
             #
@@ -168,58 +150,6 @@ async def analyze_recent_email_events(
     # older one keeps its memory and gets no task decision.
     for thread_id, email in list(threads.items()):
         if (email.get("date_timestamp") or 0) < decided_up_to.get(thread_id, 0):
-            _mark_thread_nonuser_processed(thread_id)
-            del threads[thread_id]
-
-    # Remove threads where user replied after the contact's
-    # last email — the task is already handled
-    for thread_id in list(threads.keys()):
-        email = threads[thread_id]
-        from_email = email.get("from_email", "").lower()
-        is_user = from_email in user_emails
-        if is_user:
-            continue  # Already a user email, handled in phase 1 below
-        contact_ts = email.get("date_timestamp") or 0
-        reply_ts = user_replied.get(thread_id, 0)
-        if reply_ts > contact_ts:
-            # User replied after contact — close any open task (Fix D:
-            # lookup by THREAD, not just by current contact_email, so we
-            # close tasks opened on a different participant too).
-            thread_tasks = worker.storage.get_tasks_by_thread(
-                worker.owner_id, thread_id, open_only=True
-            )
-            for t in thread_tasks:
-                worker.storage.complete_task_item(
-                    worker.owner_id,
-                    t["id"],
-                    actor="detect.email.user_replied",
-                    why=(
-                        f"user replied in thread {thread_id} after the "
-                        f"contact's last message from {from_email}"
-                    ),
-                )
-                logger.info(
-                    f"[TASK] Auto-closed task {t['id']} for thread "
-                    f"{thread_id} (user replied in thread)"
-                )
-            # Fallback by contact (in case task has no source email yet
-            # linked to the thread).
-            existing_task = worker.storage.get_task_by_contact(worker.owner_id, from_email)
-            if existing_task and not any(t["id"] == existing_task["id"] for t in thread_tasks):
-                worker.storage.complete_task_item(
-                    worker.owner_id,
-                    existing_task["id"],
-                    actor="detect.email.user_replied",
-                    why=(
-                        f"user replied to {from_email} in thread {thread_id} "
-                        f"(task matched by contact, not by thread)"
-                    ),
-                )
-                logger.info(
-                    f"[TASK] Auto-closed task {existing_task['id']} for "
-                    f"{from_email} (user replied in thread)"
-                )
-            # Fix C: mark ALL non-user siblings processed, not only winner
             _mark_thread_nonuser_processed(thread_id)
             del threads[thread_id]
 
@@ -473,6 +403,8 @@ async def analyze_recent_email_events(
         key=lambda it: 1 if it[0] == "user_reply" else 0,
     )
     undecided = 0
+    made_from: Dict[str, float] = {}  # the mails that this run has turned into tasks
+    still_open: Optional[List[OpenTask]] = None
     for item in ordered_items:
         kind = item[0]
         email = item[1]
@@ -481,75 +413,40 @@ async def analyze_recent_email_events(
         from_email = email.get("from_email", "").lower()
 
         if kind == "user_reply":
-            # User reply: close tasks on thread + tasks on each recipient
+            # Our mail closes the tasks that it answers (task_answered.py). The
+            # replies come last, so one look serves all of them.
+            if still_open is None:
+                still_open = open_tasks(worker.owner_id, user_emails, made_from)
             worker.storage.mark_email_task_processed(worker.owner_id, email_id)
-            thread_tasks = (
-                worker.storage.get_tasks_by_thread(worker.owner_id, thread_id, open_only=True)
-                if thread_id
-                else []
-            )
-            if not thread_tasks:
-                # F3: per-thread close path produced nothing. Per-recipient
-                # fallback below is the only remaining presidio. Log enough
-                # state to reproduce next time (RC-1: get_tasks_by_thread
-                # returning empty when the live DB has tasks on the thread).
-                logger.debug(
-                    f"[TASK] user_reply thread_tasks=EMPTY "
-                    f"thread_id={thread_id} email_id={email_id} "
-                    f"from_email={from_email} — falling back to recipients"
-                )
-            for t in thread_tasks:
-                worker.storage.complete_task_item(
+            answered = [task for task in still_open if task.reply == email_id]
+
+            # Only a mail that answers nothing falls back to its recipients, To
+            # AND Cc: it closes the first task of each one that is older than
+            # the mail. A reply belongs to the conversation of the mail that it
+            # answers; closing another task would hide a customer who waits.
+            if not (email.get("in_reply_to") or email.get("references")):
+                sent_at = email.get("date_timestamp") or 0
+                for addr in addresses(email.get("to_email")) + addresses(email.get("cc_email")):
+                    if addr not in user_emails:
+                        answered += [
+                            task
+                            for task in still_open
+                            if task.contact == addr and sent_at > task.opened
+                        ][:1]
+            for task in dict.fromkeys(answered):
+                still_open.remove(task)
+                if worker.storage.complete_task_item(
                     worker.owner_id,
-                    t["id"],
+                    task.id,
                     actor="detect.email.user_replied",
                     why=(
-                        f"user reply {email_id} landed in thread {thread_id} — "
-                        f"the task is answered"
+                        f"our reply {email_id} is the newest mail of the task's conversation"
+                        if task.reply == email_id
+                        else f"our mail {email_id} is addressed to {task.contact}, who had "
+                        f"this task open"
                     ),
-                )
-                logger.debug(
-                    f"[TASK] dedup/close task_id={t['id']} thread_id={thread_id} decision=user_replied"
-                )
-
-            # F1: per-recipient fallback iterates To AND Cc. The original
-            # code only walked to_email, so a user reply with the contact
-            # in Cc never closed that contact's task (real case: ExampleCorp
-            # thread on examplebiz profile, 2026-04-30).
-            def _split_addrs(raw) -> list:
-                if not raw:
-                    return []
-                if isinstance(raw, list):
-                    raw = ", ".join(raw)
-                out = []
-                for a in raw.split(","):
-                    a = a.strip().lower()
-                    if "<" in a and ">" in a:
-                        a = a.split("<")[1].split(">")[0].strip()
-                    if a:
-                        out.append(a)
-                return out
-
-            recipients = _split_addrs(email.get("to_email")) + _split_addrs(
-                email.get("cc_email")
-            )
-            seen_addrs = set()
-            for addr in recipients:
-                if addr in seen_addrs or addr in user_emails:
-                    continue
-                seen_addrs.add(addr)
-                existing = worker.storage.get_task_by_contact(worker.owner_id, addr)
-                if existing and not any(t["id"] == existing["id"] for t in thread_tasks):
-                    worker.storage.complete_task_item(
-                        worker.owner_id,
-                        existing["id"],
-                        actor="detect.email.user_replied",
-                        why=(
-                            f"user reply {email_id} addressed {addr}, who had "
-                            f"this task open"
-                        ),
-                    )
-                    logger.info(f"[TASK] Auto-closed task for {addr} (user replied)")
+                ):
+                    logger.info(f"[TASK] Auto-closed task {task.id} (our mail {email_id})")
             # Fix C: mark ALL non-user siblings processed when the thread
             # winner is a user reply — otherwise they leak to the next run
             # and regenerate a duplicate task.
@@ -714,6 +611,7 @@ async def analyze_recent_email_events(
                     }
                 )
                 worker.storage.store_task_item(worker.owner_id, result)
+                made_from[email_id] = email.get("date_timestamp") or 0
                 action_count += 1
                 logger.debug(
                     f"[TASK] create new task thread_id={thread_id} "

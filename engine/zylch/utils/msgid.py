@@ -52,6 +52,11 @@ def canonical_draft_thread_id(value: Optional[str]) -> Optional[str]:
     return value
 
 
+def is_message_id(value: str) -> bool:
+    """True for exactly one `<id-left@id-right>`, false for a header with free text."""
+    return bool(_MSGID.match(value))
+
+
 def unescape_ids(header: str) -> str:
     """A threading header with the ids as their mail programs wrote them.
 

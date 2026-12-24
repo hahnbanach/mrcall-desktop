@@ -15,6 +15,11 @@ Enforcement gaps, missing tooling, and documentation debt.
   analysis or maintenance."; the analysis after `tasks.solve` calls the same function. Same reason for a review of its own.
 - [ ] **The warnings on unreadable sources of a task cannot be read in the journal (discovered 2026-12-24).** The lines
   `[assignment-mail]` and `[task-roots]` appear there only as `[finance] … event=processing`, without the ID.
+- [ ] **The closing of answered tasks has three gaps (discovered 2026-12-24).** They concern `zylch/workers/task_answered.py`:
+  - A reply that leaves while the analysis is making the task is older than the task, so that task stays open.
+  - A mail that the server never hands over holds back the closings of all conversations in its mailbox. Nothing gives
+    up on such a mail.
+  - The Desktop app shows a closing only after its next refresh (`app/src/renderer/src/views/Update.tsx`).
 - [ ] **An engine error after a request can be reported as a wrong answer.** Discovered: 2026-12-24.
   In a subscription analysis run, a `ValueError` raised by the engine's own code
   while it extracts memory, after the agent was asked, counts as `format`.
@@ -144,10 +149,10 @@ Enforcement gaps, missing tooling, and documentation debt.
     rule for new mail, but the rows already stored on a user's computer stay in `emails`:
     the repair script is not part of the app.
   - Impact: when such a row is newer than the customer's mail,
-    `zylch/workers/task_creation_email.py` takes it for our reply. It completes the open
-    tasks of the thread and the open task of the contact, with actor
-    `detect.email.user_replied`. It also marks the mails of the thread as processed, and
-    `unprocessed_email_filters` in `zylch/storage/storage.py` never offers them again.
+    `zylch/workers/task_answered.py` takes it for our reply and completes the open tasks
+    of the conversation that are older than the row. The task detection also marks the
+    mails of the thread as processed, and `unprocessed_email_filters` in
+    `zylch/storage/storage.py` never offers them again.
   - Smaller effects: the warning `already_answered` of a person's reply can be false, and
     does not refuse it; `emails.needs_reply` can take the row for an earlier answer of
     ours; the reply model reads the row as an outbound mail; the writing-style trainer

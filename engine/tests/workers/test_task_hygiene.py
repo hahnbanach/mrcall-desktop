@@ -69,6 +69,7 @@ def _insert_email(
     subject: str = "Hello",
     body: str = "Some actionable body text worth a task.",
     to_email: str = "alice@example.com",
+    **columns,
 ) -> str:
     """Insert one email row and return its id.
 
@@ -99,6 +100,7 @@ def _insert_email(
                 snippet=body[:60],
                 is_auto_reply=is_auto_reply,
                 has_attachments=False,
+                **columns,
             )
         )
     return eid
@@ -388,7 +390,8 @@ async def test_refused_calls_stop_neither_paid_decisions_nor_replies(fresh_db):
     """A run whose attempts are used up refuses every further call. The decisions it
     has paid for and the replies of ours, which come last, still count."""
     from zylch.storage import Storage
-    from zylch.workers.task_creation_email import analyze_recent_email_events
+    from zylch.storage.database import get_session
+    from zylch.storage.models import TaskItem
 
     owner = "owner-used-up"
     refused = [_insert_email(owner, from_email=f"c{n}@example.org", age_days=1) for n in range(4)]
@@ -396,6 +399,8 @@ async def test_refused_calls_stop_neither_paid_decisions_nor_replies(fresh_db):
     asked = _insert_email(owner, from_email="a@example.org", thread_id="answered", age_days=4)
     task = {"event_type": "email", "event_id": asked, "title": "Answer", "action_required": True}
     Storage().store_task_item(owner, {**task, "sources": {"emails": [asked]}})
+    with get_session() as session:  # made before our reply
+        session.query(TaskItem).update({"created_at": datetime.now() - timedelta(days=3.5)})
     _insert_email(
         owner,
         from_email="alice@example.com",

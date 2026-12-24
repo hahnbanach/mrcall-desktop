@@ -515,7 +515,10 @@ def _sync(client, storage):
 
 @pytest.fixture
 def waiting(storage, monkeypatch):
-    """A customer's stored mail with an open task, and the mailbox it came from."""
+    """A customer's stored mail, its mailbox, and the task made from it two hours ago."""
+    from zylch.storage.database import get_session
+    from zylch.storage.models import TaskItem
+
     monkeypatch.setenv("EMAIL_ADDRESS", OWNER)
     archive, sent = FakeFolder(uidvalidity=303), FakeFolder(uidvalidity=202)
     archive.add(90, _in_conversation(CUSTOMER, "customer@example.com", OWNER, hours_ago=3))
@@ -531,6 +534,9 @@ def waiting(storage, monkeypatch):
         "sources": {"emails": [mail["id"]], "thread_id": mail["thread_id"]},
     }
     assert storage.store_task_item(OWNER, task)
+    made = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=2)
+    with get_session() as session:
+        session.query(TaskItem).update({"created_at": made})
 
     def closed_by():
         (stored,) = storage.get_tasks_by_thread(OWNER, mail["thread_id"], open_only=False)
@@ -576,10 +582,36 @@ def test_a_mail_that_answers_nobody_keeps_the_task_open(storage, waiting, last):
     assert closed_by()[1] is None
 
 
-def test_a_failure_to_close_tasks_does_not_fail_the_sync(storage, waiting, monkeypatch, caplog):
-    client, _archive, sent, closed_by = waiting
-    monkeypatch.setattr(storage, "complete_task_item", lambda *args, **kwargs: False)
+def test_a_task_waits_while_a_folder_cannot_be_read(storage, waiting):
+    client, archive, sent, closed_by = waiting
+    archive.search_fails = True
     sent.add(7, _in_conversation("<sent@example.com>"))
     _sync(client, storage)
     assert "<sent@example.com>" in _stored_ids(storage)
+    assert closed_by()[1] is None
+
+    archive.search_fails = False
+    _sync(client, storage)
+    assert closed_by()[1] == "sync.email.user_replied"
+
+
+def test_a_closing_that_fails_stops_nothing_and_is_repeated(storage, waiting, monkeypatch, caplog):
+    client, _archive, sent, _closed_by = waiting
+    second = {"event_type": "manual", "event_id": "second", "title": "Send the contract"}
+    second |= {"action_required": True, "sources": {"thread_id": CUSTOMER}}
+    assert storage.store_task_item(OWNER, second)
+    close, asked = storage.complete_task_item, []
+
+    def refuse_the_first(owner_id, task_id, **why):
+        asked.append(task_id)
+        return len(asked) > 1 and close(owner_id, task_id, **why)
+
+    monkeypatch.setattr(storage, "complete_task_item", refuse_the_first)
+    sent.add(7, _in_conversation("<sent@example.com>", hours_ago=-1))
+    _sync(client, storage)
     assert "could not close the tasks of answered conversations" in caplog.text
+    (left,) = storage.get_tasks_by_thread(OWNER, CUSTOMER, open_only=True)
+    assert asked[0] == left["id"] and len(asked) == 2
+
+    _sync(client, storage)
+    assert storage.get_tasks_by_thread(OWNER, CUSTOMER, open_only=True) == []

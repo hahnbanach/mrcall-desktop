@@ -356,36 +356,98 @@ def test_get_emails_since_skips_a_removed_mailbox(env):
 # ─── a reply closes the task of its conversation ──────────────
 
 
-def test_a_reply_that_the_assistant_sent_closes_the_task_at_the_next_sync(env, monkeypatch):
-    """Its row is stored when it leaves, so no sync ever finds it as a new mail."""
-    from zylch.services.solve_tools import _mirror_sent_email_locally
+ASKED = "<asked@client.test>"
 
-    store, asked = env["store"], "<asked@client.test>"
-    when = datetime.now(timezone.utc) - timedelta(hours=1)
-    raw = build_raw_message(asked, from_addr="a@client.test", to_addr=OWNER, date=when)
-    folders = {OWNER: _inbox({41: raw}), SECOND: _inbox({})}
+
+def _in_thread(message_id, hours_ago, sender="a@client.test", to=OWNER, root=ASKED):
+    when = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+    raw = build_raw_message(message_id, from_addr=sender, to_addr=to, date=when)
+    return raw.replace(b"Subject:", f"References: {root}\r\nSubject:".encode(), 1)
+
+
+REPLY = _in_thread("<reply@company.test>", 1, sender=OWNER, to="a@client.test")
+
+
+@pytest.fixture
+def waiting(env, monkeypatch):
+    """A customer's mail in the first mailbox, and the task made from it two hours ago."""
+    from zylch.storage.models import TaskItem
+
+    folders = {OWNER: _inbox({41: _in_thread(ASKED, 3)}), SECOND: _inbox({})}
 
     def connect(mailbox):  # a sync closes its connection, so each one gets its own
         return make_client({"INBOX": folders[mailbox.address]}, email_addr=mailbox.address)
 
     _servers(monkeypatch, {OWNER: connect, SECOND: connect})
+    store = env["store"]
     assert _sync(store)["errors"] == []
-    (mail,) = store.get_thread_emails(OWNER, asked)
+    (mail,) = store.get_thread_emails(OWNER, ASKED)
     task = {"event_type": "email", "event_id": mail["id"], "title": "Answer"}
     task |= {"action_required": True, "sources": {"emails": [mail["id"]]}}
     assert store.store_task_item(OWNER, task)
+    made = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=2)
+    with dbm.get_session() as session:
+        session.query(TaskItem).update({"created_at": made})
+
+    def closed_by():
+        (stored,) = store.get_tasks_by_thread(OWNER, ASKED, open_only=False)
+        return stored["completed_at"] and stored["close_actor"], stored["id"]
+
+    return folders, closed_by
+
+
+def test_a_reply_that_the_assistant_sent_closes_the_task_at_the_next_sync(env, waiting):
+    """Its row is stored when it leaves, so no sync ever finds it as a new mail."""
+    from zylch.services.solve_tools import _mirror_sent_email_locally
 
     _mirror_sent_email_locally(
-        store=store,
+        store=env["store"],
         owner_id=OWNER,
         sent_id="<sent@company.test>",
         from_email=OWNER,
         to="a@client.test",
         subject="Re: Subject",
         body="Our reply",
-        in_reply_to=asked,
+        in_reply_to=ASKED,
     )
-    assert _sync(store)["errors"] == []
+    assert _sync(env["store"])["errors"] == []
+    assert waiting[1]()[0] == "sync.email.user_replied"
 
-    (stored,) = store.get_tasks_by_thread(OWNER, mail["thread_id"], open_only=False)
-    assert stored["close_actor"] == "sync.email.user_replied"
+
+def test_an_old_mail_that_another_mailbox_adds_leaves_a_reopened_task_open(env, waiting):
+    folders, closed_by = waiting
+    folders[OWNER].add(42, REPLY)
+    _sync(env["store"])
+    actor, task_id = closed_by()
+    assert actor == "sync.email.user_replied"
+
+    env["store"].reopen_task_item(OWNER, task_id)
+    folders[SECOND].add(7, _in_thread("<older@client.test>", 5))
+    assert _sync(env["store"])["new_messages"] == 1
+    assert closed_by()[0] is None
+
+
+@pytest.mark.parametrize(
+    "mailbox, root, first, then",
+    [
+        (OWNER, ASKED, None, None),
+        (OWNER, "<other@client.test>", None, "sync.email.user_replied"),
+        (SECOND, "<other@client.test>", "sync.email.user_replied", "sync.email.user_replied"),
+    ],
+    ids=["the customer wrote again", "it was another conversation", "in an uninvolved mailbox"],
+)
+def test_a_task_waits_while_its_mailbox_lacks_a_mail(env, waiting, mailbox, root, first, then):
+    """The mail that the server does not hand over can be a newer one of the customer."""
+    folders, closed_by = waiting
+    folders[OWNER].add(43, REPLY)
+    folders[mailbox].add(42, _in_thread("<missing@client.test>", 0, root=root))
+    folders[mailbox].fetch_errors = {42}
+    _sync(env["store"])
+    assert _rows(env["db"], "SELECT count(*) FROM emails") == [(2,)]
+    assert closed_by()[0] == first
+
+    folders[mailbox].fetch_errors = set()
+    result = _sync(env["store"])
+    assert not any("complete" in entry for entry in result["mailboxes"])
+    assert _rows(env["db"], "SELECT count(*) FROM emails") == [(3,)]
+    assert closed_by()[0] == then
