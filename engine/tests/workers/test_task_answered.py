@@ -121,7 +121,7 @@ async def test_one_mail_under_two_thread_ids_is_one_conversation(store, actor):
         assert close_answered_tasks(OWNER, store) == (1, 0)
     else:
         await _detect()
-    assert _tasks() == {"other": None, "asked": actor}
+    assert _tasks() == {"other": None, "asked": SYNC if actor == SYNC else None}
 
 
 @pytest.mark.asyncio
@@ -144,13 +144,14 @@ async def test_the_detection_does_not_close_a_reopened_task_with_the_same_reply(
     [
         (3, {}, DETECTION),
         (3, {"to_email": "boss@client.test", "cc_email": f"A <{CUSTOMER}>"}, DETECTION),
-        (6, {}, None),
+        (6, {}, DETECTION),
         (3, {"thread_id": "<settled@test>", "in_reply_to": "<settled@test>"}, None),
         (3, {"thread_id": "<settled@test>", "references": "<settled@test>"}, None),
+        (3, {"thread_id": "<settled@test>"}, None),
     ],
-    ids=["later", "later, in Cc", "earlier", "answers another mail", "references another mail"],
+    ids=["later", "later, in Cc", "earlier", "answers another mail", "references another mail", "same thread"],
 )
-async def test_only_a_later_mail_that_answers_nothing_closes_the_task_of_its_recipient(
+async def test_only_a_standalone_mail_closes_the_task_of_its_recipient(
     store, hours_ago, columns, actor
 ):
     _mail("settled", 9)
@@ -180,3 +181,70 @@ def test_a_task_is_found_under_every_form_of_its_thread_id(store, known_by):
     task_id = _task("asked", 4, **(escaped if known_by == "its sources" else {}))
     found = store.get_tasks_by_thread(OWNER, "<first@test>", open_only=True)
     assert [task["id"] for task in found] == [task_id]
+
+
+@pytest.mark.parametrize("columns", [{}, {"ours": True}, {"ours": True, "is_auto_reply": True}])
+def test_any_undated_mail_in_conversation_defers_closure(store, columns):
+    _mail("asked", 5)
+    _task("asked", 4)
+    _mail("reply", 3, ours=True, thread_id="<asked@test>")
+    _mail("undated", 1, thread_id="<asked@test>", with_timestamp=False, **columns)
+    assert close_answered_tasks(OWNER, store) == (0, 0)
+
+
+@pytest.mark.parametrize("field, value", [("thread_id", "Re:"), ("thread_id", "<x@@test>"),
+                                          ("in_reply_to", "<x@@test>")])
+def test_malformed_ids_do_not_join_unrelated_mail(store, field, value):
+    _mail("asked", 5, **{field: value})
+    _task("asked", 4)
+    _mail("reply", 3, ours=True, **{field: value})
+    assert close_answered_tasks(OWNER, store) == (0, 0)
+
+
+@pytest.mark.parametrize("change", ["reopen", "created", "completed", "new_mail", "sources"])
+def test_closure_requires_the_same_open_task_at_write(store, monkeypatch, change):
+    _mail("asked", 5)
+    task_id = _task("asked", 4)
+    _mail("reply", 3, ours=True, thread_id="<asked@test>")
+    if change == "sources":
+        _mail("other", 1)
+    complete = store.complete_task_item
+
+    def change_first(*args, **kwargs):
+        if change == "reopen":
+            assert store.reopen_task_item(OWNER, task_id)
+        elif change == "completed":
+            assert complete(OWNER, task_id, actor="human", why="Done")
+        elif change == "new_mail":
+            _mail("newer", 1, thread_id="<asked@test>")
+        elif change == "sources":
+            with get_session() as session:
+                session.query(TaskItem).filter_by(id=task_id).update({
+                    "sources": {"emails": ["asked", "other"]}
+                })
+        else:
+            with get_session() as session:
+                session.query(TaskItem).filter_by(id=task_id).update({
+                    "created_at": datetime.now(timezone.utc).replace(tzinfo=None)
+                })
+        return complete(*args, **kwargs)
+
+    monkeypatch.setattr(store, "complete_task_item", change_first)
+    assert close_answered_tasks(OWNER, store)[0] == 0
+    assert _tasks() == {"asked": "human" if change == "completed" else None}
+
+
+
+def test_self_addressed_cc_without_to_cannot_close_a_task(store):
+    _mail("asked", 5)
+    _task("asked", 4)
+    _mail("ours", 3, ours=True, to_email="", cc_email=US, thread_id="<asked@test>")
+    assert close_answered_tasks(OWNER, store) == (0, 0)
+
+
+def test_own_closures_do_not_invalidate_other_judged_tasks(store):
+    for name in ("one", "two"):
+        _mail(name, 5)
+        _task(name, 4)
+        _mail(f"reply-{name}", 3, ours=True, thread_id=f"<{name}@test>")
+    assert close_answered_tasks(OWNER, store) == (2, 0)

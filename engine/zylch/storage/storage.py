@@ -9,7 +9,7 @@ from contextlib import nullcontext
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, exists, func, or_, select, Connection
 from sqlalchemy.orm import aliased
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -4068,6 +4068,8 @@ class Storage:
         *,
         actor: str,
         why: str,
+        expected: tuple[datetime | None, int | None] | None = None,
+        snapshot: tuple[Connection, int] | None = None,
     ) -> bool:
         """Mark a task as completed, on the record.
 
@@ -4110,13 +4112,21 @@ class Storage:
         display_note = (note.strip() or None) if note is not None else (why or None)
         audit_why = why or display_note or "task closed without a supplied reason"
         try:
-            with task_session() as session:
+            with task_session(snapshot[0] if snapshot else None) as session:
+                if expected is not None or snapshot is not None:
+                    # Hold the writer lock only for this task's check and write.
+                    conn = session.connection()
+                    conn.exec_driver_sql("BEGIN IMMEDIATE")
+                    if snapshot is not None and conn.exec_driver_sql("PRAGMA data_version").scalar_one() != snapshot[1]:
+                        return False
                 task = (
                     session.query(TaskItem)
                     .filter(TaskItem.id == task_id, visible_tasks(owner_id))
                     .one_or_none()
                 )
-                if task is None:
+                if task is None or (expected is not None and (
+                    task.completed_at is not None or (task.created_at, task.dedup_skip_until) != expected
+                )):
                     return False
                 closed_at = datetime.now(timezone.utc)
                 sources = dict(task.sources or {})

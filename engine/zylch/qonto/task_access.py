@@ -83,18 +83,19 @@ def access_scope(access):
 
 
 @contextmanager
-def task_session():
+def task_session(bind=None):
     from zylch.storage.database import get_session
 
+    scope = get_session(bind) if bind is not None else get_session()
     access = _access.get()
     if access is None:
-        with get_session() as session:
+        with scope as session:
             yield session
         return
     authority = access.authority
     with private_scope(), guard.state_guard(authority.profile_dir):
         require_same(authority)
-        with get_session() as session:
+        with scope as session:
             if access.binding is not None:
                 row = repository.connection(session, authority.uid)
                 if row is None or repository.snapshot(row) != access.binding:

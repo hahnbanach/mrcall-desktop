@@ -294,42 +294,22 @@ runs only inside a paid run, and it reads the replies after the conversations th
 whether the reply left through the engine or from Gmail; no model call and no person is needed for it, and a pause of
 preparation does not stop it; an unsent draft closes nothing; used-up attempts no longer stop the detection.
 
-**Design.** `workers/task_answered.py` holds one rule for two places: the end of `SyncService.sync_emails`, which every
-sync goes through, and the paid detection.
+**Design.** `workers/task_answered.py` closes answered conversations only at the end of `SyncService.sync_emails`.
 
-- **A mail of ours answers a task** when it goes to somebody else and is later than everything that opened the task: its
-  creation, its last reopening, and the last mail of its conversation that comes from the other side or that we wrote
-  only to ourselves. Our automatic replies do not count. So a task that a person reopens or writes down after the reply
-  stays open, also when an old mail of that conversation arrives later through an added mailbox.
-- **A conversation** is every mail joined by a thread ID or by In-Reply-To. The copies of one mail in two mailboxes can
-  carry different thread IDs, and a reply names only one of them. An ID stored in the escaped form of September counts as
-  the plain one, also in `get_tasks_by_thread`.
-- **Every sync judges all open tasks,** with one query for the tasks and one for the mails (0.14 to 0.33 seconds per
-  profile). There is no mark of what was looked at before: the next sync repeats a closing that has failed, and a failure
-  does not stop the other closings.
-- **A conversation waits** while a mailbox that holds a part of it was not read without a failure, because a newer mail
-  of the customer can be missing there. A mailbox that never held the conversation does not hold it back. Otherwise one
-  mail that can never be fetched would stop the closings of the whole profile.
-- The closing goes through `complete_task_item` with the actor `sync.email.user_replied`. Its reason names the reply, so
-  that the closings can be found and undone with `tasks.reopen`.
-- **The paid detection** applies the decisions of the model first and reads our mails last. A task that the same run has
-  made counts from the date of its mail, because the model saw only that thread. A mail of ours that answers nothing (no
-  In-Reply-To and no References) also closes the first task of each recipient that is older than the mail. A reply closes
-  only tasks of its own conversation, even when that has none.
-- The number of closed tasks and a failure are recorded as the event `answered-tasks`. A failure never fails the sync.
-- The detection of mail and of WhatsApp goes on after conversations without a decision. All calls are made before the
-  first decision is applied, so stopping only threw paid answers away.
+- An answer is later than the task's creation, reopening and all incoming or self-addressed mail. Automatic replies
+  cannot answer. An unusable date, absence of an external recipient or mailbox failure defers closure.
+- Well-formed Message-IDs join copies and threads. Invalid or empty IDs do not create links.
+- All open tasks are judged on every sync. `complete_task_item` uses actor `sync.email.user_replied` and the reply ID
+  in the reason. Its write checks the open state, creation, reopening and database version in the same transaction.
+  Another connection's intervening commit invalidates the remaining decisions. Failed closings retry.
+- Paid detection retains the recipient fallback for standalone outgoing mail without reply headers. Both detection
+  loops continue applying decisions after failed or refused model requests.
 
-**Tests.** From the mailbox to the task, without any LLM client: a draft and one sync leave the task open, the sent reply
-and one sync close it, and a task reopened afterwards stays open, also after an old mail from another mailbox. A newer
-mail of the customer, our automatic reply, a mail to ourselves and a task made after the reply close nothing. A folder or
-a mail that cannot be read holds the closing back until a complete sync, a failed closing is repeated, and the other
-tasks still close. `tests/workers/test_task_answered.py` checks the rule itself: the forms of an ID, one mail under two
-thread IDs beside an unrelated task of the same customer, and the fallback to the recipient. With refused calls for four
-conversations, both detections apply the paid decision, and the mail detection closes the answered conversation.
+**Tests.** The sync tests cover drafts, replies, reopening, newer customer mail, missing dates, invalid IDs,
+mailbox failures and conditional closure. Paid detection tests cover the standalone recipient fallback and refused calls.
 
-**First pass:** the first sync closes nine tasks that we answered after they were made (read-only count, 24 December,
-21:34 UTC: Support 4, Café 124 3, x59G 1, HxiZ 1). A tenth, on Support, stays open: it was made two days after our reply.
+The read-only candidate count at 21:34 UTC on 24 December identifies nine tasks for closure, subject to the sync checks.
+A tenth task was made after its reply and stays open.
 
 **Not in this release:** `tasks.reanalyze`, which the hosted engines refuse, and a share of the attempts reserved for the
 task detection. Both concern the protection of the spending and stand in `engine/docs/harness-backlog.md`.

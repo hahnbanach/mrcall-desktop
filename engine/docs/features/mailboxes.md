@@ -109,17 +109,14 @@ first mailbox's exception, so the error classifier still names an IMAP,
 DNS, TLS or timeout cause. `sync.run` `errors[]` entries and
 `sync.progress` messages carry the mailbox address.
 
-After the last mailbox the sync closes the open tasks that a mail of ours has
-answered (`zylch/workers/task_answered.py`, `close_actor`
-`sync.email.user_replied`). Such a mail goes to somebody else and is later than the
-task's creation, its last reopening and every mail of the other side in its
-conversation. A conversation is every mail joined by a thread ID or by In-Reply-To,
-so the copies of one mail in two mailboxes count as one, whatever thread ID each of
-them carries. It waits while a mailbox that holds a part of it was not read without a
-failure. The step needs no model and runs while preparation is paused.
-
-The task detection uses the same rule. Beyond it, a mail of ours that answers nothing
-(no In-Reply-To and no References) closes the older task of its recipient there.
+After the last mailbox, `task_answered.py` closes tasks whose conversation has
+an answer later than the task's creation, last reopening and every incoming or
+self-addressed mail. Only well-formed Message-IDs join mails, and an unusable
+date, absence of an external recipient, or incomplete coverage leaves a task open.
+The write checks the open state and creation and reopening times. A commit from
+another connection to the profile database invalidates outstanding decisions.
+Paid detection retains recipient closure only for a standalone outgoing mail
+without reply headers. Sync closure requires no model and runs during a pause.
 
 The date floor, the dedup set and the cursors are mailbox-scoped:
 `email_sync_cursor_v2` is keyed `(owner_id, mailbox_id, folder)` with the

@@ -600,6 +600,13 @@ def test_a_closing_that_fails_stops_nothing_and_is_repeated(storage, waiting, mo
     second = {"event_type": "manual", "event_id": "second", "title": "Send the contract"}
     second |= {"action_required": True, "sources": {"thread_id": CUSTOMER}}
     assert storage.store_task_item(OWNER, second)
+    from zylch.storage.database import get_session
+    from zylch.storage.models import TaskItem
+
+    with get_session() as session:
+        session.query(TaskItem).filter_by(event_id="second").update({
+            "created_at": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=1.5)
+        })
     close, asked = storage.complete_task_item, []
 
     def refuse_the_first(owner_id, task_id, **why):
@@ -607,7 +614,7 @@ def test_a_closing_that_fails_stops_nothing_and_is_repeated(storage, waiting, mo
         return len(asked) > 1 and close(owner_id, task_id, **why)
 
     monkeypatch.setattr(storage, "complete_task_item", refuse_the_first)
-    sent.add(7, _in_conversation("<sent@example.com>", hours_ago=-1))
+    sent.add(7, _in_conversation("<sent@example.com>", hours_ago=1))
     _sync(client, storage)
     assert "could not close the tasks of answered conversations" in caplog.text
     (left,) = storage.get_tasks_by_thread(OWNER, CUSTOMER, open_only=True)

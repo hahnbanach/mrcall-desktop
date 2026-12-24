@@ -396,8 +396,8 @@ async def test_refused_calls_stop_neither_paid_decisions_nor_replies(fresh_db):
     owner = "owner-used-up"
     refused = [_insert_email(owner, from_email=f"c{n}@example.org", age_days=1) for n in range(4)]
     paid = _insert_email(owner, from_email="paid@example.org", age_days=2)
-    asked = _insert_email(owner, from_email="a@example.org", thread_id="answered", age_days=4)
-    task = {"event_type": "email", "event_id": asked, "title": "Answer", "action_required": True}
+    asked = _insert_email(owner, from_email="a@example.org", thread_id="answered", age_days=4, task_processed_at=datetime.now(timezone.utc))
+    task = {"event_type": "email", "event_id": asked, "title": "Answer", "contact_email": "a@example.org", "action_required": True}
     Storage().store_task_item(owner, {**task, "sources": {"emails": [asked]}})
     with get_session() as session:  # made before our reply
         session.query(TaskItem).update({"created_at": datetime.now() - timedelta(days=3.5)})
@@ -405,7 +405,8 @@ async def test_refused_calls_stop_neither_paid_decisions_nor_replies(fresh_db):
         owner,
         from_email="alice@example.com",
         to_email="a@example.org",
-        thread_id="answered",
+        thread_id="<standalone@test>",
+        message_id_header="<standalone@test>",
         age_days=3,
     )
     nothing_to_do = {"action_required": False, "task_action": "none", "reason": "Nothing to do."}

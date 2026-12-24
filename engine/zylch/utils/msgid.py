@@ -54,7 +54,7 @@ def canonical_draft_thread_id(value: Optional[str]) -> Optional[str]:
 
 def is_message_id(value: str) -> bool:
     """True for exactly one `<id-left@id-right>`, false for a header with free text."""
-    return bool(_MSGID.match(value))
+    return bool(_MSGID.fullmatch(value)) and canonical_draft_thread_id(value[1:-1]) == value
 
 
 def unescape_ids(header: str) -> str:
