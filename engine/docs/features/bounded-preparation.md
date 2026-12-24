@@ -31,14 +31,60 @@ attempt only after the task mutation commits. An incomplete decision, truncated
 output or failed persistence leaves its source pending. The update pipeline no
 longer expires old pending task checkpoints merely because of their age.
 
+## Why analysis stops and what starts it again
+
+`preparation_state` holds the stop: `stop_reason` (the refusal's own message),
+`stop_cause`, `stop_code`, `stopped_at`, `retry_at`.
+
+| `stop_cause` | Saved for | What ends it |
+|---|---|---|
+| `person` | `preparation.pause` (and any saved pause with no cause, whose time is unknown) | only a person: `preparation.unpause` |
+| `budget` | the daily allowance has no room (`daily_budget`) | a later run with room |
+| `provider` | the provider refused the account: HTTP 401/402/403/429, spent credit, MrCall sign-in (`provider_*`) | the next paid call that succeeds |
+| `engine` | any other local refusal, under its own `stop_code` (`ledger_unavailable`, `settings_unreadable`, `pricing_fault`, `settlement_overrun`, `context_bound`, `output_limit`, `model_unpriced`, `refused`) | the next paid call that succeeds, or an unpaused run with nothing pending |
+
+A run never overwrites or clears a person's cause. A pause saved in an existing
+profile stays until a person ends it.
+
+While the cause is `provider`, an automatic run does no paid work before
+`retry_at`, one hour after the refusal; mail sync goes on. The next run then
+reads the account for free (the provider's key and balance records, or the model
+list) and starts paid work only when that passes, one source at a time until a
+paid call succeeds. A direct Anthropic key has no free read that shows a spent
+balance, so there one source an hour tries. A person's `preparation.resume` does
+not wait. The refusal counts against a source only when an earlier call for that
+source was paid. The money set aside for a refused direct call is released; a
+refused OpenRouter call keeps it, so it weighs on the daily allowance for one
+hour.
+
+A request over the model's context window belongs to its source: it counts as
+that source's failure, so the queue moves on. Every other local refusal is
+charged to no source unless a paid request was already dispatched for it.
+
+`preparation.unpause(since?)` ends a person's pause. `since` (ISO date or
+date-time, stored as UTC in `analyze_since`) leaves older mail alone: the
+pickers, the pending counts, the ETA and a memory join's unprocessed set skip it,
+its processing marks stay empty, and status reports the number of source-stage
+steps left out as `left_out`. A call without `since` clears the date and takes
+everything. The date applies to mail only. From a `<company>-cs` clone:
+
+```
+cs rpc preparation.unpause '{"since": "2026-12-01"}'
+```
+
+The autonomous operator's tool allowlist does not include it.
+
 ## RPC contract
 
 - `preparation.status()` returns `paused`, `running`, current/last-run `attempted`,
   `completed`, `failed`, `limit`, `next_run_limit`, `stop_reason`, `suspended`,
   `retry_waiting`, up to 100 `failed_items` (stage/source/attempts/retry time), source checkpoint `pending`, `checkpoints_completed`, and a
-  `channels` breakdown. Counts use source-stage units, not unique messages.
+  `channels` breakdown, plus `stop_cause`, `stop_code`, `stopped_at`,
+  `retry_at`, `analyze_since` and `left_out`. Counts use source-stage units, not
+  unique messages.
 - `preparation.pause()` persists a pause. New dispatches in the active run stop;
   already dispatched requests may finish and are still charged/accounted.
+- `preparation.unpause(since?)` ends the pause, with an optional start date.
 - `preparation.resume()` performs one bounded **analysis-only** run, returning
   the status plus `success`, `summary`, and stage `errors`. It does not fetch
   messages or enable recurring automatic processing, and preserves saved pause.
@@ -103,7 +149,7 @@ the scratch home, `MNEMONIC_CORPUS_PROFILE_DIR` reopens a profile,
 
 `tests/services/test_preparation.py` exercises real SQLite transactions,
 concurrent run refusal, shared limits, durable backoff, interrupted work,
-pause/resume, uncertain dispatched failures, immutable account identity and
+pause/resume, saved stop causes, provider retry, the start date, uncertain dispatched failures, immutable account identity and
 actual MemoryWorker/Storage checkpoint writes with fake semantic extraction.
 RPC contract and existing memory/task worker suites exercise integration. No
 customer analysis or paid upstream call is needed by these tests.

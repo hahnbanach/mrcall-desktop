@@ -1,10 +1,14 @@
 """Durable preparation behavior with real SQLite and fake semantic work."""
 
 import asyncio
+from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine
 
+# These bind ``get_engine`` when first imported: import them before a test patches it.
+from zylch.qonto import history, history_receipts, repository  # noqa: F401
 from zylch.llm.budget import BudgetError
 from zylch.services import preparation as p
 
@@ -285,7 +289,6 @@ def test_suspended_whatsapp_prefix_does_not_starve_later_items(ledger):
 
 
 def test_actual_client_uncertain_usage_retains_money_and_counts_item_failure(ledger, monkeypatch):
-    from types import SimpleNamespace
     from unittest.mock import Mock
 
     from zylch.llm.budget import budget_snapshot
@@ -322,3 +325,348 @@ def test_actual_client_uncertain_usage_retains_money_and_counts_item_failure(led
         assert conn.exec_driver_sql(
             "SELECT failures,dispatched,inflight FROM preparation_attempts"
         ).one() == (1, 1, 0)
+
+
+# ─── Why analysis stops, and what starts it again ─────────────────────
+#
+# Real SQLite and the real client; only the provider's wire is a fake.
+
+MODEL = "z-ai/glm-5.3-flash"
+HOUR = 3600
+
+
+class Provider:
+    """OpenRouter on the wire: ``paid`` counts inference, ``checks`` free key reads."""
+
+    def __init__(self):
+        self.status = 200
+        self.paid = 0
+        self.checks = 0
+
+    def __call__(self, request):
+        import json
+
+        import httpx
+
+        if request.method == "GET":
+            self.checks += request.url.path.endswith("/key")
+            status = 200 if self.status == 200 else 401
+            return httpx.Response(status, json={"data": {}})
+        self.paid += 1
+        if self.status != 200:
+            return httpx.Response(self.status, json={"error": {"message": "no credits"}})
+        return httpx.Response(
+            200,
+            json={
+                "model": json.loads(request.content)["model"],
+                "content": [{"type": "text", "text": "ok"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1, "cost": 0.000001},
+            },
+        )
+
+
+@pytest.fixture
+def profile(tmp_path, monkeypatch):
+    """A real profile database, a clock, and a client on a fake OpenRouter."""
+    import httpx
+
+    from zylch.llm.client import LLMClient
+    from zylch.llm.openrouter_client import OpenRouterClient
+    from zylch.storage import database
+
+    monkeypatch.setenv("ZYLCH_DB_PATH", str(tmp_path / "profile.db"))
+    monkeypatch.setenv("EMAIL_ADDRESS", "owner@example.test")
+    monkeypatch.setenv("OWNER_ID", "owner")
+    (tmp_path / ".env").write_text("LLM_DAILY_BUDGET_USD=5\nPREPARATION_BATCH_SIZE=25\n")
+    monkeypatch.setenv("ZYLCH_PROFILE_DIR", str(tmp_path))
+    database.dispose_engine()
+    database.init_db()
+    clock = [1_800_000_000.0]
+    monkeypatch.setattr(p.time, "time", lambda: clock[0])
+    provider = Provider()
+    client = LLMClient("openrouter", api_key="synthetic", model=MODEL)
+    client._client = OpenRouterClient(
+        "synthetic", http_client=httpx.Client(transport=httpx.MockTransport(provider))
+    )
+    yield SimpleNamespace(client=client, provider=provider, clock=clock, dir=tmp_path)
+    database.dispose_engine()
+
+
+def seed_mail(source, date=None):
+    from zylch.storage.database import get_session
+    from zylch.storage.models import Email
+
+    with get_session() as session:
+        session.add(
+            Email(
+                id=source,
+                owner_id="owner",
+                gmail_id=source,
+                thread_id=source,
+                from_email="customer@example.test",
+                subject="order",
+                date=date or datetime(2026, 12, 1),
+                body_plain="text",
+            )
+        )
+
+
+class Analyzer:
+    """One admitted item per mail; ``calls`` paid requests each."""
+
+    owner_id = "owner"
+
+    def __init__(self, client, *, text=None, calls=1):
+        self.client, self.text, self.calls, self.seen = client, text or {}, calls, []
+
+    @p.bounded_item("memory:email")
+    async def one(self, data):
+        self.seen.append(data["id"])
+        for _ in range(self.calls):
+            await self.client.create_message(
+                messages=[{"role": "user", "content": self.text.get(data["id"], "mail")}],
+                max_tokens=32,
+            )
+        return True
+
+    async def batch(self, *sources):
+        for source in sources:
+            await self.one({"id": source})
+
+
+def analyze(analyzer, *sources, explicit=False):
+    with p.preparation_run("owner", explicit=explicit):
+        asyncio.run(analyzer.batch(*sources))
+
+
+def failures():
+    with p._db() as conn:
+        rows = conn.exec_driver_sql("SELECT source,failures FROM preparation_attempts").all()
+    return dict(map(tuple, rows))
+
+
+def test_a_mail_too_large_for_the_model_says_so_and_the_queue_moves_on(profile):
+    worker = Analyzer(profile.client, text={"large": "x" * 5_000_000})
+    with pytest.raises(BudgetError):
+        analyze(worker, "first", "large", "next")
+    state = p.status("owner")
+    assert "context bound" in state["stop_reason"]
+    assert (state["stop_cause"], state["stop_code"]) == ("engine", "context_bound")
+    assert state["stopped_at"] == profile.clock[0]
+    assert failures() == {"first": 0, "large": 1}
+    assert profile.provider.paid == 1
+    worker.seen.clear()
+    analyze(worker, "large", "next")
+    assert worker.seen == ["next"]
+    assert p.status("owner")["stop_cause"] == ""
+
+
+def test_a_pause_during_an_admitted_item_stays_the_persons(profile):
+    class Worker:
+        owner_id = "owner"
+
+        @p.bounded_item("memory:email")
+        async def one(self, data):
+            p.pause("owner")
+            p.check_dispatch()
+
+    with pytest.raises(p.PreparationStopped), p.preparation_run("owner"):
+        asyncio.run(Worker().one({"id": "held"}))
+    state = p.status("owner")
+    assert state["stop_reason"] == "Paused by user."
+    assert (state["paused"], state["stop_cause"]) == (True, "person")
+    assert failures() == {"held": 0}
+
+
+@pytest.mark.parametrize(
+    "broken,cause,code,message",
+    [
+        ("budget", "budget", "daily_budget", "daily budget"),
+        ("ledger", "engine", "ledger_unavailable", "ledger"),
+        ("settings", "engine", "settings_unreadable", "saved"),
+    ],
+)
+def test_each_local_refusal_saves_its_own_cause(profile, monkeypatch, broken, cause, code, message):
+    if broken == "budget":
+        (profile.dir / ".env").write_text("LLM_DAILY_BUDGET_USD=0\n")
+    elif broken == "ledger":
+        from zylch.storage.database import get_engine
+
+        with get_engine().begin() as conn:
+            conn.exec_driver_sql("DROP TABLE llm_reservations")
+    else:
+        (profile.dir / ".env").write_text('LLM_DAILY_BUDGET_USD="5\n')
+    with pytest.raises(BudgetError):
+        analyze(Analyzer(profile.client), "pending")
+    state = p.status("owner")
+    assert (state["stop_cause"], state["stop_code"]) == (cause, code)
+    assert message in state["stop_reason"]
+    assert state["stopped_at"] == profile.clock[0]
+    assert failures() == {"pending": 0}
+
+
+def tick(profile, worker, *args):
+    """One run of the real update pipeline; returns how often mail sync ran."""
+    from unittest.mock import AsyncMock, patch
+
+    from zylch.services import process_pipeline as pp
+    from zylch.storage.storage import Storage
+
+    async def memory(owner, store):
+        for row in Storage().get_unprocessed_emails(owner):
+            if await worker.one(row):
+                store.mark_email_processed(owner, row["id"])
+        return 0, 0
+
+    sync = AsyncMock(return_value={"success": True, "new_messages": 0})
+    with (
+        patch.object(pp, "_run_sync", sync),
+        patch.object(pp, "_run_whatsapp_sync", return_value={"skipped": True, "reason": "test"}),
+        patch("zylch.llm.client.make_llm_client", lambda *a, **k: profile.client),
+        patch("zylch.llm.routed_model", lambda role: MODEL),
+        patch.object(pp, "_run_memory", memory),
+        patch.object(pp, "_run_tasks", AsyncMock(return_value="tasks")),
+        patch("zylch.services.command_handlers.handle_tasks", AsyncMock(return_value="no tasks")),
+    ):
+        asyncio.run(pp.handle_process(list(args), None, "owner", errors_out=[]))
+    return sync.await_count
+
+
+def test_a_provider_refusal_is_checked_once_an_hour_and_ends_on_success(profile):
+    for source in ("a", "b", "c"):
+        seed_mail(source)
+    worker, provider = Analyzer(profile.client), profile.provider
+    provider.status = 402
+    # The first free check passes; the paid call is refused.
+    real = profile.client.check_transport
+
+    async def passes():
+        return None
+
+    profile.client.check_transport = passes
+    tick(profile, worker)
+    profile.client.check_transport = real
+    state = p.status("owner")
+    assert (state["stop_cause"], state["stop_code"]) == ("provider", "provider_402")
+    assert provider.paid == 1
+    assert set(failures().values()) == {0}
+    # Within the hour: mail still syncs, no check and no paid call.
+    assert tick(profile, worker) == 1
+    assert (provider.checks, provider.paid) == (0, 1)
+    state = p.status("owner")
+    assert "next automatic attempt" in state["stop_reason"]
+    assert state["retry_at"] == profile.clock[0] + HOUR
+    profile.clock[0] += HOUR + 1
+    tick(profile, worker)
+    tick(profile, worker)
+    assert (provider.checks, provider.paid) == (1, 1)
+    assert p.status("owner")["stop_cause"] == "provider"
+    provider.status = 200
+    profile.clock[0] += HOUR + 1
+    tick(profile, worker)
+    state = p.status("owner")
+    assert (state["stop_cause"], state["stop_code"], state["stopped_at"]) == ("", "", None)
+    assert provider.paid == 4
+
+
+def test_a_direct_provider_refusal_tries_one_item_an_hour(profile):
+    from unittest.mock import Mock
+
+    import anthropic
+    import httpx
+
+    from zylch.llm.client import LLMClient
+
+    client = LLMClient(transport="direct", api_key="fake", model="claude-haiku-4-5")
+    response = httpx.Response(401, request=httpx.Request("POST", "https://example.invalid"))
+    client._client.messages.create = Mock(
+        side_effect=anthropic.AuthenticationError("invalid x-api-key", response=response, body=None)
+    )
+    worker = Analyzer(client)
+    for attempt in (1, 2):
+        with pytest.raises(BudgetError):
+            analyze(worker, "a", "b", "c")
+        assert client._client.messages.create.call_count == attempt
+        assert worker.seen[-1] == "a"
+        assert p.status("owner")["stop_code"] == "provider_401"
+        assert set(failures().values()) == {0}
+        profile.clock[0] += HOUR + 1
+
+
+def test_a_provider_refusal_counts_only_against_a_mail_already_paid_for(profile):
+    provider = profile.provider
+
+    class Refused(Analyzer):
+        @p.bounded_item("memory:email")
+        async def one(self, data):
+            await self.client.create_message(
+                messages=[{"role": "user", "content": "mail"}], max_tokens=32
+            )
+            provider.status = 402
+            await self.client.create_message(
+                messages=[{"role": "user", "content": "mail"}], max_tokens=32
+            )
+
+    with pytest.raises(BudgetError):
+        analyze(Refused(profile.client), "paid")
+    assert failures() == {"paid": 1}
+
+
+OLD_SCHEMA = """CREATE TABLE preparation_state (
+    owner TEXT PRIMARY KEY, paused INTEGER NOT NULL DEFAULT 0,
+    run_id TEXT, running INTEGER NOT NULL DEFAULT 0, attempted INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
+    item_limit INTEGER NOT NULL DEFAULT 25, stop_reason TEXT NOT NULL DEFAULT '',
+    pid INTEGER, started REAL)"""
+
+
+def test_a_pause_saved_by_an_earlier_release_waits_for_a_person(ledger):
+    with ledger.begin() as conn:
+        conn.exec_driver_sql(OLD_SCHEMA)
+        conn.exec_driver_sql(
+            "INSERT INTO preparation_state(owner,paused,stop_reason) VALUES ('owner',1,'budget')"
+        )
+    with pytest.raises(p.PreparationStopped), p.preparation_run("owner"):
+        pass
+    state = p.status("owner")
+    assert (state["paused"], state["stop_cause"], state["stopped_at"]) == (True, "person", None)
+    p.unpause("owner")
+    with p.preparation_run("owner"):
+        p.check_dispatch()
+    state = p.status("owner")
+    assert (state["paused"], state["stop_cause"]) == (False, "")
+
+
+def test_a_start_date_leaves_older_mail_alone_until_an_earlier_one(profile, monkeypatch):
+    from zylch.memory import join
+    from zylch.memory.mnemonic import authorization
+    from zylch.rpc import preparation as rpc
+    from zylch.storage.storage import Storage
+
+    monkeypatch.setattr(rpc, "get_owner_id", lambda: "owner")
+    monkeypatch.setattr(authorization, "_current_owners", lambda: {"owner"})
+    seed_mail("old", datetime(2026, 10, 21))
+    seed_mail("new", datetime(2026, 12, 2))
+    p.pause("owner")
+
+    def pickers():
+        store = Storage()
+        return (
+            [row["id"] for row in store.get_unprocessed_emails("owner")],
+            [row["id"] for row in store.get_unprocessed_emails_for_task("owner")],
+        )
+
+    result = asyncio.run(rpc.METHODS["preparation.unpause"]({"since": "2026-12-01"}, None))
+    assert (result["paused"], result["analyze_since"]) == (False, "2026-12-01T00:00:00")
+    assert result["pending"] == 2 and result["left_out"] == 2  # memory and tasks
+    assert pickers() == (["new"], ["new"])
+    assert join._unprocessed("email") == {"new"}
+    worker = Analyzer(profile.client)
+    tick(profile, worker)
+    assert worker.seen == ["new"]
+    assert join._unprocessed("email") == set()
+    result = asyncio.run(rpc.METHODS["preparation.unpause"]({}, None))
+    assert result["analyze_since"] is None and result["left_out"] == 0
+    tick(profile, worker)
+    assert worker.seen == ["new", "old"]

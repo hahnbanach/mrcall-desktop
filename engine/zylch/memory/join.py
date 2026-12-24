@@ -118,12 +118,21 @@ _CHECKPOINTS = {
 
 def _unprocessed(kind: str) -> set:
     """The ids of this profile's ``kind`` sources whose memory checkpoint has not landed."""
+    from zylch.memory.mnemonic.authorization import _current_owners
+    from zylch.services.preparation import analyze_since
     from zylch.storage import models
     from zylch.storage.database import get_session
 
     model = getattr(models, _CHECKPOINTS[kind])
+    # Mail older than the analysis start date is left alone: no drain picks it up.
+    since = None
+    if kind == "email":
+        since = next(filter(None, map(analyze_since, sorted(_current_owners()))), None)
     with get_session() as session:
-        rows = session.query(model.id).filter(model.memory_processed_at.is_(None)).all()
+        query = session.query(model.id).filter(model.memory_processed_at.is_(None))
+        if since:
+            query = query.filter(model.date >= since)
+        rows = query.all()
     return {str(r[0]) for r in rows}
 
 

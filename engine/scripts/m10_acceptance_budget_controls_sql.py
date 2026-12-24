@@ -14,7 +14,9 @@ owner TEXT PRIMARY KEY, paused INTEGER NOT NULL DEFAULT 0,
 run_id TEXT, running INTEGER NOT NULL DEFAULT 0, attempted INTEGER NOT NULL DEFAULT 0,
 completed INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
 item_limit INTEGER NOT NULL DEFAULT 25, stop_reason TEXT NOT NULL DEFAULT '',
-pid INTEGER, started REAL)"""
+pid INTEGER, started REAL, stop_cause TEXT NOT NULL DEFAULT '',
+stop_code TEXT NOT NULL DEFAULT '', stopped_at REAL, retry_at REAL NOT NULL DEFAULT 0,
+analyze_since TEXT)"""
 COLUMNS = (
     "owner",
     "paused",
@@ -27,6 +29,11 @@ COLUMNS = (
     "stop_reason",
     "pid",
     "started",
+    "stop_cause",
+    "stop_code",
+    "stopped_at",
+    "retry_at",
+    "analyze_since",
 )
 STATS = ("attempted", "completed", "failed", "item_limit")
 MARKER = "Paused for owned M10 acceptance; restoration never starts a run."

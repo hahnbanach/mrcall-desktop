@@ -3,17 +3,22 @@
 import contextvars
 import functools
 import inspect
+import logging
 import os
 import time
 import uuid
 from contextlib import contextmanager
+from datetime import UTC, datetime
 
-from zylch.llm.budget import BudgetError
+from zylch.llm.budget import BudgetError, DailyBudgetExceeded
+from zylch.llm.budget_pricing import ContextBoundExceeded
 
+logger = logging.getLogger(__name__)
 _current = contextvars.ContextVar("preparation_run", default=None)
 _in_item = contextvars.ContextVar("preparation_item", default=False)
 _INTERRUPTED = "Run interrupted; incomplete items remain pending."
-_BUDGET_STOP = "AI budget or billing unavailable; review spending status before resuming."
+# How long automatic analysis waits after the provider refused the account.
+PROVIDER_RETRY_SECONDS = 3600
 
 
 class RetrievalDeferred(Exception):
@@ -24,6 +29,10 @@ class PreparationStopped(BudgetError):
     """Preparation is paused or its shared item allowance is exhausted."""
 
     code = -32020
+
+
+class ProviderStopped(BudgetError):
+    """The provider refused the account (credentials, credit, rate limit)."""
 
 
 def company_fenced():
@@ -49,6 +58,16 @@ def _db():
             completed INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
             item_limit INTEGER NOT NULL DEFAULT 25, stop_reason TEXT NOT NULL DEFAULT '',
             pid INTEGER, started REAL)""")
+        columns = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(preparation_state)")}
+        for name, kind in (
+            ("stop_cause", "TEXT NOT NULL DEFAULT ''"),
+            ("stop_code", "TEXT NOT NULL DEFAULT ''"),
+            ("stopped_at", "REAL"),
+            ("retry_at", "REAL NOT NULL DEFAULT 0"),
+            ("analyze_since", "TEXT"),
+        ):
+            if name not in columns:
+                conn.exec_driver_sql(f"ALTER TABLE preparation_state ADD COLUMN {name} {kind}")
         conn.exec_driver_sql("""CREATE TABLE IF NOT EXISTS preparation_attempts (
             owner TEXT NOT NULL, stage TEXT NOT NULL, source TEXT NOT NULL,
             failures INTEGER NOT NULL DEFAULT 0, retry_at REAL NOT NULL DEFAULT 0,
@@ -58,6 +77,10 @@ def _db():
         if "dispatched" not in columns:
             conn.exec_driver_sql(
                 "ALTER TABLE preparation_attempts ADD COLUMN dispatched INTEGER NOT NULL DEFAULT 0"
+            )
+        if "paid" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE preparation_attempts ADD COLUMN paid INTEGER NOT NULL DEFAULT 0"
             )
         try:
             yield conn
@@ -139,8 +162,12 @@ def preparation_run(owner, *, explicit=False):
     try:
         yield
     except BaseException as exc:
-        stopped = isinstance(exc, (PreparationStopped, company_fenced()))
-        _stop(owner, run_id, str(exc) if stopped else _INTERRUPTED)
+        if isinstance(exc, BudgetError) and not isinstance(exc, PreparationStopped):
+            record_refusal(exc)
+        elif isinstance(exc, (PreparationStopped, company_fenced())):
+            _stop(owner, run_id, str(exc))
+        else:
+            _stop(owner, run_id, _INTERRUPTED)
         raise
     finally:
         _current.reset(token)
@@ -170,9 +197,155 @@ def pause(owner):
     with _db() as conn:
         _ensure(conn, owner)
         conn.exec_driver_sql(
-            "UPDATE preparation_state SET paused=1, stop_reason='Paused by user.' WHERE owner=?",
-            (owner,),
+            """UPDATE preparation_state SET paused=1, stop_reason='Paused by user.',
+            stop_cause='person', stop_code='paused', stopped_at=?, retry_at=0 WHERE owner=?""",
+            (time.time(), owner),
         )
+
+
+def parse_since(value):
+    """An ISO date or date-time as naive UTC, the form ``Email.date`` is stored in."""
+    try:
+        moment = datetime.fromisoformat(value.strip())
+    except (AttributeError, ValueError):
+        raise ValueError("since must be an ISO date, for example 2026-12-01.") from None
+    if moment.tzinfo:
+        moment = moment.astimezone(UTC).replace(tzinfo=None)
+    return moment
+
+
+def unpause(owner, since=None):
+    """A person ends the pause. ``since`` leaves older mail alone; none analyzes all."""
+    owner = _account(owner)
+    saved = None if since is None else parse_since(since).isoformat()
+    with _db() as conn:
+        _ensure(conn, owner)
+        conn.exec_driver_sql(
+            """UPDATE preparation_state SET paused=0, stop_reason='', stop_cause='', stop_code='',
+            stopped_at=NULL, retry_at=0, analyze_since=? WHERE owner=?""",
+            (saved, owner),
+        )
+
+
+def analyze_since(owner):
+    """The saved start date of analysis (naive UTC), or None.
+
+    Read without a write lock: the pickers ask while their own session is open.
+    """
+    from zylch.storage.database import get_engine
+
+    with get_engine().connect() as conn:
+        columns = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(preparation_state)")}
+        if "analyze_since" not in columns:
+            return None
+        value = conn.exec_driver_sql(
+            "SELECT analyze_since FROM preparation_state WHERE owner=?", (_account(owner),)
+        ).scalar()
+    return parse_since(value) if value else None
+
+
+def stop_state(owner):
+    """``(cause, retry_at)`` of the saved stop."""
+    owner = _account(owner)
+    with _db() as conn:
+        _ensure(conn, owner)
+        return tuple(
+            conn.exec_driver_sql(
+                "SELECT stop_cause, retry_at FROM preparation_state WHERE owner=?", (owner,)
+            ).one()
+        )
+
+
+def clear_stop(owner):
+    """Forget a stop that no longer holds. A person's pause stays."""
+    with _db() as conn:
+        conn.exec_driver_sql(
+            """UPDATE preparation_state SET stop_cause='', stop_code='', stopped_at=NULL, retry_at=0
+            WHERE owner=? AND paused=0 AND stop_cause<>''""",
+            (_account(owner),),
+        )
+
+
+def wait_for_provider(owner, retry_at):
+    """This run does no paid work: the next account check is not due yet."""
+    after = datetime.fromtimestamp(retry_at, UTC)
+    error = ProviderStopped(
+        "The AI provider refused paid work; the next automatic attempt is after "
+        f"{after:%Y-%m-%d %H:%M} UTC."
+    )
+    active = _current.get()
+    if active:
+        _stop(owner, active[1], str(error))
+    return error
+
+
+def defer_provider_check(owner):
+    """The next free account check is due one interval from now."""
+    with _db() as conn:
+        conn.exec_driver_sql(
+            "UPDATE preparation_state SET retry_at=? WHERE owner=? AND stop_cause='provider'",
+            (time.time() + PROVIDER_RETRY_SECONDS, _account(owner)),
+        )
+
+
+def record_refusal(error):
+    """Save why this run stops: the refusal's own message, its code, cause and time.
+
+    ``stop_reason`` ends the run's dispatches. The cause is not written over a
+    person's pause.
+    """
+    active = _current.get()
+    if not active:
+        return
+    owner, run_id = active
+    code = str(error.code)
+    now = time.time()
+    if isinstance(error, DailyBudgetExceeded):
+        cause = "budget"
+    elif code.startswith("provider_"):
+        cause = "provider"
+    else:
+        cause = "engine"
+    retry_at = now + PROVIDER_RETRY_SECONDS if cause == "provider" else 0
+    _stop(owner, run_id, str(error))
+    with _db() as conn:
+        conn.exec_driver_sql(
+            """UPDATE preparation_state SET stop_cause=?, stop_code=?, stopped_at=?, retry_at=?
+            WHERE owner=? AND run_id=? AND paused=0""",
+            (cause, code, now, retry_at, owner, run_id),
+        )
+
+
+def provider_refused(code):
+    """Save a provider refusal of this run and return the exception that ends the batch."""
+    after = datetime.fromtimestamp(time.time() + PROVIDER_RETRY_SECONDS, UTC)
+    error = ProviderStopped(
+        f"The AI provider refused paid work ({code}); "
+        f"the next automatic attempt is after {after:%Y-%m-%d %H:%M} UTC.",
+        code=code,
+    )
+    record_refusal(error)
+    return error
+
+
+def record_payment():
+    """A paid call of this run settled: its item has been paid for and no stop holds."""
+    active = _current.get()
+    if not active:
+        return
+    item = _in_item.get()
+    try:
+        if item and item[3]:
+            owner, stage, source, run_id = item
+            with _db() as conn:
+                conn.exec_driver_sql(
+                    "UPDATE preparation_attempts SET paid=1 WHERE owner=? AND stage=? AND source=? AND run_id=?",
+                    (owner, stage, source, run_id),
+                )
+        clear_stop(active[0])
+    except Exception:
+        # The answer is already paid for: hand it to the caller all the same.
+        logger.exception("[preparation] could not record a paid call")
 
 
 def current_run():
@@ -270,6 +443,13 @@ def _admit(owner, stage, source):
             return False
         if state["attempted"] >= state["item_limit"]:
             return False
+        if state["stop_cause"] == "provider":
+            # Until a paid call succeeds, try one item at a time.
+            if conn.exec_driver_sql(
+                "SELECT 1 FROM preparation_attempts WHERE owner=? AND run_id=? AND inflight=1",
+                (owner, run_id),
+            ).first():
+                return False
         conn.exec_driver_sql(
             "INSERT OR IGNORE INTO preparation_attempts(owner,stage,source) VALUES (?,?,?)",
             (owner, stage, source),
@@ -328,6 +508,16 @@ def _stop(owner, run_id, reason):
             )
 
 
+def _paid(owner, stage, source):
+    with _db() as conn:
+        return bool(
+            conn.exec_driver_sql(
+                "SELECT paid FROM preparation_attempts WHERE owner=? AND stage=? AND source=?",
+                (_account(owner), stage, source),
+            ).scalar()
+        )
+
+
 def bounded_item(stage=None):
     """Decorate memory bool processors or the task dict processor."""
 
@@ -353,9 +543,25 @@ def bounded_item(stage=None):
             except RetrievalDeferred:
                 _finish(self.owner_id, key, source, admitted, False, refused=True, preserve_after_dispatch=True)
                 return None
-            except BudgetError:
+            except ProviderStopped:
+                # Not the source's fault, unless its earlier calls were paid for.
+                _finish(
+                    self.owner_id, key, source, admitted, False,
+                    refused=not _paid(self.owner_id, key, source), preserve_after_dispatch=True,
+                )
+                raise
+            except PreparationStopped:
+                # The reason is already saved by whoever stopped the run.
                 _finish(self.owner_id, key, source, admitted, False, refused=True)
-                _stop(self.owner_id, admitted, _BUDGET_STOP)
+                raise
+            except ContextBoundExceeded as exc:
+                # This source alone is too large: count it, so the queue moves on.
+                _finish(self.owner_id, key, source, admitted, False)
+                record_refusal(exc)
+                raise
+            except BudgetError as exc:
+                _finish(self.owner_id, key, source, admitted, False, refused=True)
+                record_refusal(exc)
                 raise
             except company_fenced() as exc:
                 _finish(self.owner_id, key, source, admitted, False, refused=True, preserve_after_dispatch=True)
@@ -383,7 +589,8 @@ def status(owner):
         _ensure(conn, owner)
         row = dict(
             conn.exec_driver_sql(
-                "SELECT paused,running,attempted,completed,failed,item_limit AS 'limit',stop_reason,pid FROM preparation_state WHERE owner=?",
+                "SELECT paused,running,attempted,completed,failed,item_limit AS 'limit',stop_reason,pid,"
+                "stop_cause,stop_code,stopped_at,retry_at,analyze_since FROM preparation_state WHERE owner=?",
                 (owner,),
             )
             .mappings()
@@ -409,6 +616,9 @@ def status(owner):
             ).mappings()
         ]
     row["paused"] = bool(row["paused"])
+    if row["paused"] and row["stop_cause"] != "person":
+        # Paused by an earlier release or by SQL: a person, at an unknown time.
+        row.update(stop_cause="person", stop_code="", stopped_at=None, retry_at=0)
     row["running"] = bool(row["running"])
     row["next_run_limit"] = batch_limit()
     if not row["running"]:

@@ -359,7 +359,14 @@ class LLMClient:
         from zylch.memory.mnemonic.authorization import MnemonicAuthorizationError
         from zylch.qonto import history as finance_history
         from zylch.qonto import publication_guard
-        from zylch.services.preparation import RetrievalDeferred, company_fenced, record_dispatch
+        from zylch.services.preparation import (
+            RetrievalDeferred,
+            company_fenced,
+            current_run,
+            provider_refused,
+            record_dispatch,
+            record_payment,
+        )
 
         request_kwargs, quote, evidence_recheck = self._prepare_message(
             messages, system, tools, tool_choice, max_tokens, model, run_clock, before_source_disclosure, **kwargs
@@ -411,6 +418,10 @@ class LLMClient:
             # given back.
             if _rejected_before_inference(exc):
                 _release_hold(reservation, settle)
+            code = provider_refusal(exc)
+            if code and current_run():
+                # An account refusal ends the batch; the request itself is fine.
+                raise provider_refused(code) from exc
             raise
         try:
             if self.transport == "direct":
@@ -429,8 +440,10 @@ class LLMClient:
             # answer failed. Record what it actually cost rather than leaving
             # a hold for a call that is demonstrably over.
             _settle_from_raw(reservation, raw, receipt, settle)
+            record_payment()
             raise
         response.settled_micro_usd = settle(reservation, raw_usage, receipt=receipt)
+        record_payment()
         # The reasoning fields and cap the provider received, for the caller's receipt.
         response.sent_reasoning = {
             "thinking": (request_kwargs.get("thinking") or {}).get("type"),
@@ -498,6 +511,35 @@ def provider_rejection(exc: BaseException) -> Optional[Dict[str, Any]]:
         "status": exc.status_code,
         "detail": message[:300] if isinstance(message, str) else "",
     }
+
+
+# Account refusals: no request of this account succeeds until someone or something
+# changes the account or its credential.
+_PROVIDER_STATUSES = (401, 402, 403, 429)
+
+
+def provider_refusal(exc: BaseException) -> Optional[str]:
+    """``provider_*`` code when the provider refused the account, or None.
+
+    Credentials, credit and rate limits: HTTP 401/402/403/429, MrCall's
+    spent-credit and sign-in raises, and Anthropic's spent balance, which it
+    answers with a 400 that names it.
+    """
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and code.startswith("provider_"):
+        return code
+    status = getattr(exc, "status_code", None)
+    from .proxy_client import MrCallProxyError
+
+    if isinstance(exc, MrCallProxyError):
+        status = exc.status
+    else:
+        rejected = provider_rejection(exc)
+        if rejected is None:
+            return None
+        if status == 400 and "credit balance is too low" in rejected["detail"].lower():
+            return "provider_credits"
+    return f"provider_{status}" if status in _PROVIDER_STATUSES else None
 
 
 def _release_hold(reservation, settle) -> None:

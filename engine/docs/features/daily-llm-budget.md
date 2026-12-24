@@ -144,7 +144,10 @@ comparisons. Final merge decisions remain semantic LLM judgements.
 
 Uncertain holds require reconciliation with provider evidence before any manual
 release. Do not delete holds or reset spending to make a failed run proceed.
-The affected backlogs remain paused until deliberate resumption; checkpoint
+A budget or provider stop ends by itself and only a person's pause waits for
+`preparation.unpause`
+([bounded preparation](bounded-preparation.md#why-analysis-stops-and-what-starts-it-again)).
+Checkpoint
 repair only restores confirmed failed memory extraction to pending and must not
 reset independent task processing.
 

@@ -119,6 +119,11 @@ def expected_pause(before: dict, owner: str) -> dict:
             stop_reason="",
             pid=None,
             started=None,
+            stop_cause="",
+            stop_code="",
+            stopped_at=None,
+            retry_at=0.0,
+            analyze_since=None,
         )
     return dict(
         schema=before["schema"] or sql.SCHEMA, row=row | {"paused": 1, "stop_reason": sql.MARKER}

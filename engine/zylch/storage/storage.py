@@ -13,7 +13,7 @@ from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from zylch.services.preparation import task_checkpoint
+from zylch.services.preparation import analyze_since, task_checkpoint
 from zylch.utils.msgid import (
     canonical_draft_thread_id,
     clean_message_id,
@@ -438,11 +438,13 @@ class Storage:
         so a test can check the query plan of exactly what the pickers run.
         """
         mark = Email.memory_processed_at if stage == "memory" else Email.task_processed_at
+        since = analyze_since(owner_id)
         return [
             Email.owner_id == owner_id,
             Email.mailbox_id.in_(_active_mailboxes(owner_id)),
             _first_copy_only(owner_id),
             mark.is_(None),
+            *([Email.date >= since] if since else []),
         ]
 
     def _primary_or(self, owner_id: str, mailbox_id: Optional[str]) -> str:

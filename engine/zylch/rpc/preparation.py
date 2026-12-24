@@ -14,6 +14,8 @@ async def preparation_status(params, notify):
 
     # Count checkpoint slots, not messages: email memory and task are two units.
     counts = {}
+    since = preparation.analyze_since(owner)
+    left_out = 0
     with get_engine().connect() as conn:
         tables = {
             r[0] for r in conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'")
@@ -29,6 +31,14 @@ async def preparation_status(params, notify):
                     f"SELECT count(*)-count({column}),count({column}) FROM {table} WHERE owner_id=?",
                     (owner,),
                 ).one()
+                if since and table == "emails" and "date" in columns:
+                    older = conn.exec_driver_sql(
+                        f"SELECT count(*) FROM emails WHERE owner_id=? AND {column} IS NULL "
+                        "AND datetime(date) < datetime(?)",
+                        (owner, since.isoformat()),
+                    ).scalar_one()
+                    pending -= older
+                    left_out += older
                 counts[f"{table}:{column}"] = {"pending": pending, "completed": complete}
     if {"qonto_connections", "qonto_transactions", "qonto_checkpoints"} <= tables:
         from zylch.qonto.errors import QontoError
@@ -48,12 +58,20 @@ async def preparation_status(params, notify):
     result["checkpoints_completed"] = sum(c["completed"] for c in counts.values())
     result["channels"] = counts
     result["unit"] = "source-stage attempts"
+    # Older than the start date a person chose: kept unprocessed, not waiting.
+    result["left_out"] = left_out
     return result
 
 
 async def preparation_pause(params, notify):
     """preparation.pause() -> preparation state or result."""
     preparation.pause(get_owner_id())
+    return await preparation_status({}, notify)
+
+
+async def preparation_unpause(params, notify):
+    """preparation.unpause(since?) -> preparation state or result."""
+    preparation.unpause(get_owner_id(), params.get("since") or None)
     return await preparation_status({}, notify)
 
 
@@ -97,5 +115,6 @@ METHODS = {
     "preparation.status": preparation_status,
     "preparation.pause": preparation_pause,
     "preparation.resume": preparation_resume,
+    "preparation.unpause": preparation_unpause,
     "preparation.reset_failures": preparation_reset_failures,
 }

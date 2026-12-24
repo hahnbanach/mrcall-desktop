@@ -316,8 +316,11 @@ async def _run_pipeline(
         if errors_out is not None:
             errors_out.append({"stage": "gating", "error": e})
 
+    from zylch.services import preparation
+
     llm_ok = True
     if plan.idle:
+        preparation.clear_stop(owner_id)
         # --- IDLE TICK: zero LLM calls (support-llm-cost-fix / P3) ─────
         # Nothing pending, no open task with new activity, open-set
         # fingerprint unchanged, no daily pass due. Skip the budget
@@ -331,23 +334,25 @@ async def _run_pipeline(
     else:
         # This early check avoids entering known-paused AI stages. The
         # authoritative reservation gate runs before EVERY transport request.
-        from zylch.llm.budget import BudgetError
+        from zylch.llm.budget import BudgetError, DailyBudgetExceeded
         from zylch.llm.usage import budget_state
 
         try:
             budget = budget_state(owner_id)
             if budget.get("pricing_fault"):
                 raise BudgetError(
-                    "AI paused: provider usage exceeded its estimate; pricing reconciliation is required."
+                    "AI paused: provider usage exceeded its estimate; pricing reconciliation is required.",
+                    code="pricing_fault",
                 )
             if budget["exceeded"]:
-                raise BudgetError(
+                raise DailyBudgetExceeded(
                     f"Daily AI budget unavailable: spent=${budget['spent_usd']:.2f}, "
                     f"reserved=${budget['reserved_usd']:.2f}, limit=${budget['budget_usd']:.2f}. "
                     "Completed spending resets at 00:00 UTC."
                 )
         except BudgetError as error:
             llm_ok = False
+            preparation.record_refusal(error)
             logger.warning("[llm-budget] %s", error)
             console.print(f"[red]  {error}[/red]")
             if errors_out is not None:
@@ -367,15 +372,32 @@ async def _run_pipeline(
         # 401/402 it raises as it mapped the paid ping's) and lets us SKIP the
         # doomed stages. Skipped entirely when the budget gate above already
         # tripped — no check, no attempt.
+        # After the provider refused the account, check again once an interval.
+        # A person's explicit run does not wait. Mail sync has already run.
+        cause, retry_at = preparation.stop_state(owner_id) if llm_ok else ("", 0)
+        if cause == "provider":
+            if retry_at > time.time() and "--resume" not in args:
+                llm_ok = False
+                waiting = preparation.wait_for_provider(owner_id, retry_at)
+                logger.info("[/process] %s", waiting)
+                if errors_out is not None:
+                    errors_out.append({"stage": "llm", "error": waiting})
+            else:
+                preparation.defer_provider_check(owner_id)
         if llm_ok:
             try:
                 from zylch.llm import routed_model
-                from zylch.llm.client import make_llm_client
+                from zylch.llm.client import make_llm_client, provider_refusal
 
                 _probe = make_llm_client(model=routed_model("MODEL_SYNC_ANALYSIS"))
                 await _probe.check_transport()
             except Exception as e:
                 llm_ok = False
+                if code := provider_refusal(e):
+                    preparation.provider_refused(code)
+                elif cause != "provider" and isinstance(e, BudgetError):
+                    # A failed check of another kind says nothing new about the account.
+                    preparation.record_refusal(e)
                 logger.warning(f"[/process] LLM preflight failed: {type(e).__name__}: {e}")
                 console.print(f"[red]  AI unavailable — skipping memory + tasks: {e}[/red]")
                 if errors_out is not None:
