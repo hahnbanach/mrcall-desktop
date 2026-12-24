@@ -1,5 +1,6 @@
 """Atomic per-owner LLM cost admission in the existing profile SQLite store."""
 
+import logging
 import os
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -9,6 +10,8 @@ from uuid import uuid4
 from sqlalchemy import func, inspect, select
 
 from .budget_pricing import BudgetError, DailyBudgetExceeded, micro_usd, request_bound, usage_cost
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -82,7 +85,14 @@ def _transaction():
                 raise
     except BudgetError:
         raise
-    except Exception:  # noqa: BLE001 — fail closed without leaking database details
+    except Exception as error:  # noqa: BLE001 — fail closed without leaking database details
+        # The caller sees one neutral sentence. The class and SQLite's own code
+        # name the cause here, without the statement, its values or the path.
+        logger.error(
+            "[budget] ledger transaction failed error=%s sqlite=%s",
+            type(error).__name__,
+            getattr(getattr(error, "orig", error), "sqlite_errorname", None),
+        )
         raise BudgetError(
             "AI paused: budget ledger is unavailable; no new paid call was authorized."
         ) from None
