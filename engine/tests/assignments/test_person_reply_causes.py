@@ -288,3 +288,11 @@ def test_an_unknown_failure_keeps_its_internal_name(person, monkeypatch):
         raise RuntimeError("customer@example.test wrote something private")
     monkeypatch.setattr(operator_reply_generation, "generate_for_person", fail)
     refused(person.ask(source_email_id=person.source), "generation_unusable", "reply_generation_failed:RuntimeError")
+
+
+def test_the_engine_declares_the_contract():
+    import asyncio
+
+    from zylch.rpc.methods import METHODS
+    declared = asyncio.run(METHODS["system.capabilities"]({}, None))
+    assert (declared["person_reply"], declared["mailbox_reply"]) == (1, 1)
