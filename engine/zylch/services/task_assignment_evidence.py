@@ -16,6 +16,7 @@ from email.utils import parsedate_to_datetime
 from zylch.email import mailboxes
 from zylch.services import project_store
 from zylch.utils.auto_reply_detector import message_is_auto_reply
+from zylch.utils.msgid import plain_thread_id
 from . import task_assignment_identity as identity
 from . import task_assignment_mail as mail
 from . import task_assignment_trust as trust
@@ -567,7 +568,7 @@ def malformed_own_sent(root: str, *, deadline=None) -> dict:
         row = dict(found[0])
         result["source_id"] = row["id"]
         box = next((box for box in boxes if box.id == row["mailbox_id"] and not box.removed), None)
-        if box is None or not escaped.fullmatch(row["in_reply_to"] or "") or not escaped.fullmatch(row["thread_id"] or ""):
+        if box is None or not escaped.fullmatch(row["in_reply_to"] or ""):
             raise AssignmentError("Exact escaped outgoing source unavailable")
         senders = mail.addresses(row["from_email"] or "")
         if len(senders) != 1 or not senders <= set(current["members"][actor.uid]):
@@ -595,7 +596,8 @@ def malformed_own_sent(root: str, *, deadline=None) -> dict:
         raw_refs = (message.get("references") or "").split()
         if (raw_target != row["in_reply_to"] or not escaped.fullmatch(raw_target)
                 or not raw_refs or any(not escaped.fullmatch(ref) for ref in raw_refs)
-                or raw_refs[-1] != raw_target or raw_refs[0] != row["thread_id"]
+                or raw_refs[-1] != raw_target
+                or plain_thread_id(raw_refs[0]) != plain_thread_id(row["thread_id"])
                 or len(set(raw_refs)) != len(raw_refs)
                 or (row["references"] and row["references"].split() != raw_refs)):
             raise AssignmentError("Malformed outgoing raw ancestry differs")

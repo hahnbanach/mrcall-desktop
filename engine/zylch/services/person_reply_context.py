@@ -15,6 +15,8 @@ import re
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 
+from zylch.utils.msgid import plain_thread_id
+
 from . import person_request
 
 MAX_MESSAGES = 100
@@ -112,6 +114,11 @@ def describe(row) -> dict:
     found = person_request.addresses(row)
     return {"id": row.get("id"), "from_email": found[0] if len(found) == 1 else row.get("from_email"),
             "date": _date(row), "subject": row.get("subject")}
+
+
+def named(row) -> dict:
+    """A mail together with its conversation."""
+    return {**describe(row), "thread_id": plain_thread_id(row["thread_id"])}
 
 
 def newer(rows, source, own) -> list:

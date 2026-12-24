@@ -4,6 +4,8 @@ from datetime import datetime
 
 from sqlalchemy import select
 
+from zylch.utils.msgid import plain_thread_id, thread_id_forms
+
 from .operator_reply_operations import ReplyRefusal
 
 
@@ -17,7 +19,7 @@ def snapshot(rows, actor, thread_key):
     frozen, seen = [], set()
     for row in rows:
         if (not isinstance(row, dict) or row.get("mailbox_id") != actor.mailbox_id
-                or row.get("thread_id") != thread_key or not isinstance(row.get("id"), str)
+                or plain_thread_id(row.get("thread_id")) != plain_thread_id(thread_key) or not isinstance(row.get("id"), str)
                 or not row["id"] or row["id"] in seen
                 or row.get("original_message_id") or row.get("pec_markers")):
             raise ReplyRefusal("exact_ordinary_thread_correspondence_required")
@@ -39,7 +41,7 @@ def read_locked(session, actor, thread_key):
     from zylch.storage.models import Email
     rows = session.execute(select(Email.__table__).where(
         Email.owner_id == actor.mailbox_address, Email.mailbox_id == actor.mailbox_id,
-        Email.thread_id == thread_key).limit(101)).mappings().all()
+        Email.thread_id.in_(thread_id_forms(thread_key))).limit(101)).mappings().all()
     return snapshot([dict(row) for row in rows], actor, thread_key)
 
 

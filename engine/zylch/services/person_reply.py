@@ -162,7 +162,7 @@ class _Reply:
             self.source = next((row for row in self.rows if row["id"] == self.ask.source_id), None)
             if self.source is None:
                 raise self.wrong_source("source_unknown", "exact_source_required")
-        self.result["source"] = {**context.describe(self.source), "thread_id": self.source["thread_id"]}
+        self.result["source"] = context.named(self.source)
         cause = person_request.unanswerable(self.source, self.own)
         if cause is not None:
             raise self.wrong_source(cause)
@@ -205,8 +205,7 @@ class _Reply:
         if not rows:
             return None
         row = max(rows, key=context.order)
-        return {**context.describe(row), "thread_id": row["thread_id"],
-                "answerable": person_request.unanswerable(row, self.own) is None}
+        return {**context.named(row), "answerable": person_request.unanswerable(row, self.own) is None}
 
     def address(self):
         """To, Cc, subject and threading, proved writable before any text exists."""

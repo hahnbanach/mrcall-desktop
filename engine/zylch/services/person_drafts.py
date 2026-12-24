@@ -18,6 +18,7 @@ from email.parser import BytesParser
 from email.utils import parsedate_to_datetime
 
 from zylch.email.mailbox_errors import MailboxProviderError
+from zylch.utils.msgid import unescape_ids
 
 from .mailbox_draft_mime import MailboxDraftError, attachments, handle, native_id, parse, recipients
 from .person_reply_result import Refusal, internal_name
@@ -37,7 +38,7 @@ def answered_mail(raw) -> set:
     """The Message-IDs a draft answers: In-Reply-To, or else the last of References."""
     message = _headers(raw)
     for name in ("In-Reply-To", "References"):
-        found = re.findall(r"<[^<>\s]+>", " ".join(str(value) for value in message.get_all(name, [])))
+        found = re.findall(r"<[^<>\s]+>", unescape_ids(" ".join(str(value) for value in message.get_all(name, []))))
         if found:
             return set(found) if name == "In-Reply-To" else {found[-1]}
     return set()
