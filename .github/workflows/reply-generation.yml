@@ -28,4 +28,8 @@ jobs:
             'cs-kernel @ git+https://github.com/malemi/cs-kernel.git@3e393c42e8c99f3a71ba0c1ace77f467b3b71b7d'
       - name: Generate replies through the provider SDK shape
         working-directory: engine
-        run: python -m pytest -q tests/assignments/test_scheduled_reply_generation.py
+        run: |
+          python -m pytest -q tests/assignments/test_scheduled_reply_generation.py \
+            tests/assignments/test_person_request.py tests/assignments/test_person_reply.py \
+            tests/assignments/test_person_reply_causes.py tests/assignments/test_person_reply_recovery.py \
+            tests/assignments/test_person_reply_model.py
