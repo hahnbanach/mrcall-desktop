@@ -13,7 +13,7 @@ import os
 from contextlib import contextmanager
 from typing import Generator
 
-from sqlalchemy import event, Engine
+from sqlalchemy import event, Engine, Connection
 from sqlalchemy.orm import sessionmaker, Session, DeclarativeBase
 
 from zylch.storage.sqlite_engine import sqlite_engine
@@ -188,7 +188,7 @@ def get_session_factory() -> sessionmaker:
 
 
 @contextmanager
-def get_session() -> Generator[Session, None, None]:
+def get_session(bind: Connection | None = None) -> Generator[Session, None, None]:
     """Context manager providing a transactional database session.
 
     Auto-commits on clean exit, rolls back on exception.
@@ -200,7 +200,7 @@ def get_session() -> Generator[Session, None, None]:
             # commits automatically
     """
     factory = get_session_factory()
-    session = factory()
+    session = factory(bind=bind) if bind is not None else factory()
     try:
         yield session
         session.commit()

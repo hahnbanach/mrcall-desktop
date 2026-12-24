@@ -9,7 +9,7 @@ from contextlib import nullcontext
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, exists, func, or_, select, Connection
 from sqlalchemy.orm import aliased
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -48,7 +48,8 @@ _embedding_engine = None
 # from the dedup sweeps. Written into `task_items.dedup_skip_until` as
 # epoch seconds. Single source of truth for `reopen_task_item` and for
 # `store_task_item(reopen_if_closed=True)`; the workers carry their own
-# DEDUP_SKIP_DAYS constant for messaging only.
+# DEDUP_SKIP_DAYS constant for messaging only. `workers/task_answered.py`
+# reads the time of the reopening back from it.
 REOPEN_DEDUP_SKIP_DAYS = 7
 
 # The per-socket-operation timeout the SMTP transport is constructed with.
@@ -3211,6 +3212,8 @@ class Storage:
                     Email.date,
                     Email.date_timestamp,
                     Email.thread_id,
+                    Email.in_reply_to,
+                    Email.references,
                     Email.is_auto_reply,
                 )
                 .filter(*self.unprocessed_email_filters(owner_id, "task"))
@@ -3230,6 +3233,8 @@ class Storage:
                     "date": r.date.isoformat() if r.date else None,
                     "date_timestamp": r.date_timestamp,
                     "thread_id": r.thread_id,
+                    "in_reply_to": r.in_reply_to,
+                    "references": r.references,
                     "is_auto_reply": r.is_auto_reply,
                 }
                 for r in rows
@@ -3983,13 +3988,14 @@ class Storage:
             return []
         try:
             with get_session() as session:
+                forms = thread_id_forms(thread_id)
                 # Email path — original behaviour
                 thread_email_ids = {
                     str(r.id)
                     for r in session.query(Email.id)
                     .filter(
                         Email.owner_id == owner_id,
-                        Email.thread_id == thread_id,
+                        Email.thread_id.in_(forms),
                     )
                     .all()
                 }
@@ -4008,7 +4014,7 @@ class Storage:
                     src_thread = src.get("thread_id")
                     matched = False
                     # Channel-agnostic: direct sources.thread_id equality
-                    if src_thread and src_thread == thread_id:
+                    if src_thread and src_thread in forms:
                         matched = True
                     # Email path: any source email belongs to the thread
                     if not matched and thread_email_ids:
@@ -4095,6 +4101,8 @@ class Storage:
         *,
         actor: str,
         why: str,
+        expected: tuple[datetime | None, int | None] | None = None,
+        snapshot: tuple[Connection, int] | None = None,
     ) -> bool:
         """Mark a task as completed, on the record.
 
@@ -4137,13 +4145,21 @@ class Storage:
         display_note = (note.strip() or None) if note is not None else (why or None)
         audit_why = why or display_note or "task closed without a supplied reason"
         try:
-            with task_session() as session:
+            with task_session(snapshot[0] if snapshot else None) as session:
+                if expected is not None or snapshot is not None:
+                    # Hold the writer lock only for this task's check and write.
+                    conn = session.connection()
+                    conn.exec_driver_sql("BEGIN IMMEDIATE")
+                    if snapshot is not None and conn.exec_driver_sql("PRAGMA data_version").scalar_one() != snapshot[1]:
+                        return False
                 task = (
                     session.query(TaskItem)
                     .filter(TaskItem.id == task_id, visible_tasks(owner_id))
                     .one_or_none()
                 )
-                if task is None:
+                if task is None or (expected is not None and (
+                    task.completed_at is not None or (task.created_at, task.dedup_skip_until) != expected
+                )):
                     return False
                 closed_at = datetime.now(timezone.utc)
                 sources = dict(task.sources or {})
