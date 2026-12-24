@@ -44,6 +44,17 @@ def addresses(value):
     return result
 
 
+def writable(address) -> bool:
+    """Whether the header of a draft carries this address and gives the same one back."""
+    msg = EmailMessage(policy=policy.SMTP)
+    try:
+        msg["Cc"] = address
+        msg.set_content("-")
+        return addresses(str(parse(msg.as_bytes())["Cc"])) == [address]
+    except Exception:  # The standard parser fails in many ways on a malformed address; each one is a no.
+        return False
+
+
 def references(value):
     from .task_assignment_mail import references as parsed
     return parsed(" ".join(value) if isinstance(value, (list, tuple)) else value or "")

@@ -283,22 +283,24 @@ def copied(source, owner, *, exclude=()):
 
 
 def complete_address(address, *, dotted=False):
-    """One usable address, or ``""``: a mail program's stray quotes and brackets are dropped.
+    """One address a draft can carry, or ``""``: a mail program's stray quotes and brackets are dropped.
 
     ``dotted`` also asks for a full domain, for words taken out of a header
     no parser could read.
     """
+    from .mailbox_draft_mime import writable
     address = address.strip("'\"<>;, \t\r\n")
+    address = address.rstrip(".")  # The full form of a domain ends with a dot that no header accepts.
     local, at, domain = address.partition("@")
     if (not local or not at or not domain or "@" in domain or (dotted and "." not in domain.strip("."))
             or any(c.isspace() or c in "<>()[],;:\"\\" or ord(c) < 32 for c in address)):
         return ""
-    if address.isascii():
-        return address
-    try:  # The mailbox accepts ASCII addresses only; a domain has an ASCII form, a local part has none.
-        return f"{local}@{domain.encode('idna').decode('ascii')}" if local.isascii() else ""
-    except UnicodeError:
-        return ""
+    if not address.isascii():
+        try:  # The mailbox accepts ASCII addresses only; a domain has an ASCII form, a local part has none.
+            address = f"{local}@{domain.encode('idna').decode('ascii')}" if local.isascii() else ""
+        except UnicodeError:
+            return ""
+    return address if address and writable(address) else ""
 
 
 def read_addresses(header):

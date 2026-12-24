@@ -96,10 +96,11 @@ def test_the_mail_being_answered_changes_meanwhile(person):
     ({"body": " \n"}, "text_empty", "bounded_plain_draft_body_required"),
     ({"body": "é" * 32769}, "text_too_large", "bounded_plain_draft_body_required"),
     ({"request_text": "x" * 16385}, "request_too_large", "bounded_request_required"),
-    ({"cc": ["ada@example.test", "not an address"]}, "cc_invalid", "invalid_recipients"),
-    ({"cc": ["a@example.test b@example.test"]}, "cc_invalid", "invalid_recipients"),
+    ({"cc": ["ada@example.test", "not an address"]}, "cc_invalid", "invalid_recipients_cc_2"),
+    ({"cc": ["a@example.test b@example.test"]}, "cc_invalid", "invalid_recipients_cc_1"),
+    ({"cc": ["", "ada@example.test", "bo@example..test"]}, "cc_invalid", "invalid_recipients_cc_3"),
     ({"request_key": "short"}, "request_key_conflict", "stable_request_key_required"),
-], ids=["empty", "long-text", "long-request", "cc-words", "cc-two-in-one", "short-key"])
+], ids=["empty", "long-text", "long-request", "cc-words", "cc-two-in-one", "cc-empty-label", "short-key"])
 def test_a_value_the_person_can_correct(person, params, cause, detail):
     refused(person.ask(source_email_id=person.source, **params), cause, detail)
     assert not person.model.calls and not NativeMailbox.drafts and not table("operator_reply_operations")

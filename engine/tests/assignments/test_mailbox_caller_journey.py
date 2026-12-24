@@ -111,6 +111,12 @@ def test_mcp_draft_reads_a_semicolon_list_and_a_folded_subject(journey):
     assert str(parsed(next(iter(NativeMailbox.drafts.values()))["raw"])["Subject"]) == "Re: A long subject folded"
 
 
+def test_mcp_draft_leaves_out_a_copied_address_no_header_can_carry(journey):
+    set_source(journey, cc_email="Ada <ada@example.test>, Bo <bo@example..test>")
+    assert prepare(journey)["state"] == "completed"
+    assert copied_people() == ["ada@example.test"]
+
+
 def test_mcp_keeps_its_own_refusal_of_certified_mail_and_sends_a_draft_that_answers_one(journey):
     original = "<original@customer.test>"
     set_source(journey, original_message_id=original, pec_markers={"kind": "transport"})

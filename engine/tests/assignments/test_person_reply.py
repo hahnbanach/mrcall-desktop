@@ -31,7 +31,13 @@ def codes(result):
     ("Sales @ Shop <ada@example.test>, bo@example.test", ["ada@example.test", "bo@example.test"], "cc_read_leniently"),
     ("Ada Rossi ada@example.test, bo@example.test", ["ada@example.test", "bo@example.test"], "cc_read_leniently"),
     ("Ada <ada@>, @example", [], "cc_unreadable"),
-], ids=["ordinary", "nobody", "semicolons", "unclosed-quote", "at-sign-in-a-name", "no-brackets", "unreadable"])
+    # Read without an error, and refused by the header of the draft.
+    ("Ada <ada@example.test>, Bo <bo@example..test>", ["ada@example.test"], "cc_read_leniently"),
+    ("Ada <ada@example.test>, =?utf-8?q?bo?=@example.test", ["ada@example.test"], "cc_read_leniently"),
+    ("Bo <bo@.example.test>", [], "cc_unreadable"),
+    ("Ada <ada@example.test.>", ["ada@example.test"], None),
+], ids=["ordinary", "nobody", "semicolons", "unclosed-quote", "at-sign-in-a-name", "no-brackets", "unreadable",
+        "empty-label", "encoded-word", "only-empty-label", "final-dot"])
 def test_a_malformed_cc_keeps_every_readable_person(person, header, expected, warning):
     person.change(cc_email=header)
     result = person.ask(source_email_id=person.source)

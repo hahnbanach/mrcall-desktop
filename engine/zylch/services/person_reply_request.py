@@ -100,7 +100,7 @@ class Ask:
         return cls(
             key=params["request_key"], thread=params["thread_key"], source_id=source_id,
             request="" if body is not None else request or DEFAULT_REQUEST, body=body,
-            cc=None if cc is None else [value.strip() for value in cc if value.strip()], replace=named,
+            cc=cc, replace=named,
             check=params.get("check") is True, recover_only=params.get("recover_only") is True,
             own=frozenset(value.strip().lower() for value in params.get("own_addresses") or [] if value.strip()),
             versions=versions)
@@ -119,10 +119,13 @@ class Ask:
         if self.cc is None:
             return self
         people = []
-        for value in self.cc:
+        for position, value in enumerate(self.cc, 1):
+            if not value.strip():
+                continue
             found = [complete_address(address) for _, address in getaddresses([value])]
             if not found or not all(found):
-                raise Refusal("cc_invalid", "invalid_recipients")
+                # The position, because an address must not reach the log.
+                raise Refusal("cc_invalid", f"invalid_recipients_cc_{position}")
             people += [address for address in found if address.lower() not in {known.lower() for known in people}]
         return replace(self, cc=people)
 
