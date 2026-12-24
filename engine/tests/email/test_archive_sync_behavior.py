@@ -225,20 +225,134 @@ def test_same_message_in_two_folders_is_stored_once(storage):
     assert result["folders"]['"[Gmail]/All Mail"']["missing"] == 0
 
 
-def test_unsent_drafts_are_not_ingested(storage):
-    """An unsent draft in All Mail must never read as a reply we sent."""
+ALL_MAIL = '"[Gmail]/All Mail"'
+SENT = '"[Gmail]/Sent Mail"'
+
+
+def _gmail(inbox=None, sent=None, archive=None):
+    return make_client(
+        {
+            "INBOX": inbox or FakeFolder(uidvalidity=101),
+            SENT: sent or FakeFolder(uidvalidity=202),
+            ALL_MAIL: archive or FakeFolder(uidvalidity=303),
+        },
+        gmail=True,
+    )
+
+
+def _own(message_id, body="Our reply", days_ago=0.0):
+    when = datetime.now(timezone.utc) - timedelta(days=days_ago)
+    return build_raw_message(message_id, from_addr=OWNER, body=body, date=when)
+
+
+def test_flagged_drafts_are_not_ingested_where_the_server_has_no_labels(storage):
     now = datetime.now(timezone.utc)
     archive = FakeFolder(uidvalidity=303)
     archive.add(90, build_raw_message("<real@example.com>", date=now))
     archive.add(91, build_raw_message("<draft@example.com>", subject="Draft reply", date=now))
     archive.drafts = {91}
-    client = make_client({"INBOX": FakeFolder(uidvalidity=101), '"[Gmail]/All Mail"': archive})
+    client = make_client({"INBOX": FakeFolder(uidvalidity=101), ALL_MAIL: archive})
 
-    _manager(client, storage).incremental_sync()
+    result = _manager(client, storage).incremental_sync()
 
-    stored = _stored_ids(storage)
-    assert "<real@example.com>" in stored
-    assert "<draft@example.com>" not in stored
+    assert result["folder_errors"] == []
+    assert _stored_ids(storage) == {"<real@example.com>"}
+    assert "X-GM-LABELS" not in "".join(_criteria_issued(client, ALL_MAIL))
+
+
+def test_a_draft_gmail_labels_but_does_not_flag_is_not_ingested(storage):
+    """An unsent draft must never read as a reply we sent."""
+    archive = FakeFolder(uidvalidity=303)
+    archive.add(90, build_raw_message("<customer@example.com>", date=datetime.now(timezone.utc)))
+    archive.add(91, _own("<draft@example.com>"))
+    archive.labels = {91: {"\\Draft"}}
+    manager = _manager(_gmail(archive=archive), storage)
+
+    seeded = manager.incremental_sync()
+    # The next run searches from the cursor, and the draft was saved again.
+    archive.add(92, _own("<draft-saved-again@example.com>"))
+    archive.labels[92] = {"\\Draft"}
+    by_cursor = manager.incremental_sync()
+
+    assert seeded["folder_errors"] == by_cursor["folder_errors"] == []
+    assert _stored_ids(storage) == {"<customer@example.com>"}
+
+
+@pytest.mark.parametrize("sent_id", ["<sent@example.com>", "<draft@example.com>"])
+@pytest.mark.parametrize("days_ago", [0, 60])
+def test_a_draft_seen_before_is_stored_once_it_is_sent(storage, sent_id, days_ago):
+    """Sending makes a new message, usually under a new Message-ID.
+
+    Sixty days back only the UID cursor can find it; today the dates can too.
+    """
+    sent, archive = FakeFolder(uidvalidity=202), FakeFolder(uidvalidity=303)
+    sent.add(10, _own("<earlier@example.com>", days_ago=1))
+    archive.add(91, _own("<draft@example.com>", body="Unfinished"))
+    archive.labels = {91: {"\\Draft"}}
+    manager = _manager(_gmail(sent=sent, archive=archive), storage)
+    manager.incremental_sync()
+    assert _stored_ids(storage) == {"<earlier@example.com>"}
+
+    del archive.messages[91], archive.labels[91]
+    for folder, uid in ((sent, 11), (archive, 92)):
+        folder.add(uid, _own(sent_id, body="Finished", days_ago=days_ago))
+        folder.labels[uid] = {"\\Sent"}
+    manager.incremental_sync()
+
+    stored = {e["gmail_id"]: e["body_plain"].strip() for e in storage.get_emails(OWNER, limit=50)}
+    assert stored == {"<earlier@example.com>": "Our reply", sent_id: "Finished"}
+
+
+def test_a_sent_draft_that_still_has_its_draft_label_is_stored(storage):
+    """The engine sends a draft with the draft's own Message-ID.
+
+    Until Gmail drops the label, the message in Sent carries both.
+    """
+    sent, archive = FakeFolder(uidvalidity=202), FakeFolder(uidvalidity=303)
+    for folder, uid in ((sent, 10), (archive, 90)):
+        folder.add(uid, _own("<sent-draft@example.com>"))
+        folder.labels = {uid: {"\\Draft", "\\Sent"}}
+
+    result = _manager(_gmail(sent=sent, archive=archive), storage).incremental_sync()
+
+    assert result["folder_errors"] == []
+    assert _stored_ids(storage) == {"<sent-draft@example.com>"}
+
+
+@pytest.mark.parametrize("refusal", ["capability_fails", "label_search_fails"])
+def test_a_label_refusal_holds_all_mail_alone(storage, refusal):
+    """All Mail waits and is reported; INBOX and Sent keep syncing."""
+    inbox, sent, archive = (FakeFolder(uidvalidity=v) for v in (101, 202, 303))
+    inbox.add(40, build_raw_message("<customer@example.com>", date=datetime.now(timezone.utc)))
+    sent.add(10, _own("<sent@example.com>"))
+    archive.add(91, _own("<draft@example.com>"))
+    archive.labels = {91: {"\\Draft"}}
+    client = _gmail(inbox=inbox, sent=sent, archive=archive)
+    manager = _manager(client, storage)
+    manager.incremental_sync()
+    before = _cursor(ALL_MAIL).last_uid
+    archive.add(92, _own("<draft-saved-again@example.com>"))
+    archive.labels[92] = {"\\Draft"}
+    setattr(client._conn, refusal, True)
+
+    for uid in (41, 42):
+        inbox.add(uid, build_raw_message(f"<later-{uid}@example.com>", date=datetime.now(timezone.utc)))
+        sent.add(uid, _own(f"<sent-{uid}@example.com>"))
+        result = manager.incremental_sync()
+
+        assert result["success"] is True
+        assert [e["folder"] for e in result["folder_errors"]] == [ALL_MAIL]
+        assert _cursor(ALL_MAIL).last_uid == before
+        assert {f"<later-{uid}@example.com>", f"<sent-{uid}@example.com>"} <= _stored_ids(storage)
+
+    assert not any("draft" in stored for stored in _stored_ids(storage))
+
+
+def test_inbox_and_sent_ask_nothing_about_labels(storage):
+    client = make_client({"INBOX": FakeFolder(uidvalidity=101), SENT: FakeFolder(uidvalidity=202)}, gmail=True)
+
+    assert _manager(client, storage).incremental_sync()["success"] is True
+    assert ("CAPABILITY",) not in client._conn.commands
 
 
 # ---------------------------------------------------------------------

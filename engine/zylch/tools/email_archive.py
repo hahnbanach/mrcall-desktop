@@ -292,6 +292,17 @@ class EmailArchiveManager:
 
         cursor = sync_cursor.get_cursor(self.owner_id, folder, self.mailbox_id)
         since = format_imap_date(floor)
+        # An unsent draft stored here would read as a reply that was never
+        # sent. Gmail does not flag the drafts All Mail shows: it labels them.
+        # Sent is never filtered by label: a draft sent with its own
+        # Message-ID can carry both labels for a moment, and it was sent.
+        # INBOX holds no drafts, and a label problem must not stop it.
+        unsent = "NOT DRAFT"
+        if (
+            folder not in ("INBOX", self.gmail._find_sent_folder())
+            and self.gmail.has_gmail_labels()
+        ):
+            unsent += r' NOT X-GM-LABELS "\\Draft"'
         # Filled in by the criteria builder below, which runs inside
         # scan_folder once EXAMINE has reported UIDVALIDITY.
         decision: Dict[str, Any] = {"cursor": cursor}
@@ -311,14 +322,11 @@ class EmailArchiveManager:
             if active is None:
                 # Seed run: no confirmed position for this folder. The
                 # archive stores no UIDs, so the date floor is the only
-                # honest starting point — once. NOT DRAFT keeps unsent
-                # drafts (visible in Gmail's All Mail) out of the
-                # archive: ingesting one would read as a reply that was
-                # never sent.
-                criteria = f'(SINCE "{since}" NOT DRAFT)'
+                # honest starting point — once.
+                criteria = f'(SINCE "{since}" {unsent})'
                 logger.info(f"[sync] {folder}: no cursor -> seeding with {criteria}")
             else:
-                criteria = f'(OR UID {active.last_uid + 1}:* SINCE "{since}" NOT DRAFT)'
+                criteria = f'(OR UID {active.last_uid + 1}:* SINCE "{since}" {unsent})'
                 logger.info(
                     f"[sync] {folder}: cursor uid={active.last_uid} "
                     f"(uidvalidity={active.uidvalidity}) -> {criteria}"

@@ -19,6 +19,7 @@ Response shapes follow imaplib:
 
 from __future__ import annotations
 
+import imaplib
 import re
 from datetime import datetime
 from email.utils import format_datetime
@@ -74,6 +75,9 @@ class FakeFolder:
         self.expunged: set = set()
         # UIDs flagged \Draft, so `NOT DRAFT` can be exercised.
         self.drafts: set = set()
+        # UID -> Gmail labels. Gmail labels a draft in All Mail `\Draft` and
+        # does NOT flag it, so `NOT DRAFT` lets it through.
+        self.labels: Dict[int, set] = {}
         self.select_fails = False
         self.search_fails = False
 
@@ -88,8 +92,11 @@ class FakeFolder:
 class FakeIMAPConn:
     """Minimal imaplib.IMAP4_SSL stand-in covering the commands we issue."""
 
-    def __init__(self, folders: Dict[str, FakeFolder]):
+    def __init__(self, folders: Dict[str, FakeFolder], gmail: bool = False):
         self.folders = folders
+        self.gmail = gmail
+        self.capability_fails = False
+        self.label_search_fails = False
         self.selected: Optional[str] = None
         self.readonly: Optional[bool] = None
         self._pending_codes: Dict[str, List[bytes]] = {}
@@ -107,6 +114,12 @@ class FakeIMAPConn:
     # -- imaplib surface -------------------------------------------
     def noop(self):
         return "OK", [b"NOOP completed"]
+
+    def capability(self):
+        self.commands.append(("CAPABILITY",))
+        if self.capability_fails:
+            return "NO", [b"Temporary failure"]
+        return "OK", [b"IMAP4rev1 UIDPLUS MOVE" + (b" X-GM-EXT-1" if self.gmail else b"")]
 
     def logout(self):
         return "BYE", [b""]
@@ -161,6 +174,13 @@ class FakeIMAPConn:
                 ]
                 return "OK", [" ".join(str(u) for u in uids).encode()]
             criteria = args[-1]
+            # Gmail finds `\Draft` only as a quoted string with its backslash
+            # escaped; without the extension the search key does not exist.
+            labels = re.findall(r"X-GM-LABELS (\S+?)\)?(?=\s|$)", str(criteria))
+            if labels and (
+                self.label_search_fails or not self.gmail or labels != [r'"\\Draft"']
+            ):
+                raise imaplib.IMAP4.error("UID command error: BAD [b'Could not parse command']")
             uids = self._apply_criteria(folder, criteria)
             return "OK", [" ".join(str(u) for u in uids).encode()]
 
@@ -207,7 +227,8 @@ class FakeIMAPConn:
         """Evaluate the criteria shapes the sync path actually builds.
 
         ``(SINCE "dd-Mon-yyyy" NOT DRAFT)`` and
-        ``(OR UID n:* SINCE "dd-Mon-yyyy" NOT DRAFT)``.
+        ``(OR UID n:* SINCE "dd-Mon-yyyy" NOT DRAFT)``, each with Gmail's
+        ``NOT X-GM-LABELS "\\\\Draft"`` when the server has labels.
 
         SINCE is evaluated for real, against each message's Date header.
         That matters: if the fake treated SINCE as "everything", a test
@@ -242,14 +263,18 @@ class FakeIMAPConn:
 
         if "NOT DRAFT" in text.upper():
             selected -= folder.drafts
+        if "NOT X-GM-LABELS" in text:
+            selected -= {uid for uid, labels in folder.labels.items() if "\\Draft" in labels}
 
         return sorted(selected)
 
 
-def make_client(folders: Dict[str, FakeFolder], email_addr: str = "support@example.com"):
+def make_client(
+    folders: Dict[str, FakeFolder], email_addr: str = "support@example.com", gmail: bool = False
+):
     """An IMAPClient wired to a FakeIMAPConn (no sockets, no auth)."""
     from zylch.email.imap_client import IMAPClient
 
     client = IMAPClient(email_addr=email_addr, password="not-a-real-password")
-    client._conn = FakeIMAPConn(folders)
+    client._conn = FakeIMAPConn(folders, gmail=gmail)
     return client

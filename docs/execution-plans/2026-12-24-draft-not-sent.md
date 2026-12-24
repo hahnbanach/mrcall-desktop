@@ -1,0 +1,138 @@
+---
+date: 2026-12-24
+kind: execution-plan
+status: active
+owner: draft-not-sent worker (worktree `draft-not-sent`, base `hosted-engine-0.1.57.dev87`)
+---
+
+# An unsent draft is never stored as a mail we sent — brief and plan
+
+## Brief
+
+Mail sync scans Gmail's All Mail and keeps drafts out with the IMAP search `NOT DRAFT`
+(`engine/zylch/tools/email_archive.py:318,321`). Gmail marks a draft there with its own label `\Draft` and does not
+set the IMAP flag, so the draft is stored under our address and every reader takes it for our reply. The defect dates
+from `da38647b` (2026-08-01), which added All Mail to the sync.
+
+**Accepted when** no unsent draft enters the store; every sent mail does, also when its draft was seen or stored
+before; draft rows are out of the readers' way and can be put back; wrongly closed tasks still without an answer are
+open again. **Out of scope:** the assignment search (`task_assignment_mail.py:152`), which skips our own senders, and
+rows stored before 1 August.
+
+### Evidence (24 December, read-only, seven hosted profiles)
+
+1. **Gmail's drafts pass.** In the six reachable profiles all 334 drafts pass `NOT DRAFT`; 248 are stored. No message
+   in Sent carries the draft label. ZwpL refuses the IMAP login; its mailbox was read through Café 124, which syncs it too.
+2. **A sent draft is a new message.** Each save and the final send create a new Gmail message with a new UID and
+   X-GM-MSGID. The Message-ID changes too: of 4,181 sent mails stored since 1 August, one had been stored before
+   sending under the same Message-ID (row `5839bf46`, a scheduled send).
+3. **Sent mail is complete today.** Every mail in Sent since 1 December is stored, except one sent after the database copy.
+4. **Stored rows.** 3,078 own rows since 1 August are not in Sent. No task or memory link names them.
+   - Proven drafts, 1,753: 270 carry the draft label, 17 are drafts in our operation ledger, 1,466 are web saves whose
+     recipient, subject and opening were sent under another Message-ID.
+   - Not proven, 1,325: these stay, except six named below. At least 91 were really sent: a stored mail from
+     someone else replies to them. None of the proven drafts has such a reply.
+     Our ledger calls 24 others `unconfirmed` sends.
+
+### Harm
+
+Tasks closed as `user_replied` because of such a row, our test mails excluded:
+
+| Profile | Tasks | First and last | Answered later | No answer found | Mail gone from server |
+|---|---|---|---|---|---|
+| Support | 2 | 7 Aug | 2 | 0 | 0 |
+| Café 124 (Gn9I) | 7 | 7 Sep, 20 Oct | 5 | 1 | 1 |
+| C06x | 10 | 9 Sep, 3 Dec | 9 | 1 | 0 |
+| YZNI | 14 | 17 Sep, 23 Dec | 11 | 2 | 1 |
+| x59G, ZwpL | 1 each | 23 Aug, 12 Oct | 2 | 0 | 0 |
+| **Total** (HxiZ has none) | **35** | | **29** | **4** | **2** |
+
+- The four are `5b4abf8d`, `814146b4`, `66f40443` and `a8a2d103`.
+- Four customer mails were marked processed: three were answered later, one is gone from the server.
+- **Next in line:** 31 unprocessed customer mails sit under such a row. 16 of them, all on Café 124, have no answer.
+  Preparation is paused there; when it resumes, the engine marks them as answered. Two of last night's test drafts, now
+  in Trash, cover five of the 16.
+- "No answer found" means no later Sent mail in the conversation or to that contact, not that one was needed.
+
+### Readers that take the row for our reply
+
+- **Tasks:** detection and closing (`workers/task_creation_email.py`), "USER REPLY" in the model's history
+  (`workers/thread_presenter.py`), sibling threads (`storage.py:1360`), the new-activity gate (`workers/task_gating.py`).
+- **Replies:** `emails.needs_reply` (`rpc/reply_queries.py`), the `already_answered` warning
+  (`services/person_reply.py`), the reply model's context (`services/operator_reply_context.py`).
+- **Lists and style:** inbox, sent and thread lists, search, contact timeline, trainers, the date that sets the sync window.
+- **Not misled:** memory extraction skips our mail; assignments read live Sent. No calendar reader was found.
+
+All of them read `emails`, so the repair is at the entrance and in the stored rows, not in each reader.
+
+## Plan
+
+### 1. Exclusion at sync — release dev88, this rule and its tests only
+
+- Where the server advertises `X-GM-EXT-1`, the archive search adds `NOT X-GM-LABELS "\\Draft"`. Run on five
+  profiles with the real All Mail criteria, it removed exactly the labelled drafts.
+- **Sent is never filtered by label.** The engine sends a draft over SMTP with the draft's own Message-ID, so for a
+  moment one message can carry both labels. It was sent, and the Sent scan stores it.
+- **INBOX is not filtered either.** It holds no drafts, and a label problem must not stop the mailbox.
+- If the server refuses the capability question or the label search, the archive folder alone fails: it is reported and
+  its cursor stays. INBOX and Sent are stored as usual.
+- Other servers keep `NOT DRAFT`, which is right there: their drafts carry the flag.
+- **Many saves** are labelled drafts, so none is stored. **A draft later sent** has a new UID above the Sent cursor and
+  inside the seven-day window, so either route finds it. An excluded draft never enters `existing_ids`, so an equal
+  Message-ID cannot hide the sent mail.
+- **Scheduled mail** is stored as before. The one seen, `5839bf46`, carried no draft label, and skipping such mail would
+  invite a second answer before it leaves.
+
+### 2. Rows already stored — a separate change, after dev88 and two sync rounds
+
+`zylch/storage/draft_row_repair.py` runs as the engine's own user: `preview` (counts, IDs, digest), `apply DIGEST`,
+`restore`. It considers only our own rows stored since 1 August. It **never** moves a row whose Message-ID:
+
+- is in the mailbox without the draft label (All Mail, Sent, Trash);
+- is named in `In-Reply-To` or `References` of a stored mail from someone else;
+- belongs to a send in our operation ledger, whatever its stage.
+
+It moves the others only if one of these holds:
+
+- **label:** the live mailbox shows the message with the draft label;
+- **ledger:** our operation ledger created it as a draft;
+- **twin:** the Message-ID has Gmail's web form (`<CA…@mail.gmail.com>`), and a stored mail that is in Sent has the
+  same mailbox, recipient, subject and opening, dated from 2 minutes before to 14 days after it;
+- **named:** it is `8ac41c38`, `487b69b9`, `24f159c8`, `d6c43a41`, `37fd4628` or `e490bc28`.
+
+`apply` reads the live mailbox again and writes a backup file (mode 600). Inside `BEGIN IMMEDIATE` it recomputes the
+digest over the selected rows and refuses if anything changed; then it copies the full rows to
+`quarantined_draft_rows` and deletes them from `emails`. `restore` puts them back unless their Message-ID is stored
+again. ZwpL waits for a working login.
+
+### 3. Tasks and marks
+
+- Reopen the four named tasks with `reopen_task_item`, after checking again that no answer was sent. The rows under
+  `814146b4` and `5b4abf8d` are not proven and stay, so the daily reanalysis may close those two again.
+- `7ffa3c96` and `45ceb908` also sit under unproven rows. They go to a person as a list, with the other waiting mails.
+- **Cost:** a reopening triggers one paid dedup sweep. The paid daily reanalysis runs only where preparation runs.
+  The Café 124 operator reads open tasks even under `CS_PAUSE`, so it sees the reopened one.
+- Clear no `task_processed_at`: no marked mail is both present and unanswered.
+- Normal detection reads the waiting mails within the daily budget, at most 31 of them. **Preparation on Café 124 stays
+  paused until its repair is done.**
+
+### 4. Tests
+
+- **Sync, dev88:** `tests/email/fake_imap.py` sets the flag Gmail does not set, so the draft test passes on dev87. Teach
+  it `X-GM-EXT-1` and labels without the flag. Cover a labelled draft; three saves; a draft sent under a new and under
+  the same Message-ID, found by cursor and by date; a message with both labels; a refused capability question; a
+  refused label search; a server without the extension.
+- **Repair, on copies:** each proof moves its row; each guard keeps it; a changed digest refuses; `restore` is exact.
+
+### 5. Order, proof, rollback
+
+1. dev88 on all seven engines. HxiZ and YZNI were still on dev16 on 24 December at 10:20 UTC.
+2. After two sync rounds, repeat the comparison: no draft stored since the release, and **every mail in Sent since the
+   release stored**.
+3. Repair Support and Café 124, then the others; reopen the tasks; repeat the comparison.
+4. Final proof, only on a conversation between our own addresses. A draft leaves the task open and the mail in
+   `emails.needs_reply` after a sync. Then the draft is sent to our own address; after the next sync the sent mail is
+   stored and the task closed.
+
+**Rollback:** previous release, then `restore`. **Documents:** `engine/docs/features/email-archive.md`,
+`docs/mailbox-drafts.md`, and the open entry in `engine/docs/harness-backlog.md` that arrives with branch `person-reply`.

@@ -14,6 +14,7 @@ Complete email archiving system with IMAP incremental sync, full-text search, an
 
 ### Key Features
 - **Incremental sync**: IMAP SINCE-based sync, fast daily updates
+- **No unsent drafts**: Gmail labels the drafts in All Mail but does not flag them, so the archive search excludes the label `\Draft` as well as the IMAP flag. INBOX and Sent are never filtered by label
 - **Full-text search**: SQLite FTS (LIKE fallback for person names)
 - **Complete history**: All emails preserved locally
 - **Auto-sync**: Triggers on first chat message if last sync >24h
