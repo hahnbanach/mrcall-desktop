@@ -9,8 +9,11 @@ request, and a scheduled origin cannot carry it.
 
 This module also owns the questions every person's route asks about a stored
 row: which Message-ID a reply to it names (:func:`reply_target`), whether it
-can be answered at all (:func:`unanswerable`), and which copy counts when the
-same mail lies in several mailboxes (:func:`one_mailbox_each`).
+can be answered at all (:func:`unanswerable`), which mails are one conversation
+(:func:`conversation`), and which copy counts when the same mail lies in
+several mailboxes (:func:`one_mailbox_each`). A mail is known by its
+Message-ID, never by its thread: two mailboxes can keep the same mail under
+different thread IDs.
 """
 
 import re
@@ -19,7 +22,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from email.utils import getaddresses
 
-from zylch.utils.msgid import unescape_ids
+from zylch.utils.msgid import plain_thread_id, unescape_ids
 
 from .task_assignment_types import AssignmentError, thread
 
@@ -95,6 +98,53 @@ def one_mailbox_each(rows, mailbox_ids) -> list:
     return [row for row in rows if not mail_identity(row) or position(row) == best[mail_identity(row)]]
 
 
+def conversation(owner, thread_id, ours=lambda row: False) -> list:
+    """Every stored row of a conversation, in any mailbox the profile has or had.
+
+    The threads of all copies of one mail are one conversation, so each of
+    their IDs gives the same rows. ``ours`` tells which mails we wrote: our
+    answers belong to the conversation wherever they are stored, because an
+    answer cannot carry a thread ID that is no identifier.
+    """
+    from zylch.storage.storage import Storage
+
+    store, rows, read, waiting = Storage.get_instance(), {}, set(), {plain_thread_id(thread_id)}
+    while waiting:
+        read |= waiting
+        found = [row for name in waiting for row in store.get_thread_emails(owner, name, every_mailbox=True)]
+        mails = {mail_identity(row) for row in found if row["id"] not in rows} - {""}
+        near = store.get_emails_by_message_ids(owner, sorted(mails), answers=True)
+        copies = [row for row in near if mail_identity(row) in mails]
+        answers = [row for row in near if row.get("in_reply_to") in mails and ours(row)]
+        rows.update((row["id"], row) for row in (*found, *copies, *answers))
+        waiting = {plain_thread_id(row["thread_id"]) for row in copies} - read
+    return list(rows.values())
+
+
+def outgoing(rows, boxes) -> set:
+    """The identity of every mail that one of our mailboxes sent itself, whichever copy shows it.
+
+    ``boxes`` gives the address of each mailbox the profile has or had.
+    """
+    return {mail_identity(row) for row in rows if boxes.get(row.get("mailbox_id")) in senders(row)} - {""}
+
+
+def answered_by(owner, draft) -> dict | None:
+    """The stored mail that a draft answers, found by ``In-Reply-To`` alone.
+
+    The thread that the draft's own headers give can differ from the stored one.
+    """
+    from zylch.email import mailboxes
+    from zylch.storage.storage import Storage
+
+    target = draft.get("in_reply_to")
+    rows = [row for row in Storage.get_instance().get_emails_by_message_ids(owner, [target] if target else [])
+            if reply_target(row) == target and certified_refusal(row) != "certified_receipt"]
+    # The same message can be delivered both certified and as ordinary mail.
+    return min(one_mailbox_each(rows, [box.id for box in mailboxes.ranked(owner)]),
+               key=lambda row: bool(row.get("pec_markers")), default=None)
+
+
 def addresses(row) -> list:
     """The sender addresses of a stored row, as written."""
     return [address.strip() for _, address in getaddresses([row.get("from_email") or ""]) if "@" in address]
@@ -148,11 +198,12 @@ def usable_references(row) -> list:
     return found if len(found) <= MAX_REFERENCES else [found[0], *found[1 - MAX_REFERENCES:]]
 
 
-def from_row(mailbox: str, row, *, drafted: bool = False) -> PersonRequest:
+def from_row(mailbox: str, row, *, draft=None) -> PersonRequest:
     """The identity of one stored source row, or a refusal that names its cause.
 
-    ``drafted`` marks a draft the person already has and asks to send: who
-    the stored sender was no longer matters, only which message it answers.
+    ``draft`` is the draft the person already has and asks to send: who the
+    stored sender was no longer matters, only which message it answers. Its
+    own headers then name the thread and the references.
     """
     if (
         not isinstance(row, dict)
@@ -164,15 +215,15 @@ def from_row(mailbox: str, row, *, drafted: bool = False) -> PersonRequest:
         or not row["thread_id"]
     ):
         raise AssignmentError("exact_source_required")
-    refused = certified_refusal(row) if drafted else unanswerable(row)
+    refused = unanswerable(row) if draft is None else certified_refusal(row)
     if refused in {"certified_receipt", "certified_original_unavailable"}:
         raise AssignmentError(refused)
     target = reply_target(row)
     if not _MESSAGE_ID.fullmatch(target):
         raise AssignmentError("exact_source_required")
-    references = tuple(usable_references(row))
+    references = tuple(usable_references(row) if draft is None else draft.get("references") or ())
     try:
-        root = thread(unescape_ids(row["thread_id"]))
+        root = thread(unescape_ids(row["thread_id"])) if draft is None else draft["thread_id"]
     except AssignmentError:
         root = references[0] if references else target
     return PersonRequest(

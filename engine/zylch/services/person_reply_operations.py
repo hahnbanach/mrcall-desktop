@@ -58,24 +58,27 @@ class PersonOperations(ReplyOperations):
         row["result"] = json.loads(row["result"]) if row["result"] else None
         if (json.loads(row["attribution"]).get("client_id") != actor.client_id
                 or prior.get("mode", "draft") != "draft" or prior["request"] != ask.request
-                or prior["source"]["thread_key"] != ask.thread
-                or not self._same_mail(actor, ask.source_id, prior)
+                or not self._same_mail(actor, ask, prior)
                 or prior.get("arguments", fingerprint()) != ask.arguments
                 or ask.versions is not None and ask.versions != prior["instructions"]):
             raise Refusal("request_key_conflict", "request_key_payload_conflict")
         return row
 
     @staticmethod
-    def _same_mail(actor, source_id, prior) -> bool:
-        """Whether a repeated request names the mail that was answered, or another copy of it."""
+    def _same_mail(actor, ask, prior) -> bool:
+        """Whether a repeated request is about the mail that was answered. It may name another copy
+        of that mail, and the thread ID under which another mailbox keeps it."""
         from zylch.storage.storage import Storage
 
-        from .person_request import mail_identity
+        from .person_request import conversation, mail_identity
 
-        if source_id in (None, prior["source"]["source_email_id"]):
-            return True
-        named = Storage.get_instance().get_email_by_supabase_id(actor.mailbox_address, source_id)
-        return bool(named and mail_identity(named)) and mail_identity(named) == mail_identity(prior["context"]["source"])
+        owner, answered = actor.mailbox_address, mail_identity(prior["context"]["source"])
+        if ask.source_id not in (None, prior["source"]["source_email_id"]):
+            named = Storage.get_instance().get_email_by_supabase_id(owner, ask.source_id)
+            if not answered or not named or mail_identity(named) != answered:
+                return False
+        return ask.thread == prior["source"]["thread_key"] or bool(answered) and answered in {
+            mail_identity(row) for row in conversation(owner, ask.thread)}
 
     def begin(self, actor, request_key, payload) -> str | None:
         """Claim the key for this request, or return None when another request holds it already."""
