@@ -523,6 +523,24 @@ def test_the_real_pipeline_runs_on_the_job_and_does_not_reopen_a_thread(mailbox,
     assert marks()["late"] == (True, True)
 
 
+@pytest.mark.parametrize("provider", ["mrcall", "anthropic"])
+def test_a_batch_needs_no_key_no_session_and_no_billing_server(
+    mailbox, tmp_path, monkeypatch, provider
+):
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    (profile / ".env").write_text(f"LLM_PROVIDER={provider}\nLLM_MODEL_PRESET=economy\n")
+    monkeypatch.setenv("ZYLCH_PROFILE_DIR", str(profile))
+    for key in ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    mail(mailbox, "new", "t1", 3)
+
+    requests = asyncio.run(drive(plain_reply, since="2026-12-02", limit=50))
+
+    assert requests and marks()["new"] == (True, True)
+    assert preparation.status(OWNER)["agent_stop_code"] == ""
+
+
 def test_a_backlog_batch_reads_its_range_and_makes_way_for_new_mail(mailbox):
     mail(mailbox, "b1", "t1", 2)
     mail(mailbox, "b2", "t2", 3)

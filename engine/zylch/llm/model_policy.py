@@ -110,6 +110,12 @@ def resolve_model(role=None, model=None, *, values=None):
     explicit message; on MrCall credits the first ranked id the billing server
     serves (`roles/served.py`, its v2 capabilities read at most once an hour),
     and none served pauses the role, naming it. Nothing is guessed."""
+    from . import external
+
+    if external.current():
+        # The job chooses the model. The profile's provider, its billing server
+        # and its session have no part in an external run.
+        return (model or "").strip() or external.PROVIDER
     values = profile_values() if values is None else values
     provider = resolve_provider(values)
     if model and model.strip():
