@@ -2,88 +2,104 @@
 status: draft — awaiting review
 ---
 
-# Brief and plan — stopped mail analysis starts again by itself
-## Brief
+# Brief and plan — stopped mail analysis starts again by itself## Brief
 Intent: a mail analysis ("preparation") stopped by the AI budget or the provider starts again with no person.
-Acceptance: (1) a daily-budget stop ends when the budget has room; cap and batch size unchanged;
+Acceptance: (1) a daily-budget stop ends when the budget has room (true today); cap and batch size unchanged;
 (2) a provider stop (billing, credits, credentials) is retried at a bounded pace and ends on success;
 (3) a person's pause stays until a person ends it; (4) the saved state holds cause and time;
 (5) a stop saved by an earlier release does not end at the first start of the new one;
 (6) a person ending a pause can give a date; older mail is left alone, and an earlier date brings it back.
 Out of scope: notifications (the operator's watch and `cs` read the new fields), caps, models, filters.
 ## What happens today (paths under `engine/zylch/` unless noted)
-The only hard stop is `preparation_state.paused=1`. Everything that can set it:
-- `preparation.pause`, `services/preparation.py:168-174`, writing `paused=1, 'Paused by user.'`. Its only product caller is RPC
-  `rpc/preparation.py:56` (Desktop: `PreparationPanel.tsx:104`; also `cs rpc`).
-- SQL from outside the product: by hand, or `engine/scripts/m10_acceptance_budget_controls_sql.py:75` (acceptance run; restores at
-  `:100`). No other `paused` writer exists in any release on the host.
+The only hard stop is `preparation_state.paused=1`. Writers of it:
+- `preparation.pause`, `services/preparation.py:168-174` (`paused=1, 'Paused by user.'`); only product caller
+  `rpc/preparation.py:56` (Desktop `PreparationPanel.tsx:104`; also `cs rpc`).
+- `/home/mrcalld/releases/mrcall-assignment-c638922/host-daemon-control.py:21` (release activation, 2026-10-08): SQL pause,
+  reason "Paused for verified release activation.", refused while a run is active; `:25` restores the whole saved row.
+- `engine/scripts/m10_acceptance_budget_controls_sql.py:75`, restore at `:100`; and SQL by hand.
 
-What ends it: **nothing in the product** writes `paused=0`. `services/preparation.py:123` refuses every non-explicit run, so each daemon
-tick (`rpc/server_ws.py:297,336`; 5 minutes on Café 124) is refused. `preparation.resume` (`rpc/preparation.py:60`) runs one batch and
-keeps the flag. This is the cause.
+What ends it: **nothing in the product** writes `paused=0`. `services/preparation.py:123` refuses every non-explicit run, so
+each daemon tick (`rpc/server_ws.py:297,336`; 5 minutes on Café 124) is refused. `preparation.resume` (`rpc/preparation.py:60`)
+runs one batch and keeps the flag. This is why the pause never ended.
 
-Budget and provider stops write only `stop_reason` (`services/preparation.py:322-328,356-358`), blanked by the next run (`:134`). One
-text, `_BUDGET_STOP` (`:16`), is written for any `BudgetError`: daily budget (`llm/budget.py:198`), provider HTTP error
-(`llm/openrouter_client.py:28`), spent credit (`:183,195`, `llm/bounded_proxy.py:240`), sign-in (`bounded_proxy.py:156`), and also
-`PreparationStopped`, a `BudgetError` subclass (`services/preparation.py:23`): a pause or batch limit met mid-run.
+A daily-budget stop already ends by itself: it writes only `stop_reason` (`services/preparation.py:322-328,356-358`), blanked by
+the next run (`:134`). What is wrong is the saved cause: one text, `_BUDGET_STOP` (`:16`), is written for every `BudgetError`,
+including `PreparationStopped` (`:23`), a pause or batch limit met mid-run.
 
-Café 124 (profile Gn9I…), stored values read 2026-12-24: `paused=1, running=0, item_limit=25, attempted=3, completed=1, failed=1`,
-`started=2026-10-21 17:05:20 UTC`, `stop_reason='AI budget or billing unavailable; review spending status before resuming.'` Why that text
-is wrong about 10-21:
-- the day's `llm_usage` totals USD 7.93 against a cap of 20, and `reserve` raises only above the cap (`llm/budget.py:196-198`); no
-  unsettled reservation exists for 16:55-17:40. Last call 17:06:20.
-- a budget stop never writes `paused` (`services/preparation.py:322-328`).
-- a pause on an idle engine would still read "Paused by user.". A pause during a run is overwritten: the next dispatch raises the saved
-  reason as `PreparationStopped` (`:237`) and `:356-358` replaces it.
-So the flag came from a pause call or SQL, not from the budget. Who and when is unrecorded (no logs). Not excluded: an earlier pause, then
-an explicit resume at 17:05 that met a provider error.
+Café 124 (profile Gn9I…), read 2026-12-24: `paused=1, running=0, item_limit=25, attempted=3, completed=1, failed=1`,
+`started=2026-10-21 17:05:20 UTC`, `stop_reason='AI budget or billing unavailable; review spending status before resuming.'`
+Every dispatch reserves before it sends (`llm/client.py:323,367`). The last reservation (`memory.extract`, made 17:05:34)
+settled at 17:06:20 and no other followed; the run stopped at about 17:06:21. This excludes a provider refusal, the daily cap
+(USD 7.93 of 20; `llm/budget.py:196-198`) and a pricing fault (later calls ran). Two readings remain, which the data cannot tell
+apart:
 
-Budget and provider can be told apart by type and status at dispatch, not at `bounded_item`. Budget: `DailyBudgetExceeded` (the pre-check,
-`services/process_pipeline.py:343`, raises plain `BudgetError`). Provider: 401/402/403/429 on `OpenRouterHTTPError` or
-`anthropic.APIStatusError`, MrCall auth/credit errors, and the plain `BudgetError`s above, which need their own class. Also:
-direct-Anthropic refusals are not `BudgetError`, so they fail item after item; a refused OpenRouter call counts as an item failure (3
-suspend it); the free pre-flight (`process_pipeline.py:376-382`) saves nothing.
+1. a pause or SQL stop during the item, whose reason `services/preparation.py:356-358` then overwrote;
+2. a local `BudgetError` before a reservation, with the pause set at another time (a later `pause()` would have replaced the
+   text, so: before an explicit resume, or by SQL that left the reason alone).
+
+Who paused is not recorded. In neither reading did the daily budget set the flag.
+
 ## Change
-1. `preparation_state` gains `stop_cause` (`person|budget|provider|''`), `stopped_at`, `retry_at`, added with the `PRAGMA
-   table_info`/`ALTER TABLE` pattern already used for `dispatched`. `status()` returns them; a row with `paused=1` and no cause reads
-   `person`, time unknown.
-2. `bounded_item` handles `PreparationStopped` before `BudgetError`: no overwrite.
-3. New `ProviderStopped(BudgetError)` and one classifier beside `provider_rejection` in `llm/client.py`. Inside a preparation run the
-   dispatch `except` (line 400) converts a classified refusal into it, so the batch ends; the item is not charged a failure.
-   Credit/sign-in raises and the pre-flight use it. 5xx and timeouts keep today's item backoff.
-4. Budget: no flag, `cause=budget`, also from the pre-check. The next tick asks again, which is free.
-5. Provider: `cause=provider`, `retry_at=now+60 min`; `preparation_run` refuses non-explicit runs until then (at most 24 attempts a day).
-   A person's explicit run ignores it.
-6. A settled paid call, or an unpaused tick with nothing pending, clears cause, time and `retry_at`. `stopped_at` keeps the first time of
-   a cause. A run never overwrites or clears a person's cause.
-7. New `preparation.unpause(since=None)` (RPC, preload, "Resume automatic analysis" button with an optional date, shown when paused; `cs
-   rpc` reaches it, the autonomous operator's allowlist does not). No start date exists today: `--days` and `sync.run` bound the fetch,
-   the batch size a count. `since` is saved as `analyze_since` and applied to `Email.date` in `unprocessed_email_filters`
-   (`storage/storage.py:433`), which both pickers use. No date clears it: everything is analysed. Older mails keep empty processing marks;
-   `status()` returns the date and how many are left out. It bounds mail only (other channels have nothing pending at Café 124).
-8. No migration writes `paused`. Existing paused rows, Café included, stay paused (acceptance 5).
-9. Update `engine/docs/features/bounded-preparation.md` and `daily-llm-budget.md`. One milestone, one owner. No dependency change.
-## Tests that fail today (`engine/tests/services/test_preparation.py`, real SQLite, fake transport)
+1. `preparation_state` gains `stop_cause` (`person|budget|provider|engine`, or empty), `stop_code`, `stopped_at`, `retry_at`,
+   `analyze_since` (the `PRAGMA table_info`/`ALTER TABLE` pattern used for `dispatched`). `status()` returns them; `paused=1`
+   with no cause reads `person`, time unknown.
+2. **True cause of every local refusal.** `BudgetError` (`llm/budget_pricing.py:20`) gets a `code`; `bounded_item` saves that
+   code and the refusal's own message, never `_BUDGET_STOP`, and leaves a `PreparationStopped` reason untouched. Covered:
+   request bounds (`llm/openrouter_pricing.py:148-178`), lasting pricing fault in the pre-check
+   (`services/process_pipeline.py:339-342`), unavailable ledger (`llm/budget.py:100`), unreadable `.env` (`:54,57`), settlement
+   overrun (`:293-296`).
+3. A refusal that belongs to one item (output limit against its context window, context bound, unsupported feature) counts as
+   that item's failure even before its first dispatch (`services/preparation.py:292-297`), so the queue moves on. A model with
+   no price (`openrouter_pricing.py:176-178`) is configuration and charges no item.
+4. **Provider refusal** (401/402/403/429 on `OpenRouterHTTPError` or `anthropic.APIStatusError`, MrCall auth/credit,
+   spent-credit and sign-in raises): one classifier beside `provider_rejection`, applied at the dispatch `except`
+   (`llm/client.py:400`); `cause=provider`, batch ends. A dispatched item keeps counting its failure as today, so one mail is
+   not paid again every hour.
+5. While `cause=provider`, at most once an hour (`retry_at`) run the free account check (`llm/openrouter_client.py:152-195`, via
+   `check_transport`) and start paid work only when it passes. Direct Anthropic has no free check showing missing credit
+   (`llm/preflight.py`): there, one item an hour tries, failures counted. A person's explicit run ignores the wait.
+6. The wait gates the AI stages only, beside the pre-flight (`process_pipeline.py:366-382`), not `preparation_run`, which wraps
+   the whole pipeline including mail sync (`:143-144`). Sync goes on.
+7. Budget behaviour is unchanged; only `cause=budget` is saved, also by the pre-check.
+8. A settled paid call, or an unpaused tick with nothing pending, clears cause, code, time and `retry_at`. A run never
+   overwrites or clears a person's cause.
+9. New `preparation.unpause(since=None)` (RPC, preload, "Resume automatic analysis" button with an optional date; `cs rpc`
+   reaches it, the autonomous operator's allowlist does not). No start date exists today: `--days` and `sync.run` bound the
+   fetch, the batch size a count. `since` is saved as `analyze_since`; no date clears it and everything is analysed.
+10. `since` bounds `Email.date` in `unprocessed_email_filters` (`storage/storage.py:433`, both pickers), in the pending counts
+    and ETA (`rpc/preparation.py:28-31`, `rpc/methods.py:1300-1303`) and in `blocking_work`'s unprocessed set
+    (`memory/join.py:126`), else a half-done old mail would block a memory join its drain never picks up. Older mails keep empty
+    processing marks, so an earlier date brings them back; status reports how many are left out. Mail only: other channels have
+    nothing pending at Café 124.
+11. No migration writes `paused`: existing paused rows, Café included, stay paused (acceptance 5).
+12. Same change: add the new columns to `engine/scripts/m10_acceptance_budget_controls_sql.py` (`SCHEMA`, `COLUMNS`; `:57-58`
+    refuses extra ones); update `engine/docs/features/bounded-preparation.md` and `daily-llm-budget.md`. One milestone, one owner, no dependency change.
+
+## Tests that fail today (real SQLite, fake transport; `engine/tests/services/test_preparation.py`)
+- Café 124 shape: one item done, the next refused before any reservation by its context bound. Saved code and message are that
+  refusal's, the item counts a failure, and the next run reaches the item after it (today: budget text, no failure, same item
+  first).
 - Pause during an admitted item: reason stays the person's (today: budget text).
-- Daily budget exhausted, then room: `status` shows `budget` and a time; next non-explicit run works and clears it (today: no cause or
-  time).
-- 402 from OpenRouter and 401 from direct Anthropic: one request, `provider`, no item failure; a run before `retry_at` sends nothing;
-  after it, success clears (today: failures counted, no pacing).
-- `unpause` lets an automatic run start (today: no such method).
-- A paused row in the old schema stays paused after upgrade and reads `person`.
-- `unpause(since)` sends only newer mail, older stays unmarked; a later call with no date takes it.
+- Ledger, `.env`, pricing fault: each saves its own code; a budget stop saves `budget` and a time.
+- OpenRouter 402, then check failing: one paid call, one item failure, no paid call until the check passes, at most one check an
+  hour, mail sync still runs; passing check: work restarts and the cause clears.
+- Direct Anthropic 401: one item per hour, not the whole batch.
+- `unpause` lets an automatic run start; an old-schema paused row stays paused and reads `person`.
+- `unpause(since)`: only newer mail is sent, counted and waited for by a join; a call with no date takes the older.
 
 ## Proof on a real engine, and rollback
-On a non-Café hosted OpenRouter profile, through the daemon tick only: set the daily budget near today's spend, see `cause=budget`,
-restore it, see the next tick analyze and clear the cause. Then an invalid key: `provider`, one attempt per hour; restore the key, see it
-clear. On Café 124, read-only: `paused=true`, `cause=person`, no new preparation rows in `llm_usage`. Unpausing it, and from which date,
-is the operator's decision. Rollback: return the units to the previous release, which ignores the new columns.
+Provider half: a temporary local profile on the real engine with a few test mails and a USD 0.10 daily cap. With an invalid key
+it stops with `cause=provider` and the true code; put a valid key in its settings and, with no resume command, the next hourly
+check lets analysis start and clears the cause; spend at most USD 0.10. On Café 124, after release: read `paused=true`,
+`cause=person`, no new preparation rows in `llm_usage`; then run `preparation.unpause` with the date the operator chooses and
+see only mail from that date analysed. Rollback: return the units to the previous release, which ignores the new columns.
+
 ## Cost of the Café 124 backlog
-1,787 mails lack task analysis: 616 sent by us, 479 automatic, at most 692 written by people in 459 conversations (1,826 lack memory
-analysis). What today's code sends to the paid model: automatic and people's mail, one memory analysis each plus one task call per
-conversation they end. Ours: no memory call (`workers/memory.py:470`), a task call only if addressed to ourselves
-(`workers/task_creation_email.py:153-257`). Unit costs from `llm_usage`, 10-07 to 10-21, `kimi-k3`: memory USD 53.58 over 324 mails not
-ours = **0.165 a mail**; task detection USD 11.59 over 373 calls = **0.031 a call**.
+1,787 mails lack task analysis: 616 sent by us, 479 automatic, at most 692 written by people in 459 conversations (1,826 lack
+memory analysis). What today's code sends to the paid model: automatic and people's mail, one memory analysis each plus one task
+call per conversation they end. Ours: no memory call (`workers/memory.py:470`), a task call only if addressed to ourselves
+(`workers/task_creation_email.py:153-257`). Unit costs from `llm_usage`, 10-07 to 10-21, `kimi-k3`: memory USD 53.58 over 324
+mails not ours = **0.165 a mail**; task detection USD 11.59 over 373 calls = **0.031 a call**.
 
 | Restart from (mails stored since) | Memory / task calls | USD, everything | Days at USD 20 |
 |---|---|---|---|
@@ -92,6 +108,6 @@ ours = **0.165 a mail**; task detection USD 11.59 over 373 calls = **0.031 a cal
 | 21 October (1,813) | 1,145 / 841 | about 215 (170-260) | about 14 |
 | No date (whole backlog) | 1,176 / 841 | about 220 (170-265) | about 14 |
 
-People only, whole backlog: up to 692 / 459, about USD 130 (100-155), about 8 days. Days include about USD 4 a day of new mail (people
-only: 2.5). The engine's own automatic flag marks only 300 mails, fewer than the 479 above. Replies and chat share the cap; today's prices
-may differ. Not proposed here: skipping automatic mail before the paid calls would save about USD 90 of 220.
+People only, whole backlog: up to 692 / 459, about USD 130 (100-155), about 8 days. Days include about USD 4 a day of new mail
+(people only: 2.5). The engine's own automatic flag marks only 300 mails, fewer than the 479 above. Replies and chat share the
+cap; today's prices may differ. Not proposed here: skipping automatic mail before the paid calls would save about USD 90 of 220.
