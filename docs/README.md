@@ -23,7 +23,7 @@ The repo has three parallel doc trees, mirroring the three index files. Each tre
 ## Index
 
 - [Mail analysis on the operator's subscription](briefs/2026-12-24-analysis-on-subscription.md) — the engine
-  keeps its pipeline and a job answers its model calls with Claude Code or Codex, with no paid call.
+  keeps its pipeline and a job answers its model calls with Claude Code, with no paid call.
 - [Plan: analysis on subscription](execution-plans/2026-12-24-analysis-on-subscription.md) — milestones, jail trial and rollback for that brief
 
 - [A retired saved model never blocks a profile](briefs/2026-12-17-saved-model-retirement.md)

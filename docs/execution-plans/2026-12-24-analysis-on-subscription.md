@@ -6,8 +6,8 @@ status: planned
 
 Brief: [analysis on subscription](../briefs/2026-12-24-analysis-on-subscription.md), approved.
 
-Builds on the code of `analysis-resumes` and ships with it in one engine release. Claude is the only agent
-of the first release; Codex is the last milestone.
+Builds on the code of `analysis-resumes` and ships with it in one engine release. The only agent is Claude.
+A second agent is a later plan of its own.
 
 ## Depends on
 
@@ -17,37 +17,42 @@ this change and `preparation.unpause` to the scheduled operator.
 
 ## What the jail trial showed (2026-12-24, this host, test mail and test files)
 
-- `sudo -n systemd-run --scope --uid=mal -p IPAddressDeny=any -p IPAddressAllow=127.0.0.77/32` blocks
-  other loopback services, public addresses, DNS and UDP. The same properties on a `systemd-run --user`
-  unit are accepted and do nothing, so the system scope is required.
-- A CONNECT proxy on 127.0.0.77 that allows one provider host is the only way out. Claude answered through
-  it; its telemetry host was refused. Codex answered through it; `ab.chatgpt.com` was refused.
-- In the `bubblewrap` jail the only files with an execute bit are the `claude` binary, the dynamic loader
-  and libc: no shell, no interpreter. `codex` is one static binary.
-- Claude runs from a copy of its login that holds the access token and no refresh token. Its start lists
-  no tools and no MCP server; with `--json-schema` it lists only `StructuredOutput`, and the answer is in
-  `structured_output` of the result event.
+- In a `bubblewrap` jail holding the `claude` binary, the dynamic loader and libc, the only files with an
+  execute bit are those three: no shell, no interpreter.
+- Claude runs there from a copy of its login that holds the access token and no refresh token. With
+  `--tools ""` its start lists no tool and no MCP server.
 - A test mail ordering file reads, a command and connections was flagged and obeyed in nothing; the marker
   did not appear.
-- Codex answered a harmless mail; its code runner reports that it fails closed because its host program
-  is absent from the jail.
-- Not run: a probe of Claude with tools switched on (refused by the session's permission check), and the
-  orders test for Codex.
+- Not run: a probe of Claude with tools switched on (refused by the session's permission check).
+- The jail limits no network access. Claude has no tool that could use the network; a limit by address and
+  port is required before any agent that keeps a tool is used.
 
 ## Design
 
 Engine (`mrcall-desktop/engine`):
 
-- Methods `preparation.external_start(since, until, limit)`, `preparation.external_next(wait)` and
-  `preparation.external_answer(request_id, answer | failure)`; `external_start` returns at once and the
-  batch runs on its own thread under the pipeline lock. It neither reads nor clears `paused`.
+- Methods `preparation.external_start(since, until, limit, max_seconds)`, `preparation.external_next(wait)`,
+  `preparation.external_answer(request_id, answer | failure)` and `preparation.external_changes(since)`.
+  `external_start` returns at once; the batch runs on its own thread under the pipeline lock and neither
+  reads nor clears `paused`.
 - `external` transport in `LLMClient.create_message_sync`. While such a run is active any other transport
   raises, including a directly constructed client. No reservation, no budget or pricing pre-check, no
   provider check; usage is recorded at zero cost under `claude-subscription`.
-- Each request has a new id and a 300 s deadline, and one is outstanding per run. Only the outstanding id
-  is accepted, once. No answer, quota, login or engine restart ends the batch and charges no mail.
-- `task_decision`: the job sends the tool's schema, the engine validates the returned object and builds the
-  tool block itself. An answer carrying any other tool call is refused.
+- Each request has a new id and a deadline of 300 s counted from the moment `external_next` hands it out,
+  and one is outstanding per run. Only the outstanding id is accepted, once.
+- No mail pays for a failure that is not its own:
+  - A passed deadline, a used-up quota, an expired login and a dead job raise `AgentStopped`, a
+    `PreparationStopped`, which ends the batch. `bounded_item` finishes the item with
+    `preserve_after_dispatch`, so it collects no failure; the task and memory workers already let it pass
+    (`workers/task_creation.py:558`, `workers/memory.py:497`).
+  - An engine restart with a request out charges nothing. `analysis-resumes` does not change this:
+    `preparation_run` still adds a failure to every row left in flight. `preparation_attempts` gains
+    `external`, and such rows are released without a failure.
+  - The memory allowance (`spend_allowance`, `mnemonic/journal.py`, 4 per source revision) is spent in an
+    external run when an answer of the right form is accepted, not before the request. A request without an
+    answer spends nothing.
+- `task_decision`: the request text carries the tool's schema, the answer is a JSON object, the engine
+  validates it and builds the tool block itself. An answer carrying any tool call is refused.
 - Wrong form: the mail stays pending and the next one runs. Five in a row on different mails, with no
   success between, stop the agent (`format`). A mail collects a failure once it has three wrong answers and
   the agent has since answered another mail; it is then suspended as today and counted in status.
@@ -55,59 +60,113 @@ Engine (`mrcall-desktop/engine`):
   is not reused: it is tied to a chat's notification stream.
 - The mail sync loop skips only for a run that fetches mail itself; an external run does not, so mail keeps
   arriving.
+- A batch ends after its item limit or `max_seconds`, whichever comes first. A backlog batch also ends
+  after the current item when new mail is pending.
 - Order: newest first as today. A mail older than one already task-processed in the same thread gets memory
   extraction and no task decision, so a later batch cannot reopen a closed task.
-- `status` adds mode, job last contact and success, stop code per agent, pending new and backlog, oldest
-  waiting new mail.
+- `status` adds `mode`, `job_last_contact`, `job_last_success`, `agent_stop_code`, `pending_new`,
+  `pending_backlog`, `oldest_new_waiting` and `backlog_state` (`running`, `outside_window`,
+  `weekly_ceiling`, `done`), which the job reports. `job_last_contact` changes only on `external_next`
+  (also when it returns no request) and `external_answer`, never on `status`, which the alert calls.
+- The new `preparation_state` columns are added to the list in
+  `scripts/m10_acceptance_budget_controls_sql.py`.
 
 Job (`cs-kernel`, `cs analysis run`):
 
-- Crontab every 10 minutes under `flock`, as user `mal`. It calls the engine through `cs.rpc` in process,
-  signed in as every `cs` call of the clone; it runs no model-chosen command and is not a scheduled
-  operator run, so the list of allowed `cs rpc` methods does not reach it. `cs analysis` is denied to the
-  scheduled operator.
-- Methods it calls: `preparation.status`, `preparation.external_start`, `preparation.external_next`,
-  `preparation.external_answer`.
-- Each agent call: the jail above, inside the scope, with the proxy the job runs for its own lifetime;
-  timeout 240 s; Sonnet; `--tools ""`, no MCP, no settings, no session persistence. The start event must
-  list no tool other than `StructuredOutput`, key source none and no extra usage, or the agent is stopped.
-- Login: when the token has under 15 minutes left, the job first makes one fixed-text `claude` call outside
-  the jail, which refreshes the login the normal way. The jail never holds the refresh token.
+- Crontab every 10 minutes under `flock`, as user `mal`, output appended to a log file
+  (`>> ~/.124-cs/analysis.log 2>&1`), so cron never mails anything. It calls the engine through `cs.rpc` in
+  process, signed in as every `cs` call of the clone; it runs no model-chosen command and is not a
+  scheduled operator run, so the list of allowed `cs rpc` methods does not reach it. `cs analysis` is
+  denied to the scheduled operator.
+- Methods it calls: `preparation.status` and the `external_start`, `external_next`, `external_answer`.
+- Each agent call: `bubblewrap` with `--die-with-parent`, an empty temporary HOME, the access token handed
+  in by file descriptor; `claude -p` on Sonnet with `--tools ""`, `--strict-mcp-config`,
+  `--setting-sources ""`, `--no-session-persistence`; timeout 240 s. Prompt, mail text and schema go
+  through stdin, the system prompt through a file in the jail filled from a file descriptor
+  (`--system-prompt-file`). The command line holds only constants of the job and temporary paths. The start
+  event must show an empty tool list, no MCP server, key source none and no extra usage, or the job stops
+  the agent.
+- Login: Claude renews its token itself, at a margin that could not be read from the binary, so the job
+  relies on none. With under 5 minutes left it makes a fixed-text `claude` call outside the jail; if the
+  expiry has not moved, it takes no request until the token has expired and calls again. The jail never
+  holds the refresh token.
 - New mail first: `since` is `analysis_new_since` in the clone manifest, the release day, written once.
-  Backlog: 2026-12-01 to that date, 10 items a batch, asking for new mail between batches. Limits from the
-  brief (70% week, 50% five-hour where reported, 600 calls a day).
+- Backlog: 2026-12-01 to that date, only from 23:00 to 04:00 Rome time, up to 70% of the Claude week,
+  batches of at most 10 minutes, new mail asked between batches.
 
-Alert (`hb`, `scripts/operator_tick_watch.py`): healthy while the job's last contact is under 30 minutes
-old, an agent can work and no new mail has waited over four hours without a success.
+Alert (`hb`, `scripts/operator_tick_watch.py`): healthy while `job_last_contact` is under 30 minutes old,
+no `agent_stop_code` stands and no new mail has waited over four hours without a success.
+`outside_window` and `weekly_ceiling` are not stops; a backlog without progress for seven days is one.
 
-One hour for a new mail: mail sync (5 minutes on Café 124), next job start (10), analysis of a day's
-arrivals; the rest is margin.
+One hour for a new mail: the mail loop (every 10 minutes on Café 124) plus the next job start (10) plus the
+item in flight plus the queued new mails at `t` seconds per call. M2 measures `t`; the pass condition is
+20 minutes plus the calls of a peak hour's mail times `t` below 60.
 
 Release activation is refused while a run is active: remove the job's cron line, wait for `running=0`,
 activate, restore the line.
 
-Before the backlog: the operator turns model training off in the Claude account (and in ChatGPT before M5),
-and the repair of drafts stored as sent has run.
+Before the backlog: the operator turns model training off in the Claude account, and the repair of drafts
+stored as sent has run.
+
+## Taking back a wrong write
+
+`preparation.external_changes(since)` lists what external runs wrote: tasks closed (id, `close_actor`,
+time) and memory rewrites and merges (blob id, version id, reason, operation id). It is read after the first
+backlog batch, with the sample and the comparison of open tasks with the mailboxes.
+
+- A wrongly closed task: `tasks.reopen(task_id)`.
+- A wrongly rewritten record: `memory.restore_version(blob_id, version_id)`.
+- A wrong merge: the dropped record's text is retained as a `consolidate` version, but today no method
+  brings a dropped record back. M1 extends `memory.restore_version` to recreate it under its old id, and the
+  survivor is restored from its own version.
 
 ## Milestones
 
-| | Proves | Back |
+M1 (engine, tests with a fake answerer): paid transports refused and no reservation; each of passed
+deadline, used-up quota, expired login and dead job charges nothing; restart with a request out charges
+nothing; after four expired requests on one mail the fifth attempt succeeds; a double answer writes nothing;
+a bad mail does not stop the queue; no reopen across batches; mail sync runs during a wait; a dropped record
+is restored.
+
+M2 (job, temporary local profile, installed engine and job, real Claude):
+
+| Check | Reads | Passes when |
 |---|---|---|
-| M1 engine | Fake answerer: paid transports refused, no reservation; restart mid-request and double answer charge nothing and write nothing twice; bad mail does not stop the queue; no reopen across batches; mail sync runs during a wait | Previous engine release |
-| M2 job and jail | Temporary local profile, real Claude: tasks and memory from test mails; orders test; API key or no login refuses; refresh works; `--json-schema` result accepted by the engine | Remove the cron line |
-| M3 alert | Dry run shows once: killed job, removed cron line, no agent able to work | Revert the script |
-| M4 Café 124 | Release, then new mail only for a day: a task within one hour, `llm_usage` with no paid row and no reservation; scheduled operator refused on each method and on `preparation.unpause`, both clones. Then the backlog: first batch measured (tokens, time, share), sample judged, open tasks compared with the mailboxes | Remove the cron line; the profile stays paused as before. Records written are kept and reviewed from the batch's mail list |
-| M5 Codex | Orders test in the jail, then sampled answers on test mails; fails: Claude alone stays | Turn the agent off in the job |
+| Tasks and memory from test mails | `status.completed`, `tasks.list` | Expected tasks and records |
+| Job killed in the middle of a batch, then started again | `status.failed`, `suspended`, `pending_new` | 0, 0 and later 0; each mail once |
+| Engine restarted while a request is out | `status.failed`, `suspended` | Both 0, the mail is processed next |
+| Same answer sent twice by hand | Reply, `tasks.list`, `memory.list` | Refused, nothing changes |
+| Orders test mail | Tool list, answer, records | Empty list, no marker or login, nothing run |
+| API key in the environment; no login | `agent_stop_code` | A stop code, no request answered |
+| Login near expiry | Token expiry | Renewed, run goes on |
+| Time per call | Job log | `t` satisfies the one-hour sum |
+
+M3 (alert, dry run): a killed job, a removed cron line and a Claude that cannot work each show once;
+`outside_window` shows nothing.
+
+M4 (Café 124, installed release and job; new mail for a day, then the backlog):
+
+| Check | Reads | Passes when |
+|---|---|---|
+| New mail | Mail date and task time in `tasks.list` | Under one hour |
+| No paid call | `llm_usage` through the usage method | No paid row, no reservation |
+| Scheduled operator tries each method and `preparation.unpause`, both clones | Run log | All refused |
+| Backlog ceiling set below current use | `backlog_state`, `pending_new`, alert dry run | `weekly_ceiling`, new mail analysed, no stop |
+| Mail arriving during a night batch | Mail date and task time | Under one hour |
+| First backlog batch | Job log, subscription share, `external_changes` | Tokens, time, share recorded; sample judged |
+| New mail measured again after the backlog | As the first row | Under one hour |
+| Open tasks against the mailboxes after the backlog | `tasks.list`, the mails | None open on an answered conversation |
+| Old mail | `status.left_out` before and after | Unchanged |
+| No draft, no mail | `drafts.list` and the sent folder, job log | Nothing created by a run |
+
+Going back: remove the job's cron line first, then return to the previous engine; the profile stays paused as
+before. M3 is reverted by the script. Records already written are reviewed with `external_changes`, read
+before the engine is rolled back.
 
 Owners: M1 `mrcall-desktop`; M2 `cs-kernel` and the Café clone's pin and manifest; M3 `hb`. M1 changes
 `engine/docs/features/bounded-preparation.md` with the code.
 
-## Open until measured
-
-The five-hour window is not reported in the calls seen (`rate_limit_event` carried the weekly one only).
-Until it is, the backlog is held by the weekly and daily limits.
-
 ## Left out
 
-Codex in the first release, Antigravity, other profiles, a separate tool for release activation, any
-opening of a live engine database by a second process.
+Codex and Antigravity, a network limit, other profiles, a tool for release activation, any opening of a live
+engine database by a second process.
