@@ -72,6 +72,58 @@ def test_mcp_trash_then_prepare_replay_never_recreates(journey):
     assert NativeMailbox.creates == 1 and NativeMailbox.transmissions == 0
 
 
+def set_source(journey, **values):
+    from zylch.storage.models import Email
+    with db.get_session() as session:
+        session.query(Email).filter(Email.id == journey.mail.root_id).update(values)
+
+
+def add_own_mailbox(address):
+    from zylch.storage.models import Mailbox
+    with db.get_session() as session:
+        session.add(Mailbox(owner_id=OWNER, address=address, is_primary=False))
+
+
+def copied_people():
+    return [address.addr_spec for value in parsed(next(iter(NativeMailbox.drafts.values()))["raw"]).get_all("Cc", [])
+            for address in value.addresses]
+
+
+def test_mcp_draft_keeps_the_people_the_customer_copied(journey, monkeypatch):
+    monkeypatch.setenv("EMAIL_ALIASES", "alias@example.test")
+    set_source(journey, cc_email='"Rossi, Ada" <ada@example.test>, customer@example.test, alias@example.test, '
+                                 'Alice@example.test, ADA@example.test')
+    assert prepare(journey)["state"] == "completed"
+    assert copied_people() == ["ada@example.test"]
+
+
+def test_mcp_draft_never_copies_another_mailbox_of_the_profile(journey):
+    add_own_mailbox("second@other-domain.test")
+    set_source(journey, cc_email="ada@example.test, Second@other-domain.test")
+    assert prepare(journey)["state"] == "completed"
+    assert copied_people() == ["ada@example.test"]
+
+
+def test_mcp_draft_reads_a_semicolon_list_and_a_folded_subject(journey):
+    set_source(journey, cc_email="Ada <ada@example.test>; Bo <bo@example.test>", subject="A long subject\r\n folded")
+    assert prepare(journey)["state"] == "completed"
+    assert copied_people() == ["ada@example.test", "bo@example.test"]
+    assert str(parsed(next(iter(NativeMailbox.drafts.values()))["raw"])["Subject"]) == "Re: A long subject folded"
+
+
+def test_mcp_keeps_its_own_refusal_of_certified_mail_and_sends_a_draft_that_answers_one(journey):
+    original = "<original@customer.test>"
+    set_source(journey, original_message_id=original, pec_markers={"kind": "transport"})
+    with pytest.raises(Exception, match="^exact_source_required$"):
+        prepare(journey)
+    assert not journey.calls and not NativeMailbox.drafts
+    draft = Storage.get_instance().create_draft(OWNER, ["customer@example.test"], "Re: Certified", "Our answer",
+        in_reply_to=original, references=[ROOT, original], thread_id=ROOT)
+    outcome = asyncio.run(journey.effects.send("token", "mailbox-send-key-0000002", draft["id"]))
+    assert outcome["ok"] and outcome["state"] == "sent", outcome
+    assert NativeMailbox.transmissions == 1
+
+
 def test_storage_adapter_and_retired_claim_cannot_reach_private_rows(journey):
     store = Storage.get_instance()
     result = store.create_draft(OWNER, ["recipient@example.test"], "Synthetic", "One mailbox draft")

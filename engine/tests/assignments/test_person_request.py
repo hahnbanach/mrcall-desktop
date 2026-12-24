@@ -93,9 +93,13 @@ def test_marker_identity_comes_from_the_stored_row(env, mail):
     request = request_for(mail)
     assert request.root == ROOT and request.target == ROOT and request.source_id == mail.root_id
     assert request.known_identifiers() == {ROOT}
-    wrapped = dict(source_row(mail.root_id), original_message_id="<wrapped@example.test>")
-    with pytest.raises(AssignmentError):
-        person_request.from_row(OWNER, wrapped)
+    # Certified mail is answered on the original message inside the provider's envelope.
+    wrapped = dict(source_row(mail.root_id), original_message_id="<wrapped@example.test>",
+                   pec_markers={"kind": "transport"})
+    bound = person_request.from_row(OWNER, wrapped)
+    assert bound.target == "<wrapped@example.test>" and bound.root == ROOT
+    assert person_request.matches_row(bound, wrapped)
+    assert not person_request.matches_row(bound, source_row(mail.root_id))
     assert person_request.active() is None
     with person_request.scope(request):
         assert person_request.active() == request
@@ -103,6 +107,32 @@ def test_marker_identity_comes_from_the_stored_row(env, mail):
             with person_request.scope(request):
                 pass
     assert person_request.active() is None
+
+
+@pytest.mark.parametrize("changes,cause", [
+    ({"pec_markers": {"kind": "receipt"}}, "certified_receipt"),
+    ({"pec_markers": {"kind": "receipt"}, "original_message_id": "<sent@example.test>"}, "certified_receipt"),
+    ({"pec_markers": {"kind": "transport"}}, "certified_original_unavailable"),
+    ({"from_email": "posta-certificata@provider.test"}, "certified_original_unavailable"),
+    ({"message_id_header": None}, "exact_source_required"),
+    ({"message_id_header": "not-an-identifier"}, "exact_source_required"),
+], ids=["receipt", "receipt-of-a-message", "envelope-without-original", "envelope-stored-before-unwrapping",
+        "no-message-id", "malformed-message-id"])
+def test_a_row_without_a_customers_message_names_its_cause(env, mail, changes, cause):
+    with pytest.raises(AssignmentError, match="^" + cause + "$"):
+        person_request.from_row(OWNER, {**source_row(mail.root_id), **changes})
+
+
+def test_malformed_references_do_not_stop_a_person(env, mail):
+    many = " ".join(f"<reference-{n}@example.test>" for n in range(900))
+    row = {**source_row(mail.root_id), "references": f"{ROOT} garbage <a@b>,<c@d> {many}"}
+    request = person_request.from_row(OWNER, row)
+    assert request.root == request.references[0] == ROOT
+    assert len(request.references) == person_request.MAX_REFERENCES
+    assert request.references[-1] == "<reference-899@example.test>"
+    unusable = {**row, "thread_id": "<a@b>,<c@d>"}
+    request = person_request.from_row(OWNER, unusable)
+    assert request.root == ROOT and person_request.matches_row(request, unusable)
 
 
 def test_marker_refused_under_scheduled_origin(env, mail):

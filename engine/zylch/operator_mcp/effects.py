@@ -141,7 +141,10 @@ class GrantedEffects:
 
         raw = Storage.get_instance().get_email_by_supabase_id(actor.mailbox_address, source_email_id)
         if (not isinstance(raw, dict) or raw.get('mailbox_id') != actor.mailbox_id
-                or raw.get('thread_id') != thread_key):
+                or raw.get('thread_id') != thread_key
+                # This route reads ordinary mail only; certified mail is answered through
+                # drafts.compose_reply.
+                or raw.get('original_message_id') or raw.get('pec_markers')):
             raise ReadError('exact_source_required')
         try:
             return person_request.from_row(actor.mailbox_address, raw)
@@ -183,10 +186,13 @@ class GrantedEffects:
             rows = await asyncio.to_thread(Storage.get_instance().get_thread_emails,
                                           actor.mailbox_address, draft.get("thread_id"))
             selected = [row for row in rows if row.get("mailbox_id") == actor.mailbox_id
-                        and row.get("message_id_header") == draft.get("in_reply_to")]
+                        and person_request.reply_target(row) == draft.get("in_reply_to")]
+            if len(selected) > 1:
+                # The same message, delivered both certified and as ordinary mail.
+                selected = [row for row in selected if not row.get("pec_markers")]
             if len(selected) != 1:
                 raise ReadError("exact_reply_source_unavailable:" + str(draft_id))
-            request = person_request.from_row(actor.mailbox_address, selected[0])
+            request = person_request.from_row(actor.mailbox_address, selected[0], drafted=True)
             with person_request.scope(request):
                 result = await asyncio.to_thread(mailbox.send, draft_id, request_key)
         await self._grant(token, FULL_SCOPE, grant)

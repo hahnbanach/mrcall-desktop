@@ -493,8 +493,8 @@ class ReplyOperations:
                 # A person's request: the review records on the exact message
                 # they named, whatever the thread's assignment state.
                 if (context["source"].get("id") != request.source_id
-                        or context["source"].get("thread_id") != request.root
-                        or context["source"].get("message_id_header") != request.target):
+                        or context["source"].get("thread_id") != request.thread_id
+                        or person_request.reply_target(context["source"]) != request.target):
                     raise ReplyRefusal("native_review_source_scope_held")
                 task_assignment_store.attach_profile(native_actor, conn)
             with Session(bind=conn.execution_options(schema_translate_map={None: "assignment_profile"}), expire_on_commit=False) as session:

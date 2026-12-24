@@ -102,41 +102,88 @@ async def generate(context, request_text):
 
 
 def reply_fields(source, actor):
+    from zylch.services import person_request
     from zylch.services.task_assignment_mail import references
     if not isinstance(source, dict) or source.get("mailbox_id") != actor.mailbox_id:
         raise ReplyRefusal("exact_authorized_mailbox_required")
+    request = person_request.active()
     source_id = source.get("id")
-    target, root = source.get("message_id_header"), source.get("thread_id")
+    target, root = person_request.reply_target(source), source.get("thread_id")
     if not all(isinstance(value, str) and value for value in (source_id, target, root)):
         raise ReplyRefusal("exact_source_headers_required")
     recipients = getaddresses([source.get("from_email") or ""])
     if len(recipients) != 1 or not recipients[0][1] or recipients[0][1].lower() == actor.mailbox_address.lower():
         raise ReplyRefusal("one_external_source_sender_required")
     subject = source.get("subject") or ""
+    if request is not None:
+        # A person's request answers whatever the customer's program wrote: a subject stored
+        # with its line folds, or a malformed reference, must not stop the draft.
+        subject, root, ancestors = " ".join(subject.split()), request.root, request.references
+    else:
+        ancestors = references(source.get("references") or "")
     if not subject.lower().startswith("re:"):
         subject = "Re: " + subject
-    refs = list(dict.fromkeys([root, *references(source.get("references") or ""), target]))
+    refs = list(dict.fromkeys([root, *ancestors, target]))
     fields = {"to": [recipients[0][1]], "subject": subject, "in_reply_to": target,
               "references": refs, "thread_id": root, "source_id": source_id}
-    if actor.client_id == "desktop":
+    if request is not None:
         # A person's draft keeps the people the customer copied; the person reviews it before
         # sending. Unattended replies still go to the sender alone.
-        cc = copied(source, exclude={recipients[0][1], actor.mailbox_address})
+        cc, _ = copied(source, actor.mailbox_address, exclude={recipients[0][1]})
         if cc:
             fields["cc"] = cc
     return fields
 
 
-def copied(source, *, exclude):
-    """The source's Cc addresses, once each, without the sender or the owner's own addresses."""
-    from zylch.email.identity import declared_aliases
-    seen = {address.lower() for address in exclude} | declared_aliases()
-    kept = []
-    for _name, address in getaddresses([source.get("cc_email") or ""]):
-        if "@" in address and address.lower() not in seen:
+def copied(source, owner, *, exclude=()):
+    """The source's Cc addresses, once each, without the sender or any address the user writes from.
+
+    Returns them with the warning code of a header that was not read strictly, or ``None``.
+    """
+    from zylch.email.identity import user_addresses
+    header = source.get("cc_email") or ""
+    kept, warning = read_addresses(header)
+    seen = {address.lower() for address in (*exclude, owner)} | user_addresses(owner)
+    result = []
+    for address in kept:
+        if address.lower() not in seen:
             seen.add(address.lower())
-            kept.append(address)
-    return kept
+            result.append(address)
+    return result, warning
+
+
+def _complete(address, *, dotted):
+    """One usable address, or ``""``: a mail program's stray quotes and brackets are dropped."""
+    address = address.strip("'\"<>;, \t\r\n")
+    local, at, domain = address.partition("@")
+    if (not local or not at or not domain or "@" in domain or (dotted and "." not in domain.strip("."))
+            or any(c.isspace() or c in "<>()[],;:\"\\" or ord(c) < 32 for c in address)):
+        return ""
+    return address
+
+
+def read_addresses(header):
+    """Every address of one stored Cc header: strictly, then leniently when that loses somebody.
+
+    The strict parser returns nothing at all for one malformed entry, so a
+    header it cannot read must never be taken for a header without people.
+    """
+    header = " ".join(header.split())
+    strict = [address for _, address in getaddresses([header]) if "@" in address]
+    kept = [address for address in (_complete(value, dotted=False) for value in strict) if address]
+    if "@" not in header or (kept and len(kept) == len(strict)):
+        return kept, None
+    try:
+        loose = [address for _, address in getaddresses([header], strict=False)]
+    except TypeError:  # An interpreter older than the strict parser: the first reading was this one.
+        loose = strict
+    found = [address for address in (_complete(value, dotted=True) for value in loose) if address]
+    if not found or any("@" in value and not _complete(value, dotted=False) for value in loose):
+        # Entries the parser joined or cut: read the words that are addresses by themselves.
+        words = "".join(" " if c in ",;<>()[]\"" else c for c in header).split()
+        found += [address for address in (_complete(word, dotted=True) for word in words) if address]
+    found = list(dict.fromkeys([*kept, *found]))
+    return found, "cc_read_leniently" if found else "cc_unreadable"
 
 
 def persist(fields, body, actor, *, request_key=None, mode="draft"):

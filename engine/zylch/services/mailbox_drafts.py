@@ -70,13 +70,17 @@ class MailboxDrafts:
                  and draft["references"][-1] == in_reply_to)]
 
     def preflight(self, source):
+        from .person_request import reply_target
         if source.get("mailbox_id") not in (None, self.mailbox_id):
             raise MailboxDraftError("source_mailbox_mismatch")
-        self._legacy_safe(source.get("message_id_header"))
-        self._source_safe(source.get("message_id_header"))
+        # Drafts and receipts name the message a reply answers: the original inside a
+        # certified envelope, the message itself for every other mail.
+        target = reply_target(source)
+        self._legacy_safe(target)
+        self._source_safe(target)
         if self.answered(source):
             return {"state": "answered"}
-        existing = self.existing_for_source(source.get("message_id_header"), source.get("thread_id"))
+        existing = self.existing_for_source(target, source.get("thread_id"))
         if existing:
             return {"state": "draft_exists", "draft": existing[0], "drafts": existing}
         return {"state": "eligible"}
