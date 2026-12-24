@@ -1,5 +1,5 @@
 ---
-status: draft — awaiting review
+status: active
 ---
 
 # Brief and plan — stopped mail analysis starts again by itself## Brief
@@ -56,8 +56,8 @@ Who paused is not recorded. In neither reading did the daily budget set the flag
 4. **Provider refusal** (401/402/403/429 on `OpenRouterHTTPError` or `anthropic.APIStatusError`, MrCall auth/credit,
    spent-credit and sign-in raises, and Anthropic's 400 that names a low credit balance, code `provider_credits`): one
    classifier beside `provider_rejection`, applied at the dispatch `except`
-   (`llm/client.py:400`); `cause=provider`, batch ends. It counts against a mail only when an earlier call for that same mail
-   was paid (a mark saved at settlement; `dispatched` is set before the request). The money set aside is released for a refused
+   (`llm/client.py:400`); `cause=provider`, batch ends. It never counts against a mail: not against the refused one, even after
+   a paid call for it, nor against the items the refusal interrupts. The hourly pace bounds what is paid again. The money set aside is released for a refused
    direct call (`:412-413,453-466`); an `OpenRouterHTTPError` keeps it (`:459-460`), and it weighs on the cap for one hour
    (`llm/budget.py:33`).
 5. While `cause=provider`, at most once an hour (`retry_at`) run the free account check (`llm/openrouter_client.py:152-195`, via
@@ -68,9 +68,10 @@ Who paused is not recorded. In neither reading did the daily budget set the flag
 7. Budget behaviour is unchanged; only `cause=budget` is saved, also by the pre-check.
 8. A settled paid call, or an unpaused tick with nothing pending, clears cause, code, time and `retry_at`. A run never
    overwrites or clears a person's cause.
-9. New `preparation.unpause(since=None)` (RPC, preload, "Resume automatic analysis" button with an optional date; `cs rpc`
-   reaches it, the autonomous operator's allowlist does not). No start date exists today: `--days` and `sync.run` bound the
-   fetch, the batch size a count. `since` is saved as `analyze_since`; no date clears it and everything is analysed.
+9. New `preparation.unpause(since=None, all_mail=False)` (RPC, preload, "Resume automatic analysis" button with an optional date; `cs rpc`
+   reaches it). The scheduled operator of a clone can call it too while cs-kernel's cron deny list and
+   `DENIED_RPC` name only `preparation.resume` (up to v0.77.1); the next kernel version adds it. No start date exists today: `--days` and `sync.run` bound the
+   fetch, the batch size a count. `since` is saved as `analyze_since`; a call without it keeps the saved date, and only `all_mail` removes it.
 10. `since` bounds `Email.date` in `unprocessed_email_filters` (`storage/storage.py:433`, both pickers), in the pending counts
     and ETA (`rpc/preparation.py:28-31`, `rpc/methods.py:1300-1303`) and in `blocking_work`'s unprocessed set
     (`memory/join.py:126`), else a half-done old mail would block a memory join its drain never picks up. Older mails keep empty
@@ -88,16 +89,25 @@ Who paused is not recorded. In neither reading did the daily budget set the flag
 - Ledger, `.env`, pricing fault: each saves its own code; a budget stop saves `budget` and a time.
 - OpenRouter 402, then check failing: one paid call, no failure on a never-paid mail, no paid call until the check passes, at most
   one check an hour, mail sync still runs; passing check: work restarts and the cause clears.
-- Direct Anthropic 401: one item per hour, not the whole batch; only a mail with an earlier paid call is charged.
+- Direct Anthropic 401: one item per hour, not the whole batch; no mail is charged.
 - `unpause` lets an automatic run start; an old-schema paused row stays paused and reads `person`.
-- `unpause(since)`: only newer mail is sent, counted and waited for by a join; a call with no date takes the older.
+- `unpause(since)`: only newer mail is sent, counted and waited for by a join; a call with no date keeps it, `all_mail`
+  takes the older.
 
 ## Proof on a real engine, and rollback
 Provider half: a temporary local profile on the real engine with a few test mails and a USD 0.10 daily cap. With an invalid key
 it stops with `cause=provider` and the true code; put a valid key in its settings and, with no resume command, the next hourly
 check lets analysis start and clears the cause; spend at most USD 0.10. On Café 124, after release: read `paused=true`,
 `cause=person`, no new preparation rows in `llm_usage`; then run `preparation.unpause` with the date the operator chooses and
-see only mail from that date analysed. Rollback: return the units to the previous release, which ignores the new columns.
+see only mail from that date analysed.
+
+## Rollout, and return to dev88
+1. Both clones run the cs-kernel version that denies `preparation.unpause` to the scheduled operator (the one after v0.77.1)
+   before this engine release goes live.
+2. Before the rollout, check that the release script on the host, `host-daemon-control.py`, accepts the new
+   `preparation_state` columns.
+3. Before any return to dev88, pause the analysis: dev88 ignores the new columns, so it ignores the start date and takes
+   the older mail again. Then return the units to the previous release.
 
 ## Cost of the Café 124 backlog
 1,787 mails lack task analysis: 616 sent by us, 479 automatic, at most 692 written by people in 459 conversations (1,826 lack
