@@ -4,9 +4,10 @@ status: planned
 
 # Repair scheduled draft scope
 
-[Brief](../briefs/2026-12-24-scheduled-mailbox-scope.md). Engine only, `dev91`
-`0b5de280` (includes `a32352cf`, `bbb17be4`); kernel `v0.78.1` stays. Paths
-relative to `engine/zylch/` at that base.
+[Brief](../briefs/2026-12-24-scheduled-mailbox-scope.md). Engine release `dev92`
+builds on `dev91` (main at `3cb3e0d67a3f211e866059946bda953f067be836`).
+Both draft-only operators keep kernel `v0.78.1`. Paths below are relative to
+`engine/zylch/`.
 
 ## Evidence
 
@@ -14,114 +15,67 @@ First company: 13 holds/11 roots (export positions).
 
 | Positions | Evidence |
 |---|---|
-| 2, 5, 7 | Repeated root across boxes selects both; `task_assignment_mail.py:58–59` refuses. |
+| 2, 5, 7 | Repeated root across boxes selects both; `task_assignment_mail.py` refuses ambiguous identity. |
 | 1, 3, 4, 9, 10, 11 | Repeated descendants; same refusal if reached. |
 | 6 | Distinct IDs across two boxes; cross-box ancestry or binding can refuse. |
 | 8 | Ten unique primary rows, root absent; cause unknown. |
 
-Synthetic `Ancestry` reproduces both refusals. Export postdates run; obtain
-insertion times, query closure (removed rows, thread IDs, RFC headers), bindings
-and exception. Position 8: escaped keys, ancestry, binding, provider or cleanup.
+Synthetic `Ancestry` reproduces both refusals. The export postdates the run.
+Insertion times, query closure, bindings and the exception remain unverified.
 
-Second company: `run-is_v639m` and latest `run-sh9bz9gv`: discovery 3, operator 0,
-identical three technical roots/five people.
+Second company: `run-is_v639m` and `run-sh9bz9gv` each show discovery 3,
+operator 0 and the same three technical roots/five people.
 
-| People | Engine evidence | Disposition |
-|---|---|---|
-| 2 | Two positive primary witnesses, one unavailable; `REPLY_SOURCE_UNAVAILABLE` | Fix precedence at projection:298–307. |
-| 2 | Primary `SOURCE_UNAVAILABLE`, three unavailable peer witnesses | Exact primary/peer failure unknown; hold. |
-| 1 | Primary `SOURCE_UNAVAILABLE`, no witnesses | Exact failure unknown; hold. |
+| People | Engine evidence |
+|---|---|
+| 2 | Two positive primary witnesses, one unavailable; `REPLY_SOURCE_UNAVAILABLE`. |
+| 2 | Primary `SOURCE_UNAVAILABLE`, three unavailable peer witnesses. Exact failure unknown. |
+| 1 | Primary `SOURCE_UNAVAILABLE`, no witnesses. Exact failure unknown. |
 
-Lead confirms four answers; run lacks per-person proof and exceptions. Dedup
-cannot resolve last two roots. Use M1 logs to repair proven defects; uncertainty holds.
+Four answers have the lead's confirmation. The runs lack per-person proof and
+exceptions. Remaining uncertainty holds.
 
-## M1 — Evidence and diagnostics
+## M1 — Scheduled discovery, reads and drafts
 
-- `services/task_assignment_mail.py:45–145,156–214,242–274,379–429`: extend
-  bounded draft/read traversal; verify primary (`email/mailboxes.py:131–164`).
-  Compare active copies/RFC aliases: ancestry, addresses, subject, dates,
-  plain/HTML content, attachments (`storage/models.py:150–173`); missing content
-  or attachment identity requires bounded exact MIME/decoded-part hashes or hold.
-  Reject same-box duplicates/conflicts. Preserve physical rows, primary UUID,
-  historical assignment aliases or hold; never open removed boxes.
-  Keep signed `row_digest` (256–274). Draft proof pairs full physical-row digest
-  (identity, dates, addressing, subject, body hashes, automatic flag, attachment
-  metadata) with bounded decoded-part hashes and exact provider UID/UIDVALIDITY
-  for MIME evidence. Retain proof digests only.
-- `services/task_assignment_store.py:69–115`, `task_assignment_projection.py:190–333`:
-  draft/read authority and locked rereads; signed CAS strict. Primary inbound
-  excludes verified box senders/company members; peers retain evidence. Closed
-  projection (`task_assignment_evidence.py:628–735`) retains signed coverage;
-  compare IDs after equivalence/fresh primary proof, check Sent before release.
-- `services/task_assignment_sent_index.py:89–146,307–435`,
-  `task_assignment_evidence.py:193–238,260–368,441–541`: seed all active Sent scans
-  with component keys. Cache at 328–334 keys by mode, root, sorted complete query
-  keys and component proof digest plus provider state; strict/draft results
-  separate. New alias invalidates every box search; restart on expansion within
-  bounds or hold. Keep sending-box witnesses before dedup; verify live IDs, flags,
-  correspondence, recipients, cross-box target. Verified box address proves own
-  mail; trust attributes members. At projection:298–307,
-  positive hold survives failed sibling witnesses after complete authority
-  recheck. Log incomplete observations; publish proven witnesses in v0.78.1
-  `needs-assignment` shape (`cs/operator_read_outcomes.py:331–366`). Incomplete
-  scans prevent expiry (projection:161–187); peer failures hold.
-- Log specific cause codes at rejection origin and correlated terminal refusal:
-  `task_assignment_store.py:93–95`, `task_assignment_projection.py:61–68,222–248,298–333`,
-  `task_assignment_evidence.py:414–424,534–540,617–624`, Sent-index incomplete branches.
-  Code per predicate: duplicates/conflict, ancestry/alias, membership/routes,
-  source/target, unsynced/changed Sent UID/headers, provider auth/folder/timeout,
-  bounds, authority, SQLite, cleanup. Unknown error: stage/class/location. Log
-  each witness failure with random correlation; replace row-ID warning
-  (`task_assignment_mail.py:195–198`). No raw exception/mail data; RPC codes stable.
+- In `services/task_assignment_mail.py`, group rows of different mailboxes by
+  Message-ID and sender. Prefer the active primary row and its UUID. Duplicate
+  IDs within one mailbox and different senders under one ID hold. Other copy
+  fields do not decide identity. Keep the physical rows in storage.
+- `rpc/task_assignments.py`, `rpc/reply_queries.py` and `rpc/methods.py` use the
+  copy-aware component for discovery and thread reads. Only a conversation with
+  primary mail belongs to scheduled work. Return each mail once.
+- `services/task_assignment_projection.py` and `task_assignment_evidence.py`
+  include Sent evidence from all active mailboxes. Use existing Sent searches
+  and cache logic in `task_assignment_sent_index.py`. Keep assignment and peer
+  holds and the existing expiry rules.
+- `services/mailbox_reply.py` and `task_assignment_draft_policy.py` admit the
+  primary source for scheduled draft creation. Under the existing writer lock,
+  recheck component authority, active mailbox inventory and exact primary source.
+  Bound all new reads. Signed operations and scheduled transmission use strict
+  projection. Person requests and receipt recovery retain their checks.
+  No database migration is required.
+- Log a stable condition code at failures returning `SOURCE_UNAVAILABLE` or
+  `REPLY_SOURCE_UNAVAILABLE`, including provider cleanup. The logging filter
+  permits the code without customer or exception data. RPC codes stay stable.
 
-## M2 — Draft-only admission with existing kernel
+## M2 — Verification and rollout
 
-- `rpc/task_assignments.py:83–99` uses draft/read projection, strict internal
-  default. v0.78.1 unmarked reads (`cs/engine_view.py:100,190`, `cs/cli.py:238–243`):
-  `emails.list_by_thread` (`rpc/methods.py:1775–1879`) deduplicates equivalent mail,
-  primary UUID wins. The kernel joins automatic flags by UTC second
-  (`cs/engine_view.py:116–123`): `is_auto_reply=true` only on a proven primary
-  automatic row without distinct primary timestamp collision. Secondary rows
-  never set it, even with no synced primary. Preserve distinct bodies for
-  unmarked Desktop reads; expose `mailbox_is_auto_reply` (badge wiring in backlog).
-  Stored flags unchanged. `emails.needs_reply` (`rpc/reply_queries.py:108–158`)
-  judges newest primary inbound or no verdict on ambiguity. Primary Gmail
-  discovery and peer merge/retry stay. `cs/interactive_draft.py:137–158` passes
-  exact UUID; reject nonprimary, superseded or unproven alias targets. Explicit
-  read scope, picker and exact-ID classification of unsynced primary mail go
-  in engine backlog.
-- `services/mailbox_reply.py:44–92`, `rpc/methods.py:870–934`: copy-aware admission
-  only for draft, unique primary source. Snapshot primary correspondence across
-  proven aliases (`operator_reply_context.py:15–49`, `operator_reply_operations.py:217–242`).
-  Freeze proof digest before generation. At create APPEND (`mailbox_drafts.py:234`,
-  `task_assignment_draft_policy.py:26–88`), refresh MIME/Sent before locks; compare
-  both proof parts to frozen values. Under existing writer locks recompute full
-  physical-row digest on the attached connection, match initial and refreshed
-  archive digests and their bound provider proof, including unselected copies.
-  Recheck inventory/routes/revision/source.
-  Same scope at private review (`operator_reply_operations.py:489–515`). Keep
-  request root/UUID and receipts. `_admit_operator_reply` uses strict projection
-  for send; transport handoff, exact send admission, SMTP, existing-draft send,
-  signed closure and legacy send guards fall out of change.
+Use baseline-failing synthetic cases and existing kernel `v0.78.1` requests
+with disposable providers. Cover copies across thread IDs, differing copy
+fields, different senders, same-box duplicates, additional-only mail, synced
+and unsynced Sent replies, assignment and peer holds, and source and mailbox
+changes under the lock. Check the primary UUID and recipient, bounded locked
+reads and refusal codes through the normal logging filter. Verify strict send
+refusal, signed operation checks and person-request replay.
 
-Reuse dev91 bounded lookup pattern (`storage/storage.py:761–807`) and copy
-ranking/outgoing-before-dedup (`person_request.py:83–145`); strict RFC, active
-boxes. Tolerant PEC/removed-mail helpers, `person_reply*.py`, copy-aware person
-replay, `operator_mcp/effects.py:155–192` and sync task closure stay. No migration.
+A held conversation alone does not block release. Block on a repeat draft for
+an answer visible to dev91, a wrong source row or recipient, weaker signed or
+transmission admission, a changed person's request, an unbounded new locked
+read or customer data in a log.
 
-## Verification and rollback
-
-Baseline-failing projection/Sent-index/scheduled-generation/mailbox-journey
-fixtures cover brief cases and expiry. Actual v0.78.1 requests/fake providers:
-secondary automatic
-at primary customer's second (also unsynced primary), primary timestamp collision;
-neither silences customer. Cache empty Sent, add primary alias without changing
-secondary provider state; require fresh scan finding answer. Change secondary
-content/date/attachment after generation, same UUID/ancestry; zero APPEND at
-locked check. Test primary UUID, stale authority, new Sent, codes, strict send
-refusal and person replay. Review M1 before M2.
-
-Pause both companies; baseline/candidate read-only discovery/per-account
-projection on 14 roots: targets, holds, codes, WAL locks. No customer effects.
-Rehearse synthetic draft/interrupted receipt rollback to dev91/v0.78.1: keep
-database/drafts/receipts, recover once, repeat reads. Reconcile docs/backlog; final review.
+Pause both companies. Compare baseline and candidate read-only discovery and
+per-account projection on all 14 incident roots. Record targets, holds, codes
+and WAL locks without customer effects. Rehearse draft and interrupted-receipt
+rollback to dev91, preserving databases, drafts and receipts. Verify recovery
+once and repeat reads. Review before deploying dev92. Resume the draft-only
+operators after installed verification. No kernel release is required.

@@ -6,6 +6,20 @@ materialises) `app/docs/harness-backlog.md`.
 
 ## Open
 
+- [ ] **Desktop installers take the latest neonize without qualification (discovered 2026-12-24).**
+  `.github/workflows/release.yml` upgrades neonize and fails if the installed version differs from the latest on PyPI.
+  A new untested release can break the build or ship unchanged.
+  Recommendation: qualify the current version with a connection-and-exit smoke check. Install that exact version for the
+  entire build and repeat qualification when a newer version is due.
+
+- [ ] **The daily Model table job fails and leaves the published snapshot stale (since 2026-12-16).**
+  GitHub Actions run 49840924680 of `.github/workflows/model-resolution.yml` reports USD 17.329202 already spent
+  against its USD 10 monthly cap, blocking required smokes (`engine/scripts/model_table_records.py`).
+  Run 51331871617 on 23 December fails on a catalogue endpoint that returns HTTP 404 (`engine/scripts/resolve_models.py`).
+  The local `origin/model-table` ends at `58b538fd` on 14 December. `.github/workflows/release.yml` refuses a snapshot older than 14 days.
+  Recommendation: reconcile the spend ledger, reserve room for mandatory smokes within the cap and exclude unavailable
+  endpoints with an explicit reason while retaining publication gates. Verify that a scheduled run publishes a fresh snapshot.
+
 - [ ] **The release of a hosted engine is chosen by a file name that grows with
   every release.**
   Discovered: 2026-12-24. Six of the seven units take their command line from the
@@ -231,18 +245,11 @@ materialises) `app/docs/harness-backlog.md`.
   the smoke check.
   App typecheck is wired in `rpc-contracts.yml`; engine lint remains open.
 
-- [ ] **No CI for the full engine pytest suite.**
-  Discovered: 2026-05-02
-  Impact: a partial / `-k`-filtered local run hides reds. On 2026-06-04
-  a filtered run reported 2 red groups while the FULL suite had 6 (3
-  failed + 16 errors across 4 files); caught only by manually re-running
-  the whole suite. Without CI on the full suite, a "green" claim in
-  active-context.md can age into a lie.
-  Focused RPC/task checks and mnemonic journeys have source CI. Full-suite
-  coverage remains separate. Recommendation: `cd engine && venv/bin/python
-  -m pytest tests/workers tests/services -q`. The `tests/` directory
-  as a whole is stale (separate engine harness gap), but the two
-  curated dirs above are the live test set.
+- [ ] **The full engine pytest suite has no CI gate.**
+  The 17 December 2026 full run has thousands of passing tests and hundreds of pre-existing failures
+  ([results](execution-plans/2026-12-17-memory-list-rpc.md)). Focused suites run in `rpc-contracts.yml`
+  and other dedicated workflows. The full suite's failures remain outside the release gate.
+  Recommendation: restore the full suite to a clean baseline and run it in CI on every release.
 
 ## Oversized docs — reviewed
 

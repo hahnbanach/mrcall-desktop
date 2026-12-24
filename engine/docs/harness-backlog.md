@@ -10,6 +10,32 @@ Enforcement gaps, missing tooling, and documentation debt.
   of all listed tasks together 10 seconds (`enrich` in `zylch/services/task_source_roots.py`), and when they have passed
   the whole list is refused. The closed filter of the Desktop Tasks view sends the same request. Recommendation: when the
   time is over, return the remaining tasks as `unresolved`, as a task with an unreadable source already is.
+
+- [ ] **Hosted engine shutdown can exceed the service stop timeout (reported 2026-12-24).** Systemd then kills the process.
+  `zylch/cli/main.py` catches KeyboardInterrupt but has no SIGTERM-driven cancellation.
+  `zylch/rpc/server_ws.py` awaits cancelled background jobs without a deadline. The runtime cause remains unverified.
+  Action: wire SIGTERM to bounded graceful shutdown and verify that an isolated daemon exits within the timeout with work in flight.
+
+- [ ] **A provider refusal of one mail can pause analysis of the whole account for an hour.**
+  `zylch/llm/client.py` classifies the refusal and `zylch/services/preparation.py` sets an account-wide pause.
+  `zylch/services/process_pipeline.py` observes it. The item's failure count stays unchanged, so repeated refusals can repeat the pause.
+  Action: suspend items with permanent individual refusals while retaining the account pause for credential, credit or rate-limit refusals.
+
+- [ ] **Draft form recognition cannot use evidence from another mailbox (discovered 2026-12-24).**
+  `scripts/repair_draft_rows.py` compares each remaining draft candidate with sent forms and at least 50 proven sent mails
+  of its own mailbox. A mailbox with little sent history yields no form verdict.
+  Action: validate comparable forms and sent-mail samples across the profile's mailboxes. Keep ambiguous rows for review.
+
+- [ ] **Drafts saved by hand in additional mailboxes are absent from the draft inventory and a person's reply check (discovered 2026-12-24).**
+  `zylch/rpc/draft_queries.py` lists primary drafts before filtering. `zylch/services/person_reply.py` also reads the primary's drafts
+  when the selected mail is elsewhere. Action: read drafts from each relevant active mailbox, identify their mailbox and preserve
+  that binding for named draft actions.
+
+- [ ] **A person's reply can omit distinct correspondence under the same Message-ID and sender (accepted limit of dev91).**
+  `zylch/services/person_request.py` groups such rows without comparing their content. The selected row still supplies the exact
+  reply source. `zylch/services/person_reply_context.py` orders correspondence by stored dates without checking provider dates.
+  Action: retain differing correspondence under the same identity and verify ordering against provider dates when stored dates are suspect.
+
 - [ ] **No mail on Support has become a task since 21 November (discovered 2026-12-24).** The memory stage runs first and
   uses up the 25 attempts of a run (`PREPARATION_BATCH_SIZE`), so the task detection gets none while more than 25 mails
   wait for the memory. On 24 December 927 mails waited for the memory and 1,064 for the detection; the run of 17 December
@@ -21,7 +47,7 @@ Enforcement gaps, missing tooling, and documentation debt.
   analysis or maintenance."; the analysis after `tasks.solve` calls the same function. Same reason for a review of its own.
 - [ ] **The warnings on unreadable sources of a task cannot be read in the journal (discovered 2026-12-24).** The lines
   `[assignment-mail]` and `[task-roots]` appear there only as `[finance] … event=processing`, without the ID.
-- [ ] **The closing of answered tasks has four gaps (discovered 2026-12-24).** They concern `zylch/workers/task_answered.py`:
+- [ ] **The closing of answered tasks has gaps (discovered 2026-12-24).** They concern `zylch/workers/task_answered.py`:
   - A task never closes by itself when the mail it was made from is no longer stored, although its thread is known. On
     25 December that holds for 7 of the 17 open mail tasks on Support and for 1 of 18 on Café 124. Two more on Support,
     answered in October, were closed by hand that day.
@@ -29,6 +55,11 @@ Enforcement gaps, missing tooling, and documentation debt.
   - A mail that the server never hands over holds back the closings of all conversations in its mailbox. Nothing gives
     up on such a mail.
   - The Desktop app shows a closing only after its next refresh (`app/src/renderer/src/views/Update.tsx`).
+  - Unusable dates, missing stored source rows and failed mailbox syncs leave answered tasks open. The step
+    after sync excludes rows of switched-off mailboxes. It also holds conversations with different senders
+    under one Message-ID, including conflicts in switched-off mailboxes. See `zylch/workers/task_answered.py`.
+    Retrieve missing evidence and validate dates from the provider. Define a closure rule for unavailable
+    mailboxes before retrying.
 - [ ] **An engine error after a request can be reported as a wrong answer.** Discovered: 2026-12-24.
   In a subscription analysis run, a `ValueError` raised by the engine's own code
   while it extracts memory, after the agent was asked, counts as `format`.
@@ -190,7 +221,7 @@ Enforcement gaps, missing tooling, and documentation debt.
   - Not affected: `cs unanswered`, the answered check of a scheduled reply and the
     evidence behind an assignment read the live Sent folder. Memory extraction
     skips our own mail.
-  - Action: before detection closes a task on a stored reply, confirm that the mailbox
+  - Action: before the step after sync closes a task on a stored reply, confirm that the mailbox
     holds that Message-ID as mail. Repair `ZwpL…` when its mailbox accepts the login, and
     the three drafts once the engine knows their sender address (next entry).
   - Diagnosis, read-only: `repair_draft_rows.py preview --second` lists the rows that
@@ -201,8 +232,8 @@ Enforcement gaps, missing tooling, and documentation debt.
   - `emails.needs_reply` and `is_user_sent` know the addresses of the primary and of the
     active mailboxes ([identity](features/mailboxes.md#identity-who-the-user-is)). To them
     a colleague who answers from any other address is an outsider: `emails.needs_reply`
-    takes the answer for the newest mail of the other side and judges that one. Task
-    detection does not see a reply either.
+    takes the answer for the newest mail of the other side and judges that one. The
+    step after sync also treats that reply as inbound, so it leaves the task open.
   - Known case on `Gn9I…` (Café 124): a colleague answered the customer mail `a7a8f946`
     with `87518f27`, in the same conversation. The task `d1be7232` was analysed again
     after that and stayed open.
@@ -261,7 +292,7 @@ Enforcement gaps, missing tooling, and documentation debt.
 - [ ] **A draft whose headers a server always answers with `NIL` blocks replies in that mailbox (discovered 2026-12-24):** the folder reading fails, so each person's reply ends as `drafts_unreadable`; skip that draft with a `draft_unreadable` warning.
 - [ ] **Parts of Desktop still read a conversation stored under two forms of its ID as two (discovered 2026-12-24):**
   `Storage.get_thread_emails` joins `<ID>` and `&lt;ID&gt;`; the thread lists, search, pin, read, archive and delete,
-  `get_tasks_by_thread`, `thread_presenter` and `task_gating` compare `Email.thread_id` as stored. Only rows of
+  `thread_presenter` and `task_gating` compare `Email.thread_id` as stored. Only rows of
   September 2026 have the escaped form. Use `thread_id_forms` there too, all in one change, so that a list and the
   actions on its entries agree. Rows under `<&lt;ID&gt;>`, a form some servers produced, stay separate everywhere.
 - [ ] **A mail whose `References` is MIME-encoded starts a conversation of its own (discovered 2026-12-24):** some
@@ -464,9 +495,11 @@ Enforcement gaps, missing tooling, and documentation debt.
   Discovered: 2026-04-04 QA
   Impact: `/process` on 190 emails takes ~90 minutes; consider parallel LLM calls or batching
 
-- [ ] `tests/` directory entirely stale — references old SaaS architecture
-  Discovered: 2026-04-01 standalone transformation
-  Impact: No test coverage at all; regressions undetectable
+- [ ] **The engine test suite has hundreds of pre-existing failures.** The full run of 17 December 2026 has
+  5,934 passes, 296 failures and 172 errors ([results](../../docs/execution-plans/2026-12-17-memory-list-rpc.md)).
+  The failures include stale capability expectations, checkout-dependent kernel inventory tests and
+  order-dependent fixtures. They obscure regressions in later releases.
+  Action: update fixtures and expectations, isolate machine-dependent tests and establish a clean full-suite baseline.
 
 - [ ] No end-to-end test for `zylch init` → `zylch sync` → `zylch tasks`
   Discovered: 2026-04-01 standalone transformation
