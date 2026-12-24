@@ -114,7 +114,7 @@ class GrantedEffects:
                 from zylch.services.mailbox_drafts import MailboxDrafts
                 rows = await asyncio.to_thread(MailboxDrafts(actor.mailbox_address).list)
                 return [{"folder": "Drafts", "uidvalidity": "native", "uid": row["id"]}
-                        for row in rows if row.get("thread_id") == plain_thread_id(root)]
+                        for row in rows if plain_thread_id(row.get("thread_id")) == plain_thread_id(root)]
             except EvidenceRefusal as error:
                 # The Drafts folder could not be read before any spending: the
                 # cause is the person's to act on, and no operation row exists.

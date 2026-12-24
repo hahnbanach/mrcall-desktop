@@ -153,6 +153,16 @@ def test_the_operator_mcp_answers_a_mail_of_the_escaped_half(journey, asked):  #
         prepare("mcp-prepare-key-0002")
 
 
+@pytest.mark.parametrize("asked", [ROOT, ESCAPED], ids=["plain-key", "escaped-key"])
+def test_the_operator_mcp_finds_a_draft_that_lists_under_the_escaped_id(journey, asked):  # noqa: F811
+    put_draft(f"From: {OWNER}\r\nTo: {CUSTOMER}\r\nSubject: Re: x\r\nMessage-ID: <old-draft@example.test>\r\n"
+              f"In-Reply-To: {ESCAPED}\r\n\r\nMine\r\n".encode())
+    source = add_escaped(1)
+    with pytest.raises(Exception, match="review_copy_exists_on_thread"):
+        asyncio.run(journey.effects.prepare("token", "mcp-prepare-key-0001", asked, source, [], "answer kindly"))
+    assert NativeMailbox.creates == 0
+
+
 def test_a_scheduled_reply_reads_the_whole_history(person):
     own = add_mail(1, thread=ESCAPED, sender=OWNER, references="", in_reply_to=REPLY)
     result = asyncio.run(invoke(person.model, mode="draft"))
