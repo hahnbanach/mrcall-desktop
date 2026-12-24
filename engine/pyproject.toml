@@ -41,6 +41,11 @@ dependencies = [
     # `uv pip check` passes. The release build checks the installed neonize and
     # its compiled library (gocode.GetVersion()). Never add a ceiling here.
     "neonize>=0.12.4",
+    # neonize 0.12.4 does not import with protobuf older than 7.36.0: its
+    # generated modules refuse an older runtime (VersionError), while its own
+    # metadata asks only for >=6.32.1, so `pip check` accepts the broken pair.
+    # An environment upgraded in place keeps its old protobuf without this.
+    "protobuf>=7.36.0",
     "python-telegram-bot>=22.0",
     "rich>=13.0.0",
     "markdown-it-py>=2.2.0",
