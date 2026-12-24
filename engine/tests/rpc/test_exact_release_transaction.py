@@ -1,7 +1,5 @@
-"""The exact CAS must contend with the released storage send-claim writer."""
+"""The exact CAS admits the stored row as it was read, and nothing else."""
 
-from concurrent.futures import ThreadPoolExecutor
-import threading
 import pytest
 from tests.rpc import test_exact_drafts as exact_tests
 
@@ -14,29 +12,20 @@ from zylch.services.task_assignment_types import AssignmentError
 OWNER, ID, row = exact_tests.OWNER, exact_tests.ID, exact_tests.row
 
 
-def test_released_send_claim_waits_for_exact_delete(row):
-    started = threading.Event()
-
-    def claim():
-        started.set()
-        return Storage.get_instance().claim_draft_for_send(OWNER, ID)
-
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        with locked_row(OWNER, ID, row):
-            future = pool.submit(claim)
-            assert started.wait(2)
-            assert not future.done()
-            with session() as current:
-                current.delete(current.query(Draft).filter_by(owner_id=OWNER, id=ID).one())
-        assert future.result(timeout=5) is False
+def test_an_unchanged_row_is_admitted_and_can_be_deleted(row):
+    with locked_row(OWNER, ID, row) as admitted:
+        assert admitted == row
+        with session() as current:
+            current.delete(current.query(Draft).filter_by(owner_id=OWNER, id=ID).one())
+    with db.get_session() as current:
+        assert current.query(Draft).count() == 0
 
 
-def test_released_claim_wins_before_exact_cas(row):
-    assert Storage.get_instance().claim_draft_for_send(OWNER, ID)
-    with pytest.raises(AssignmentError):
-        with locked_row(OWNER, ID, row):
-            pytest.fail("Stale exact snapshot admitted after released sender claim")
-    assert Storage.get_instance().get_draft(OWNER, ID)["status"] == "sending"
+def test_a_retired_send_claim_never_takes_the_row(row):
+    """Private claims are retired: they authorize nothing and cannot make an exact snapshot stale."""
+    assert Storage.get_instance().claim_draft_for_send(OWNER, ID) is False
+    with locked_row(OWNER, ID, row) as admitted:
+        assert admitted["status"] == "draft"
 
 
 @pytest.mark.parametrize(

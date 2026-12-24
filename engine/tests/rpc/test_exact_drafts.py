@@ -43,9 +43,10 @@ def row(tmp_path, monkeypatch):
     db.Base.metadata.create_all(db.get_engine(), tables=db.profile_tables())
     with db.get_session() as current:
         current.add(legacy_row())
+    with db.get_session() as current:
+        stored = current.query(Draft).one().to_dict()
     install(monkeypatch)
-    yield {"id": ID, "to_addresses": ["customer@example.test"], "subject": "Quote", "body": "Hello",
-           "body_format": "plain"}
+    yield stored
     clear_session()
     db.dispose_engine()
 
