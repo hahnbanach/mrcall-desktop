@@ -208,11 +208,16 @@
     },
     "drafts.compose_reply": {
       "accepted": [
+        "body",
+        "cc",
+        "check",
         "instruction_versions",
         "mode",
         "operator_origin",
         "operator_origin_version",
+        "own_addresses",
         "recover_only",
+        "replace_draft_id",
         "request_key",
         "request_text",
         "source_email_id",
@@ -220,7 +225,6 @@
       ],
       "required": [
         "request_key",
-        "source_email_id",
         "thread_key"
       ],
       "declared_return": "reply operation outcome.",
@@ -3729,26 +3733,6 @@
       "return": "Any at EngineClient.call; no runtime return schema"
     },
     {
-      "file": "cs/bootstrap.py",
-      "line": 113,
-      "callee": "call",
-      "method": null,
-      "method_expression": "settings",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/bootstrap.py",
-      "line": 122,
-      "callee": "call",
-      "method": null,
-      "method_expression": "settings",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
       "file": "cs/campaign.py",
       "line": 102,
       "callee": "rpc.call_sync",
@@ -4086,245 +4070,6 @@
         "emailAddress"
       ],
       "dynamic_payload": false,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_managed.py",
-      "line": 119,
-      "callee": "client.call",
-      "method": "account.who_am_i",
-      "method_expression": "'account.who_am_i'",
-      "keys": [],
-      "dynamic_payload": false,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_managed.py",
-      "line": 194,
-      "callee": "client.call",
-      "method": "projects.list",
-      "method_expression": "'projects.list'",
-      "keys": [
-        "limit",
-        "offset"
-      ],
-      "dynamic_payload": false,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_managed.py",
-      "line": 244,
-      "callee": "client.call",
-      "method": "setup.state",
-      "method_expression": "'setup.state'",
-      "keys": [],
-      "dynamic_payload": false,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_managed.py",
-      "line": 305,
-      "callee": "operator.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_managed.py",
-      "line": 313,
-      "callee": "operator.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_managed.py",
-      "line": 323,
-      "callee": "operator.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_managed.py",
-      "line": 328,
-      "callee": "operator.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_managed.py",
-      "line": 357,
-      "callee": "client.call",
-      "method": "projects.list",
-      "method_expression": "'projects.list'",
-      "keys": [
-        "limit",
-        "offset"
-      ],
-      "dynamic_payload": false,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 76,
-      "callee": "client.call",
-      "method": null,
-      "method_expression": "method",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 91,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 109,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 121,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 126,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 128,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 132,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 134,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 142,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 145,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 157,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 175,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 182,
-      "callee": "client.call",
-      "method": "chat.approve",
-      "method_expression": "'chat.approve'",
-      "keys": [
-        "mode",
-        "tool_use_id"
-      ],
-      "dynamic_payload": false,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 184,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
-      "return": "Any at EngineClient.call; no runtime return schema"
-    },
-    {
-      "file": "cs/desktop_mcp.py",
-      "line": 188,
-      "callee": "self.call",
-      "method": null,
-      "method_expression": "client",
-      "keys": [],
-      "dynamic_payload": true,
       "return": "Any at EngineClient.call; no runtime return schema"
     },
     {
