@@ -70,9 +70,12 @@ Engine (`mrcall-desktop`):
   restart counts the item in flight as failed (`services/preparation.py:148-154`); in a subscription run
   it does not.
 - A late answer, or a second answer to the same request, is refused and writes nothing.
-- An answer in the wrong form counts against the agent, not against the mail (today the mail stays
-  pending and failed, `workers/task_creation.py:473-486`). After a few in a row the job stops using that
-  agent and reports it.
+- An answer in the wrong form counts against the agent only when the wrong answers fall on different
+  mails: after a few in a row the job stops using that agent and reports it. When one mail keeps getting a
+  wrong answer while the agent answers other mails correctly, the answers count against that mail, as
+  today (the mail stays pending and failed, `workers/task_creation.py:473-486`). After three the mail is
+  set aside, and the status shows it. So a mail that orders "answer only in plain prose" stops neither the
+  agent nor the analysis.
 - The gates of paid work do not apply to a subscription run: the daily budget and the pricing fault
   (`services/process_pipeline.py:340-352`, `llm/budget.py:199-210`) and the check of the paid provider
   (`process_pipeline.py:387-404`).
@@ -114,11 +117,9 @@ operator's user, who can reach every repository and key on the machine.
   refused.
 - No transcript, history or log with customer mail stays on the machine after the call.
 
-Access (`cs-kernel`, installed in both clones before the engine release): the scheduled operator is
-denied `preparation.unpause` and every new method of this change. Its permissions allow `cs rpc:*`
-(`.claude/settings.json`), and `bin/cs_operator_cron.sh` and `cs/operator_executor_tools.py:25-29` deny
-methods one by one, so each method is denied by name in both places. Both clones pin and install that
-version first.
+Access (`cs-kernel`, a piece of work of its own, in the version after v0.77.1): a scheduled run gets a list
+of allowed `cs rpc` methods, so every method not on the list, each new one included, is refused. This
+change depends on that version being installed on both clones before the engine release.
 
 Alert (`hb`, `scripts/operator_tick_watch.py`, run every 30 minutes): a paused profile in subscription
 mode is healthy while the job has had contact recently, at least one agent can work, and no new mail has
@@ -167,6 +168,8 @@ Through the installed engine and the installed job, on the real subscriptions:
 8. Old mail stays unanalysed, a task closed by a later mail is not reopened by an earlier one of the same
    thread processed in a later batch, and no draft or mail is created.
 9. A scheduled operator run that attempts each method of this change, on both clones, is refused.
+10. A queue holding one mail that keeps drawing a wrong-form answer is analysed: the other mails are
+    processed, and that mail is set aside after three and shown in the status.
 
 Automated tests use a fake external answerer and prove the refusal of paid transports, the failure
 accounting and the status fields; the job's tests prove the choice of agent, the two limits and the jail.
