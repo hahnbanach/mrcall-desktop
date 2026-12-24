@@ -67,9 +67,10 @@ fixture acceptance does not establish deployed-client support.
 `system.capabilities` additionally returns `contextual_email_policy: 1` in the
 local candidate. This capability covers source-bound draft creation/update and
 final engine transport admission; `assignment_draft_policy: 1` alone does not.
-The installed mailbox candidate keeps scoped assignment admission. Installed
-kernel `v0.76.1` delegates reply composition and draft effects to the engine
-through `drafts.compose_reply`. Contextual-email enrollment remains unreleased.
+The installed mailbox candidate keeps scoped assignment admission. The operator
+kernel delegates reply composition and draft effects to the engine through
+`drafts.compose_reply`: a person's request needs `person_reply: 1`, a scheduled
+one `mailbox_reply: 1`. Contextual-email enrollment remains unreleased.
 See the [mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md)
 for the installed engine and clone identities.
 
@@ -796,7 +797,8 @@ by breaking.
 
 ### Mailbox draft methods
 
-`system.capabilities` exposes `mailbox_drafts: 1` and `mailbox_reply: 1`.
+`system.capabilities` exposes `mailbox_drafts: 1`, `mailbox_reply: 1` and
+`person_reply: 1`.
 The [mailbox contract](mailbox-drafts.md) owns identity, MIME limits and certainty.
 All draft identifiers are opaque handles bound to the primary IMAP mailbox. These methods
 use current mailbox state and never insert an editable engine draft row.
@@ -811,7 +813,7 @@ use current mailbox state and never insert an editable engine draft row.
 | `drafts.send` | `draft_id, request_key` | Sent-confirmed delivery or unconfirmed/refused outcome. Current native MIME and recipients are used. |
 | `drafts.trash` | `draft_id, request_key` | Confirmed recoverable Trash outcome or named uncertainty/refusal. |
 | `drafts.discard` | `draft_id, request_key?` | Compatibility alias for native Trash, including `discarded`. It never deletes a private row. |
-| `drafts.compose_reply` | `source_email_id, thread_key, request_key, mode?, request_text?, instruction_versions?, operator_origin?, operator_origin_version?, recover_only?` | Durable reply operation outcome; `mode=draft` prepares a native draft, `mode=send` sends directly without creating one. |
+| `drafts.compose_reply` | `thread_key, request_key, source_email_id?, mode?, request_text?, instruction_versions?, operator_origin?, operator_origin_version?, recover_only?, body?, cc?, replace_draft_id?, check?, own_addresses?` | A person's request returns the one result of [a person's reply](#a-persons-reply). With a scheduled origin: durable reply operation outcome; `mode=draft` prepares a native draft, `mode=send` sends directly without creating one. |
 
 Get and mutation handlers return a safe refusal or receipt result for mailbox
 service failures. The [send and replay contract](mailbox-drafts.md#sending-and-replay)
@@ -821,9 +823,10 @@ canonical operation, Message-ID and original request key. Status reads the
 mailbox without mutating it. MCP refuses an unbound key on an already retired
 handle before creating any binding.
 
-Compose requires an exact owner-scoped source. `mode=send` requires scheduled
-origin; interactive sending names an existing draft through `drafts.send`.
-Scheduled calls check the live
+`mode=send` requires scheduled origin; interactive sending names an existing
+draft through `drafts.send`. A scheduled call requires `source_email_id` and
+refuses `body`, `cc`, `replace_draft_id`, `check` and `own_addresses`. A wrong
+type is JSON-RPC error `-32602` for every caller. Scheduled calls check the live
 conversation and Sent, preserve existing drafts in both modes and retain assignment
 and launcher restrictions. Replays resolve the original operation before generation.
 `recover_only=true` refuses a missing engine admission before generation or any
@@ -831,7 +834,83 @@ provider mutation; a local pre-dispatch record grants no new effect.
 A named draft sent or deleted externally is never recreated by send/recovery.
 An uncertain dispatch only checks Sent, including after process restart. Empty or
 failed reads never authorize another transmission. Attachments are visible and
-trashable, but send refuses them. Multipart body edits require Gmail.
+trashable, but send refuses them. `drafts.update` leaves multipart body edits to
+Gmail.
+
+### A person's reply
+
+`drafts.compose_reply` without `operator_origin` is a person asking for a reply.
+The person gets one unsent draft. Later mail, other senders, holds, assignments,
+long threads, certified mail elsewhere in the thread and unreadable drafts of
+other mail do not stop it. Only a wrong type, an unknown name or a missing
+`thread_key` or `request_key` is a JSON-RPC error (`-32602`); every other refusal
+is a normal result with one cause.
+
+| Parameter | Meaning for a person |
+|---|---|
+| `source_email_id` | The mail to answer. Absent: the newest answerable mail of the thread. |
+| `request_text` | Instruction to the model, up to 16 KiB. Default: "Answer the selected source message." |
+| `body` | The person's text, up to 64 KiB, used unchanged. No model, instructions or thread context is read. Exclusive with `request_text`. |
+| `cc` | Addresses that replace the Cc of the mail. `[]` means none; absent keeps it. |
+| `replace_draft_id` | Handle of the draft to overwrite. Its whole text becomes plain text, its Bcc stays and the old draft goes to Trash. |
+| `check` | `true` runs the same admission, addressing and context code, with no model call, no write and no stored operation. |
+| `own_addresses` | Up to 100 addresses that count as the company's own when a mail is chosen. They stay in Cc. |
+| `instruction_versions` | The published instructions the caller has read. Other versions refuse with `instructions_changed`. |
+| `recover_only` | `true` only returns the stored outcome of `request_key`; an unknown key gives `request_key_conflict`. |
+
+A mail is answerable when it is in this thread and in the primary mailbox, has a
+Message-ID and exactly one sender that is not the company's, and is not a
+certified receipt or an envelope without its original.
+
+Every field is always present; an unknown value is `null` or empty.
+
+```json
+{"ok": true, "state": "completed", "mode": "draft", "cause": null, "detail": null,
+ "effect_certainty": "verified", "request_key": "K", "operation_id": "O",
+ "draft_id": "HANDLE", "created": true, "replaced": null, "current_draft": {"exists": true},
+ "source": {"id": "S", "thread_id": "R", "from_email": "a@x", "subject": "S", "date": "ISO"},
+ "to": ["a@x"], "cc": ["b@x"], "bcc": [], "subject": "Re: S",
+ "newer_messages": [{"id": "N", "from_email": "c@x", "date": "ISO", "own": false}],
+ "omitted": {"older": 0, "certified": 0, "source_text_cut": false},
+ "review": {"reason": "", "missing_facts": []},
+ "warnings": [{"code": "cc_unreadable", "value": "raw header"}],
+ "answerable": [], "existing_draft": null, "unsaved_body": null, "refers_to": null}
+```
+
+| Outcome | `ok` | `state` | `effect_certainty` |
+|---|---|---|---|
+| Draft created, or replaced (`created: false`, `replaced` is the old handle) | true | `completed` | `verified` |
+| Check passed | true | `checked` | `not-dispatched` |
+| Refused | false | `refused` | `not-dispatched` |
+| A draft already answers this mail | false | `draft_exists` | `not-dispatched` |
+| The write may or may not have happened | false | `uncertain` | `unknown` or `unconfirmed` |
+
+`cause` is one of `source_unknown`, `source_changed`, `source_own_address`,
+`source_sender_unusable`, `no_answerable_mail`, `certified_receipt`,
+`certified_original_unavailable`, `draft_exists`, `named_draft_gone`,
+`named_draft_answers_another_mail`, `named_draft_has_attachments`,
+`drafts_unreadable`, `text_empty`, `text_too_large`, `request_too_large`,
+`cc_invalid`, `instructions_missing`, `instructions_changed`, `budget_reached`,
+`provider_error`, `generation_cut_off`, `generation_unusable`, `draft_not_saved`,
+`effect_unconfirmed`, `request_key_conflict` and `profile_mismatch`. `detail`
+carries the engine's internal name of the failure. The map is
+`engine/zylch/services/person_reply_result.py`.
+
+- `answerable` lists up to 20 `{id, from_email, date, subject}`, newest first, for a cause about the chosen mail.
+- `existing_draft` is `{id, to, cc, subject, updated_at}`. `refers_to` is the stored mail a certified receipt is about, with `answerable`.
+- `review` holds the model's doubts and missing facts. They never replace the text and are never in it.
+- `unsaved_body` returns the text when it was written and no draft holds it. It is never stored or logged.
+- `newer_messages` and the warning `already_answered` report mail that is later than the one being answered. The other warnings are `cc_unreadable`, `cc_read_leniently`, `certified_source` and `draft_unreadable`.
+- `omitted` counts the other mail left out of the model's context, which holds at most 100 mails and 196,608 bytes. A text over 65,536 bytes of the mail being answered is cut.
+
+The same `request_key` with the same arguments returns the stored outcome, a
+stored refusal included, and generates nothing. To, Cc, Bcc and subject are then
+read from the draft as it is now; `current_draft.exists` is false once it left
+the folder. Other arguments give `request_key_conflict`. An earlier write on the
+same mail whose outcome is still open gives `effect_unconfirmed` with a null
+`operation_id` and stores nothing, so the same key can be tried again. A person's
+request settles an interrupted create or update from a complete reading of
+Drafts five minutes after its last recorded step; a send is settled by Sent only.
 
 ### Mailbox authentication
 

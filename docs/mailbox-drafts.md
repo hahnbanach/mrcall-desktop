@@ -54,16 +54,25 @@ gap. Desktop, task/chat approval and campaigns adopt the returned new handle.
 Get and mutation handlers return safe refusal or receipt results for mailbox
 service failures. Mutations use opaque full draft IDs and stable request keys.
 The MCP verifies its grant and exact mailbox on every effect. A person's
-explicit request retains exact source binding while scheduled callers retain
-assignment and eligibility holds. An explicit reply target wins over a shared
+explicit request keeps the binding to the mail it answers, while scheduled
+callers retain assignment and eligibility holds. An explicit reply target wins over a shared
 conversation root: a draft for an older inbound remains untouched and does not
 replace a reply to a newer inbound.
 
-`drafts.compose_reply` accepts `source_email_id`, `thread_key`, `request_key`,
-`mode` (`draft` or `send`), optional request text and instruction versions, and
-`recover_only`. A recovery-only request without an engine admission refuses
-before generation. Direct `mode=send` requires a scheduled origin; interactive
-sending names an existing draft.
+`drafts.compose_reply` serves two callers. A person's request is a call without
+`operator_origin`; `services/person_reply.py` answers it with one draft or one
+named cause, in the result that the
+[RPC contract](ipc-contract.md#a-persons-reply) specifies. The person may name
+the mail, bring the text, replace the Cc or a draft, or check without writing.
+The order is fixed: choose the mail, look for a draft that already answers it,
+build the context, obtain the text, write. No model is paid before the drafts
+are known. After the text exists the engine compares the mail being answered
+and the instructions again, not the rest of the thread. The person's own text
+needs neither a model nor instructions. The Drafts folder is read tolerantly: a
+draft that cannot be presented stops only the reply to the mail it names.
+Direct `mode=send` requires a scheduled origin; interactive sending names an
+existing draft.
+
 Scheduled calls carry `operator_origin: "scheduled_operator"` and
 `operator_origin_version: 1`. The engine checks current conversation, Sent,
 existing drafts and assignment eligibility before generation. Existing drafts
@@ -73,14 +82,31 @@ Full-MIME source matching normalizes surrounding header whitespace and requires
 one nondefective Message-ID header on exactly one source message. Missing or
 ambiguous source identity refuses before generation.
 
-A reply a person asks for goes to the source's sender and keeps the source's Cc
-addresses, without the mailbox and its declared aliases. A scheduled or
-operator-MCP reply goes to the sender alone.
+A reply a person asks for, through the kernel, Desktop or the operator MCP, goes
+to the source's sender and keeps the source's Cc addresses. The primary mailbox,
+its declared aliases and the profile's other mailboxes are left out. A malformed
+Cc keeps every address that can be read and reports the rest. A scheduled reply
+goes to the sender alone.
+
+A person's reply to certified mail answers the original inside the envelope:
+its Message-ID is the reply target of `In-Reply-To`, `References`, the draft
+lookup and the source fence. Receipts, and envelopes whose original is not
+stored, are refused with their own cause. Scheduled and MCP preparation refuse
+certified mail.
 
 ## Reply generation and recovery
 
-Reply generation requests one closed strict JSON-schema object with exactly
-four required fields: `decision`, `body`, `reason` and `missing_facts`.
+For a person, generation always asks for a text. The answer is one JSON object
+with `body`, `reason` and `missing_facts`, accepted inside a code fence; doubts
+and missing facts are returned next to the draft. The request states adaptive
+reasoning with effort `low` and one limit of 16,384 tokens for reasoning and
+text, and carries the schema where the model's published metadata supports it. An
+adapter model decides its own request. An answer without a usable text, or one
+cut off by the limit, is a named cause and writes nothing.
+
+The rest of this section describes scheduled and MCP generation. It requests one
+closed strict JSON-schema object with exactly four required fields: `decision`,
+`body`, `reason` and `missing_facts`.
 `decision` selects `draft` or `needs_review`. A draft requires a nonblank plain-
 text body of at most 65,536 UTF-8 bytes and an empty facts array. Its internal
 explanation may be empty or nonblank within 4,096 UTF-8 bytes. Only the body
@@ -185,7 +211,11 @@ attempt after definite non-dispatch receives a new key. Approval cards apply
 only explicit changes, so unchanged hydrated fields cannot replace later Gmail
 edits. A failed update prevents the subsequent send. Atomic native-handle reservations
 exclude simultaneous send/update and update/update effects while an operation is
-reserved, dispatch-possible or unconfirmed. Elapsed time never releases that fence.
+reserved, dispatch-possible or unconfirmed. Elapsed time alone never releases that
+fence. A person's reply to the same mail settles an interrupted create or update
+five minutes after its last recorded step, from one complete reading of Drafts:
+the write can no longer arrive, so the folder says whether it did. A send stays
+fenced until Sent confirms it.
 A saved update can settle through a read-only check of its distinct replacement
 Message-ID, unique per-update MIME marker and normalized requested-field digest. Matching old content alone is insufficient. Missing proof stays fenced;
 no update is repeated. These receipts contain hashes and field names, never text.

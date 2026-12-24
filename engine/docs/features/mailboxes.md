@@ -196,7 +196,16 @@ original's id goes to `original_message_id`; the markers go to
 `pec_markers` as `{kind: transport|receipt|anomaly, receipt_type,
 reference_message_id, headers}`. A reply to a PEC row uses
 `original_message_id` for `In-Reply-To` and `References`, because the
-correspondent threads on the original.
+correspondent threads on the original. `person_request.reply_target` is the one
+function that decides it for a person's reply, for the lookup of an existing
+draft and for the source fence. A receipt, or an envelope without its original,
+is not answerable: `certified_refusal` names which of the two it is. Rows stored
+before unwrapping existed have no markers; they are recognised by the
+provider's `posta-certificata` sender. See
+[mailbox drafts](../../../docs/mailbox-drafts.md#public-paths).
+
+`cc_email` holds the addresses of every `Cc` header of the message, because some
+programs repeat the header.
 
 An anomaly wrapper (`X-Trasporto: errore`, the "busta di anomalia" that
 delivers every ordinary, non-certified message to a PEC mailbox accepting

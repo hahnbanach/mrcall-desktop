@@ -4,6 +4,26 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **The engine releases install a kernel package that matches no commit (discovered 2026-12-23).**
+  - Their `cs_kernel 0.51.0` is a local build. Its `cs/operator_read.py`, which
+    the operator MCP imports, differs from every committed version: kernel
+    `main` and commit `3e393c4`, which CI installs, hold a later one that also
+    bounds mail snippets. No kernel tag contains the module, and a new engine
+    release copies the installed package byte for byte.
+  - `cs/operator_import.py` is missing from the installed package and present at
+    `3e393c4`, so the import in `zylch/services/operator_rule_proposals.py`
+    fails on an installed engine and works in CI.
+  - Action: tag a kernel that contains both modules, install that tag in the
+    engine releases and in `.github/workflows/reply-generation.yml`, and run the
+    operator MCP suites against it before a deployment.
+
+- [ ] **Two certified envelopes of the Café 124 mailbox are stored without their original (discovered 2026-12-23).**
+  - They were synchronized before `email/pec.py` unwrapped envelopes: the sender
+    is the provider and there are no `pec_markers`. A reply to them is refused
+    with `certified_original_unavailable`.
+  - Action: read those two messages again from the server and store them
+    unwrapped. No existing path repairs a row that is already stored.
+
 - [ ] **`tests/server/test_qonto_egress_policy.py` errors at setup under pytest (discovered 2026-10-09).**
   - The root `tests/conftest.py` has an autouse `cleanup_test_data` fixture
     that requests `storage`, whose setup reads `settings.supabase_url`:
