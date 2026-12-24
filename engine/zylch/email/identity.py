@@ -68,12 +68,13 @@ def declared_aliases() -> frozenset[str]:
         return frozenset()
 
 
-def mailbox_addresses(owner_id: str) -> frozenset[str]:
-    """Addresses of the owner's non-removed mailboxes (lower-cased)."""
+def mailbox_addresses(owner_id: str, *, include_removed: bool = False) -> frozenset[str]:
+    """Addresses of the owner's mailboxes (lower-cased); removed ones only on request."""
     try:
         from zylch.email.mailboxes import for_owner
 
-        return frozenset(m.address.strip().lower() for m in for_owner(owner_id) if m.address)
+        boxes = for_owner(owner_id, include_removed=include_removed)
+        return frozenset(m.address.strip().lower() for m in boxes if m.address)
     except Exception as e:
         logger.debug(f"[identity] mailbox addresses unavailable for {owner_id}: {e}")
         return frozenset()

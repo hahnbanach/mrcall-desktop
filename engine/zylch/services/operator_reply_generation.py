@@ -282,14 +282,16 @@ def reply_fields(source, actor):
 
 
 def copied(source, owner, *, exclude=()):
-    """The source's Cc addresses, once each, without the sender or any address the user writes from.
+    """The source's Cc addresses, once each, without the sender or any address the user writes or
+    wrote from: a mailbox that was switched off is not a person to copy.
 
     Returns them with the warning code of a header that was not read strictly, or ``None``.
     """
-    from zylch.email.identity import user_addresses
+    from zylch.email.identity import mailbox_addresses, user_addresses
     header = source.get("cc_email") or ""
     kept, warning = read_addresses(header)
-    seen = {address.lower() for address in (*exclude, owner)} | user_addresses(owner)
+    seen = ({address.lower() for address in (*exclude, owner)} | user_addresses(owner)
+            | mailbox_addresses(owner, include_removed=True))
     result = []
     for address in kept:
         if address.lower() not in seen:

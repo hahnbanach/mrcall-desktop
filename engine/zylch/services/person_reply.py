@@ -7,8 +7,9 @@ this is a check, obtain the text, write. No model is paid before the drafts
 are known. Holds, assignments, other senders, later mail and long threads do
 not stop a person; what they should know about them is in the result.
 
-The mail may lie in any mailbox the profile has or had; the draft is always
-written in the primary one and leaves from its address.
+The mail may lie in any mailbox the profile has or had, and under another
+thread ID in each of them; the draft is always written in the primary one and
+leaves from its address.
 
 The operation row (``operator_reply_operations``) makes a request key
 repeatable. It keeps the hash of the person's own text, never the text.
@@ -56,7 +57,8 @@ class _Reply:
     def __init__(self, owner, ask):
         self.owner, self.ask = owner.strip().lower(), ask
         self.result = outcome.blank(ask.key)
-        self.rows, self.copies, self.source, self.documents, self.model_context = [], {}, None, None, None
+        self.rows, self.copies, self.sent = [], {}, set()
+        self.source, self.documents, self.model_context = None, None, None
 
     async def run(self):
         ask = self.ask = self.ask.correct()
@@ -153,20 +155,32 @@ class _Reply:
 
     def thread(self) -> list:
         """The mails of the conversation in every mailbox, once each, oldest first."""
-        from zylch.storage.storage import Storage
-
-        rows = Storage.get_instance().get_thread_emails(self.owner, self.ask.thread, every_mailbox=True)
+        rows = person_request.conversation(self.owner, self.ask.thread,
+                                           lambda row: self.refusal(row) == "source_own_address")
         self.copies = {row["id"]: person_request.mail_identity(row) for row in rows}
+        return self.once(rows)
+
+    def once(self, rows) -> list:
+        """One row for each mail, after noting which mails our own mailboxes sent: the copy that
+        shows it may be the one that is left out."""
+        self.sent |= person_request.outgoing(rows, self.boxes)
         return sorted(person_request.one_mailbox_each(rows, self.boxes), key=context.order)
 
-    def refusal(self, row) -> str | None:
-        """Why this mail cannot be answered. What a mailbox sent itself stays ours when it is switched off."""
-        return person_request.unanswerable(row, self.own | {self.boxes.get(row.get("mailbox_id"))})
+    def sent_by_us(self, row) -> bool:
+        """Whether a mailbox of ours sent this mail itself. That stays so when it is switched off."""
+        return (person_request.mail_identity(row) in self.sent
+                or self.boxes.get(row.get("mailbox_id")) in person_request.senders(row))
 
-    def ours(self, source) -> set:
-        """The addresses whose mail counts as our own beside the mail being answered. The user of a
-        switched-off mailbox counts too, unless that is who the reply goes to."""
-        return self.own | (self.former - set(person_request.senders(source)))
+    def refusal(self, row) -> str | None:
+        """Why this mail cannot be answered."""
+        ours = person_request.senders(row) if self.sent_by_us(row) else ()
+        return person_request.unanswerable(row, self.own.union(ours))
+
+    def ours(self, source):
+        """Tells which mails are our own beside the one being answered. The user of a switched-off
+        mailbox counts too, unless that is who the reply goes to."""
+        own = self.own | (self.former - set(person_request.senders(source)))
+        return lambda row: self.sent_by_us(row) or not own.isdisjoint(person_request.senders(row))
 
     def newest(self) -> dict | None:
         """The mail to answer when the person names none. The user of a switched-off mailbox comes after
@@ -215,25 +229,14 @@ class _Reply:
 
     def certified_mail(self):
         """The stored mail a certified receipt is about."""
-        from sqlalchemy import or_
-
-        from zylch.storage.database import get_session
-        from zylch.storage.models import Email
+        from zylch.storage.storage import Storage
 
         named = (self.source.get("pec_markers") or {}).get("reference_message_id")
         if not named:
             return None
-        with get_session() as session:
-            found = session.query(Email).filter(
-                Email.owner_id == self.owner, Email.id != self.source["id"],
-                or_(Email.message_id_header == named, Email.original_message_id == named)).all()
-            rows = [row.to_dict() for row in found]
-        rows = [row for row in person_request.one_mailbox_each(rows, self.boxes)
-                if person_request.certified_refusal(row) != "certified_receipt"]
-        if not rows:
-            return None
-        row = max(rows, key=context.order)
-        return {**context.named(row), "answerable": self.refusal(row) is None}
+        rows = self.once([row for row in Storage.get_instance().get_emails_by_message_ids(self.owner, [named])
+                          if person_request.certified_refusal(row) != "certified_receipt"])
+        return {**context.named(rows[-1]), "answerable": self.refusal(rows[-1]) is None} if rows else None
 
     def address(self):
         """To, Cc, subject and threading, proved writable before any text exists."""

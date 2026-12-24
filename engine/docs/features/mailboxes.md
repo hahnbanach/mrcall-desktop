@@ -139,9 +139,10 @@ per `message_id_header`.
 sync loop and its rows are absent from every list, search, picker, count,
 thread history and identity set: the one predicate is
 `Storage.active_mailbox_filter` over `active_mailbox_ids(owner_id)`. A person's
-reply is the exception: it reads the thread with
-`Storage.get_thread_emails(every_mailbox=True)`, because a mail in a mailbox that
-was switched off is still a customer's mail. Rows, cursors and the memory
+reply is the exception: it reads the conversation with
+`person_request.conversation`, because a mail in a mailbox that was switched off
+is still a customer's mail. That function covers every mailbox the profile has or
+had and joins the threads of the copies of one mail. Rows, cursors and the memory
 extracted from them are kept: that memory is company knowledge. The attachment tools refuse a removed mailbox. Adding
 an address that matches a removed row revives that row with its id, rows
 and cursors; the duplicate refusal applies to active rows and to the
@@ -168,7 +169,8 @@ removed or edited through `mailboxes.*`.
   never the user's domain, so a third party on that provider is a contact.
 - A removed mailbox no longer identifies the user. A person's reply
   (`services/person_reply.py`) still counts what that mailbox sent itself as
-  ours, so that an answer goes to the customer. `TaskWorker` derives
+  ours, in every copy of it, so that an answer goes to the customer, and leaves
+  the address of that mailbox out of the Cc. `TaskWorker` derives
   `user_email` from the primary when the caller passes none. The module
   never raises; what cannot be read contributes nothing.
 

@@ -118,15 +118,21 @@ ambiguous source identity refuses before generation.
 
 A reply a person asks for, through the kernel, Desktop or the operator MCP, goes
 to the source's sender and keeps the source's Cc addresses. The primary mailbox,
-its declared aliases and the profile's other mailboxes are left out. A malformed
-Cc keeps every address that can be read and reports the rest. A scheduled reply
-goes to the sender alone.
+its declared aliases and every other mailbox the profile has or had are left out.
+A malformed Cc keeps every address that can be read and reports the rest. A
+scheduled reply goes to the sender alone.
 
 `services/person_reply.py` answers mail of every mailbox the profile has or had;
 [the reply contract](ipc-contract.md#a-persons-reply) says which copy counts and
 whose addresses are the company's. Sending such a draft closes the task of the
 mail as for mail of the primary mailbox. Scheduled replies and MCP preparation
 answer mail of the primary mailbox only.
+
+The MCP sends the draft a person names, whoever wrote it. The stored mail it
+answers is found by `In-Reply-To` alone, in any mailbox and under any thread ID,
+because the thread that the draft's own headers give can differ from the stored
+one. A draft that answers no stored mail is refused with
+`exact_reply_source_unavailable`; `drafts.send` sends it.
 
 A person's reply to certified mail answers the original inside the envelope:
 its Message-ID is the reply target of `In-Reply-To`, `References`, the draft

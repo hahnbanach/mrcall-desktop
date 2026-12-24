@@ -780,6 +780,32 @@ class Storage:
             )
             return [r.to_dict() for r in rows]
 
+    def get_emails_by_message_ids(
+        self, owner_id: str, message_ids: List[str], *, answers: bool = False
+    ) -> List[Dict[str, Any]]:
+        """Every row that carries one of these Message-IDs, in any thread and any mailbox
+        the profile has or had.
+
+        A certified envelope also carries the ID of the mail inside it, and a certified
+        receipt the ID of the mail it is about. ``answers`` adds the rows whose
+        ``In-Reply-To`` names one of these mails.
+        """
+        if not message_ids:
+            return []
+        columns = [Email.message_id_header, Email.original_message_id]
+        columns += [Email.in_reply_to] if answers else []
+        with get_session() as session:
+            rows = (
+                session.query(Email)
+                .filter(
+                    Email.owner_id == owner_id,
+                    or_(*(column.in_(message_ids) for column in columns)),
+                )
+                .order_by(Email.date_timestamp.asc())
+                .all()
+            )
+            return [r.to_dict() for r in rows]
+
     # ─────────────────────────────────────────────────────────────────────────
     # Thread-oriented helpers backing the desktop Email tab
     # ─────────────────────────────────────────────────────────────────────────

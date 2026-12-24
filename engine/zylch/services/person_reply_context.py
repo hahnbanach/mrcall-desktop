@@ -121,12 +121,13 @@ def named(row) -> dict:
     return {**describe(row), "thread_id": plain_thread_id(row["thread_id"])}
 
 
-def newer(rows, source, own) -> list:
+def newer(rows, source, ours) -> list:
     """The mails written after the one being answered, oldest first. Certified receipts are not mail
-    somebody wrote, and another copy of the answered mail is not a later one."""
+    somebody wrote, and another copy of the answered mail is not a later one. ``ours`` tells which
+    mails are the company's."""
     answered = person_request.mail_identity(source)
     return [{"id": row["id"], "from_email": describe(row)["from_email"], "date": _date(row),
-             "own": any(address in own for address in person_request.senders(row))}
+             "own": ours(row)}
             for row in sorted(rows, key=order)
             if order(row) > order(source) and person_request.mail_identity(row) != answered
             and person_request.certified_refusal(row) != "certified_receipt"]
@@ -140,13 +141,13 @@ def frozen(source) -> dict:
             "content_sha256": hashlib.sha256(content.encode("utf-8", "replace")).hexdigest()}
 
 
-def build(rows, source, instructions, own) -> tuple:
+def build(rows, source, instructions, ours) -> tuple:
     """The model's context and what was left out of it."""
     from zylch.workers.thread_presenter import strip_quoted
 
     def shown(row, body):
         return {**{key: row.get(key) for key in _SHOWN}, "date": _date(row),
-                "written_by_us": any(address in own for address in person_request.senders(row)), "body": body}
+                "written_by_us": ours(row), "body": body}
 
     body, was_cut = cut(text(source), MAX_SOURCE_TEXT)
     context = {"source": shown(source, body), "instructions": instructions,
