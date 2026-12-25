@@ -363,3 +363,79 @@ def test_cpu_graph_expired_budget_fails_before_any_provider_io():
 def test_duplicate_ancestor_identity_refused():
     with pytest.raises(AssignmentError):
         identities.Ancestry(ROOT, [{"message_id": ROOT}, {"message_id": ROOT}])
+
+
+@pytest.mark.parametrize("case", ["valid", "bad-date", "conflict", "unscoped", "multiple"])
+def test_marked_exact_missing_sent_repair(env, mail, monkeypatch, case):
+    import asyncio
+    from zylch.rpc import task_assignments
+    from zylch.storage import storage
+    from zylch.email.imap_client import IMAPClient
+    from zylch.email import sync_cursor
+    from datetime import datetime
+
+    empty_sent(mail)
+    mid = "<missing-witness@example.test>"
+    mail.add(mid, "alice@example.test", "customer@example.test", folder='"Sent"',
+             reply=ROOT, store=False, date="invalid" if case == "bad-date" else "Thu, 08 Oct 2026 10:00:00 +0000")
+    assert sync_cursor.set_cursor("alice@example.test", "Sent", mail.uidvalidity, 1, mail.box)
+    cursor = sync_cursor.get_cursor("alice@example.test", "Sent", mail.box)
+    if case == "unscoped":
+        with db.get_session() as session:
+            session.add(Email(owner_id="alice@example.test", mailbox_id=mail.box, gmail_id=mid,
+                              thread_id="<other-root@example.test>", message_id_header=mid,
+                              date=datetime(2026, 10, 8), body_plain="Unscoped original"))
+    if case == "multiple":
+        mail.add("<second-witness@example.test>", "alice@example.test", "customer@example.test",
+                 folder='"Sent"', reply=ROOT, store=False)
+    if case == "conflict":
+        insert = storage.Storage.store_emails_batch
+        def concurrent_row(self, owner, emails, **kwargs):
+            with db.get_session() as session:
+                session.add(Email(owner_id=owner, mailbox_id=mail.box, gmail_id=emails[0]["id"],
+                                  thread_id=ROOT, message_id_header=mid, date=datetime(2026, 10, 8), body_plain="Concurrent original"))
+            return insert(self, owner, emails, **kwargs)
+        monkeypatch.setattr(storage.Storage, "store_emails_batch", concurrent_row)
+    monkeypatch.setattr(storage, "_generate_email_embedding", lambda email: None)
+    fetch = IMAPClient.fetch_messages_by_uid
+    exact_fetches = []
+    def track(client, folder, uids):
+        exact_fetches.append((folder, tuple(uids)))
+        return fetch(client, folder, uids)
+    monkeypatch.setattr(IMAPClient, "fetch_messages_by_uid", track)
+    loop = asyncio.new_event_loop()
+    try:
+        # Keep the sandbox loop waking while its executor delivers the result.
+        async def read():
+            task = asyncio.create_task(task_assignments.project(
+                {"thread_key": ROOT, "operator_origin": "scheduled_operator",
+                 "operator_origin_version": 1}, None))
+            while not task.done():
+                await asyncio.sleep(.01)
+            return task.result()
+        value = loop.run_until_complete(read())
+    finally:
+        loop.close()
+    with db.get_session() as session:
+        rows = session.query(Email).filter_by(message_id_header=mid).all()
+        assert len(rows) == int(case in {"valid", "conflict", "unscoped"})
+        if case == "conflict":
+            assert rows[0].body_plain == "Concurrent original"
+    assert sync_cursor.get_cursor("alice@example.test", "Sent", mail.box) == cursor
+    assert value["hold_auto_reply"]
+    if case == "valid":
+        assert value["state"] == "needs-assignment"
+    else:
+        assert value["state"] == "unknown"
+    assert len(exact_fetches) == int(case not in {"unscoped", "multiple"})
+
+
+def test_marked_projection_refusal_retains_finite_source_reason(env, mail, caplog):
+    from zylch.services.task_assignment_types import report_projection_refusal
+    mail.fail_search = True
+    with identities.copy_scope(observation=True):
+        value = projection.project(ROOT)
+        report_projection_refusal(value)
+    assert value["hold_auto_reply"] and value["reason"] == "PROJECTION_SOURCE_UNAVAILABLE"
+    assert len([r for r in caplog.records if "assignment.evidence reason=" in r.getMessage()]) == 1
+    assert "PROJECTION_SOURCE_UNAVAILABLE" in caplog.text

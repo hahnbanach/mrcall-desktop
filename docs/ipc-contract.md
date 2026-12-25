@@ -43,7 +43,7 @@ recorded in the [delivery plan](execution-plans/2026-10-08-explicit-task-assignm
 |---|---|---|
 | `tasks.assignment.list` | none | Versioned authenticated company rows with completeness. |
 | `tasks.assignment.get` | `thread_key` | Current task or authoritative absence, with retained events. |
-| `tasks.assignment.project` | `thread_key` | Exact-thread state, completeness, held action and source/closed audit. |
+| `tasks.assignment.project` | `thread_key, operator_origin?, operator_origin_version?` | Exact-thread state, completeness, held action and source/closed audit. |
 | `tasks.assignment.reply_evidence` | `source_id, thread_key` | Owner-scoped live Sent candidate/automatic/unknown metadata; no body or credentials. |
 | `tasks.assignment.preview` | `operation, thread_key, expected_revision, assignee_uid?, task_id?, reason?, handled_ref?, source_id?` | Exact unsigned short-lived intent derived from verified actor/company. |
 | `tasks.assignment.commit` | `intent, grant` | Exact acknowledged receipt after independent signature, membership and revision checks. |
@@ -309,18 +309,24 @@ the same domain is never the user.
 
 Every row belongs to one mailbox (`mailbox_id`, see `mailboxes.*`); rows
 of a removed mailbox are absent from every list, search and count. A
-message delivered to two mailboxes is two rows (one per mailbox) in one
-thread.
+message delivered to two mailboxes is two rows (one per mailbox).
+`emails.list_by_thread` returns the physical rows matching the requested
+thread ID in chronological order. Copies with different stored thread IDs
+remain in their respective threads. Engines advertising `scheduled_copy_reads: 1` support
+the strict scheduled origin pair on thread, reply-need and assignment projection
+reads. The marked scope groups eligible copies for draft preparation, preserving
+primary-source checks and positive or incomplete peer evidence. Unmarked read
+responses preserve their existing shape and ordering.
 
 | Method | Declared parameters | Returns |
 |---|---|---|
 | `emails.archive` | `thread_id` | {ok, archived, mailboxes: [{mailbox_id, attempted, moved, error}]} |
 | `emails.delete` | `thread_id` | {ok, deleted} |
-| `emails.list_by_thread` | `thread_id` | {"emails": [...]} — rows carry `mailbox_id`, `mailbox_address`, `original_message_id`, `pec_markers` |
+| `emails.list_by_thread` | `thread_id, operator_origin?, operator_origin_version?` | {"emails": [...]} — rows carry `mailbox_id`, `mailbox_address`, `original_message_id`, `pec_markers` |
 | `emails.list_inbox` | `limit=50, offset=0, mailbox_id?` | {"threads": [...]} — summaries carry `mailbox_ids` |
 | `emails.list_sent` | `limit=50, offset=0, mailbox_id?` | {"threads": [...]} — summaries carry `mailbox_ids` |
 | `emails.mark_read` | `thread_id` | {ok, affected} |
-| `emails.needs_reply` | `thread_ids` | {"threads": {tid: {...}}, asked, note} |
+| `emails.needs_reply` | `thread_ids, operator_origin?, operator_origin_version?` | {"threads": {tid: {...}}, asked, note} |
 | `emails.pin` | `thread_id, pinned: bool` | {ok, affected} |
 | `emails.search` | `query?, folder='inbox', limit=50, offset=0, mailbox_id?` | {"threads": [...]} — summaries carry `mailbox_ids` |
 
@@ -760,7 +766,7 @@ far they reach:
 | `emails.mark_read` | `read_at = now()` on every row that lacks one. Idempotent; fire-and-forget from the renderer when the user opens a thread. | `{ok, affected}` |
 | `emails.pin` | Thread-level flag written as `pinned_at` on every row. `affected` counts rows whose value actually changed — re-pinning an already-pinned thread returns `0`. | `{ok, affected}` |
 
-### `emails.needs_reply(thread_ids)`
+### `emails.needs_reply(thread_ids, operator_origin?, operator_origin_version?)`
 
 Does our side still owe an answer? Asked per conversation, answered about
 the **newest inbound message** of each — the only message on a thread whose

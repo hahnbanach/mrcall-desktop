@@ -81,13 +81,22 @@ async def commit(params, notify):
 
 
 async def project(params, notify):
-    """tasks.assignment.project(thread_key) -> held/assigned/closed exact-identity projection."""
+    """tasks.assignment.project(thread_key, operator_origin?, operator_origin_version?) -> held/assigned/closed exact-identity projection."""
+    from zylch.services.operator_reply_origin import validate
+    marked = validate(params)
     root = thread(params["thread_key"])
     started = time.monotonic()
     projection._diagnostic("assignment.enqueued", "start", root, started, stage="rpc")
 
     def run():
         projection._diagnostic("assignment.worker.start", "start", root, started, stage="rpc")
+        if marked:
+            from zylch.services.task_assignment_sent_index import recover_projection
+            from zylch.services.task_assignment_types import report_projection_refusal
+            with projection.mail.copy_scope(observation=True):
+                value = recover_projection(root, projection.project)
+                report_projection_refusal(value)
+                return value
         return projection.project(root)
 
     try:

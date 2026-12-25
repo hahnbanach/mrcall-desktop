@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.57.dev95] - 2026-12-25 (unreleased)
+
+- Scheduled draft callers negotiate copy-aware read scope; unmarked callers retain their
+  existing read contract.
+- Legacy exact Message-ID task sources resolve against owner-scoped stored mail.
+- A marked projection can restore one verified missing Sent archive row without
+  modifying existing mail or the sync cursor; unavailable evidence stays held.
+- Scheduled evidence refusals retain bounded diagnostic causes without message contents.
+- Hosted release candidate; immutable publication and fleet acceptance remain pending.
+
 ## [0.1.0] - 2026-04-01
 
 ### Standalone Transformation

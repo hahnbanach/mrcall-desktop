@@ -884,9 +884,10 @@ async def _admit_operator_reply(owner_id, draft, notify):
         actor, space, _ = evidence.admission()
         if owner_id != actor.mailbox:
             raise AssignmentError('Scheduled reply profile owner mismatch')
+        scope = [Email.mailbox_id == mail.primary_id(owner_id)] if mail.copy_mode.get() else []
         with db.get_engine().connect() as conn:
             found = list(conn.execute(select(Email.__table__).where(
-                Email.owner_id == actor.mailbox, Email.message_id_header == target,
+                Email.owner_id == actor.mailbox, Email.message_id_header == target, *scope,
             ).limit(2)).mappings())
         if len(found) != 1:
             raise AssignmentError('Exact scheduled reply original unavailable')
@@ -1189,7 +1190,7 @@ async def system_capabilities(params: Dict[str, Any], notify: NotifyFn) -> Any:
 
     from zylch.workflows.resources import list_workflows
 
-    return {"observability": 1, "private_workflows": 1, "workflow_selection_method": "workflows.suggest", "workflows": list_workflows(), "chat_read_only_policy": READ_ONLY_POLICY_VERSION, "chat_history_binding": 1, "assignment_draft_policy": 1, "operator_reply_provenance": 1, "stripe": 1, "stripe_payment_method_links": 1, "stripe_payment_links": 1, "mailbox_drafts": 1, "mailbox_reply": 1, "person_reply": 1, "memory_list": 1}
+    return {"observability": 1, "private_workflows": 1, "workflow_selection_method": "workflows.suggest", "workflows": list_workflows(), "chat_read_only_policy": READ_ONLY_POLICY_VERSION, "chat_history_binding": 1, "assignment_draft_policy": 1, "operator_reply_provenance": 1, "stripe": 1, "stripe_payment_method_links": 1, "stripe_payment_links": 1, "mailbox_drafts": 1, "mailbox_reply": 1, "scheduled_copy_reads": 1, "person_reply": 1, "memory_list": 1}
 
 
 async def chat_approve(params: Dict[str, Any], notify: NotifyFn) -> Any:
@@ -1776,7 +1777,7 @@ async def emails_list_by_thread(
     params: Dict[str, Any],
     notify: NotifyFn,
 ) -> Any:
-    """emails.list_by_thread(thread_id) -> {"emails": [...]}.
+    """emails.list_by_thread(thread_id, operator_origin?, operator_origin_version?) -> {"emails": [...]}.
 
     Returns the full thread in chronological order (date ASC) with a
     provider-uniform shape; each row carries `mailbox_id`,
@@ -1791,6 +1792,8 @@ async def emails_list_by_thread(
     from zylch.storage.storage import Storage
     from zylch.workers.thread_presenter import strip_quoted
 
+    from zylch.services.operator_reply_origin import validate
+    marked = validate(params)
     thread_id = params.get("thread_id")
     if not thread_id:
         raise ValueError("thread_id is required")
@@ -1815,7 +1818,11 @@ async def emails_list_by_thread(
         from zylch.email.mailboxes import for_owner
 
         store = Storage.get_instance()
-        rows = store.get_thread_emails(owner_id=owner_id, thread_id=thread_id)
+        if marked:
+            from zylch.services.task_assignment_mail import scheduled_thread_rows
+            rows, _ = await asyncio.to_thread(scheduled_thread_rows, owner_id, thread_id)
+        else:
+            rows = store.get_thread_emails(owner_id=owner_id, thread_id=thread_id)
         addresses = {m.id: m.address for m in for_owner(owner_id, include_removed=True)}
         out = []
         for r in rows:

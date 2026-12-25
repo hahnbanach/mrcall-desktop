@@ -564,6 +564,7 @@ class Storage:
         emails: List[Dict[str, Any]],
         chunk_size: int = 50,
         mailbox_id: Optional[str] = None,
+        *, insert_only: bool = False,
     ) -> int:
         """Store multiple emails in batch with embeddings, chunked to avoid timeouts.
 
@@ -576,6 +577,8 @@ class Storage:
         runs on insert only: the upsert's update path never touches the
         processing marks.
         """
+        if insert_only and len(emails) != 1:
+            raise ValueError("Exact repair requires one message")
         if not emails:
             return 0
 
@@ -584,7 +587,7 @@ class Storage:
 
         records = []
         for email in emails:
-            embedding = _generate_email_embedding(email)
+            embedding = None if insert_only else _generate_email_embedding(email)
 
             # Parse date: accept datetime, string, or None. Strings are
             # normalized to naive UTC via `parse_email_date_to_utc_naive` —
@@ -641,6 +644,17 @@ class Storage:
 
         total_stored = 0
         with get_session() as session:
+            if insert_only:
+                record = records[0]
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+                if (record["mailbox_id"] != mailbox or not record["message_id_header"]
+                        or not session.query(Mailbox.id).filter(Mailbox.id == mailbox,
+                            Mailbox.owner_id == owner_id, Mailbox.removed_at.is_(None)).first()
+                        or session.query(Email.id).filter(
+                            Email.owner_id == owner_id, Email.mailbox_id == mailbox,
+                            or_(Email.message_id_header == record["message_id_header"],
+                                Email.gmail_id == record["gmail_id"])).first()):
+                    return 0
             self._own_sent_replies_stay_answers(session, owner_id, records)
             marked = self._mark_duplicate_copies(session, owner_id, records)
             if marked:
@@ -657,7 +671,7 @@ class Storage:
                 chunk = records[i : i + chunk_size]
                 stmt = sqlite_insert(Email).values(chunk)
                 update_cols = {c.name: c for c in stmt.excluded if c.name not in skip}
-                stmt = stmt.on_conflict_do_update(
+                stmt = stmt.on_conflict_do_nothing() if insert_only else stmt.on_conflict_do_update(
                     index_elements=["owner_id", "mailbox_id", "gmail_id"],
                     set_=update_cols,
                 )

@@ -288,3 +288,30 @@ class OptionalProjectionDiagnostics(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_marked_refusal_has_single_finite_wire_and_log_reason(monkeypatch, caplog):
+    import json
+    from zylch.rpc import dispatch
+    from zylch.services.task_assignment_types import AssignmentError
+
+    async def refused(params, notify):
+        raise AssignmentError("private synthetic provider detail")
+
+    monkeypatch.setitem(dispatch.METHODS, METHOD, refused)
+    payload = {"jsonrpc": "2.0", "id": 1, "method": METHOD,
+               "params": {"thread_key": ROOT, "operator_origin": "scheduled_operator",
+                          "operator_origin_version": 1}}
+    response = asyncio.run(dispatch._dispatch_raw(json.dumps(payload), lambda *args: None))
+    assert response["error"]["data"]["reason"] == "SOURCE_UNAVAILABLE"
+    assert caplog.text.count("assignment.evidence reason=SOURCE_UNAVAILABLE") == 1
+    assert "private synthetic provider detail" not in caplog.text
+
+
+def test_marked_refusal_prefers_decisive_authority_over_reply_leaf(caplog):
+    from zylch.services.task_assignment_types import report_projection_refusal
+    reason = "AMBIGUOUS_RFC_ANCESTOR_IDENTITY"
+    report_projection_refusal({"hold_auto_reply": True, "reason": reason,
+                               "reply_evidence": [{"complete": False, "reason": "REPLY_EVIDENCE_UNAVAILABLE"}]})
+    messages = [r.getMessage() for r in caplog.records if "assignment.evidence reason=" in r.getMessage()]
+    assert messages == [f"assignment.evidence reason={reason}"]

@@ -3,7 +3,7 @@
 import logging
 import time
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from zylch.storage import database as db
@@ -12,7 +12,7 @@ from . import project_store
 from . import task_assignment_identity as identity
 from . import task_assignment_mail as mail
 from . import task_assignment_store as assignments
-from .task_assignment_types import AssignmentError, identifier, thread
+from .task_assignment_types import AssignmentError, identifier, report_refusal, thread
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,8 @@ def _sources(row):
     values = list(sources.get('emails', []))
     if row.get('event_type') == 'email':
         values.append(row.get('event_id'))
-    return {identifier(value) for value in values}
+    return {thread(value) if isinstance(value, str) and value.startswith("<") else identifier(value)
+            for value in values}
 
 
 def enrich(actor, owner, rows, *, deadline):
@@ -75,17 +76,23 @@ def _enrich(actor, rows, deadline):
             selected[index] = None
         if len(ids) > 1000:
             raise TaskSourceRootError()
-    found, cache = {}, {}
+    matches, cache = {}, {}
+    active = {box.id for box in mail.mailboxes.for_owner(actor.mailbox)} if any(key.startswith("<") for key in ids) else None
     with project_store.connection(write=False) as (company, space):
         assignments._admit(actor, space, company)
         with db.get_engine().connect() as private:
             ordered = sorted(ids)
             for offset in range(0, len(ordered), 64):
                 _check(deadline)
+                batch = set(ordered[offset:offset + 64])
                 query = select(Email.__table__).where(Email.owner_id == actor.mailbox,
-                        Email.id.in_(ordered[offset:offset + 64]))
-                for value in private.execute(query).mappings():
-                    found[value['id']] = dict(value)
+                        or_(Email.id.in_(batch), Email.message_id_header.in_(batch)))
+                with private.execute(query) as result:
+                    for value in result.mappings():
+                        for key in {value['id'], value['message_id_header']} & batch:
+                            if key == value['id'] or value['mailbox_id'] in (active or set()):
+                                matches.setdefault(key, {})[value['id']] = dict(value)
+        found = {key: next(iter(values.values())) for key, values in matches.items() if len(values) == 1}
         output = [{**row, 'source_root_state': 'unresolved'} if email_backed(row) else row
                   for row in rows]
         for index, source_ids in selected.items():
@@ -98,6 +105,8 @@ def _enrich(actor, rows, deadline):
                 for source_id in sorted(source_ids):
                     _check(deadline)
                     source = found[source_id]
+                    if any(key.startswith("<") for key in source_ids) and source["mailbox_id"] not in (active or set()):
+                        raise AssignmentError('Inactive task source mailbox')
                     anchor = thread(source.get('message_id_header'))
                     if anchor not in cache:
                         keys, earliest, known = mail.component(actor, anchor, deadline=deadline)
@@ -107,7 +116,7 @@ def _enrich(actor, rows, deadline):
                             raise AssignmentError('Task component changed')
                         cache[anchor] = (thread(root), tuple(keys), known)
                     root, keys, known = cache[anchor]
-                    members = [value for value in known if value['id'] == source_id]
+                    members = [value for value in known if value['id'] == source['id']]
                     if len(members) != 1 or mail.row_identity(members[0]) != mail.row_identity(source):
                         raise AssignmentError('Task source changed')
                     roots.add(root)
@@ -118,11 +127,14 @@ def _enrich(actor, rows, deadline):
                 if any(thread(value) != root for value in _roots(row)):
                     raise AssignmentError('Conflicting task roots')
                 output[index] = {**row, 'source_root_state': 'resolved', 'thread_key': root}
-            except AssignmentError as error:
-                logger.warning(
-                    f"[task-roots] task id={row.get('id')} stays unresolved: {error} "
-                    f"(source mail ids={sorted(source_ids or ())})"
-                )
+            except AssignmentError:
+                if source_ids and all(not key.startswith("<") for key in source_ids):
+                    logger.warning(
+                        "[task-roots] reason=TASK_SOURCE_UNAVAILABLE task id=%s stays unresolved (source mail ids=%s)",
+                        row.get("id"), sorted(source_ids),
+                    )
+                else:
+                    report_refusal("TASK_SOURCE_UNAVAILABLE")
                 _check(deadline)
         _check(deadline)
         assignments._admit(actor, space, company)

@@ -4,21 +4,91 @@ import hashlib
 import logging
 import re
 import time
+from collections import Counter
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass
 from email.utils import getaddresses
 from typing import Any
 
 from sqlalchemy import or_, select
+from sqlalchemy.exc import OperationalError
 
 from zylch.email import mailboxes
 from zylch.storage import database as db
 from zylch.storage.models import Email
-from zylch.utils.msgid import imap_or, imap_thread_terms, read_threading
+from zylch.utils.msgid import imap_or, imap_thread_terms, plain_thread_id, read_threading
 from .task_assignment_types import AssignmentError, digest, thread
 
 logger = logging.getLogger(__name__)
 MAX_MESSAGES = 1000
 MAX_BODY = 2 * 1024 * 1024
+
+
+# Only marked scheduled draft preparation enables copy-aware evidence.
+copy_mode = ContextVar("scheduled_draft_copy_mode", default=False)
+copy_observation = ContextVar("scheduled_draft_copy_observation", default=False)
+
+
+@contextmanager
+def copy_scope(enabled=True, *, observation=False):
+    from zylch.qonto.logging import private_scope
+
+    token = copy_mode.set(enabled)
+    read_token = copy_observation.set(observation)
+    try:
+        with private_scope() if enabled else nullcontext():
+            yield
+    finally:
+        copy_observation.reset(read_token)
+        copy_mode.reset(token)
+
+
+def primary_id(owner, connection=None, schema=None, *, required=True):
+    if connection is not None:
+        from sqlalchemy import MetaData
+        from zylch.storage.models import Mailbox
+        table = Mailbox.__table__.to_metadata(MetaData(), schema=schema)
+        boxes = connection.execute(select(table.c.id, table.c.address).where(table.c.owner_id == owner,
+            table.c.is_primary.is_(True), table.c.removed_at.is_(None)).limit(2)).all()
+        box = boxes[0] if len(boxes) == 1 else None
+    else:
+        box = mailboxes.primary(owner)
+    if box is None and not required:
+        return None
+    if box is None or box.address.lower() != owner.lower():
+        raise AssignmentError("Primary mailbox unavailable")
+    return box.id
+
+
+def thread_alias(row):
+    value = plain_thread_id(row.get("thread_id"))
+    try:
+        return thread(value)
+    except AssignmentError:
+        return None
+
+
+def preferred(rows, primary):
+    """One logical row per RFC ID; physical copies only agree on sender."""
+    chosen, physical = {}, set()
+    for row in rows:
+        mid = thread(row["message_id_header"])
+        key = (mid, row["mailbox_id"])
+        previous = chosen.get(mid)
+        if key in physical or (previous is not None and (len(addresses(row["from_email"] or "")) != 1 or addresses(previous["from_email"] or "") != addresses(row["from_email"] or ""))):
+            raise AssignmentError("Ambiguous RFC ancestor identity")
+        physical.add(key)
+        if previous is None or row["mailbox_id"] == primary:
+            chosen[mid] = row
+    return list(chosen.values())
+
+
+def member_senders(actor, current, box=None):
+    aliases = set(current["members"][actor.uid])
+    if copy_mode.get():
+        aliases.update(item.address.lower() for item in _inventory(actor) if box is None or item.id == box.id)
+    return aliases
 
 
 def addresses(value: str) -> set[str]:
@@ -84,7 +154,7 @@ class Ancestry:
             previous, refs, reply, mailbox, _ = self.nodes[mid]
             # A provider copy may omit the private mailbox annotation; callers
             # establish that scope before asking for membership.
-            if previous[:2] != signature[:2] or (mailbox and signature[2] and mailbox != signature[2]):
+            if previous[:2] != signature[:2] or (not copy_mode.get() and mailbox and signature[2] and mailbox != signature[2]):
                 raise AssignmentError("Conflicting RFC source identity")
             return mid, refs, reply, mailbox or signature[2]
         refs, reply = references(signature[0]), references(signature[1])
@@ -100,7 +170,7 @@ class Ancestry:
         row = self.by_id.get(ref)
         if row is None:
             return None
-        if mailbox and row.get("mailbox_id") and mailbox != row["mailbox_id"]:
+        if not copy_mode.get() and mailbox and row.get("mailbox_id") and mailbox != row["mailbox_id"]:
             raise AssignmentError("RFC ancestor belongs to another mailbox")
         return row
 
@@ -139,6 +209,13 @@ class Ancestry:
     def resolve(self, row):
         anchor = self.by_id.get(self.root)
         wanted = self.lineage(anchor) if anchor is not None else self.root
+        if copy_mode.get() and anchor is None:
+            aliases = {self.lineage(item) for item in self.by_id.values() if thread_alias(item) == self.root}
+            if not aliases:
+                aliases = {self.lineage(item) for item in self.by_id.values() if item.get("message_id_header")}
+            if len(aliases) > 1:
+                raise AssignmentError("Conflicting RFC component identity")
+            wanted = next(iter(aliases), wanted)
         return self.lineage(row) == wanted
 
 
@@ -166,6 +243,7 @@ def rows(actor, root: str, connection=None, schema=None, *, deadline=None) -> li
     columns = [table.c[name] for name in ("id", "mailbox_id", "message_id_header", "thread_id",
                "from_email", "to_email", "cc_email", "in_reply_to", "references", "reply_to")]
     limit = time.monotonic() + 40 if deadline is None else deadline
+    primary = primary_id(actor.mailbox, connection, schema, required=False) if copy_mode.get() else None
 
     def read(conn):
         identities, pending, found = set(), {root}, {}
@@ -193,16 +271,40 @@ def rows(actor, root: str, connection=None, schema=None, *, deadline=None) -> li
                     try:
                         mid = thread(row.get("message_id_header"))
                         pending.add(mid)
-                        pending.update(references(row.get("references") or ""))
-                        pending.update(references(row.get("in_reply_to") or ""))
-                    except AssignmentError as error:
-                        logger.warning(
-                            f"[assignment-mail] mail id={row['id']} has an unreadable message "
-                            f"identifier; its conversation cannot be proven: {error}"
-                        )
+                        if primary:
+                            if alias := thread_alias(row):
+                                pending.add(alias)
+                        else:
+                            pending.update(references(row.get("references") or ""))
+                            pending.update(references(row.get("in_reply_to") or ""))
+                    except AssignmentError:
+                        if not copy_mode.get():
+                            logger.warning(
+                                "[assignment-mail] mail id=%s has an unreadable message identifier; "
+                                "its conversation cannot be proven", row["id"])
                         raise
             pending -= identities
-        graph = Ancestry(root, found.values(), deadline=limit)
+            if primary and not pending:
+                for row in preferred(found.values(), primary):
+                    pending.update(references(row.get("references") or ""))
+                    pending.update(references(row.get("in_reply_to") or ""))
+                pending -= identities
+        logical = preferred(found.values(), primary) if primary else list(found.values())
+        graph = Ancestry(root, logical, deadline=limit)
+        if primary:
+            counts = Counter(row["message_id_header"] for row in found.values())
+            origins = {graph.lineage(graph.by_id[row["message_id_header"]]) for row in found.values()
+                       if plain_thread_id(row["thread_id"]) == root and counts[row["message_id_header"]] > 1}
+            if root in graph.by_id:
+                origins.add(graph.lineage(graph.by_id[root]))
+            if len(origins) > 1:
+                raise AssignmentError("Conflicting RFC component identity")
+            wanted = next(iter(origins), root)
+            matched = [row for row in found.values() if graph.lineage(graph.by_id[row["message_id_header"]]) == wanted]
+            aliases = {root, *(plain_thread_id(row["thread_id"]) for row in matched)}
+            if any(row not in matched and (plain_thread_id(row["thread_id"]) in aliases or row["message_id_header"] in aliases) for row in found.values()):
+                raise AssignmentError("Conflicting RFC component identity")
+            return matched
         matched = []
         for row in found.values():
             associated = belongs(row, root, graph)
@@ -245,16 +347,49 @@ def timestamps(actor, ids) -> dict:
 
 def component(actor, root, connection=None, schema=None, *, deadline=None):
     known = rows(actor, root, connection, schema, deadline=deadline)
-    graph = Ancestry(root, known, deadline=deadline)
+    logical = preferred(known, primary_id(actor.mailbox, connection, schema)) if copy_mode.get() and known else known
+    graph = Ancestry(root, logical, deadline=deadline)
     keys = {root}
+    if copy_mode.get():
+        keys.update(alias for row in known if (alias := thread_alias(row)))
     origins = set()
-    for row in known:
+    for row in logical:
         mid, refs, reply, _ = graph.node(row)
         keys.update([mid, *refs, *reply])
         origins.add(graph.lineage(row))
     if len(origins) > 1:
         raise AssignmentError("Conflicting RFC component identity")
     return sorted(keys), next(iter(origins), root), known
+
+
+def scheduled_thread_rows(owner, root):
+    """Read the exact logical component with primary precedence for scheduled reads."""
+    from . import task_assignment_evidence as evidence
+    from . import task_assignment_identity as identity
+
+    with copy_scope():
+        actor, space, _ = evidence.admission()
+        if actor.mailbox != owner:
+            raise AssignmentError("Scheduled read owner mismatch")
+        inventory = mailbox_digest(actor)
+        primary = primary_id(owner)
+        known = rows(actor, thread(root))
+        logical = preferred(known, primary)
+        active = {box.id for box in _inventory(actor)}
+        if not {row["mailbox_id"] for row in known} <= active:
+            raise AssignmentError("Thread mailbox lacks verified member binding")
+        expected = {row["id"]: row_identity(row) for row in logical}
+        with db.get_session() as session:
+            stored = session.query(Email).filter(
+                Email.owner_id == owner, Email.id.in_(expected),
+            ).order_by(Email.date_timestamp.asc(), Email.id.asc()).all()
+            result = [item.to_dict() for item in stored]
+        if ({row["id"]: row_identity(row) for row in result} != expected
+                or mailbox_digest(actor) != inventory
+                or row_digest(rows(actor, root)) != row_digest(known)):
+            raise AssignmentError("Scheduled read component changed")
+        identity.recheck(actor, space)
+        return result, primary
 
 
 def row_identity(row: dict) -> dict:
@@ -361,6 +496,8 @@ def _inventory(actor):
 def configured(actor, current: dict) -> list:
     boxes = _inventory(actor)
     aliases = set(current["members"][actor.uid])
+    if copy_mode.get():
+        return boxes
     unverified = [box for box in boxes if box.address.strip().lower() not in aliases]
     if unverified:
         for box in unverified:
@@ -393,6 +530,11 @@ class ProjectionMailboxes:
     def capture(cls, actor, current, root, known):
         boxes = _inventory(actor)
         own = set(current["members"][actor.uid])
+        if copy_mode.get():
+            ids = frozenset(box.id for box in boxes)
+            if not {row["mailbox_id"] for row in known} <= ids:
+                raise ProjectionScopeChanged("Thread mailbox lacks verified member binding")
+            return cls(actor, root, digest(current), _inventory_binding(boxes), row_digest(known), ids)
         excluded = [box for box in boxes if box.address.strip().lower() not in own]
         owned_ids = frozenset(box.id for box in boxes if box.address.strip().lower() in own)
         component_ids = {row.get("mailbox_id") for row in known}
@@ -472,14 +614,31 @@ def mailbox_digest(actor, connection=None, schema=None) -> str:
         .order_by(table.c.id)
     )
 
+    if copy_mode.get():
+        query = query.where(table.c.removed_at.is_(None)).limit(21)
+
     def read(conn):
-        return [
-            {
-                key: str(value) if key == "removed_at" and value is not None else value
-                for key, value in row.items()
-            }
-            for row in conn.execute(query).mappings()
-        ]
+        deadline = time.monotonic() + 40 if copy_mode.get() else None
+        raw = conn.connection.driver_connection if deadline is not None else None
+        if raw is not None:
+            raw.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
+        try:
+            with conn.execute(query) as result:
+                rows = [{key: str(value) if key == "removed_at" and value is not None else value
+                         for key, value in row.items()} for row in result.mappings()]
+        except OperationalError:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise AssignmentError("Mailbox inventory deadline exceeded") from None
+            raise
+        finally:
+            if raw is not None:
+                raw.set_progress_handler(None, 0)
+        if deadline is not None:
+            if time.monotonic() >= deadline:
+                raise AssignmentError("Mailbox inventory deadline exceeded")
+            if len(rows) > 20:
+                raise AssignmentError("Mailbox inventory exceeds evidence bounds")
+        return rows
 
     if connection is None:
         with db.get_engine().connect() as conn:

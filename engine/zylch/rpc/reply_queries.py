@@ -42,7 +42,7 @@ def _owner_id() -> str:
 
 
 async def emails_needs_reply(params: Dict[str, Any], notify: NotifyFn) -> Any:
-    """emails.needs_reply(thread_ids) -> per-thread verdict on the newest inbound.
+    """emails.needs_reply(thread_ids, operator_origin?, operator_origin_version?) -> per-thread verdict on the newest inbound.
 
     Returns::
 
@@ -62,6 +62,9 @@ async def emails_needs_reply(params: Dict[str, Any], notify: NotifyFn) -> Any:
     from zylch.storage.storage import Storage
     from zylch.utils.reply_need import classify
 
+    from zylch.services.operator_reply_origin import validate
+    from zylch.services.task_assignment_types import report_refusal
+    marked = validate(params)
     raw = params.get("thread_ids")
     if raw is None:
         raise ValueError("thread_ids is required")
@@ -107,10 +110,17 @@ async def emails_needs_reply(params: Dict[str, Any], notify: NotifyFn) -> Any:
     failures = 0
     for tid in thread_ids:
         try:
-            rows = store.get_thread_emails(owner_id=owner_id, thread_id=tid)
+            if marked:
+                import asyncio
+                from zylch.services.task_assignment_mail import scheduled_thread_rows
+                rows, primary = await asyncio.to_thread(scheduled_thread_rows, owner_id, tid)
+            else:
+                rows = store.get_thread_emails(owner_id=owner_id, thread_id=tid)
         except Exception as e:  # noqa: BLE001 — one bad thread must not sink the batch
             failures += 1
-            if note is None:
+            if marked and note in (None, "SOURCE_UNAVAILABLE"):
+                note = report_refusal("SOURCE_UNAVAILABLE", e, marked_read=True)
+            elif note is None:
                 note = f"{type(e).__name__}: {e}"
             continue
         if not rows:
@@ -128,6 +138,8 @@ async def emails_needs_reply(params: Dict[str, Any], notify: NotifyFn) -> Any:
                     # said so since the auto-ack incidents, and treating it as
                     # one here would re-open exactly that hole.
                     ours_seen = True
+                continue
+            if marked and r.get("mailbox_id") != primary:
                 continue
             newest_inbound = r
             # Anything of ours BEFORE this message is what counts. Whether
@@ -169,6 +181,8 @@ async def emails_needs_reply(params: Dict[str, Any], notify: NotifyFn) -> Any:
             "reason": v.reason,
             "decided_by": v.decided_by,
         }
+    if failures and marked:
+        report_refusal(note or "SOURCE_UNAVAILABLE", terminal=True)
     if failures and note:
         note = f"{note} ({failures} thread(s) unreadable)"
     # A degraded verdict is the SAFE answer, which is exactly why it has to be

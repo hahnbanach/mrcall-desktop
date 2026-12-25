@@ -13,11 +13,13 @@ from pathlib import Path
 from urllib.parse import quote
 from dataclasses import dataclass, field
 from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
+from email.utils import parsedate_to_datetime
 
 from zylch.email import mailboxes
 from zylch.utils.msgid import imap_or, imap_thread_terms, read_identifiers
 from . import task_assignment_mail as mail
-from .task_assignment_types import AssignmentError
+from .task_assignment_types import report_refusal, AssignmentError
 
 
 @dataclass
@@ -87,8 +89,8 @@ def _entry(actor, box, scope, deadline):
         _entries_lock.release()
 
 
-def _component_headers(client, folder, scoped, root, state, deadline):
-    keys = {root}
+def _component_headers(client, folder, scoped, root, state, deadline, *, extra_keys=()):
+    keys = {root, *extra_keys}
     for row in scoped:
         keys.add(mail.thread(row["message_id_header"]))
         keys.update(mail.references(row.get("references") or ""))
@@ -302,6 +304,75 @@ def _correspondence(actor, box, root, scoped, mid, count, deadline, folder, stat
         pass
 
 
+_missing_witness = ContextVar("scheduled_missing_sent_witness", default=None)
+
+
+def recover_projection(root, project):
+    """One exact repair outside the observation and assignment locks."""
+    missing = []
+    token = _missing_witness.set(missing)
+    try:
+        value = project(root)
+    finally:
+        _missing_witness.reset(token)
+    unavailable = [item for item in value.get("reply_evidence", []) if not item["complete"]]
+    if (value.get("state") != "unknown" or len(missing) != 1 or len(unavailable) != 1
+            or unavailable[0]["reason"] != "SENT_REPLY_NOT_SYNCED"):
+        return value
+    if _recover_witness(root, *missing[0]):
+        return project(root, deadline=missing[0][-1])
+    unavailable[0]["reason"] = "SENT_REPAIR_UNAVAILABLE"
+    return value
+
+
+def _recover_witness(root, actor, box, scope, folder, state, uid, header, deadline):
+    from zylch.rpc import setup
+    from zylch.services import task_assignment_evidence as evidence
+    from zylch.tools.email_archive import EmailArchiveManager
+
+    deadline = min(deadline, time.monotonic() + 10)
+    if not setup._email_intake_lock.acquire(blocking=False):
+        return False
+    setup._email_intake_loop_run = None
+    try:
+        mid = header["message_id"]
+        if mail.mailbox_digest(actor) != scope or _archive_matches(actor, box, mid, deadline) != 0:
+            return False
+        with evidence.provider_client(actor, box, root, deadline) as client:
+            fresh, observed = client.folder_headers(folder, deadline=deadline, uids=[uid], proof=True)
+            if (observed != state or set(fresh) != {uid}
+                    or any(fresh[uid].get(k) != v for k, v in header.items() if k != "flags")
+                    or {"\\Draft", "\\Deleted"}.intersection(fresh[uid]["flags"]) or fresh[uid].get("pec_markers")):
+                return False
+            messages, failed = client.fetch_messages_by_uid(folder, [uid])
+            if failed or set(messages) != {uid}:
+                return False
+            message = messages[uid]
+            proof = fresh[uid]
+            if (message["message_id"] != mid or message.get("pec_markers")
+                    or any(mail.addresses(message.get(k, "")) != mail.addresses(proof[k])
+                           for k in ("from_email", "to", "cc", "reply_to"))
+                    or any(read_identifiers(message.get(k, "")) != read_identifiers(proof[k])
+                           for k in ("references", "in_reply_to"))
+                    or any(message.get(k, "") != proof[k] for k in
+                           ("auto_submitted", "precedence", "x_autoreply", "x_auto_response_suppress"))):
+                return False
+            date = parsedate_to_datetime(message["date"])
+            if date.tzinfo is None or date != parsedate_to_datetime(proof["date"]) or not 0 < date.timestamp() <= time.time():
+                return False
+            if client.folder_headers(folder, deadline=deadline, uids=[uid], proof=True) != (fresh, state):
+                return False
+            archive = EmailArchiveManager(client, actor.mailbox, mailbox=box)
+            row = archive._convert_message(message)
+            if time.monotonic() >= deadline or mail.mailbox_digest(actor) != scope:
+                return False
+            return archive.supabase.store_emails_batch(actor.mailbox, [row], mailbox_id=box.id, insert_only=True) == 1
+    except Exception:
+        return False
+    finally:
+        setup._email_intake_lock.release()
+
+
 def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
     """Fresh complete Sent membership; never publish another owner's mail content."""
     from . import task_assignment_evidence as evidence
@@ -323,14 +394,16 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                     raise AssignmentError("Actual Sent folder unavailable")
                 state = client.examine_existing(entry.folder, deadline=deadline)
                 scoped = [row for row in known if row["mailbox_id"] == box.id]
-                component_key = (root, mail.row_digest(scoped))
+                search = mail.preferred(known, mail.primary_id(actor.mailbox)) if mail.copy_mode.get() else scoped
+                extra_keys = [alias for row in known if (alias := mail.thread_alias(row))] if mail.copy_mode.get() else []
+                component_key = (root, mail.row_digest(known), tuple(sorted(set(extra_keys)))) if mail.copy_mode.get() else (root, mail.row_digest(scoped))
                 if state != entry.state or component_key != entry.component_key:
                     entry.headers = {}
                     entry.state = None
                     entry.component_key = None
-                    headers = _component_headers(client, entry.folder, scoped, root, state, deadline)
+                    headers = _component_headers(client, entry.folder, search, root, state, deadline, extra_keys=extra_keys) if extra_keys else _component_headers(client, entry.folder, search, root, state, deadline)
                     entry.headers, entry.state, entry.component_key = headers, state, component_key
-                aliases = set(current["members"][actor.uid])
+                aliases = mail.member_senders(actor, current, box)
                 related = []
                 scoped = [row for row in known if row["mailbox_id"] == box.id]
                 ancestry = {row["message_id_header"]: row for row in scoped}
@@ -341,6 +414,8 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                     _correspondence(actor, box, root, scoped, duplicate, 2, deadline,
                                     entry.folder, state)
                     raise AssignmentError("Ambiguous scoped RFC identity")
+                if mail.copy_mode.get():
+                    ancestry = {row["message_id_header"]: row for row in search}
                 provider_ids = set()
                 duplicate_ids = set()
                 for header in entry.headers.values():
@@ -352,8 +427,8 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                 # Only purported exact-root ancestry can hold this thread. A
                 # malformed unrelated historical message is not a global veto.
                 children = {}
-                component_ids = {root}
-                for row in scoped:
+                component_ids = {root, *extra_keys}
+                for row in search:
                     component_ids.add(row["message_id_header"])
                     component_ids.update(mail.references(row.get("references") or ""))
                     component_ids.update(mail.references(row.get("in_reply_to") or ""))
@@ -393,7 +468,7 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                         continue
                     if header["message_id"] == root and not (header.get("in_reply_to") or header.get("references")):
                         continue
-                    if mail.belongs({**header, "mailbox_id": box.id}, root, graph):
+                    if mail.copy_mode.get() or mail.belongs({**header, "mailbox_id": box.id}, root, graph):
                         related.append(uid)
                 if len(related) > 20:
                     raise AssignmentError("Reply candidates exceed bounds")
@@ -415,8 +490,21 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                     _correspondence(actor, box, root, scoped, header["message_id"],
                                     len(matches), deadline, entry.folder, state, uid)
                     if len(matches) != 1:
+                        reason = "SENT_REPLY_NOT_SYNCED"
+                        missing = _missing_witness.get()
+                        if mail.copy_observation.get():
+                            archive = _archive_matches(actor, box, header["message_id"], deadline) if not matches else None
+                            reason = ("SENT_SCOPED_MULTIPLE" if matches else
+                                      "SENT_ARCHIVE_UNKNOWN" if archive is None else
+                                      "SENT_ARCHIVE_PRESENT_UNSCOPED" if archive == 1 else
+                                      "SENT_ARCHIVE_MULTIPLE_UNSCOPED" if archive > 1 else reason)
+                            if (archive == 0 and missing is not None and len(mail.addresses(header["from_email"])) == 1
+                                    and mail.addresses(header["from_email"]) <= aliases
+                                    and mail.belongs({**header, "mailbox_id": box.id}, root, graph)):
+                                missing.append((actor, box, scope, entry.folder, state, uid, header, deadline))
+                        report_refusal(reason)
                         result.append({"complete": False, "judgement": "UNKNOWN",
-                                       "reason": "SENT_REPLY_NOT_SYNCED", "source": None})
+                                       "reason": reason, "source": None})
                     else:
                         result.append({"source_id": matches[0]["id"]})
                 if client.examine_existing(entry.folder, deadline=deadline) != entry.state:

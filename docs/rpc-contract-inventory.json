@@ -442,6 +442,8 @@
     },
     "emails.list_by_thread": {
       "accepted": [
+        "operator_origin",
+        "operator_origin_version",
         "thread_id"
       ],
       "required": [
@@ -482,6 +484,8 @@
     },
     "emails.needs_reply": {
       "accepted": [
+        "operator_origin",
+        "operator_origin_version",
         "thread_ids"
       ],
       "required": [
@@ -1304,6 +1308,8 @@
     },
     "tasks.assignment.project": {
       "accepted": [
+        "operator_origin",
+        "operator_origin_version",
         "thread_key"
       ],
       "required": [

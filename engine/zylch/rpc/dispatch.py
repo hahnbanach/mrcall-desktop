@@ -302,9 +302,14 @@ async def _dispatch_raw(raw: str, notify: NotifyFn) -> Optional[Dict[str, Any]]:
             f"Missing required parameter(s) for {method}: {', '.join(missing)}",
         )
 
-    logger.debug(f"[rpc] method={method} params={_redact_params(method, params)}")
+    marked_read = method in {"tasks.assignment.project", "emails.list_by_thread", "emails.needs_reply"} and (
+        "operator_origin" in params or "operator_origin_version" in params)
+    if marked_read:
+        logger.debug("[rpc] scheduled read method=%s", method)
+    else:
+        logger.debug(f"[rpc] method={method} params={_redact_params(method, params)}")
     try:
-        if method.startswith(("tasks.", "workflows.")) or method in {
+        if marked_read or method.startswith(("tasks.", "workflows.")) or method in {
             "narration.predict", "narration.summarize"
         }:
             from zylch.qonto.logging import private_scope
@@ -314,6 +319,17 @@ async def _dispatch_raw(raw: str, notify: NotifyFn) -> Optional[Dict[str, Any]]:
         else:
             result = await handler(params, notify)
     except Exception as e:
+        if marked_read:
+            from zylch.qonto.logging import private_scope
+            from zylch.services.task_assignment_types import AssignmentError, report_refusal
+
+            with private_scope():
+                reason = report_refusal("SOURCE_UNAVAILABLE", e, terminal=True, marked_read=True)
+            if is_notification:
+                return None
+            result = _error(req_id, e.code if isinstance(e, AssignmentError) else INTERNAL_ERROR, reason)
+            result["error"]["data"] = {"reason": reason}
+            return result
         from zylch.observability_producers import failure
         failure("rpc", e, method=method, rpc_id=req_id)
         if method.startswith("workflows."):

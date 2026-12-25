@@ -8,6 +8,57 @@ import uuid
 from typing import Any
 
 
+# Graph and authority predicates are finite, literal and meaningful to a caller.
+MARKED_REFUSAL_LEAVES = frozenset({
+    "AMBIGUOUS_RFC_ANCESTOR_IDENTITY", "AMBIGUOUS_SCOPED_RFC_IDENTITY", "AMBIGUOUS_SENT_RFC_IDENTITY",
+    "CONFLICTING_ASSIGNMENTS_IN_RFC_COMPONENT", "CONFLICTING_PROVIDER_COMPONENT_IDENTITY",
+    "CONFLICTING_RFC_COMPONENT_IDENTITY", "CONFLICTING_RFC_SOURCE_IDENTITY", "CONFLICTING_RFC_REPLY_TARGET",
+    "RFC_ANCESTOR_BELONGS_TO_ANOTHER_MAILBOX", "RFC_PROOF_BELONGS_TO_ANOTHER_ROOT",
+    "CYCLIC_RFC_ANCESTRY", "CONFLICTING_RFC_ANCESTRY", "AUTHORITY_UNAVAILABLE",
+})
+
+
+def report_refusal(stage, error=None, *, terminal=False, marked_read=False):
+    """Use only a literal condition from assignment source, never exception payloads."""
+    from zylch.qonto.logging import assignment_reason
+    from .task_assignment_mail import copy_observation
+
+    marked = marked_read or (copy_observation.get() and not terminal)
+    code = stage
+    location = error.__traceback__ if error is not None else None
+    if location is not None:
+        while location.tb_next is not None:
+            location = location.tb_next
+        source = location.tb_frame.f_code
+        # All named predicate messages are literals in the assignment implementation.
+        if (isinstance(error, AssignmentError) and source.co_filename.rsplit("/", 1)[-1].startswith("task_assignment_")
+                and error.args and isinstance(error.args[0], str) and error.args[0] in source.co_consts):
+            code = re.sub(r"[^A-Z0-9]+", "_", error.args[0].upper()).strip("_")
+        elif not marked:
+            code = re.sub(r"[^A-Z0-9_]+", "_", f"{stage}_{type(error).__name__}_{source.co_name}".upper()).strip("_")
+    if marked:
+        code = code if code in MARKED_REFUSAL_LEAVES else stage
+        if not terminal:
+            return code
+    assignment_reason(code)
+    return code if marked else None
+
+
+def report_projection_refusal(value):
+    """Emit the same finite marked-call reason that the consumer sees."""
+    if not value.get("hold_auto_reply"):
+        return
+    causes = {"SENT_REPLY_NOT_SYNCED", "SENT_ARCHIVE_PRESENT_UNSCOPED", "SENT_ARCHIVE_MULTIPLE_UNSCOPED",
+              "SENT_ARCHIVE_UNKNOWN", "SENT_SCOPED_MULTIPLE", "SENT_REPAIR_UNAVAILABLE",
+              "REPLY_SOURCE_UNAVAILABLE", "MEMBER_ACTIVITY_UNAVAILABLE", "REPLY_EVIDENCE_UNAVAILABLE",
+              "MALFORMED_SOURCE_UNAVAILABLE", "PROVIDER_CLEANUP_FAILED"} | MARKED_REFUSAL_LEAVES
+    reason = value["reason"]
+    if reason not in MARKED_REFUSAL_LEAVES | {"RFC_ANCESTRY_CONFLICT", "NEEDS_HUMAN_VERIFICATION"}:
+        reason = next((item["reason"] for item in value.get("reply_evidence", [])
+                       if not item["complete"] and item.get("reason") in causes), reason)
+    report_refusal(reason, terminal=True)
+
+
 class AssignmentError(ValueError):
     def __init__(self, message: str, code: int = -32060) -> None:
         self.code = code
