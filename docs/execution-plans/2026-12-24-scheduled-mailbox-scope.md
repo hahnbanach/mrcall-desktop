@@ -1,81 +1,84 @@
 ---
-status: planned
+status: active
 ---
 
 # Repair scheduled draft scope
 
-[Brief](../briefs/2026-12-24-scheduled-mailbox-scope.md). Engine release `dev92`
-builds on `dev91` (main at `3cb3e0d67a3f211e866059946bda953f067be836`).
-Both draft-only operators keep kernel `v0.78.1`. Paths below are relative to
-`engine/zylch/`.
+[Brief](../briefs/2026-12-24-scheduled-mailbox-scope.md). The approved engine
+part is on branch `scheduled-two-mailbox`. It waits for the kernel changes. Kernel v0.78.2 still holds duplicate copies under either
+the same or different thread IDs.
 
-## Evidence
+The first company's 13 holds cover 11 roots. Export positions 1–5, 7 and 9–11
+have repeated RFC identities; position 6 has cross-mailbox ancestry or binding
+uncertainty and position 8 has an unknown cause. The second company has five
+technical holds across three roots, including confirmed member activity. Live
+dispositions remain unverified.
 
-First company: 13 holds/11 roots (export positions).
+## M1 — Approved engine part
 
-| Positions | Evidence |
+`task_assignment_mail.py` groups equal Message-ID and sender across active
+mailboxes, with the primary UUID as representative. Marked draft admission
+and its locked recheck use this component, active inventory and all profile
+Sent sources. Legacy shared reads, person requests, signed operations,
+scheduled transmission and recovery retain dev91 behavior. The new refusal
+codes and bounded inventory reads are in place. No database migration is needed.
+
+## M2 — Scheduled read provenance
+
+Kernel v0.78.2 runs the following path. The cron starts with `cs review --json`
+and then `cs unanswered --days 14 --json --all-buckets`. Discovery finds RFC
+roots directly in Gmail inbound and Sent. Sync, ordinary task and draft
+inventory, instructions and Gmail history/contact checks keep their contracts.
+
+| Order and kernel location | Engine call and missing sign |
 |---|---|
-| 2, 5, 7 | Repeated root across boxes selects both; `task_assignment_mail.py` refuses ambiguous identity. |
-| 1, 3, 4, 9, 10, 11 | Repeated descendants; same refusal if reached. |
-| 6 | Distinct IDs across two boxes; cross-box ancestry or binding can refuse. |
-| 8 | Ten unique primary rows, root absent; cause unknown. |
+| 1. Review existing drafts (`review._gather`, `draft_state.reconcile`) | `emails.needs_reply(thread_ids)` through `engine_view.settled`, if there are draft roots. Missing. |
+| 2. Review sweep, then canonical unanswered sweep (`unanswered.sweep`, `engine_view.classify`) | `emails.list_by_thread(thread_id)` for automatic-reply classification. Missing. |
+| 3. Both sweeps (`engine_view.settled`) | `emails.needs_reply(thread_ids)` for the latest inbound verdict. Missing. |
+| 4. Both sweeps (`task_assignment.projections`, `rpc_reads.read_many`) | `tasks.assignment.project(thread_key)` on the owner and peers, including canonical-key retries. Missing. |
+| 5. Reserved-root `assignment status --selected` (`assignment_cli.run`, `task_assignment.project`), then `dossier` (`cli.cmd_dossier`, batch projections) | `tasks.assignment.project(thread_key)` again on each account and alias retry. Missing. |
+| 6. Read selected mail bodies (`cli.cmd_rpc`, also `cmd_thread --full` when used) | `emails.list_by_thread(thread_id)` for exact source UUID and content, including repeated selected-root reads. Missing. |
+| 7. `draft-reply` (`interactive_draft._scheduled_reply`, `task_assignment.guard`) | `tasks.assignment.project(thread_key)` before composition, including peers and retries. Missing. |
+| 8. `interactive_draft._scheduled_reply` | `system.capabilities`, then `drafts.compose_reply` with exact root, source UUID, request key and mode. The origin pair already exists; the engine rechecks and writes the draft. |
 
-Synthetic `Ancestry` reproduces both refusals. The export postdates the run.
-Insertion times, query closure, bindings and the exception remain unverified.
+Use the existing pair `operator_origin="scheduled_operator"` and
+`operator_origin_version=1` on the three read methods in a scheduled
+**draft** run. Derive it from launcher context and mode, retaining selected-root
+checks for deep reads; caller-supplied raw RPC arguments cannot choose the scope.
+Propagate it through the batch worker, peer/alias retries,
+status, dossier and final guard. Interactive raw RPC, Desktop, signed operations
+and scheduled send reads stay unmarked.
 
-Second company: `run-is_v639m` and `run-sh9bz9gv` each show discovery 3,
-operator 0 and the same three technical roots/five people.
+Dev92 needs read dispatch in `rpc/task_assignments.py`, `rpc/methods.py` and
+`rpc/reply_queries.py`. Validate the complete pair with the existing strict
+origin validator; incomplete/invalid pairs refuse. Enter request-local
+copy-aware evidence for marked projection, return each logical mail once with
+primary UUID precedence for marked thread reads, and judge newest primary
+inbound for marked reply need. Use primary inbound automatic flags for the
+sweep's timestamp join. Keep Sent, authority and refusal checks.
+Advertise a new `system.capabilities` entry `scheduled_copy_reads: 1` only
+when all three read handlers support it. Unmarked calls use dev91 behavior.
 
-| People | Engine evidence |
-|---|---|
-| 2 | Two positive primary witnesses, one unavailable; `REPLY_SOURCE_UNAVAILABLE`. |
-| 2 | Primary `SOURCE_UNAVAILABLE`, three unavailable peer witnesses. Exact failure unknown. |
-| 1 | Primary `SOURCE_UNAVAILABLE`, no witnesses. Exact failure unknown. |
+Check that capability before the first scoped read on every participating
+engine. A new kernel with an older engine uses the existing unmarked path
+and holds; mixed peers retain every incomplete or positive hold. A failed
+marked read stays held. An old kernel with the new engine sends unmarked
+reads and retains the current holds. A fully updated pair enables the marked
+reads and existing marked composition.
 
-Four answers have the lead's confirmation. The runs lack per-person proof and
-exceptions. Remaining uncertainty holds.
+## M3 — Review, verification and rollout
 
-## M1 — Scheduled discovery, reads and drafts
+Implement the kernel part and corresponding marked read dispatch. Review the
+combined call path before release. Exercise both copy arrangements through the
+actual scheduled path, including every repeated guard, primary UUID and
+recipient, duplicate prevention, conflicting copies, missing primary mail,
+Sent replies, assignments and mixed versions. Verify shared-read equivalence
+(rows, order, errors), person requests, signed/send fences, locked rechecks,
+diagnostics and interrupted receipt recovery against dev91.
 
-- In `services/task_assignment_mail.py`, group rows of different mailboxes by
-  Message-ID and sender. Prefer the active primary row and its UUID. Duplicate
-  IDs within one mailbox and different senders under one ID hold. Other copy
-  fields do not decide identity. Keep the physical rows in storage.
-- `rpc/task_assignments.py`, `rpc/reply_queries.py` and `rpc/methods.py` use the
-  copy-aware component for discovery and thread reads. Only a conversation with
-  primary mail belongs to scheduled work. Return each mail once.
-- `services/task_assignment_projection.py` and `task_assignment_evidence.py`
-  include Sent evidence from all active mailboxes. Use existing Sent searches
-  and cache logic in `task_assignment_sent_index.py`. Keep assignment and peer
-  holds and the existing expiry rules.
-- `services/mailbox_reply.py` and `task_assignment_draft_policy.py` admit the
-  primary source for scheduled draft creation. Under the existing writer lock,
-  recheck component authority, active mailbox inventory and exact primary source.
-  Bound all new reads. Signed operations and scheduled transmission use strict
-  projection. Person requests and receipt recovery retain their checks.
-  No database migration is required.
-- Log a stable condition code at failures returning `SOURCE_UNAVAILABLE` or
-  `REPLY_SOURCE_UNAVAILABLE`, including provider cleanup. The logging filter
-  permits the code without customer or exception data. RPC codes stay stable.
-
-## M2 — Verification and rollout
-
-Use baseline-failing synthetic cases and existing kernel `v0.78.1` requests
-with disposable providers. Cover copies across thread IDs, differing copy
-fields, different senders, same-box duplicates, additional-only mail, synced
-and unsynced Sent replies, assignment and peer holds, and source and mailbox
-changes under the lock. Check the primary UUID and recipient, bounded locked
-reads and refusal codes through the normal logging filter. Verify strict send
-refusal, signed operation checks and person-request replay.
-
-A held conversation alone does not block release. Block on a repeat draft for
-an answer visible to dev91, a wrong source row or recipient, weaker signed or
-transmission admission, a changed person's request, an unbounded new locked
-read or customer data in a log.
-
-Pause both companies. Compare baseline and candidate read-only discovery and
-per-account projection on all 14 incident roots. Record targets, holds, codes
-and WAL locks without customer effects. Rehearse draft and interrupted-receipt
-rollback to dev91, preserving databases, drafts and receipts. Verify recovery
-once and repeat reads. Review before deploying dev92. Resume the draft-only
-operators after installed verification. No kernel release is required.
+After 30 December 2026, pause preparation, install the engine release
+that holds this part and the new kernel together at Café 124, and verify the actual scheduled run creates drafts for
+eligible conversations held solely by two-mailbox evidence. Other dispositions
+stay the same. Resume and extend the same pair to the remaining companies
+only after Café 124 acceptance. Preserve databases, drafts and receipts for
+joint rollback; no transmission or customer data in test artifacts.

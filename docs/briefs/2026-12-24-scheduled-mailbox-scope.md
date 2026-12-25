@@ -3,34 +3,36 @@
 On 24 December a scheduled operator leaves 13 conversations (11 threads) in
 human work on `SOURCE_UNAVAILABLE`. Cross-mailbox copies and ancestry can
 refuse assignment projection. A second company has five technical holds across
-three threads, despite confirmed member activity in one thread. Other underlying
-exceptions are missing from the retained runs.
+three threads, despite confirmed member activity in one thread.
 
-## Required behaviour
+## Current state and required behaviour
 
-- Rows in different active mailboxes of a profile with the same Message-ID and
-  sender address represent one mail. The primary mailbox's row supplies its UUID.
-  The same ID with different senders or twice in one mailbox holds.
-- Discovery, assignment projection, thread reads and scheduled draft admission
-  use this identity, including the draft recheck under the writer lock. The thread
-  reader returns each mail once. Conversations without primary mail stay outside
-  the reply queue. Actual Sent evidence from every active mailbox counts, using
-  the existing searches and cache logic.
-- Every refusal reported as `SOURCE_UNAVAILABLE` or `REPLY_SOURCE_UNAVAILABLE`
-  logs its condition with a stable reason code that survives the logging filter.
-  The log contains no customer data.
-- Signed operations, scheduled transmission, person requests and receipt recovery
-  retain their existing checks.
+The approved engine part is on branch `scheduled-two-mailbox` and is unreleased. Marked scheduled draft admission treats rows in
+different active mailboxes with the same Message-ID and sender as one mail,
+using the primary UUID. Different senders, same-mailbox duplicates, missing
+primary sources and actual answers remain held. Person, Desktop, signed
+operations and scheduled transmission preserve their dev91 contracts.
 
-## Acceptance
+Kernel v0.78.2 sends the existing scheduled-origin pair only at composition,
+after unmarked discovery and assignment guards. Those guards still hold both
+copy arrangements. The remaining work extends that pair to scheduled draft
+reads of `emails.list_by_thread`, `emails.needs_reply` and
+`tasks.assignment.project`, including peer and canonical-key retries.
+The engine needs marked-only read dispatch to the approved copy-aware evidence.
+Every unmarked read keeps its dev91 rows, order and errors. A distinct read
+capability gates the new path for each engine; either old component leaves the
+existing read behavior and holds in force.
 
-The engine release is `dev92`, based on `dev91` (main at `3cb3e0d67a3f211e866059946bda953f067be836`).
-Both operators remain draft-only with kernel `v0.78.1`.
-Synthetic cases and the existing kernel requests verify primary UUID selection,
-copy conflicts, additional-only mail, Sent evidence, locked rechecks, reason
-codes and strict send and person-request paths. Release requires no repeat draft
-for an answer visible to dev91, no wrong source or recipient, preserved authority
-and person requests, bounded new locked reads and customer-free logs.
-Read-only trials with both companies paused classify the 14 incident threads and
-establish remaining hold causes. Rehearse draft/interrupted-operation rollback.
-No customer data enters the repository. No customer effects occur in the trial.
+## Acceptance and release
+
+A real scheduled run creates one draft with the correct primary source and
+recipient for each otherwise eligible conversation held solely because of the
+two-mailbox scope, for both same and different stored thread IDs. Existing
+answers, drafts, conflicts, assignments, human requests and send behavior keep
+their dispositions. Verify the bounded locked recheck, safe refusal diagnostics
+and receipt recovery.
+
+Implement and review the kernel changes and the corresponding engine read
+dispatch before release. After 30 December 2026, introduce that engine release
+and the new kernel together at Café 124, verify the scheduled draft path, then roll out the
+pair to the remaining companies. No customer data enters the repository.
