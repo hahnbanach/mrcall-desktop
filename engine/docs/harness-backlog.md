@@ -4,6 +4,12 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **The list of closed tasks is refused on a large profile (discovered 2026-12-24).** On Café 124 production
+  `tasks.list` with `include_completed: true` ends after 10 seconds with `-32060 Task source authority is unavailable`,
+  also with `limit: 200`; the open tasks alone are listed. `tasks_list` in `zylch/rpc/methods.py` gives the source check
+  of all listed tasks together 10 seconds (`enrich` in `zylch/services/task_source_roots.py`), and when they have passed
+  the whole list is refused. The closed filter of the Desktop Tasks view sends the same request. Recommendation: when the
+  time is over, return the remaining tasks as `unresolved`, as a task with an unreadable source already is.
 - [ ] **No mail on Support has become a task since 21 November (discovered 2026-12-24).** The memory stage runs first and
   uses up the 25 attempts of a run (`PREPARATION_BATCH_SIZE`), so the task detection gets none while more than 25 mails
   wait for the memory. On 24 December 927 mails waited for the memory and 1,064 for the detection; the run of 17 December

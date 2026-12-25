@@ -21,10 +21,14 @@ what is *current*, targeting ≤ ~120 lines.
 
 ### Hosted engines
 
-This table is the only place that names the release of each engine. `dev90` is
-`hosted-engine-0.1.57.dev90-8be2bb3a77ae`, built from the tag
-`hosted-engine-0.1.57.dev90`. There a mail analysis that the provider refused
-starts again by itself, and a Claude subscription can answer the analysis
+This table is the only place that names the release of each engine. `dev91` is
+`hosted-engine-0.1.57.dev91-3cb3e0d67a3f`, built from the tag
+`hosted-engine-0.1.57.dev91`. There a person's reply answers mail of every mailbox
+the profile has or had ([contract](ipc-contract.md#a-persons-reply)), and a sent
+reply closes its task at the next mail sync, without a model
+([mailboxes](../engine/docs/features/mailboxes.md)). A mail analysis that the
+provider refused starts again by itself, and a Claude subscription can answer the
+analysis
 ([bounded preparation](../engine/docs/features/bounded-preparation.md)).
 Every engine keeps the lock on its own databases
 ([caveats](remote-backend.md#caveats)) and carries `neonize` 0.12.4, with which
@@ -32,13 +36,13 @@ WhatsApp is connected on `HxiZ…`, the only engine that uses it.
 
 | Engine | Profile | Release | Running since (UTC) | Rollback release |
 |---|---|---|---|---|
-| `9nXe…` | Support | `dev90` | 2026-12-24 19:38 | `dev89-d3654d68ba5a` |
-| `Gn9I…` | Café 124 production | `dev90` | 2026-12-24 19:55 | `dev89-d3654d68ba5a` |
-| `C06x…` | Mario, Café 124 | `dev90` | 2026-12-24 19:55 | `dev89-d3654d68ba5a` |
-| `YZNI…` | Café 124 staff | `dev90` | 2026-12-24 19:21 | `dev89-d3654d68ba5a` |
-| `ZwpL…` | Café 124 staff | `dev90` | 2026-12-24 19:21 | `dev89-d3654d68ba5a` |
-| `x59G…` | Mario, MrCall | `dev90` | 2026-12-24 19:38 | `dev89-d3654d68ba5a` |
-| `HxiZ…` | Mario, personal mailbox | `dev90` | 2026-12-24 19:22 | `dev89-d3654d68ba5a` |
+| `9nXe…` | Support | `dev91` | 2026-12-25 00:16 | `dev90-8be2bb3a77ae` |
+| `Gn9I…` | Café 124 production | `dev91` | 2026-12-25 00:16 | `dev90-8be2bb3a77ae` |
+| `C06x…` | Mario, Café 124 | `dev91` | 2026-12-25 00:32 | `dev90-8be2bb3a77ae` |
+| `YZNI…` | Café 124 staff | `dev91` | 2026-12-25 00:48 | `dev90-8be2bb3a77ae` |
+| `ZwpL…` | Café 124 staff | `dev91` | 2026-12-25 00:48 | `dev90-8be2bb3a77ae` |
+| `x59G…` | Mario, MrCall | `dev91` | 2026-12-25 00:32 | `dev90-8be2bb3a77ae` |
+| `HxiZ…` | Mario, personal mailbox | `dev91` | 2026-12-25 01:04 | `dev90-8be2bb3a77ae` |
 
 ### Capabilities and boundaries
 
