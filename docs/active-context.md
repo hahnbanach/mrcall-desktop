@@ -21,14 +21,15 @@ what is *current*, targeting ≤ ~120 lines.
 
 ### Hosted engines
 
-This table is the only place that names the release of each engine. `dev91` is
-`hosted-engine-0.1.57.dev91-3cb3e0d67a3f`, built from the tag
-`hosted-engine-0.1.57.dev91`. There a person's reply answers mail of every mailbox
-the profile has or had ([contract](ipc-contract.md#a-persons-reply)), and a sent
-reply closes its task at the next mail sync, without a model
-([mailboxes](../engine/docs/features/mailboxes.md)). A mail analysis that the
-provider refused starts again by itself, and a Claude subscription can answer the
-analysis
+This table is the only place that names the release of each engine. `dev92` is
+`hosted-engine-0.1.57.dev92-a1014486bc74`, built from the tag
+`hosted-engine-0.1.57.dev92`. There a person's reply answers mail of every mailbox
+the profile has or had ([contract](ipc-contract.md#a-persons-reply)). The reply's
+headers name that mail in plain text, however long its identifier is
+([mailbox drafts](mailbox-drafts.md)). A sent reply closes its task at the next mail
+sync, without a model, only when the stored conversation proves the answer
+([mailboxes](../engine/docs/features/mailboxes.md)).
+Mail analysis refused by the provider restarts by itself and can use a Claude subscription
 ([bounded preparation](../engine/docs/features/bounded-preparation.md)).
 Every engine keeps the lock on its own databases
 ([caveats](remote-backend.md#caveats)) and carries `neonize` 0.12.4, with which
@@ -36,60 +37,47 @@ WhatsApp is connected on `HxiZ…`, the only engine that uses it.
 
 | Engine | Profile | Release | Running since (UTC) | Rollback release |
 |---|---|---|---|---|
-| `9nXe…` | Support | `dev91` | 2026-12-25 00:16 | `dev90-8be2bb3a77ae` |
-| `Gn9I…` | Café 124 production | `dev91` | 2026-12-25 00:16 | `dev90-8be2bb3a77ae` |
-| `C06x…` | Mario, Café 124 | `dev91` | 2026-12-25 00:32 | `dev90-8be2bb3a77ae` |
-| `YZNI…` | Café 124 staff | `dev91` | 2026-12-25 00:48 | `dev90-8be2bb3a77ae` |
-| `ZwpL…` | Café 124 staff | `dev91` | 2026-12-25 00:48 | `dev90-8be2bb3a77ae` |
-| `x59G…` | Mario, MrCall | `dev91` | 2026-12-25 00:32 | `dev90-8be2bb3a77ae` |
-| `HxiZ…` | Mario, personal mailbox | `dev91` | 2026-12-25 01:04 | `dev90-8be2bb3a77ae` |
+| `9nXe…` | Support | `dev92` | 2026-12-25 02:13 | `dev91-3cb3e0d67a3f` |
+| `Gn9I…` | Café 124 production | `dev92` | 2026-12-25 02:12 | `dev91-3cb3e0d67a3f` |
+| `C06x…` | Mario, Café 124 | `dev92` | 2026-12-25 02:28 | `dev91-3cb3e0d67a3f` |
+| `YZNI…` | Café 124 staff | `dev92` | 2026-12-25 02:29 | `dev91-3cb3e0d67a3f` |
+| `ZwpL…` | Café 124 staff | `dev92` | 2026-12-25 02:44 | `dev91-3cb3e0d67a3f` |
+| `x59G…` | Mario, MrCall | `dev92` | 2026-12-25 02:28 | `dev91-3cb3e0d67a3f` |
+| `HxiZ…` | Mario, personal mailbox | `dev92` | 2026-12-25 02:44 | `dev91-3cb3e0d67a3f` |
 
 ### Capabilities and boundaries
 
-A reply that a person asks for returns one mailbox draft or one named cause
-([mailbox drafts](mailbox-drafts.md#public-paths), capability `person_reply: 1`,
-from `dev84` on). The quoted text of the customer's mail is compared with
-nothing. The Drafts folder is read by headers, so a draft of another mail does
-not stop the reply, and an answer of the model without a text is asked for once
-more. The kernel of both operator clones needs that capability for a person's
-request; [the order of a rollback](remote-backend.md#engine-release-and-operator-kernel)
-follows from it. The installed kernel version of each clone is in its
-`requirements.txt`. The brief and the plan are
-`2026-12-23-person-reply-never-refused.md` in the `cs-kernel` repository.
+A person's reply returns one mailbox draft or one named cause ([mailbox drafts](mailbox-drafts.md#public-paths),
+capability `person_reply: 1` from `dev84`). It skips quoted-text comparison. The
+Drafts lookup reads headers. Other drafts do not block a reply. The engine retries
+a model answer without text once. Both operator clones require the capability
+([rollback order](remote-backend.md#engine-release-and-operator-kernel)). Each clone
+lists its kernel version in `requirements.txt`. Its brief and plan are
+`2026-12-23-person-reply-never-refused.md` in `cs-kernel`.
 
-The engines carry the [company memory](execution-plans/2026-12-03-memory-quality.md)
-work, the free, read-only [memory listing](execution-plans/2026-12-17-memory-list-rpc.md)
-an operator outside Desktop pages through with `cs rpc memory.list`, and the
-[saved-model retirement](execution-plans/2026-12-17-saved-model-retirement.md):
-a saved model the price snapshot no longer lists gives way to the role table.
-Support, Café 124 production and Mario's Café profile hold no hand-written models
-in `.env`; the other four do. The
-[R5 candidate](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
-The owner test windows are closed and the original daily limits are restored.
-Café Production is the routed operator MCP profile.
+The engines carry [company memory](execution-plans/2026-12-03-memory-quality.md) and
+free, read-only, paged [memory listing](execution-plans/2026-12-17-memory-list-rpc.md)
+via `cs rpc memory.list` outside Desktop. A [retired saved model](execution-plans/2026-12-17-saved-model-retirement.md)
+gives way to the role table when absent from the price snapshot. Support, Café 124
+production and Mario's Café profile have no hand-written models in `.env`; the
+other four do. [R5](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
+Owner test windows are closed, with original daily limits in force. Café Production
+is the routed operator MCP profile.
 
-The [mailbox implementation](mailbox-drafts.md) uses existing primary IMAP/SMTP
-app passwords. The engine owns the current mailbox draft, SMTP transmission and
-exact Sent confirmation. Accepted secondary keys resolve the durable canonical
-operation and Message-ID across process restarts. Strict singleton full-MIME
-source headers are normalized; ambiguous sources remain held. The
-[migration contract](mailbox-draft-migration.md) retains original send fences and
-compatible recovery without restoring discarded internal text. All seven actual
-databases have completed internal draft retirement with zero provider mutations.
+The [mailbox implementation](mailbox-drafts.md) uses existing primary IMAP/SMTP app
+passwords. The engine owns the mailbox draft, SMTP transmission and exact Sent
+confirmation. Accepted secondary keys resolve the canonical operation and Message-ID
+across restarts. Strict singleton full-MIME source headers are normalized. Ambiguous
+sources remain held. The [migration contract](mailbox-draft-migration.md) preserves
+original send fences and compatible recovery without restoring discarded internal text.
 
-Linux Desktop 0.1.57 has hosted sign-in and restart acceptance. The
-[mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) owns
-the native draft, Gmail and public installer receipts, including the saved-body
-and recipient-edit qualifications. Linux staging 0.1.58 retains a selected
-model after restart. A signed 0.1.58 staging DMG opens on Apple Silicon and
-starts its sidecar. An outstanding Apple agreement prevents notarization.
-The original 17-target cleanup has zero remaining targets in Drafts. Fourteen
-originals are in recoverable Trash and the whereabouts of three are unknown.
+The [mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) owns
+Linux 0.1.57 and staging 0.1.58 acceptance, Gmail and public installer receipts.
+Of the 17 original cleanup targets, none remain in Drafts, 14 are in recoverable
+Trash and three remain unlocated ([evidence](active-context-archive.md#2026-12-25--mailbox-migration-and-acceptance-evidence)).
 
-The [guided outbound acceptance](execution-plans/2026-12-03-guided-outbound-fixes.md)
-covers real TEST calls from both calling voices through authenticated Desktop
-chat. Realtime ends the call when it achieves the goal. Vonage enforces the
-deadline while the GPT-Live caller is still in conversation.
+Realtime ends a call at its goal and Vonage enforces the deadline for GPT-Live
+([guided outbound acceptance](execution-plans/2026-12-03-guided-outbound-fixes.md)).
 
 Desktop configures accounts, services and client access. Daily operator work
 uses the remote MCP. Ordinary opted-in rule changes are direct revisioned chat
@@ -98,11 +86,10 @@ checks do not establish a new installed configurator or provider acceptance.
 The [data flow](operator-data-flows.md) owns these boundaries.
 
 Hosted profiles retain separate private stores and company-memory capabilities
-under the [runtime contract](cross-cutting-contracts.md). The completed sandbox
-work does not enable self-serve provisioning. Current task-assignment and company
-sharing evidence retain their [assignment](execution-plans/2026-10-08-explicit-task-assignment.md)
-and [fenced-join](execution-plans/2026-10-08-mrcall-company-memory-sharing.md) owners.
-The separate contextual-email enrollment candidate remains unreleased.
+([runtime contract](cross-cutting-contracts.md)). Self-serve provisioning remains closed.
+The [assignment](execution-plans/2026-10-08-explicit-task-assignment.md) and
+[fenced-join](execution-plans/2026-10-08-mrcall-company-memory-sharing.md) plans own their
+acceptance. The separate contextual-email enrollment candidate remains unreleased.
 
 The Stripe prerelease and hosted verification remain with the
 [installer](execution-plans/2026-10-16-stripe-test-installer.md) and
@@ -111,26 +98,19 @@ credentials, packaged GUI and provider comparison remain with the
 [banking plan](execution-plans/2026-10-04-qonto-connection.md). No new banking or
 payment effect follows from the mailbox candidate.
 
-Production voice and revisioned company instructions retain their
-[source](execution-plans/2026-10-01-telephone-notes-source-is-phone-md.md) and
-[knowledge](execution-plans/2026-09-28-voice-company-knowledge.md) owners. Settings
-keeps engine provider, model, budget and preparation controls separate from
-headless operator and direct kernel classifier controls; see
-[setup](operator-setup.md#ai-execution-and-controls).
+Production voice and revisioned company instructions retain their [source](execution-plans/2026-10-01-telephone-notes-source-is-phone-md.md)
+and [knowledge](execution-plans/2026-09-28-voice-company-knowledge.md) owners. [Settings](operator-setup.md#ai-execution-and-controls)
+keeps engine provider, model, budget and preparation controls separate from headless
+operator and direct kernel classifier controls.
 
-The current ordinary clone controls require an exact draft without sending
-for Café Production, and an exact received and Sent reply without creating a
-draft for Support. The original failed Support generation stays fenced. TEST
-and production gateway deployments run `8c6fc7b8`. The authenticated selected
-business has a free balance and quote route. The
-[memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns the
-installed gateway and ordinary clone receipts.
+Ordinary clone controls require an exact draft without sending for Café Production,
+and an exact received and Sent reply without a draft for Support. The original failed
+Support generation stays fenced. TEST and production gateways run `8c6fc7b8`. The
+authenticated selected business has a free balance and quote route ([memory delivery plan](execution-plans/2026-12-03-memory-quality.md)).
 
 ## Unresolved
 
-- Ordinary dev16 acceptance does not include receipt by its uncontrolled
-  recipient. Later installed ordinary-clone coverage remains with the
-  [memory delivery plan](execution-plans/2026-12-03-memory-quality.md).
+- Ordinary dev16 recipient delivery remains unobserved ([memory delivery plan](execution-plans/2026-12-03-memory-quality.md)).
 - Native automatic bootstrap, broad RPC parity, customer reply quality and full
   Desktop packaging retain the parent operator obligations. Historical MCP helper
   pairing does not establish wider kernel CLI or installed FULL acceptance.

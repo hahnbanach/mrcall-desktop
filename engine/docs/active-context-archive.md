@@ -1,3 +1,51 @@
+## 2026-12-24 — Migration, mailbox and operator acceptance evidence
+
+Actual legacy retirement discards 175 internal draft rows, clears 47 campaign
+contacts and preserves 32 journal rows across seven databases. Exact Sent finds 93
+of 118 original send identities; 25 remain uncertain with their original fences.
+The migration publishes, deletes and sends zero provider messages. Both repeated
+migration and exact writer/schedule fences pass. Saved models, daily limits,
+profile configuration and parked voice are preserved.
+
+The [mailbox delivery plan](../../docs/execution-plans/2026-11-23-mailbox-drafts.md)
+retains the exact saved-body, Gmail A/B/C, replay and restart evidence.
+The ordinary sent reply has no independent recipient observation. The
+uninterrupted Gmail recipient edit through SMTP is unverified. The public
+v0.1.57 Mac installer has signature and artifact evidence. The Apple
+agreement prevents notarization.
+
+The original 17-target instruction is complete conditionally: none is present
+at the first new-route execution, zero messages move and the unrelated later
+draft is preserved. Exact read-only reconciliation locates 14 originals in
+recoverable Trash; three are not located. Their earlier disappearance has no
+established actor or cause.
+
+The two ordinary Café examinations retain one byte-identical draft and zero
+sends. Ordinary support delivery retains one received/Sent reply, zero drafts
+and unchanged same-key recovery and accounting. Both scheduled hold controls
+pass without generation or dispatch. Strict provider structured output and
+separate generation recovery are installed. The old failed support generation
+remains fenced. The [memory plan](../../docs/execution-plans/2026-12-03-memory-quality.md)
+owns gateway, free quote and ordinary operator evidence.
+
+- Kernel FULL and both public-tag installations pass. Gmail A/B/C terminal
+  checks pass with the stated fixture, recipient and browser qualifications.
+  Public installer asset verification passes; the primary delivery plan and
+  external closure receipts retain completion/review state. The extra dev16 518 case
+  fails; the separately verified ordinary reply does not change that outcome.
+  Three older controlled messages retain exact recoverable Trash proof with
+  unknown cause. The original-17 result remains zero moves, fourteen located
+  and three unlocated.
+
+- Kernel selection retains two conversations per tick and ordinary holds. The
+  second Café tick identifies the same original and exact draft in bound review
+  and its final explanation, with zero workset selections. Its incomplete
+  Sent-body comparison does not establish clean existing-draft suppression.
+
+- One Café intake has a retained 177-second observation against a 180-second
+  caller wait. Three support assignment projections remain unknown. Those
+  historical causes are not established by this delivery.
+
 ## 2026-12-24 — Before every engine carried a person's reply
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on

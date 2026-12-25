@@ -311,6 +311,9 @@ Every release before `dev90` can refuse its own writes with `database is locked`
 pooled connection, and SQLite then refuses each write over that connection as soon as
 another connection has written. It ends by itself after some minutes, or with a restart.
 
+Every release before `dev92` writes identifiers of 78 characters and more in
+`In-Reply-To` and `References` as encoded words, which mail programs do not read.
+
 Every release before `dev91` refuses a person's reply to mail that arrived in an
 additional mailbox, finds no mail for an analysis on a subscription, and closes the
 task of an answered conversation only inside a paid analysis. It leaves the tasks

@@ -49,8 +49,8 @@ Propagate it through the batch worker, peer/alias retries,
 status, dossier and final guard. Interactive raw RPC, Desktop, signed operations
 and scheduled send reads stay unmarked.
 
-Dev92 needs read dispatch in `rpc/task_assignments.py`, `rpc/methods.py` and
-`rpc/reply_queries.py`. Validate the complete pair with the existing strict
+The engine release of this plan needs read dispatch in `rpc/task_assignments.py`,
+`rpc/methods.py` and `rpc/reply_queries.py`. Validate the complete pair with the existing strict
 origin validator; incomplete/invalid pairs refuse. Enter request-local
 copy-aware evidence for marked projection, return each logical mail once with
 primary UUID precedence for marked thread reads, and judge newest primary

@@ -37,6 +37,9 @@ and low; pinning takes precedence in list ordering. `due_at` means when to act;
 
 `completed_at`, `close_note` and `close_actor` retain the current close state.
 Close and snooze history are retained in source metadata across ordinary upserts.
+After a [mail sync](mailboxes.md#sync-per-mailbox), the engine closes ordinary tasks
+whose stored conversation proves a later answer from us, with actor
+`sync.email.user_replied`.
 The legacy `actor` argument is caller-supplied audit text, including its default
 `human`; it does not prove human presence or authorize company assignments.
 Legacy storage getters can turn read failures into empty/null results. Such

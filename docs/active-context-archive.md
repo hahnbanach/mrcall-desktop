@@ -1,3 +1,27 @@
+## 2026-12-25 — Mailbox migration and acceptance evidence
+
+All seven actual
+databases have completed internal draft retirement with zero provider mutations.
+
+Linux Desktop 0.1.57 has hosted sign-in and restart acceptance. The
+[mailbox delivery plan](execution-plans/2026-11-23-mailbox-drafts.md) owns
+the native draft, Gmail and public installer receipts, including the saved-body
+and recipient-edit qualifications. Linux staging 0.1.58 retains a selected
+model after restart. A signed 0.1.58 staging DMG opens on Apple Silicon and
+starts its sidecar. An outstanding Apple agreement prevents notarization.
+
+The original 17-target cleanup has zero remaining targets in Drafts. Fourteen
+originals are in recoverable Trash and the whereabouts of three are unknown.
+
+The [guided outbound acceptance](execution-plans/2026-12-03-guided-outbound-fixes.md)
+covers real TEST calls from both calling voices through authenticated Desktop
+chat. Realtime ends the call when it achieves the goal. Vonage enforces the
+deadline while the GPT-Live caller is still in conversation.
+
+- Ordinary dev16 acceptance does not include receipt by its uncontrolled
+  recipient. Later installed ordinary-clone coverage remains with the
+  [memory delivery plan](execution-plans/2026-12-03-memory-quality.md).
+
 ## 2026-12-24 — Before every engine carried a person's reply
 
 Support runs `dev83-3ba8d3b55876`, which is `dev81` plus the acceptance of the

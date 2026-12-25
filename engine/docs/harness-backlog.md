@@ -4,13 +4,6 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
-- [ ] **The list of closed tasks is refused on a large profile (discovered 2026-12-24).** On Café 124 production
-  `tasks.list` with `include_completed: true` ends after 10 seconds with `-32060 Task source authority is unavailable`,
-  also with `limit: 200`; the open tasks alone are listed. `tasks_list` in `zylch/rpc/methods.py` gives the source check
-  of all listed tasks together 10 seconds (`enrich` in `zylch/services/task_source_roots.py`), and when they have passed
-  the whole list is refused. The closed filter of the Desktop Tasks view sends the same request. Recommendation: when the
-  time is over, return the remaining tasks as `unresolved`, as a task with an unreadable source already is.
-
 - [ ] **Hosted engine shutdown can exceed the service stop timeout (reported 2026-12-24).** Systemd then kills the process.
   `zylch/cli/main.py` catches KeyboardInterrupt but has no SIGTERM-driven cancellation.
   `zylch/rpc/server_ws.py` awaits cancelled background jobs without a deadline. The runtime cause remains unverified.
@@ -295,14 +288,16 @@ Enforcement gaps, missing tooling, and documentation debt.
   `thread_presenter` and `task_gating` compare `Email.thread_id` as stored. Only rows of
   September 2026 have the escaped form. Use `thread_id_forms` there too, all in one change, so that a list and the
   actions on its entries agree. Rows under `<&lt;ID&gt;>`, a form some servers produced, stay separate everywhere.
-- [ ] **A mail whose `References` is MIME-encoded starts a conversation of its own (discovered 2026-12-24):** some
-  programs write the header as RFC 2047 encoded words. `_parse_message_bytes` splits it at spaces and stores the first
-  encoded word as the thread ID, so a reply to the real thread does not see that mail. 4 rows of the Support store, the
-  latest of December 2026. Decode the whole header before the thread ID is taken from it; the stored rows need
-  their own repair, because no query can list the encoded forms of an ID.
-  The assignment check has the same limit: `references()` in `zylch/services/task_assignment_mail.py` refuses the whole
-  header when one part is not a plain `<…@…>`, and the task of that conversation stays `unresolved`. On Support that
-  is 28 of 3,441 mails (encoded words, `&lt;…&gt;`, loose text) and one of 49 open tasks.
+- [ ] **Mail stored before `dev92` with a MIME-encoded `References` lies in a conversation of its own (discovered 2026-12-24):**
+  `dev92` decodes the header when it reads a mail. Rows stored earlier keep the first encoded word as their thread ID.
+  The lists show such a mail apart from its conversation, and a scheduled reply to it ends with "Exact RFC thread root
+  Message-ID required". A person's reply takes the root from the mail's own headers and works. 4 rows of the Support
+  store have this form, the latest of December 2026. They need their own repair, because no query can list the encoded
+  forms of an ID.
+- [ ] **A header with loose text beside its identifiers leaves a task unresolved (discovered 2026-12-24):** `references()`
+  in `zylch/services/task_assignment_mail.py` refuses the whole header when one part is not a plain `<…@…>`
+  (`&lt;…&gt;`, loose text), and the task of that conversation stays `unresolved`. On Support that was 28 of 3,441
+  mails, counted together with the encoded ones before `dev92`, and one of 49 open tasks.
 
 - [ ] **`tests/server/test_qonto_egress_policy.py` errors at setup under pytest (discovered 2026-10-09).**
   - The root `tests/conftest.py` has an autouse `cleanup_test_data` fixture

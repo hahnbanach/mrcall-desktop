@@ -25,25 +25,14 @@ reader of `emails`. The
 owns its spending windows. IMAP and SMTP use
 existing app passwords. Firebase and Calendar OAuth remain separate.
 
-Actual legacy retirement discards 175 internal draft rows, clears 47 campaign
-contacts and preserves 32 journal rows across seven databases. Exact Sent finds 93
-of 118 original send identities; 25 remain uncertain with their original fences.
-The migration publishes, deletes and sends zero provider messages. Both repeated
-migration and exact writer/schedule fences pass. Saved models, daily limits,
-profile configuration and parked voice are preserved.
+Legacy draft retirement is complete across seven databases, with 25 uncertain
+send identities retaining their original fences ([migration evidence](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
 
-The [mailbox delivery plan](../../docs/execution-plans/2026-11-23-mailbox-drafts.md)
-retains the exact saved-body, Gmail A/B/C, replay and restart evidence.
-The ordinary sent reply has no independent recipient observation. The
-uninterrupted Gmail recipient edit through SMTP is unverified. The public
-v0.1.57 Mac installer has signature and artifact evidence. The Apple
-agreement prevents notarization.
+The ordinary dev16 recipient delivery and uninterrupted Gmail recipient edit
+through SMTP remain unverified, and the Apple agreement blocks notarization ([mailbox delivery plan](../../docs/execution-plans/2026-11-23-mailbox-drafts.md)).
 
-The original 17-target instruction is complete conditionally: none is present
-at the first new-route execution, zero messages move and the unrelated later
-draft is preserved. Exact read-only reconciliation locates 14 originals in
-recoverable Trash; three are not located. Their earlier disappearance has no
-established actor or cause.
+Of the 17 cleanup targets, none remain in Drafts, 14 are in recoverable Trash,
+and three are unlocated with no established actor or cause ([evidence](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
 
 Company assignments retain published Desktop v0.1.56 acceptance. Six company
 profiles have trusted membership, root-owned verification trust and tenant-
@@ -82,13 +71,9 @@ enabled, unpaused preparation.
 No release check authorizes backlog generation. Support outbound calls retain
 approval and prior authenticated conversation requirements.
 
-The two ordinary Café examinations retain one byte-identical draft and zero
-sends. Ordinary support delivery retains one received/Sent reply, zero drafts
-and unchanged same-key recovery and accounting. Both scheduled hold controls
-pass without generation or dispatch. Strict provider structured output and
-separate generation recovery are installed. The old failed support generation
-remains fenced. The [memory plan](../../docs/execution-plans/2026-12-03-memory-quality.md)
-owns gateway, free quote and ordinary operator evidence.
+Strict provider structured output and separate generation recovery are installed,
+and the old failed Support generation remains fenced
+([memory plan](../../docs/execution-plans/2026-12-03-memory-quality.md)).
 
 A retired saved model gives way to the role table, chat included
 ([model policy](features/daily-llm-budget.md#explicit-model-policy)). Support, Café 124
@@ -97,39 +82,29 @@ production and Mario's Café profile hold no hand-written models.
 ## Unresolved
 
 - The profiles `YZNI…`, `ZwpL…`, `x59G…` and `HxiZ…` keep hand-written models in
-  `.env`. Anthropic economy ranks no NARRATION model. One Support opus-5-5 source
-  audit hit its 3,072-token output cap and is retried.
+  `.env`. Anthropic economy ranks no NARRATION model. A Support opus-5-5 source audit is in retry
+  after reaching its 3,072-token output cap.
 
-- Detection still closes a task on a stored reply without asking whether the mailbox
-  holds it. The [repair](../../docs/execution-plans/2026-12-24-draft-not-sent.md) of the
-  stored drafts is done on six profiles. `ZwpL…` is not repaired, because its mailbox
-  refuses the login. A paid call
-  on Support was refused once with "budget ledger is unavailable"; the cause is
-  unknown. A draft whose headers the server never delivers blocks a person's
-  replies in that mailbox. `drafts.list` and scheduled preparation download the
+- The closing step after mail sync relies on a qualifying stored reply without
+  asking the mailbox whether it holds the reply ([mailboxes](features/mailboxes.md#sync-per-mailbox)).
+  The stored-draft [repair](../../docs/execution-plans/2026-12-24-draft-not-sent.md) covers six profiles. `ZwpL…` remains unrepaired because its mailbox refuses login.
+  The cause of one paid Support call refusal, "budget ledger is unavailable", remains
+  unknown. A draft whose headers the server never delivers blocks a person's replies
+  in that mailbox. `drafts.list` and scheduled preparation download the
   body of every draft. The [backlog](harness-backlog.md) holds the four.
 
-- Kernel FULL and both public-tag installations pass. Gmail A/B/C terminal
-  checks pass with the stated fixture, recipient and browser qualifications.
-  Public installer asset verification passes; the primary delivery plan and
-  external closure receipts retain completion/review state. The extra dev16 518 case
-  fails; the separately verified ordinary reply does not change that outcome.
-  Three older controlled messages retain exact recoverable Trash proof with
-  unknown cause. The original-17 result remains zero moves, fourteen located
-  and three unlocated.
+- The extra dev16 518 case remains failed, and three older controlled messages
+  have recoverable Trash proof with unknown cause ([mailbox delivery plan](../../docs/execution-plans/2026-11-23-mailbox-drafts.md)).
 - Main's broad test tree and RPC contract checks have recorded pre-existing
   failures, including Qonto finance rules that no hosted unit runs. Candidate
   focused checks do not claim that broad baseline is repaired.
 - Six unit drop-ins sort after `tenant.conf`; reconcile returns 3. Profile
   changes, a base-checkout advance or an unattended system-library upgrade can
   restart the fleet without checking for a telephone call. DEBUG journal records include addresses.
-- Kernel selection retains two conversations per tick and ordinary holds. The
-  second Café tick identifies the same original and exact draft in bound review
-  and its final explanation, with zero workset selections. Its incomplete
-  Sent-body comparison does not establish clean existing-draft suppression.
-- One Café intake has a retained 177-second observation against a 180-second
-  caller wait. Three support assignment projections remain unknown. Those
-  historical causes are not established by this delivery.
+- Kernel selection allows two conversations per tick and retains ordinary holds,
+  with clean existing-draft suppression unverified ([examination](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
+- The cause of the 177-second Café intake against a 180-second caller wait and
+  three Support assignment projections remain unknown ([evidence](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
 - Native Sent search differs from Gmail's full Sent semantics. Superhuman
   reminders are classified as outside-person mail. Two staff profiles have
   recurrent reanalysis budget-window refusals; one staff IMAP login fails.
