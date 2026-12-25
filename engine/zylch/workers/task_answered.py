@@ -15,7 +15,7 @@ from typing import Any, Collection, Dict, FrozenSet, List, NamedTuple, Optional,
 from typing import TYPE_CHECKING
 
 from zylch.storage.models import Email, TaskItem
-from zylch.utils.msgid import is_message_id, unescape_ids
+from zylch.utils.msgid import is_message_id, read_threading, unescape_ids
 
 if TYPE_CHECKING:
     from zylch.storage.storage import Storage
@@ -51,7 +51,7 @@ def only_to_us(to_email: Any, ours: Collection[str]) -> bool:
 
 
 def _plain(identifier: Any) -> str:
-    name = unescape_ids(str(identifier or "")).strip()
+    name = unescape_ids(read_threading(identifier)).strip()
     return name if is_message_id(name) else ""
 
 

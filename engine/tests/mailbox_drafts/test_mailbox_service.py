@@ -783,3 +783,31 @@ def test_lost_create_ack_preserves_original_source_identity_and_never_reappends(
     saved = prepare(service(state))
     assert saved['source_id'] == 'source-uuid' and not saved['created']
     assert provider.creations == 1 and len(provider.drafts) == 1
+
+
+def test_legacy_long_create_receipt_recovers_without_reappend(state, monkeypatch):
+    from zylch.services import mailbox_draft_mime as mime
+
+    target = "<" + "x" * 235 + "@example.test>"
+    provider = state[1]
+    value = service(state)
+    actual = provider.create_draft
+    def lost_ack(*args, **kwargs):
+        actual(*args, **kwargs)
+        raise TimeoutError("Provider saved the legacy draft")
+    def request(service):
+        return service.create(["peer@example.test"], "Legacy draft", "Answer",
+                              in_reply_to=target, references=[target], thread_id=target,
+                              source_id="source-uuid", request_key="legacy-create-long-001")
+    with monkeypatch.context() as legacy:
+        legacy.setattr(mime, "threading_policy", lambda original: original, raising=False)
+        legacy.setattr(provider, "create_draft", lost_ack)
+        with pytest.raises(MailboxDraftError):
+            request(value)
+    assert b"=?utf-8?" in next(iter(provider.drafts.values()))["raw"]
+    saved = request(service(state))
+    assert saved["source_id"] == "source-uuid" and not saved["created"]
+    assert provider.creations == 1
+    result = service(state).send(saved["id"], "legacy-create-long-send-001")
+    assert result["ok"] and provider.transmissions == 1
+    assert b"=?" not in provider.outgoing[0]["raw"].split(b"\r\n\r\n", 1)[0]

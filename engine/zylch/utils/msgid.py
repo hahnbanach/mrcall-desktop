@@ -31,6 +31,9 @@ evidence compares it with the header on the server.
 import html
 import logging
 import re
+from email import policy
+from email.errors import HeaderParseError
+from email.header import decode_header
 from typing import Any, List, Optional, Union
 
 logger = logging.getLogger(__name__)
@@ -38,8 +41,77 @@ logger = logging.getLogger(__name__)
 # `<id-left@id-right>`: no whitespace, no nested angle brackets, one `@` at
 # minimum. Deliberately permissive about the rest — real ids in the wild carry
 # `+`, `=`, `/` and dots, and rejecting a deliverable id helps nobody.
-_MSGID = re.compile(r"^<[^<>\s]+@[^<>\s]+>$")
-_BARE = re.compile(r"^[^<>\s]+@[^<>\s]+$")
+_MSGID = re.compile(r"^<[^<>\s\x00-\x1f\x7f]+@[^<>\s\x00-\x1f\x7f]+>$")
+_BARE = re.compile(r"^[^<>\s\x00-\x1f\x7f]+@[^<>\s\x00-\x1f\x7f]+$")
+_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_THREAD_HEADERS = ("in-reply-to", "references")
+
+def read_threading(value) -> str:
+    """Recover identifiers from legacy RFC 2047 headers, including adjacent IDs."""
+    value = str(value or "")
+    if re.search(r"(?:^|\s)=\?", value):
+        try:
+            value = "".join(part.decode(charset or "ascii") if isinstance(part, bytes) else part
+                            for part, charset in decode_header(value))
+        except (ValueError, LookupError, UnicodeError, HeaderParseError):
+            return value
+    return value.replace("><", "> <")
+
+
+def legacy_threading(message, name):
+    """Only allow header defects explained by a recoverable encoded ID chain."""
+    raw = next((value for key, value in message.raw_items() if key.lower() == name.lower()), "")
+    text = read_threading(raw)
+    return (name.lower() in _THREAD_HEADERS and "=?" in raw and not _CONTROLS.search(text)
+            and bool(text.split()) and all(_MSGID.fullmatch(item) for item in text.split()))
+
+
+class _ThreadingFold:
+    def _threading(self, name, value):
+        if name.lower() not in _THREAD_HEADERS:
+            return None
+        text = read_threading(value)
+        ids = text.split()
+        if _CONTROLS.search(text):
+            ids = [item for item in re.split(r"[ \t\r\n]+", text) if item.isascii() and _MSGID.fullmatch(item)]
+        elif not ids or not all(item.isascii() and _MSGID.fullmatch(item) for item in ids):
+            return None
+        lines = [name + ":"]
+        for item in ids:
+            if len(lines[-1]) + len(item) + 1 > 998:
+                lines.append("")
+            lines[-1] += " " + item
+        return self.linesep.join(lines) + self.linesep
+
+    def fold(self, name, value):
+        original = super().fold(name, value)
+        folded = self._threading(name, value) if (
+            "=?" in original or "><" in original or _CONTROLS.search(original)
+            or any(len(line) > 998 for line in original.splitlines())
+        ) else None
+        return folded if folded is not None else original
+
+    def fold_binary(self, name, value):
+        original = super().fold_binary(name, value)
+        folded = self._threading(name, value) if (
+            b"=?" in original or b"><" in original or _CONTROLS.search(original.decode("ascii", "ignore"))
+            or any(len(line) > 998 for line in original.splitlines())
+        ) else None
+        return folded.encode("ascii") if folded is not None else original
+
+
+class _ThreadingPolicy(_ThreadingFold, policy.EmailPolicy):
+    pass
+
+
+class _ThreadingCompatPolicy(_ThreadingFold, policy.Compat32):
+    pass
+
+
+def threading_policy(original):
+    """Set only reply-header folding at serialization; retain every other policy setting."""
+    cls = _ThreadingPolicy if isinstance(original, policy.EmailPolicy) else _ThreadingCompatPolicy
+    return cls(**original.__dict__)
 
 
 def canonical_draft_thread_id(value: Optional[str]) -> Optional[str]:
@@ -105,7 +177,7 @@ def clean_message_id(value: Optional[str]) -> Optional[str]:
     """
     if not value or not isinstance(value, str):
         return None
-    candidate = html.unescape(value).strip()
+    candidate = html.unescape(read_threading(value)).strip()
     candidate = " ".join(candidate.split())
     if not candidate:
         return None
@@ -135,7 +207,7 @@ def clean_references(
     if was_list:
         raw: List[Any] = list(value)
     elif isinstance(value, str):
-        raw = html.unescape(value).split()
+        raw = html.unescape(read_threading(value)).split()
     else:
         return None
     cleaned = [c for c in (clean_message_id(str(item)) for item in raw) if c]

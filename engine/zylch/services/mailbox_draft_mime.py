@@ -7,6 +7,9 @@ from email.parser import BytesParser
 from email.utils import formatdate, getaddresses, make_msgid
 
 
+from zylch.utils.msgid import read_threading, threading_policy
+
+
 class MailboxDraftError(ValueError):
     def __init__(self, cause, **details):
         super().__init__(cause)
@@ -91,7 +94,7 @@ def row(owner, draft, *, provenance=None):
         body_part = msg
     body = body_part.get_content() if body_part is not None else ""
     refs = references(str(msg.get("References") or ""))
-    target = str(msg.get("In-Reply-To") or "").strip() or None
+    target = read_threading(msg.get("In-Reply-To")).strip() or None
     root = refs[0] if refs else target
     identifier = handle(owner, draft["id"])
     result = {
@@ -134,7 +137,7 @@ def build(owner, *, to, subject, body, cc=None, bcc=None, in_reply_to=None,
     if body_format not in {"plain", "html"} or not isinstance(body, str):
         raise MailboxDraftError("unsupported_draft_body")
     msg.set_content(body, subtype=body_format)
-    return msg.as_bytes()
+    return msg.as_bytes(policy=threading_policy(msg.policy))
 
 
 def sending_raw(owner, raw, message_id):
@@ -149,7 +152,7 @@ def sending_raw(owner, raw, message_id):
         while field in msg:
             del msg[field]
         msg[field] = value
-    return msg.as_bytes(policy=policy.SMTP)
+    return msg.as_bytes(policy=threading_policy(policy.SMTP))
 
 
 def update_raw(raw, fields):
@@ -174,7 +177,7 @@ def update_raw(raw, fields):
         if subtype not in {"plain", "html"} or not isinstance(body, str):
             raise MailboxDraftError("unsupported_draft_body")
         msg.set_content(body, subtype=subtype)
-    return msg.as_bytes(policy=policy.SMTP)
+    return msg.as_bytes(policy=threading_policy(policy.SMTP))
 
 
 def replace_raw(owner, raw, *, target, message_id, **fields):

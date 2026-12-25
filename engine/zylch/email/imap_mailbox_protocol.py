@@ -15,6 +15,7 @@ from typing import Any, Sequence
 from zylch.services.exact_draft_delivery import EvidenceRefusal
 from zylch.services.exact_draft_retirement_imap import RetirementMailbox
 
+from zylch.utils.msgid import legacy_threading, read_threading
 from .mailbox_errors import MailboxProviderError
 
 
@@ -244,7 +245,9 @@ class IMAPProtocol(RetirementMailbox):
             values = message.get_all(name, [])
         except Exception:  # The standard parser fails in many ways on a malformed value, such as <[id]@host>.
             return ""
-        return str(values[0]).strip() if len(values) == 1 and not getattr(values[0], "defects", []) else ""
+        if len(values) != 1 or (getattr(values[0], "defects", []) and not legacy_threading(message, name)):
+            return ""
+        return (read_threading(values[0]) if name.lower() in ("in-reply-to", "references") else str(values[0])).strip()
 
     def _items(self, *items: str) -> str:
         """The items of one FETCH, with Gmail's own where the server has them."""

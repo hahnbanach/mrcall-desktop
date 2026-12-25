@@ -13,6 +13,7 @@ from sqlalchemy import or_, select
 from zylch.email import mailboxes
 from zylch.storage import database as db
 from zylch.storage.models import Email
+from zylch.utils.msgid import read_threading
 from .task_assignment_types import AssignmentError, digest, thread
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,10 @@ def addresses(value: str) -> set[str]:
 
 
 def references(value: str) -> list[str]:
-    if not isinstance(value, str) or len(value) > 16384:
+    if not isinstance(value, str):
+        raise AssignmentError("Mail thread identity unavailable")
+    value = " ".join(read_threading(value).split())
+    if len(value) > 16384:
         raise AssignmentError("Mail thread identity unavailable")
     return [thread(part) for part in value.split()]
 
@@ -71,11 +75,10 @@ class Ancestry:
         cached = self.nodes.get(mid)
         if cached is not None and cached[4] is row:
             return mid, cached[1], cached[2], cached[3]
-        if any(not isinstance(row.get(k) or "", str) or len(row.get(k) or "") > 16384
-               for k in ("references", "in_reply_to")):
+        if any(not isinstance(row.get(k) or "", str) for k in ("references", "in_reply_to")):
             raise AssignmentError("Mail thread identity unavailable")
-        signature = (" ".join((row.get("references") or "").split()),
-                     " ".join((row.get("in_reply_to") or "").split()), row.get("mailbox_id"))
+        signature = (" ".join(read_threading(row.get("references")).split()),
+                     " ".join(read_threading(row.get("in_reply_to")).split()), row.get("mailbox_id"))
         if mid in self.nodes:
             previous, refs, reply, mailbox, _ = self.nodes[mid]
             # A provider copy may omit the private mailbox annotation; callers

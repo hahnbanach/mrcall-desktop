@@ -99,7 +99,9 @@ def publish(
             draft_id=draft_id,
             expected_snapshot=expected,
             binding=binding,
-            output_mime_digest=hashlib.sha256(raw).hexdigest(),
+            # Keep the existing reservation identity across upgrades and rollback.
+            # The actual appended bytes are proven separately by mailbox inventory.
+            output_mime_digest=hashlib.sha256(render(owner, uid, draft, operation_id, legacy=True)).hexdigest(),
         )
         operation = reservation.operation
         if operation["operation_id"] != operation_id:

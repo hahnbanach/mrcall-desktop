@@ -22,7 +22,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from email.utils import getaddresses
 
-from zylch.utils.msgid import plain_thread_id, unescape_ids
+from zylch.utils.msgid import plain_thread_id, read_threading, unescape_ids
 
 from .task_assignment_types import AssignmentError, thread
 
@@ -229,7 +229,7 @@ def usable_references(row) -> list:
     an answer; what cannot be named is left out of the reply's own header.
     """
     found = []
-    for part in unescape_ids(row.get("references") or "").split():
+    for part in unescape_ids(read_threading(row.get("references"))).split():
         try:
             found.append(thread(part))
         except AssignmentError:

@@ -8,11 +8,12 @@ import re
 from typing import Any
 from uuid import UUID
 
+from zylch.utils.msgid import legacy_threading, read_threading, threading_policy
 from .exact_draft_delivery import EvidenceRefusal, addresses, one
 
 
 def identifier(value: str) -> str:
-    unfolded = re.sub(r"\r?\n[ \t]+", " ", str(value)).strip()
+    unfolded = re.sub(r"\r?\n[ \t]+", " ", read_threading(value)).strip()
     if not re.fullmatch(r"<[^<>\s]+>", unfolded):
         raise EvidenceRefusal("invalid_thread_identifier")
     if policy.default.header_factory("Message-ID", unfolded).defects:
@@ -21,7 +22,7 @@ def identifier(value: str) -> str:
 
 
 def identifiers(value: str) -> list[str]:
-    return [identifier(part) for part in str(value).split()]
+    return [identifier(part) for part in read_threading(value).split()]
 
 
 def validate(owner: str, uid: str, draft: dict[str, Any], root: str) -> dict[str, Any]:
@@ -62,7 +63,7 @@ def validate(owner: str, uid: str, draft: dict[str, Any], root: str) -> dict[str
     }
 
 
-def render(owner: str, uid: str, draft: dict[str, Any], operation_id: str) -> bytes:
+def render(owner: str, uid: str, draft: dict[str, Any], operation_id: str, *, legacy=False) -> bytes:
     message = EmailMessage(policy=policy.SMTP)
     message["From"] = owner
     message["To"] = ", ".join(draft["to_addresses"])
@@ -75,7 +76,7 @@ def render(owner: str, uid: str, draft: dict[str, Any], operation_id: str) -> by
     message["X-CS-Engine-Owner-UID"] = uid
     message["X-CS-Draft-Operation-ID"] = operation_id
     message.set_content(draft["body"], cte="quoted-printable")
-    return message.as_bytes()
+    return message.as_bytes(policy=message.policy if legacy else threading_policy(message.policy))
 
 
 def observation(raw: bytes, uid: str, flags: list[str]) -> dict[str, Any]:
@@ -101,7 +102,8 @@ def observation(raw: bytes, uid: str, flags: list[str]) -> dict[str, Any]:
         "MIME-Version",
     ):
         values = message.get_all(name, [])
-        if len(values) > 1 or any(getattr(value, "defects", ()) for value in values):
+        if len(values) > 1 or (any(getattr(value, "defects", ()) for value in values)
+                              and not legacy_threading(message, name)):
             raise EvidenceRefusal("ambiguous_inventory_headers")
     target = identifier(message["In-Reply-To"]) if message.get("In-Reply-To") else None
     refs = identifiers(message["References"]) if message.get("References") else []

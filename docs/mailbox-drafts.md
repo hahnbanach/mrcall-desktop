@@ -158,7 +158,15 @@ exact `html.escape` of the same Message-ID is equal to it. New rows store
 `<ID>`; stored rows keep the form they have. The result names the plain ID, and
 `In-Reply-To` and `References` of the draft carry the real IDs. A draft in the
 folder whose own threading headers are escaped still counts as an answer to its
-mail.
+mail. `In-Reply-To` and `References` are folded only between complete
+identifiers, at up to 998 characters a line, so that no identifier is ever
+written as an encoded word. Body encoding and other headers keep their ordinary
+MIME policy, and control bytes are excluded from threading identifiers. The
+engine reads the encoded identifiers that releases before `dev92` wrote, also
+where the space between two of them is missing; such a draft leaves with plain
+identifiers once it is edited or sent. After a way back to `dev91`, sending a
+draft that `dev92` wrote with long identifiers can end as
+`imap_draft_changed_before_send`; `cs draft-reply --replace` writes it again.
 
 ## Reply generation and recovery
 

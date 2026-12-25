@@ -3,6 +3,7 @@
 from datetime import timezone
 from email.utils import getaddresses, parsedate_to_datetime
 
+from zylch.utils.msgid import threading_policy
 from .mailbox_draft_mime import MailboxDraftError, build, native_id, parse, sending_raw
 
 
@@ -150,7 +151,7 @@ def send_message(service, to, subject, body, *, request_key, cc=None, bcc=None,
         from .operator_reply_origin import is_scheduled
         if is_scheduled():
             msg["Auto-Submitted"] = "auto-replied"
-        raw = sending_raw(service.owner, msg.as_bytes(), receipt["message_id"])
+        raw = sending_raw(service.owner, msg.as_bytes(policy=threading_policy(msg.policy)), receipt["message_id"])
         with service.provider() as client:
             if in_reply_to:
                 existing = service.existing_for_source(in_reply_to, thread_id)

@@ -29,7 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Iterato
 from datetime import datetime
 
 from . import provider_diagnostics
-from zylch.utils.msgid import clean_message_id, clean_references
+from zylch.utils.msgid import clean_message_id, clean_references, read_threading, threading_policy
 from zylch.utils.safe_paths import (
     PathRefused,
     confine,
@@ -493,8 +493,8 @@ def _parse_message_bytes(raw: Any) -> Optional[Dict[str, Any]]:
                                         for value in source.get_all("Cc", []))))
     date_header = source.get("Date", "") or msg.get("Date", "")
     message_id = msg.get("Message-ID", "")
-    in_reply_to = source.get("In-Reply-To", "")
-    references_raw = source.get("References", "")
+    in_reply_to = read_threading(source.get("In-Reply-To", ""))
+    references_raw = read_threading(source.get("References", ""))
 
     # Parse from name/email
     from_name, from_email = parseaddr(from_header)
@@ -1070,8 +1070,8 @@ class IMAPClient:
                                     "from_email": value("From"),
                                     "to": value("To"),
                                     "cc": value("Cc"),
-                                    "references": value("References"),
-                                    "in_reply_to": value("In-Reply-To"),
+                                    "references": read_threading(value("References")),
+                                    "in_reply_to": read_threading(value("In-Reply-To")),
                                 }
                                 for field in (
                                     "Auto-Submitted",
@@ -2349,6 +2349,7 @@ class IMAPClient:
                 smtp.starttls()
                 smtp.ehlo()
                 smtp.login(self.email_addr, self.password)
+                msg.policy = threading_policy(msg.policy)
                 wire_started()
                 if has_attachments:
                     # EmailMessage: use send_message so envelope headers are

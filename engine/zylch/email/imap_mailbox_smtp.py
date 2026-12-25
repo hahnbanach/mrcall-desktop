@@ -10,6 +10,7 @@ import smtplib
 import ssl
 from typing import Any
 
+from zylch.utils.msgid import threading_policy
 from .mailbox_errors import MailboxProviderError
 
 
@@ -37,7 +38,7 @@ def _envelope(owner: str, raw: bytes) -> tuple[bytes, list[str], str]:
     # Preserve all MIME bytes and omitted alternatives. Bcc is envelope-only.
     if message.get_all("Bcc"):
         if b"\r\n\r\n" not in raw:
-            raw = message.as_bytes(policy=policy.SMTP)
+            raw = message.as_bytes(policy=threading_policy(policy.SMTP))
         head, body = raw.split(b"\r\n\r\n", 1)
         kept = []
         dropping = False

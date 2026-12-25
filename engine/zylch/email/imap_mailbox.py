@@ -11,6 +11,7 @@ import re
 import time
 from typing import Any
 
+from zylch.utils.msgid import read_threading
 from zylch.services.exact_draft_delivery import EvidenceRefusal
 from zylch.services.exact_draft_retirement_imap import RetirementMailbox
 
@@ -21,7 +22,8 @@ from .mailbox_errors import MailboxProviderError
 def _mime_signature(raw: bytes, *, sending: bool = False):
     message = BytesParser(policy=policy.default).parsebytes(raw)
     ignored = {"message-id", "date"} if sending else set()
-    headers = sorted((name.lower(), str(value)) for name, value in message.items()
+    headers = sorted((name.lower(), " ".join(read_threading(value).split()) if name.lower() in ("in-reply-to", "references") else str(value))
+                     for name, value in message.items()
                      if name.lower() not in ignored and not name.lower().startswith("received")
                      and name.lower() not in {"return-path", "delivered-to", "x-received"})
     parts = [(part.get_content_type(), part.get_content_disposition(), part.get_filename(),
@@ -168,7 +170,7 @@ class IMAPMailbox(IMAPProtocol):
         selected = []
         for row in rows:
             message = BytesParser(policy=policy.default).parsebytes(row["raw"], headersonly=True)
-            refs = str(message.get("References") or "").split()
+            refs = read_threading(message.get("References")).split()
             if (self._header(row["raw"], "Message-ID") == wanted
                     or self._header(row["raw"], "In-Reply-To") == wanted or wanted in refs):
                 selected.append(row)

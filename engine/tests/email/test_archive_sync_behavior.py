@@ -622,3 +622,41 @@ def test_a_closing_that_fails_stops_nothing_and_is_repeated(storage, waiting, mo
 
     _sync(client, storage)
     assert storage.get_tasks_by_thread(OWNER, CUSTOMER, open_only=True) == []
+
+
+def test_sync_closes_task_after_legacy_encoded_long_reply(storage, monkeypatch):
+    from email import policy
+    from email.message import EmailMessage
+    from zylch.storage.database import get_session
+    from zylch.storage.models import TaskItem
+
+    monkeypatch.setenv("EMAIL_ADDRESS", OWNER)
+    ids = [f"<{index:02d}" + "x" * 230 + "@example.test>" for index in range(19)]
+    root, target = ids[0], ids[-1]
+    archive, sent = FakeFolder(uidvalidity=303), FakeFolder(uidvalidity=202)
+    raw = build_raw_message(target, from_addr="customer@example.com", to_addr=OWNER,
+                            date=datetime.now(timezone.utc) - timedelta(hours=3))
+    raw = raw.replace(b"Subject:", b"References: " + b"\r\n ".join(mid.encode() for mid in ids[:-1])
+                      + b"\r\nSubject:", 1)
+    archive.add(90, raw)
+    client = _gmail(archive=archive, sent=sent)
+    _sync(client, storage)
+    (mail,) = storage.get_thread_emails(OWNER, root)
+    assert storage.store_task_item(OWNER, {"event_type": "email", "event_id": mail["id"],
+        "contact_email": mail["from_email"], "title": "Answer the customer",
+        "action_required": True, "sources": {"emails": [mail["id"]], "thread_id": root}})
+    with get_session() as session:
+        session.query(TaskItem).update({"created_at": datetime.now(timezone.utc).replace(tzinfo=None)
+                                        - timedelta(hours=2)})
+    reply = EmailMessage(policy=policy.SMTP)
+    reply["From"], reply["To"] = OWNER, "customer@example.com"
+    reply["Date"] = datetime.now(timezone.utc)
+    reply["Message-ID"] = "<long-sent@example.test>"
+    reply["In-Reply-To"], reply["References"] = target, " ".join(ids)
+    reply.set_content("Already answered")
+    legacy = reply.as_bytes()
+    assert b"=?utf-8?" in legacy
+    sent.add(7, legacy)
+    _sync(client, storage)
+    (task,) = storage.get_tasks_by_thread(OWNER, root, open_only=False)
+    assert task["completed_at"] and task["close_actor"] == "sync.email.user_replied"

@@ -6,13 +6,14 @@ from email import policy
 from email.parser import BytesParser
 from email.utils import parsedate_to_datetime
 
+from zylch.utils.msgid import threading_policy
 from .exact_draft_delivery import addresses, one
 from .exact_draft_publication_mime import identifier, identifiers, observation
 
 
 def digest(message):
-    message = BytesParser(policy=policy.default).parsebytes(message.as_bytes())
-    observation(message.as_bytes(), "prepared", [])
+    message = BytesParser(policy=policy.default).parsebytes(message.as_bytes(policy=threading_policy(message.policy)))
+    observation(message.as_bytes(policy=threading_policy(message.policy)), "prepared", [])
     value = {
         "message_id": identifier(one(message, "Message-ID")),
         "date": parsedate_to_datetime(one(message, "Date")).isoformat(),

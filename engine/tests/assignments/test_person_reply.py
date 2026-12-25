@@ -296,3 +296,24 @@ def test_the_answer_of_the_company_is_named(person):
         {"id": reply, "from_email": OWNER, "date": "2026-10-09T00:05:00", "own": True}]
     assert result["warnings"] == [{"code": "already_answered", "value": "2026-10-09T00:05:00"}]
     assert the_draft()["In-Reply-To"] == ROOT
+
+
+def test_person_reply_preserves_long_ancestry_and_finds_the_saved_draft(person):
+    from email import policy
+    from email.parser import BytesParser
+
+    ids = [ROOT] + [f"<{index:02d}" + "x" * 230 + "@example.test>" for index in range(18)]
+    target = "<" + "t" * 235 + "@example.test>"
+    source = add_mail(1, message_id_header=target, references=" ".join(ids), in_reply_to=ids[-1])
+    result = person.ask(source_email_id=source, body="A person's answer.")
+    assert result["ok"] and result["state"] == "completed", result
+    assert str(the_draft()["In-Reply-To"]).strip() == target
+    assert str(the_draft()["References"]).split() == ids + [target]
+    stored = next(iter(NativeMailbox.drafts.values()))
+    raw = stored["raw"]
+    assert b"=?" not in raw.split(b"\r\n\r\n", 1)[0]
+    # A draft saved by dev91 is still discoverable by the person's request.
+    stored["raw"] = BytesParser(policy=policy.SMTP).parsebytes(raw).as_bytes()
+    assert b"=?utf-8?" in stored["raw"]
+    again = person.ask(source_email_id=source, body="A different answer.", request_key="long-person-repeat-0001")
+    assert again["state"] == "draft_exists" and NativeMailbox.creates == 1

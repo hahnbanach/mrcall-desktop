@@ -10,6 +10,7 @@ import logging
 from uuid import uuid4
 
 from zylch.storage.mailbox_operations import MailboxOperations, ReceiptConflict, digest
+from zylch.utils.msgid import threading_policy
 from .mailbox_draft_mime import (
     MailboxDraftError, build, native_id, parse, replace_raw, row, update_raw,
 )
@@ -423,7 +424,7 @@ class MailboxDrafts:
                     while name in message:
                         del message[name]
                     message[name] = replacement
-                raw = message.as_bytes(policy=policy.SMTP)
+                raw = message.as_bytes(policy=threading_policy(policy.SMTP))
                 identity = self.identity(value)
                 proof = {"fields": sorted(fields), "old_identity": identity,
                          "phase": "replacement_possible",

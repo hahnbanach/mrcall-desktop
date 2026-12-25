@@ -239,3 +239,68 @@ def test_the_claim_window_still_covers_the_send_this_socket_allows(recipients):
 
     worst_case_minutes = (SMTP_FIXED_ROUND_TRIPS + recipients) * SMTP_TRANSPORT_TIMEOUT_SECONDS / 60
     assert send_claim_window_minutes(recipients) >= worst_case_minutes * SEND_CLAIM_MARGIN
+
+
+@pytest.mark.parametrize("attached", [False, True])
+def test_smtp_attachment_reply_preserves_long_threading(monkeypatch, tmp_path, attached):
+    from email import policy
+    from email.parser import BytesParser
+    import smtplib
+
+    payloads = []
+    class SMTP:
+        send_message = smtplib.SMTP.send_message
+        def __init__(self, *args, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *_):
+            pass
+        def ehlo(self):
+            pass
+        ehlo_or_helo_if_needed = ehlo
+        def starttls(self):
+            pass
+        def login(self, *_):
+            pass
+        def sendmail(self, _sender, _recipients, raw, *args, **kwargs):
+            payloads.append(raw)
+            return {}
+
+    monkeypatch.setattr(mod.smtplib, "SMTP", SMTP)
+    attachment = tmp_path / "synthetic.bin"
+    attachment.write_bytes(b"\x00\xfffixture")
+    ids = [f"<{index:02d}" + "x" * 230 + "@example.test>" for index in range(19)]
+    client = _client()
+    original = client.prepare_message
+    expected = []
+    def prepare(*args, **kwargs):
+        message, recipients = original(*args, **kwargs)
+        expected.append(message.as_bytes(policy=policy.SMTP) if attached else
+                        message.as_string().replace("\n", "\r\n").encode("ascii"))
+        return message, recipients
+    monkeypatch.setattr(client, "prepare_message", prepare)
+    result = client.send(to="customer@example.test", subject="Résumé", body="à é ù " * 50,
+                            in_reply_to=ids[-1], references=" ".join(ids),
+                            attachment_paths=[str(attachment)] if attached else None)
+    assert result["status"] == "sent"
+    raw, = payloads
+    if isinstance(raw, str):
+        raw = raw.replace("\n", "\r\n").encode("ascii")
+    head = raw.split(b"\r\n\r\n", 1)[0]
+    import re
+    for field in (b"In-Reply-To", b"References"):
+        block = re.search(rb"(?im)^" + field + rb":[^\r\n]*(?:\r\n[ \t][^\r\n]*)*", head)
+        assert block and b"=?" not in block.group()
+        assert max(map(len, block.group().splitlines())) <= 998
+    message = BytesParser(policy=policy.default).parsebytes(raw)
+    assert str(message["In-Reply-To"]).strip() == ids[-1]
+    assert str(message["References"]).split() == ids
+    if attached:
+        assert next(message.iter_attachments()).get_payload(decode=True) == attachment.read_bytes()
+    def without_threading(blob):
+        headers, body = blob.split(b"\r\n\r\n", 1)
+        headers = re.sub(rb"(?im)^(In-Reply-To|References):[^\r\n]*(?:\r\n[ \t][^\r\n]*)*(?:\r\n|$)",
+                         b"", headers)
+        return headers, body
+    assert without_threading(raw) == without_threading(expected[0])

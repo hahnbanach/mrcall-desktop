@@ -494,3 +494,30 @@ def test_final_completion_atomically_refuses_changed_full_row(setup, monkeypatch
         assert operation["active"]
     assert not invoke(row)["ok"]
     assert effects(path) == 1
+
+
+def test_legacy_encoded_publication_inventory_on_python314(tmp_path):
+    import shutil
+    from email import policy
+    from email.message import EmailMessage
+    from email.headerregistry import HeaderRegistry, UnstructuredHeader
+
+    python = shutil.which("python3.14")
+    if not python:
+        pytest.skip("Python 3.14 unavailable")
+    ids = [f"<{i:02d}" + "x" * 235 + "@example.test>" for i in range(3)]
+    registry = HeaderRegistry()
+    for name in ("in-reply-to", "references"):
+        registry.map_to_type(name, UnstructuredHeader)
+    message = EmailMessage(policy=policy.SMTP.clone(header_factory=registry))
+    message["In-Reply-To"], message["References"] = ids[-1], " ".join(ids)
+    message.set_content("Legacy draft")
+    raw = tmp_path / "legacy.eml"
+    raw.write_bytes(message.as_bytes())
+    assert b"=?utf-8?" in raw.read_bytes()
+    script = ("from pathlib import Path\nfrom zylch.services.exact_draft_publication_mime import observation\n"
+              "import sys\nrow=observation(Path(sys.argv[1]).read_bytes(),'1',[])\n"
+              "assert row['root']==sys.argv[2]\n")
+    result = subprocess.run([python, "-c", script, str(raw), ids[0]], capture_output=True, text=True,
+                            env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])})
+    assert result.returncode == 0, result.stderr

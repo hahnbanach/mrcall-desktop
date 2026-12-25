@@ -12,7 +12,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from mail_fixture import ROOT
-from test_mailbox_caller_journey import NativeMailbox, journey, parsed, publish_instructions
+from test_mailbox_caller_journey import NativeMailbox, OWNER, journey, parsed, publish_instructions
 from zylch.llm.client import LLMClient
 from zylch.rpc.draft_actions import drafts_compose_reply
 from zylch.services import operator_reply_generation as generation
@@ -480,3 +480,47 @@ def test_a_persons_draft_keeps_the_copied_people_and_an_unattended_reply_does_no
     assert [a.addr_spec for a in draft["To"].addresses] == [sender]
     copied = [a.addr_spec for a in draft["Cc"].addresses] if draft["Cc"] else []
     assert copied == ([] if scheduled_call else ["ada@example.test", "bo@example.test"])
+
+
+def test_scheduled_send_preserves_nineteen_long_references(scheduled, journey, monkeypatch):
+    from email.parser import BytesParser
+    from email import policy
+
+    chain = [ROOT] + [f"<{index:02d}" + "x" * 230 + "@example.test>" for index in range(18)]
+    target = "<" + "t" * 235 + "@example.test>"
+    source = journey.mail.add(target, "customer@example.test", OWNER,
+                              date="Fri, 09 Oct 2026 10:00:00 +0000",
+                              headers={"References": " ".join(chain), "In-Reply-To": chain[-1]})
+    raws = [raw for folder in journey.mail.messages.values() for raw in folder.values()]
+    monkeypatch.setattr(NativeMailbox, "conversation", lambda self, target: [
+        {"message_id": str(index), "raw": raw, "labels": ["INBOX"]} for index, raw in enumerate(raws)])
+    result = asyncio.run(invoke(scheduled, source_email_id=source))
+    assert result["ok"] and result["state"] == "sent", result
+    raw, = NativeMailbox.delivered
+    message = BytesParser(policy=policy.default).parsebytes(raw)
+    assert str(message["In-Reply-To"]).strip() == target
+    assert str(message["References"]).split() == chain + [target]
+    assert b"=?" not in raw.split(b"\r\n\r\n", 1)[0]
+
+
+def test_scheduled_send_decodes_legacy_ancestry_before_checking_bound(scheduled, journey, monkeypatch):
+    from email import policy
+    from email.parser import BytesParser
+    from zylch.storage.models import Email
+
+    chain = [ROOT] + [f"<{index:02d}" + "x" * 883 + "@example.test>" for index in range(17)]
+    target = "<legacy-long-ancestry@example.test>"
+    source = journey.mail.add(target, "customer@example.test", OWNER,
+                              date="Fri, 09 Oct 2026 10:00:00 +0000",
+                              headers={"References": " ".join(chain), "In-Reply-To": chain[-1]})
+    raws = [raw for folder in journey.mail.messages.values() for raw in folder.values()]
+    original = next(raw for raw in raws if str(parsed(raw)["Message-ID"]) == target)
+    legacy = BytesParser(policy=policy.compat32).parsebytes(original)["References"]
+    assert len(legacy) > 16384 and len(" ".join(chain)) < 16384
+    with db.get_session() as session:
+        session.query(Email).filter_by(id=source).one().references = legacy
+    monkeypatch.setattr(NativeMailbox, "conversation", lambda self, target: [
+        {"message_id": str(index), "raw": raw, "labels": ["INBOX"]} for index, raw in enumerate(raws)])
+    result = asyncio.run(invoke(scheduled, source_email_id=source))
+    assert result["ok"] and result["state"] == "sent", result
+    assert str(parsed(NativeMailbox.delivered[0])["References"]).split() == chain + [target]
