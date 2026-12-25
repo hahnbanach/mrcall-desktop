@@ -239,13 +239,13 @@ Named for the second run, because the script cannot read their evidence:
    | YZNI | 1,337 | `a78cb55dc12a319231dce449c650ebfba07586e4733783f6338622efda701369` |
    | HxiZ | 5 | `603c14f94fcad061cc975895ec9f8d035dcbf0d8d12f896c4a6ebabdaf920e37` |
 
-4. **The engine keeps its lock on `zylch.db`:** release `hosted-engine-0.1.57.dev89`, on all seven engines since 18:09
-   UTC on 24 December. The first run had shown the defect. To check a conversation's assignment, the engine opened the
-   live database outside SQLite, and closing that file dropped its locks (`_archive_binding`,
-   `services/task_assignment_sent_index.py`). When another process then closed the database, it deleted the log.
-   **Accepted when** all seven engines still hold their lock and their log after such a check and after a read of the
-   WhatsApp contacts. HxiZ has read the contacts on dev89, and at 18:10 UTC all seven engines held both. The check of
-   an assignment is still to be run: it is part of step 6.
+4. **The engine keeps its lock on `zylch.db`:** done on 24 December with release `hosted-engine-0.1.57.dev89`. The first
+   run had shown the defect. To check a conversation's assignment, the engine opened the live database outside SQLite,
+   and closing that file dropped its locks (`_archive_binding`, `services/task_assignment_sent_index.py`). When another
+   process then closed the database, it deleted the log. All seven engines have run dev89 or a later release since
+   18:09 UTC, and each holds its lock and its log. The two reads that used to drop them no longer do: the check of an
+   assignment, run on Support during the final proof (step 6), and the read of the WhatsApp contacts, run on HxiZ at
+   17:22 and 17:37 UTC.
 5. Second run: done on 24 December, 1,013 rows, five of them `undecided`. The script ran as reviewed (commit `6cd9c654`);
    after the review only the driver outside the repository changed. In every stop the preview named exactly the rows of
    the settled list with the same proofs, also on HxiZ, where the accepted change to `named` was not needed.
@@ -261,23 +261,34 @@ Named for the second run, because the script cannot read their evidence:
 
    Each time `quick_check` was clean, no task changed, and the engine started with its lock and its log. The sync rounds
    after it put no moved row back.
-6. Final proof, only on a conversation between our own addresses, on the versions that stay in production: cs-kernel
-   `v0.78.1` and the engine release with section 6, `hosted-engine-0.1.57.dev91`.
-   - The mail to answer has the Outlook format, with the quoted conversation below the new text. `cs draft-reply`
-     writes the answer as a draft.
-   - With the draft in place and after a sync, `emails.needs_reply` still names the mail, and the task is open.
-   - `cs draft-send` sends the draft. The next sync stores the sent mail and closes the task (section 6).
-   - Between the sending and that sync, an assignment check of the conversation leaves the engine's lock and log in
-     place (step 4).
-   - No model reads the task. The hosted engines refuse `tasks.reanalyze`, and `cs catchup` would pay for up to 25 other
-     mails.
-   - The clone counts the test address among our own, so `cs draft-reply` rightly refuses a mail from it. The commands of
-     the proof run with a `SELF_EMAILS` that leaves this address out. No file of the clone changes.
+6. Final proof on a conversation between our own addresses: done in the night from 24 to 25 December with cs-kernel
+   `v0.78.1` on support@'s clone. The first part ran on engine release `hosted-engine-0.1.57.dev90`, the end on `dev91`,
+   which has section 6.
 
-   A first attempt on dev89, from 18:31 to 18:36 UTC on 24 December, wrote the first draft. Its sending failed with
-   `database is locked`, and the mail did not leave. A `tasks.list` had left a read open on one of the engine's
-   connections, and that connection could no longer write. Commit `8be2bb3a` closes such reads, and the proof waits for
-   the release that carries it.
+   | UTC | Step | Result |
+   |---|---|---|
+   | 19:47:07 | `cs draft-send` for the first answer | sent and verified, `<179814163024.576657.14487589614576924164@mrcall.ai>`; the receiver has it |
+   | 19:47:56 | the other side answers in Outlook format, with the quoted conversation below its text | `<test-20261224-r7k2-3@gmail.com>`, stored as `9d975b10` |
+   | 19:48:47 | assignment check, before a sync has stored the sent mail | `SENT_REPLY_NOT_SYNCED`; the engine keeps its lock and its log (step 4) |
+   | 19:49:35 | `cs tasks create` for the conversation | task `ec009616`, open |
+   | 19:49:42 | `cs draft-reply` on the Outlook mail | the draft lies in Gmail's Drafts with the right recipient, subject and In-Reply-To |
+   | 19:50:19 | sync with the draft in place, on dev90 | the draft is not stored as mail, the task is open |
+   | 00:18:32 | sync with the draft in place, on dev91 | the same |
+   | 00:19:06 | `cs draft-send` for the draft | sent and verified, `<179815794312.1868789.14894799367657444795@mrcall.ai>`; the receiver has it |
+   | 00:19:54 | next sync | the sent mail is stored, and the task is closed by `sync.email.user_replied` without a model call |
+
+   - The proof cost USD 0.02187: one model call, for the text of the draft.
+   - The clone counts the test address among our own, so `cs draft-reply` rightly refuses a mail from it. The commands
+     ran with a `SELF_EMAILS` that leaves this address out; no file of the clone changed. A script wrote the Outlook
+     mail in Outlook's format.
+   - A first attempt on dev89, from 18:31 to 18:36 UTC, wrote the first draft. Its sending failed with
+     `database is locked`, and the mail did not leave: a `tasks.list` had left a read open on one of the engine's
+     connections. Commit `8be2bb3a` (dev90) closes such reads. The attempt also left the record of the request for the
+     draft open. A new request in that conversation then named the existing draft instead of writing a second one, and
+     repeating the first request with its own key closed that record at 00:20 UTC without a new draft.
+   - All test mails are in the trash of both mailboxes, and no draft and no open task is left. The four stored
+     mails of the conversation stay hidden in Support's database. No model has read them, so a later paid run reads them
+     like other mail.
 
 ### 6. The task of an answered conversation closes at the next mail sync
 
@@ -308,8 +319,10 @@ preparation does not stop it; an unsent draft closes nothing; used-up attempts n
 **Tests.** The sync tests cover drafts, replies, reopening, newer customer mail, missing dates, invalid IDs,
 mailbox failures and conditional closure. Paid detection tests cover the standalone recipient fallback and refused calls.
 
-The read-only candidate count at 21:34 UTC on 24 December identifies nine tasks for closure, subject to the sync checks.
-A tenth task was made after its reply and stays open.
+The read-only count at 21:34 UTC on 24 December named nine answered tasks: four on Support, three on Café 124, one each
+on x59G and HxiZ. The first sync on dev91 (25 December, 00:18 UTC) closed the three on Café 124 and two on Support. The
+other two on Support stay open, because the mail they were made from is no longer stored. A tenth task was made after its
+reply and stays open.
 
 **Not in this release:** `tasks.reanalyze`, which the hosted engines refuse, and a share of the attempts reserved for the
 task detection. Both concern the protection of the spending and stand in `engine/docs/harness-backlog.md`.

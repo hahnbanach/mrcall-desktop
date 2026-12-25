@@ -15,7 +15,10 @@ Enforcement gaps, missing tooling, and documentation debt.
   analysis or maintenance."; the analysis after `tasks.solve` calls the same function. Same reason for a review of its own.
 - [ ] **The warnings on unreadable sources of a task cannot be read in the journal (discovered 2026-12-24).** The lines
   `[assignment-mail]` and `[task-roots]` appear there only as `[finance] … event=processing`, without the ID.
-- [ ] **The closing of answered tasks has three gaps (discovered 2026-12-24).** They concern `zylch/workers/task_answered.py`:
+- [ ] **The closing of answered tasks has four gaps (discovered 2026-12-24).** They concern `zylch/workers/task_answered.py`:
+  - A task never closes by itself when the mail it was made from is no longer stored, although its thread is known. On
+    25 December that holds for 9 of the 19 open mail tasks on Support, two of them answered in October, and for 1 of 18
+    on Café 124.
   - A reply that leaves while the analysis is making the task is older than the task, so that task stays open.
   - A mail that the server never hands over holds back the closings of all conversations in its mailbox. Nothing gives
     up on such a mail.
