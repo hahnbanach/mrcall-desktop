@@ -270,3 +270,22 @@ def test_invalid_threading_control_bytes_never_reach_append_or_data(tmp_path, mo
     result = value.send(draft["id"], "unsafe-threading-send-001")
     assert result["ok"] and len(transactions) == 1
     assert control.encode() not in transactions[0].payloads[0]
+
+
+def test_temporary_append_rejection_keeps_the_non_person_refusal(tmp_path, monkeypatch):
+    wire = Wire()
+    value = service(tmp_path / "engine.db", wire)
+    attempts = []
+    original = wire.append
+
+    def reject_once(*args):
+        attempts.append(True)
+        if len(attempts) == 1:
+            return "NO", [b"[UNAVAILABLE] Try again later"]
+        return original(*args)
+
+    monkeypatch.setattr(wire, "append", reject_once)
+    with pytest.raises(MailboxDraftError, match="imap_append_refused"):
+        prepare(value)
+    assert attempts == [True] and not wire.rows["Drafts"]
+    assert value.operation("wire-prepare-operation-0001")["stage"] == "not_dispatched"

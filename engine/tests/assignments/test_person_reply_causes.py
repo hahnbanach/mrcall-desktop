@@ -222,7 +222,8 @@ def test_a_folder_that_cannot_be_read(person, monkeypatch):
     def fail(self, *, partial=False):
         raise MailboxProviderError("imap_inventory_incomplete")
     monkeypatch.setattr(NativeMailbox, "draft_headers", fail)
-    refused(person.ask(source_email_id=person.source), "drafts_unreadable", "imap_inventory_incomplete")
+    result = person.ask(source_email_id=person.source, check=True)
+    assert result["ok"] and any("may contain a draft" in w["code"] for w in result["warnings"])
     assert not person.model.calls
 
 

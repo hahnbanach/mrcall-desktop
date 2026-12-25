@@ -14,7 +14,7 @@ def parsed(raw):
 class NativeMailbox:
     """IMAP boundary: edits replace messages and SMTP leaves retirement separate."""
     drafts, delivered, trash, creates, transmissions, updates = {}, [], {}, 0, 0, 0
-    def __init__(self, owner):
+    def __init__(self, owner, *, deadline=None):
         assert owner == OWNER
     def close(self):
         pass

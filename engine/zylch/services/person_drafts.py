@@ -3,7 +3,7 @@
 A draft of another mail must not stop an answer, whatever it weighs and
 however broken it is. The folder is therefore read by its headers alone, and a
 draft is matched on its raw threading headers. Only the draft a person names is
-read whole, and only a failure to read the folder itself stops the request.
+read whole. Failed folder reads are retried on fresh connections.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from email.errors import HeaderParseError
 from email.parser import BytesParser
 from email.utils import parsedate_to_datetime
 
-from zylch.email.mailbox_errors import MailboxProviderError
 from zylch.utils.msgid import first_identifier, read_identifiers
 
 from .mailbox_draft_mime import MailboxDraftError, attachments, handle, native_id, parse, recipients
@@ -116,23 +115,22 @@ class Folder:
 
 
 def folder(owner, client) -> Folder:
-    """Every draft of the mailbox. Gmail saves while a person types, so a folder that
-    moved during the reading is read once more."""
-    try:
-        values = client.draft_headers(partial=True)
-    except MailboxProviderError as error:
-        if error.reason != "imap_inventory_changed":
-            raise
-        values = client.draft_headers(partial=True)
+    """Every current draft of the mailbox, by its headers."""
+    values = client.draft_headers(partial=True)
     return Folder(owner, {handle(owner, value["id"]): value for value in values})
 
 
 def read(service) -> Folder:
-    try:
-        with service.provider() as client:
-            return folder(service.owner, client)
-    except Exception as error:
-        raise Refusal("drafts_unreadable", internal_name(error)) from error
+    deadline = time.monotonic() + 15
+    for attempt in range(3):
+        try:
+            with service.provider(deadline=min(deadline, time.monotonic() + 5)) as client:
+                return folder(service.owner, client)
+        except Exception as error:
+            reason = internal_name(error)
+            logger.warning("[person-reply] Drafts read attempt %s failed: %s", attempt + 1, reason)
+            if reason == "imap_login_refused" or attempt == 2 or time.monotonic() >= deadline:
+                raise Refusal("drafts_unreadable", reason) from error
 
 
 def whole(service, draft_id) -> bytes | None:

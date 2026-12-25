@@ -3,8 +3,7 @@
 ``drafts.compose_reply`` hands every request without a scheduled origin to
 :func:`compose`. The order is fixed: choose the mail, look for a draft that
 already answers it (or verify the one to replace), build the context, stop if
-this is a check, obtain the text, write. No model is paid before the drafts
-are known. Holds, assignments, other senders, later mail and long threads do
+this is a check, obtain the text, write. Drafts are checked before a model is paid. Holds, assignments, other senders, later mail and long threads do
 not stop a person; what they should know about them is in the result.
 
 The mail may lie in any mailbox the profile has or had, and under another
@@ -59,7 +58,8 @@ class _Reply:
         self.result = outcome.blank(ask.key)
         self.rows, self.copies, self.sent = [], {}, set()
         self.source, self.documents, self.model_context = None, None, None
-        self.legacy_folder = None
+        self.drafts_readable = True
+        self.login_refused = False
 
     async def run(self):
         ask = self.ask = self.ask.correct()
@@ -201,11 +201,12 @@ class _Reply:
         """One bounded lookup of a legacy mail, without changing its stored row."""
         from time import monotonic
         from zylch.email import mailboxes
+        from zylch.email.imap_client import IMAPLoginRefused
 
         if row.get("reply_to") is not None:
             return row
         box = mailboxes.by_id(self.owner, row["mailbox_id"])
-        if box is None or box.removed_at is not None:
+        if box is None or box.removed_at is not None or (box.id == self.box.id and self.login_refused):
             return row
 
         def lookup(client):
@@ -217,24 +218,14 @@ class _Reply:
             return row
 
         try:
-            if box.id == self.box.id:
-                with self.service.provider() as provider:
-                    if hasattr(provider, "client"):
-                        resolved = lookup(provider.client)
-                        if self.refusal(resolved) is None:
-                            try:
-                                self.legacy_folder = person_drafts.folder(self.owner, provider)
-                            except Exception as error:
-                                raise Refusal("drafts_unreadable", internal_name(error)) from error
-                        return resolved
             client = mailboxes.build_imap_client(box)
             try:
                 return lookup(client)
             finally:
-                client.disconnect()
-        except Refusal:
-            raise
+                client._abort_provider()
         except Exception as error:
+            if box.id == self.box.id and isinstance(error, IMAPLoginRefused):
+                self.login_refused = True
             logger.info("[person-reply] legacy Reply-To unavailable: %s", internal_name(error))
             return row
 
@@ -323,9 +314,28 @@ class _Reply:
         self.fields = fields
         self.result.update(to=fields["to"], cc=fields.get("cc") or [], subject=fields["subject"].strip())
 
+    def read_drafts(self, *, writing=False):
+        try:
+            if self.login_refused:
+                raise Refusal("drafts_unreadable", "imap_login_refused")
+            return person_drafts.read(self.service)
+        except Refusal as stop:
+            if self.ask.replace is not None or (not writing and self.service.operations.pending_source(self.owner, self.request.target)):
+                raise
+            self.drafts_readable = False
+            self.warn("Drafts could not be read and may contain a draft that answers this same mail", "")
+            if stop.detail == "imap_login_refused" and not self.ask.check:
+                raise Refusal("draft_not_saved", stop.detail) from stop
+            return None
+
     def look(self):
         """The drafts that answer this mail. An unfinished earlier write counts as one."""
-        drafts = self.legacy_folder or person_drafts.read(self.service)
+        drafts = self.read_drafts()
+        if drafts is None:
+            receipt = self.service.operations.pending_source(self.owner, self.request.target)
+            if receipt is not None:
+                raise outcome.waiting(receipt)
+            return
         self.result["warnings"] += drafts.warnings()
         current = drafts.answering(self.request.target)
         if self.ask.replace is not None:
@@ -458,12 +468,27 @@ class _Reply:
         if self.ask.body is None:
             self.recheck()
         self.operations.note(self.actor, operation, self.notes())
+        def answering(*, retry=False):
+            if retry:
+                warning = {"code": "Drafts may have changed during the retry and another draft may answer this same mail", "value": ""}
+                if warning not in self.result["warnings"]:
+                    self.result["warnings"].append(warning)
+                    self.operations.note(self.actor, operation, self.notes())
+                return None
+            if not self.drafts_readable:
+                return None
+            drafts = self.read_drafts(writing=True)
+            if drafts is not None:
+                self.result["warnings"] += [warning for warning in drafts.warnings() if warning not in self.result["warnings"]]
+            self.operations.note(self.actor, operation, self.notes())
+            return drafts.answering(self.request.target) if drafts is not None else None
+
         try:
             with person_request.scope(self.request):
                 if self.ask.replace is None:
                     saved = self.service.create(
                         **self.fields, body=body, body_format="plain", request_key=key,
-                        answering=lambda client: person_drafts.folder(self.owner, client).answering(self.request.target))
+                        answering=answering)
                 else:
                     reply = {name: self.fields[name] for name in ("in_reply_to", "references", "thread_id", "source_id")}
                     saved = self.service.update(

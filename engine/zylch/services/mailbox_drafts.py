@@ -7,6 +7,7 @@ from email import policy
 from email.utils import make_msgid
 import hashlib
 import logging
+import time
 from uuid import uuid4
 
 from zylch.storage.mailbox_operations import MailboxOperations, ReceiptConflict, digest
@@ -30,15 +31,21 @@ class MailboxDrafts:
         self.mailbox_id = mailbox_id
 
     @contextmanager
-    def provider(self):
+    def provider(self, *, deadline=None):
         if self.provider_factory is None:
             from zylch.email.imap_mailbox import IMAPMailbox
-            client = IMAPMailbox(self.owner)
+            client = IMAPMailbox(self.owner, **({"deadline": deadline} if deadline is not None else {}))
         else:
             client = self.provider_factory(self.owner)
         try:
             yield client
-        finally:
+        except BaseException:
+            try:
+                client.close()
+            except Exception as error:
+                logger.warning("[mailbox-drafts] cleanup failed: %s", type(error).__name__)
+            raise
+        else:
             client.close()
 
     def present(self, value):
@@ -200,8 +207,9 @@ class MailboxDrafts:
         """Create one draft, unless the mailbox already holds one for the same mail.
 
         Without ``answering`` that draft is returned as it is. A person's reply
-        passes ``answering(client)``, its own tolerant lookup, and gets
+        passes ``answering()``, its own tolerant lookup, and gets
         ``draft_exists`` with nothing written, because its text is new.
+        ``answering(retry=True)`` persists a warning before a new attempt.
         """
         if kwargs.get("attachment_paths"):
             raise MailboxDraftError("draft_attachments_not_supported")
@@ -217,34 +225,51 @@ class MailboxDrafts:
             raise MailboxDraftError(result.get("cause") or "draft_no_longer_available", outcome=result)
         dispatched = False
         try:
-            with self.provider() as client:
-                if answering is not None and (current := answering(client)) is not None:
-                    raise MailboxDraftError("draft_exists", existing=current)
-                existing = (self.existing_for_source(in_reply_to, thread_id)
-                            if in_reply_to and answering is None else [])
-                if existing:
-                    selected = existing[0]
-                    result = self._outcome(receipt, ok=True, state="draft", draft_id=selected["id"], source_id=source_id)
-                    self.operations.advance(receipt, token, "completed", result=result,
-                                            draft_id=selected["id"])
-                    return {**selected, "created": False}
-                raw = build(self.owner, message_id=receipt["message_id"], **fields)
-                native_thread = client.thread_for_message(in_reply_to) if in_reply_to else None
-                # This marker commits before the network call and the company
-                # policy lock. A crash can never authorize a second create.
-                receipt = self.operations.advance(receipt, token, "dispatch_possible",
-                    result=self._outcome(receipt, state="unconfirmed", source_id=source_id))
-                with self._policy(fields):
-                    dispatched = True
-                    client.create_draft(raw, thread_id=native_thread)
-                found = client.find_drafts(receipt["message_id"])
-                if len(found) != 1:
-                    raise MailboxDraftError("draft_creation_unconfirmed")
-                selected = self.present(found[0])
-                result = self._outcome(receipt, ok=True, state="draft", draft_id=selected["id"], source_id=source_id)
-                self.operations.advance(receipt, token, "completed", result=result,
-                                        draft_id=selected["id"])
-                return {**selected, "created": True}
+            if answering is not None and (current := answering()) is not None:
+                raise MailboxDraftError("draft_exists", existing=current)
+            deadline = time.monotonic() + 15
+            for attempt in range(3 if answering is not None else 1):
+                try:
+                    with self.provider(deadline=min(deadline, time.monotonic() + 5) if answering is not None else None) as client:
+                        existing = (self.existing_for_source(in_reply_to, thread_id)
+                                    if in_reply_to and answering is None else [])
+                        if existing:
+                            selected = existing[0]
+                            result = self._outcome(receipt, ok=True, state="draft", draft_id=selected["id"], source_id=source_id)
+                            self.operations.advance(receipt, token, "completed", result=result,
+                                                    draft_id=selected["id"])
+                            return {**selected, "created": False}
+                        raw = build(self.owner, message_id=receipt["message_id"], **fields)
+                        native_thread = client.thread_for_message(in_reply_to) if in_reply_to else None
+                        # This marker commits before the network call and the company
+                        # policy lock. A crash can never authorize a second create.
+                        if receipt["stage"] == "reserved":
+                            receipt = self.operations.advance(receipt, token, "dispatch_possible",
+                                result=self._outcome(receipt, state="unconfirmed", source_id=source_id))
+                        with self._policy(fields):
+                            dispatched = True
+                            client.create_draft(raw, thread_id=native_thread)
+                        found = client.find_drafts(receipt["message_id"])
+                        if len(found) != 1:
+                            raise MailboxDraftError("draft_creation_unconfirmed")
+                        selected = self.present(found[0])
+                        result = self._outcome(receipt, ok=True, state="draft", draft_id=selected["id"], source_id=source_id)
+                        self.operations.advance(receipt, token, "completed", result=result,
+                                                draft_id=selected["id"])
+                        return {**selected, "created": True}
+                except Exception as error:
+                    rejected = getattr(error, "temporary_rejection", False) and getattr(error, "non_dispatch", False)
+                    if answering is not None and (getattr(error, "before_append", False) or rejected):
+                        dispatched = False
+                    transient = rejected or self._cause(error) in {
+                        "imap_provider_unavailable", "imap_observation_timeout", "imap_observation_unavailable",
+                        "mailbox_connection_unavailable", "imap_capability_unavailable",
+                        "imap_inventory_incomplete", "imap_inventory_changed", "imap_drafts_folder_unavailable",
+                    }
+                    if answering is None or dispatched or not transient or attempt == 2 or time.monotonic() >= deadline:
+                        raise
+                    logger.warning("[mailbox-drafts] create attempt %s retrying after %s", attempt + 1, self._cause(error))
+                    answering(retry=True)
         except Exception as error:
             result = self._failure(receipt, token, error, dispatched=dispatched)
             raise MailboxDraftError(result["cause"], outcome=result) from error

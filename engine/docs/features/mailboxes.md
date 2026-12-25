@@ -159,8 +159,16 @@ under that root. If the key combines different conversations, the person
 must select the source mail.
 The nullable `emails.reply_to` column records the header seen at sync; an empty
 value means absent and NULL means the header was not read. A person answering
-a NULL row gets one bounded mailbox lookup without rewriting the row. The
-reply addresses exclude configured own addresses and current and former
+a NULL row gets one bounded mailbox lookup without rewriting the row. That
+connection is closed before reading Drafts. Drafts reads for a person are
+retried on fresh connections, at most twice more within about 15 seconds.
+Temporary login response codes are retried. Rejected credentials stop retries. An unavailable inventory warns about
+a possible duplicate and allows an ordinary new reply. Replacements and
+interrupted operations still require reliable inventory. The final inventory
+contributes its warnings. A new reply retries temporary, proven pre-APPEND
+failures and explicit temporary APPEND rejections within the same receipt and
+a bounded preparation deadline. A retry warns that Drafts may have changed.
+The reply addresses exclude configured own addresses and current and former
 mailboxes. Unquoted display names do not discard usable Reply-To addresses.
 The reply warns about unusable entries. An own sender with an external
 Reply-To is answerable. Without an explicit selection or other answerable mail, the engine checks the

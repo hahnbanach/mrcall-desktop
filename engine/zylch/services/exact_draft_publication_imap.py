@@ -36,9 +36,12 @@ class ReviewMailbox:
     def close(self) -> None:
         self.client.disconnect()
 
+    def _call(self, operation, *args, **kwargs):
+        return getattr(self.conn, operation)(*args, **kwargs)
+
     def _select(self, special_use: str) -> str:
         """Select the one folder with this special use, read-only; returns its UIDVALIDITY."""
-        status, folders = self.conn.list()
+        status, folders = self._call("list")
         if status != "OK" or not isinstance(folders, list):
             raise EvidenceRefusal("drafts_folder_unavailable")
         candidates = []
@@ -51,7 +54,7 @@ class ReviewMailbox:
         if len(candidates) != 1:
             raise EvidenceRefusal("drafts_folder_unavailable")
         self.folder = candidates[0]
-        if self.conn.select(self.folder, readonly=True)[0] != "OK":
+        if self._call("select", self.folder, readonly=True)[0] != "OK":
             raise EvidenceRefusal("drafts_folder_unavailable")
         values = self.conn.untagged_responses.get("UIDVALIDITY", [])
         if len(values) != 1 or not values[0].isdigit():

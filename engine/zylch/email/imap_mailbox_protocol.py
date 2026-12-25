@@ -7,6 +7,7 @@ import binascii
 from email import policy
 from email.parser import BytesParser
 import hashlib
+import logging
 import json
 import re
 import time
@@ -17,6 +18,9 @@ from zylch.services.exact_draft_retirement_imap import RetirementMailbox
 
 from zylch.utils.msgid import legacy_threading, read_threading
 from .mailbox_errors import MailboxProviderError
+
+
+logger = logging.getLogger(__name__)
 
 
 def _rfc_id(value: str) -> str:
@@ -186,7 +190,11 @@ class IMAPProtocol(RetirementMailbox):
         self._check()
         try:
             result = getattr(self.conn, operation)(*args, **kwargs)
-        except Exception:
+        except Exception as error:
+            logger.warning("[imap-mailbox] %s failed: %s",
+                           "UID " + args[0] if operation == "uid" else "EXAMINE" if operation == "select" else operation.upper(),
+                           type(error).__name__)
+            getattr(self.client, "_abort_provider", self.client.disconnect)()
             raise MailboxProviderError("imap_provider_unavailable") from None
         self._check()
         return result
@@ -197,7 +205,10 @@ class IMAPProtocol(RetirementMailbox):
             validity = super()._select(special_use)
         except EvidenceRefusal:
             raise MailboxProviderError("imap_" + special_use.lower() + "_folder_unavailable") from None
-        except Exception:
+        except MailboxProviderError:
+            raise
+        except Exception as error:
+            logger.warning("[imap-mailbox] LIST/EXAMINE %s failed: %s", special_use, type(error).__name__)
             raise MailboxProviderError("imap_provider_unavailable") from None
         self._check()
         return validity

@@ -20,7 +20,7 @@ SMALL = 100_000
 def drafts(person, monkeypatch):  # noqa: F811
     """The wire behind the Drafts folder of the person's mailbox."""
     wire = Wire()
-    monkeypatch.setattr("zylch.email.imap_mailbox.IMAPMailbox", lambda owner: provider(wire, owner))
+    monkeypatch.setattr("zylch.email.imap_mailbox.IMAPMailbox", lambda owner, **kwargs: provider(wire, owner))
     return wire
 
 
@@ -61,9 +61,12 @@ def test_a_size_gmail_reports_wrongly_does_not_stop_a_reply(person, drafts, gap)
 def test_a_transfer_that_breaks_is_a_folder_nobody_read(person, drafts):  # noqa: F811
     drafts.missing = 1
     drafts.add(saved(OTHER))
-    refused(person.ask(source_email_id=person.source, body="Mine."), "drafts_unreadable", "imap_inventory_incomplete")
-    drafts.missing, drafts.refused = 0, "1"
-    refused(person.ask(source_email_id=person.source, body="Mine."), "drafts_unreadable", "imap_inventory_incomplete")
+    for missing, refused_uid in ((1, None), (0, "1")):
+        drafts.missing, drafts.refused = missing, refused_uid
+        result = person.ask(source_email_id=person.source, check=True)
+        assert result["ok"] and any("may contain a draft" in w["code"] for w in result["warnings"])
+        refused(person.ask(source_email_id=person.source, body="Mine.", replace_draft_id=handle_of(drafts, "1")),
+                "drafts_unreadable", "imap_inventory_incomplete")
     assert drafts.appends == 0
 
 
@@ -248,3 +251,335 @@ def test_installed_kernel_warns_for_single_unreadable_draft(person, drafts, monk
     result = json.loads(printed.out)
     assert result["ok"] and result["to"] == [CUSTOMER] and drafts.appends == 1
     assert missing in drafts.rows["Drafts"]
+
+
+@pytest.mark.parametrize("faults,expected_reads", [((1,), 3), ((1, 2, 3), 3), ((2, 3, 4), 4)])
+def test_drafts_faults_reconnect_and_new_reply_can_be_written(person, drafts, monkeypatch, faults, expected_reads):
+    from zylch.email.mailbox_errors import MailboxProviderError
+    from zylch.email import imap_mailbox
+    connections, reads = [], []
+
+    def open_provider(owner, *, deadline=None):
+        mailbox = provider(drafts, owner)
+        connections.append((mailbox, deadline))
+        original = mailbox.draft_headers
+
+        def read_headers(**kwargs):
+            reads.append(mailbox)
+            if len(reads) in faults:
+                raise MailboxProviderError("imap_provider_unavailable")
+            return original(**kwargs)
+
+        mailbox.draft_headers = read_headers
+        return mailbox
+
+    monkeypatch.setattr(imap_mailbox, "IMAPMailbox", open_provider)
+    result = person.ask(source_email_id=person.source, body="Answer.")
+    assert result["ok"] and drafts.appends == 1, result
+    assert len(reads) == expected_reads
+    assert len(set(reads)) == expected_reads
+    assert all(deadline is not None for mailbox, deadline in connections if mailbox in reads)
+    assert all(m._closed for m, _ in connections)
+    assert any("may contain a draft" in w["code"] for w in result["warnings"]) == (len(faults) == 3)
+
+
+def test_failed_inventory_preserves_interrupted_operation(person, drafts, monkeypatch):
+    from zylch.email.mailbox_errors import MailboxProviderError
+    from zylch.storage.mailbox_operations import MailboxOperations
+    operations = MailboxOperations()
+    receipt, token = operations.reserve(owner=OWNER, request_key="interrupted-folder-key", kind="create",
+                                        target=ROOT, source=ROOT, payload_digest="0" * 64,
+                                        message_id="<unknown-draft@example.test>")
+    operations.advance(receipt, token, "dispatch_possible")
+    def failed(*args, **kwargs):
+        raise MailboxProviderError("imap_provider_unavailable")
+    monkeypatch.setattr(drafts, "list", failed)
+    result = person.ask(source_email_id=person.source, body="Answer.")
+    assert result["cause"] == "drafts_unreadable" and drafts.appends == 0
+    assert operations.pending_source(OWNER, ROOT)["stage"] == "dispatch_possible"
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_rejected_login_is_not_repeated(person, monkeypatch, legacy):
+    import imaplib
+    from zylch.email import mailboxes
+    from zylch.email.imap_client import IMAPClient
+    from tests.email.test_imap_mailbox import IMAPMailbox
+
+    person.change(reply_to=None if legacy else "")
+    opens = []
+    class RefusedLogin:
+        def __init__(self, *args, **kwargs):
+            opens.append(self)
+        def login(self, *_):
+            raise imaplib.IMAP4.error("AUTHENTICATIONFAILED")
+        def shutdown(self):
+            pass
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", RefusedLogin)
+    monkeypatch.setattr("zylch.email.imap_mailbox.IMAPMailbox", IMAPMailbox)
+    monkeypatch.setattr(mailboxes, "build_imap_client", lambda box: IMAPClient(
+        email_addr=box.address, password="fixture-only", imap_host="imap.example.test"))
+    result = person.ask(source_email_id=person.source, body="Answer.")
+    assert result["cause"] == "draft_not_saved" and result["detail"] == "imap_login_refused"
+    assert len(opens) == 1
+
+
+@pytest.mark.parametrize("check", [True, False])
+@pytest.mark.parametrize("expires,draft_fault", [(False, False), (True, False), (True, True)])
+def test_installed_kernel_survives_slow_legacy_lookup(person, monkeypatch, tmp_path, capsys, check, expires, draft_fault):
+    import asyncio
+    import imaplib
+    import json
+    import threading
+    from types import SimpleNamespace
+    from zylch.email import mailboxes, imap_mailbox
+    from zylch.email.imap_client import IMAPClient
+    from zylch.rpc.dispatch import dispatch_raw
+    from tests.email.test_imap_mailbox import IMAPMailbox
+
+    kernel = pytest.importorskip("cs.interactive_draft")
+    person.change(reply_to=None)
+    wire = Wire()
+    wire.rows["INBOX"] = {}
+    wire.validity["INBOX"] = "33"
+    opened = []
+
+    class Socket:
+        def __init__(self):
+            self.closed = threading.Event()
+        def settimeout(self, seconds):
+            self.timeout = seconds
+        def shutdown(self, *_):
+            self.closed.set()
+
+    class Server(Wire):
+        def __init__(self, *args, **kwargs):
+            super().__init__()
+            self.rows, self.validity = wire.rows, wire.validity
+            self.sock = Socket()
+            self.legacy_read = False
+            opened.append(self)
+        def list(self):
+            if self.legacy_read and self.sock.timeout <= 5:
+                raise TimeoutError("Drafts LIST needs the outer timeout")
+            return super().list()
+        def login(self, *_):
+            return "OK", [b"logged in"]
+        def noop(self):
+            return "OK", [b"ok"]
+        def logout(self):
+            self.shutdown()
+            return "BYE", [b"logout"]
+        def shutdown(self):
+            self.sock.closed.set()
+        def response(self, name):
+            return name, self.untagged_responses.get(name, [b"1"])
+        def uid(self, command, *args):
+            if draft_fault and command == "SEARCH" and args[-1] == "ALL" and self.folder == "Drafts":
+                raise TimeoutError("Drafts inventory unavailable")
+            if command == "SEARCH" and str(args[-1]).startswith("(HEADER"):
+                self.legacy_read = True
+                if expires:
+                    assert self.sock.closed.wait(6), "legacy deadline did not close the socket"
+                    raise TimeoutError("slow server")
+                return "OK", [b""]
+            return super().uid(command, *args)
+
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", Server)
+    monkeypatch.setattr(imap_mailbox, "IMAPMailbox", IMAPMailbox)
+    monkeypatch.setattr(mailboxes, "build_imap_client", lambda box: IMAPClient(
+        email_addr=box.address, password="fixture-only", imap_host="imap.example.test"))
+    def call(settings, method, params, timeout=None):
+        response = asyncio.run(dispatch_raw(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                                                       "params": params}), lambda *a: None))
+        assert "error" not in response, response
+        return response["result"]
+    monkeypatch.setattr(kernel.rpc, "call_sync", call)
+    monkeypatch.setattr(kernel.observability_operations, "record", lambda *a, **k: None)
+    monkeypatch.setattr(kernel.observability_operations, "person_reply", lambda *a, **k: None)
+    monkeypatch.setattr(kernel, "_prepared", lambda *a, **k: None)
+    for key in ("CS_OPERATOR_HEADLESS", "CS_HEADLESS_SEND", "CS_OPERATOR_HEALTH_CONTEXT"):
+        monkeypatch.delenv(key, raising=False)
+    settings = SimpleNamespace(email_address=OWNER, self_email_set={OWNER}, db_path=tmp_path / "kernel.db")
+    body = tmp_path / "reply.txt"
+    body.write_text("Answer.")
+    args = SimpleNamespace(thread_id=ROOT, source_id=person.source, operation_id="slow-legacy-cli-0001",
+                           timeout=150, body_file=None if check else str(body), check=check, message=None)
+    assert kernel._person_reply(settings, args) == 0
+    printed = capsys.readouterr()
+    result = json.loads(printed.out)
+    assert result["ok"] and result["to"] == [CUSTOMER]
+    assert "Check the recipient" in printed.err
+    assert ("may contain a draft" in printed.err) == draft_fault
+    assert len(opened) >= 2 and opened[0].sock.closed.is_set()
+    assert len(wire.rows["Drafts"]) == (0 if check else 1)
+
+
+@pytest.mark.parametrize("failure,detail", [("append", "imap_append_refused"), ("list", "imap_provider_unavailable")])
+def test_unreadable_inventory_and_refused_append_names_the_write(person, drafts, monkeypatch, failure, detail):
+    from zylch.email.mailbox_errors import MailboxProviderError
+    from tests.email.test_imap_mailbox import IMAPMailbox
+
+    def failed(*args, **kwargs):
+        raise MailboxProviderError("imap_provider_unavailable")
+    monkeypatch.setattr(IMAPMailbox, "draft_headers", failed)
+    if failure == "list":
+        def unavailable(*args, **kwargs):
+            raise TimeoutError("folder unavailable")
+        monkeypatch.setattr(drafts, "list", unavailable)
+    else:
+        drafts.reject_append = True
+    result = person.ask(source_email_id=person.source, body="Answer.")
+    assert result["cause"] == "draft_not_saved" and result["detail"] == detail, result
+    assert not drafts.rows["Drafts"]
+
+
+@pytest.mark.parametrize("scenario,check", [("login", True), ("login", False), ("write_login", False),
+                                              ("list", False), ("late_nil", False), ("append_lost", False),
+                                              ("retry_late", False), ("append_transient", False),
+                                              ("append_exhausted", False), ("append_permanent", False),
+                                              ("append_bad", False)])
+def test_installed_kernel_recovers_passing_faults_and_warns_about_late_draft(
+        person, monkeypatch, tmp_path, capsys, scenario, check):
+    import asyncio
+    import imaplib
+    import json
+    from types import SimpleNamespace
+    from zylch.email import mailboxes, imap_mailbox
+    from zylch.email.imap_client import IMAPClient
+    from zylch.rpc.dispatch import dispatch_raw
+    from zylch.storage.mailbox_operations import MailboxOperations
+    from tests.email.test_imap_mailbox import IMAPMailbox
+
+    kernel = pytest.importorskip("cs.interactive_draft")
+    person.change(reply_to="")
+    wire = Wire()
+    opened, attempts, appended, append_attempts, warnings_before_append = [], [], [], [], []
+
+    class Socket:
+        closed = False
+        def settimeout(self, seconds):
+            self.timeout = seconds
+        def shutdown(self, *_):
+            self.closed = True
+        def close(self):
+            self.closed = True
+
+    class Server(Wire):
+        def __init__(self, *args, **kwargs):
+            super().__init__()
+            self.rows, self.validity = wire.rows, wire.validity
+            self.sock = Socket()
+            self.number = len(opened) + 1
+            self.interrupted = False
+            self.logouts = 0
+            opened.append(self)
+            if scenario == "late_nil" and self.number == 2:
+                self.withheld = self.add(saved())
+            if scenario == "retry_late" and self.number == 4:
+                self.add(saved())
+
+        def login(self, *_):
+            if (scenario == "login" and self.number == 1) or (scenario == "write_login" and self.number == 3):
+                raise imaplib.IMAP4.error(b"[UNAVAILABLE] Try again later")
+            return "OK", [b"logged in"]
+
+        def list(self):
+            if scenario in {"list", "retry_late"} and self.number == 3:
+                self.interrupted = True
+                attempts.append(self)
+                raise TimeoutError("LIST did not arrive")
+            return super().list()
+
+        def logout(self):
+            self.logouts += 1
+            if self.interrupted:
+                raise TimeoutError("interrupted stream")
+            self.shutdown()
+            return "BYE", [b"logout"]
+
+        def shutdown(self):
+            self.sock.close()
+
+        def append(self, folder, flags, date, raw):
+            self.next_uid = max((int(uid) for rows in self.rows.values() for uid in rows), default=0) + 1
+            assert self.sock.timeout > 100, "APPEND must retain its normal deadline"
+            append_attempts.append(raw)
+            if scenario == "append_exhausted" or (scenario == "append_transient" and len(append_attempts) == 1):
+                return "NO", [b"[UNAVAILABLE] Try again later"]
+            if scenario == "append_permanent":
+                return "NO", [b"[OVERQUOTA] Storage exceeded"]
+            if scenario == "append_bad":
+                return "BAD", [b"[UNAVAILABLE] Invalid command"]
+            if scenario == "retry_late" or (scenario == "append_transient" and len(append_attempts) == 2):
+                from zylch.storage import database
+                with database.get_engine().connect() as conn:
+                    payload = conn.exec_driver_sql(
+                        "SELECT payload FROM operator_reply_operations WHERE request_key = ?",
+                        ("passing-fault-cli-0001",)).scalar_one()
+                warnings_before_append.extend(json.loads(payload)["notes"]["warnings"])
+            appended.append(raw)
+            result = super().append(folder, flags, date, raw)
+            if scenario == "append_lost":
+                self.interrupted = True
+                raise TimeoutError("APPEND acknowledgement lost")
+            return result
+
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", Server)
+    monkeypatch.setattr(imap_mailbox, "IMAPMailbox", IMAPMailbox)
+    monkeypatch.setattr(mailboxes, "build_imap_client", lambda box: IMAPClient(
+        email_addr=box.address, password="fixture-only", imap_host="imap.example.test"))
+    def call(settings, method, params, timeout=None):
+        response = asyncio.run(dispatch_raw(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                                                       "params": params}), lambda *a: None))
+        assert "error" not in response, response
+        return response["result"]
+    monkeypatch.setattr(kernel.rpc, "call_sync", call)
+    monkeypatch.setattr(kernel.observability_operations, "record", lambda *a, **k: None)
+    monkeypatch.setattr(kernel.observability_operations, "person_reply", lambda *a, **k: None)
+    monkeypatch.setattr(kernel, "_prepared", lambda *a, **k: None)
+    for key in ("CS_OPERATOR_HEADLESS", "CS_HEADLESS_SEND", "CS_OPERATOR_HEALTH_CONTEXT"):
+        monkeypatch.delenv(key, raising=False)
+
+    settings = SimpleNamespace(email_address=OWNER, self_email_set={OWNER}, db_path=tmp_path / "kernel.db")
+    body = tmp_path / "reply.txt"
+    body.write_text("Answer.")
+    args = SimpleNamespace(thread_id=ROOT, source_id=person.source, operation_id="passing-fault-cli-0001",
+                           timeout=150, body_file=None if check else str(body), check=check, message=None)
+    expected_refusal = scenario in {"append_exhausted", "append_permanent", "append_bad"}
+    code = kernel._person_reply(settings, args)
+    printed = capsys.readouterr()
+    result = json.loads(printed.out)
+    if expected_refusal:
+        assert code == 3 and result["cause"] == "draft_not_saved", result
+        assert len(append_attempts) == (3 if scenario == "append_exhausted" else 1)
+        assert not appended and not wire.rows["Drafts"]
+        receipt = MailboxOperations().read(OWNER, "prepare:" + result["operation_id"])
+        assert receipt["stage"] == "not_dispatched"
+        assert len({str(parsed(raw)["Message-ID"]) for raw in append_attempts}) == 1
+        return
+    assert code == 0 and result["ok"] and result["to"] == [CUSTOMER], result
+    assert len(appended) == (0 if check else 1)
+    if scenario == "login":
+        assert len(opened) == (2 if check else 4)
+        assert not result["warnings"]
+    if scenario == "write_login":
+        assert len(opened) == 4
+    if scenario == "list":
+        assert len(attempts) == 1 and attempts[0].sock.closed and attempts[0].logouts == 0
+    if not check:
+        receipt = MailboxOperations().read(OWNER, "prepare:" + result["operation_id"])
+        assert receipt["stage"] == "completed" and receipt["message_id"] == str(parsed(appended[0])["Message-ID"])
+    if scenario in {"late_nil", "retry_late", "append_transient"}:
+        assert len(wire.rows["Drafts"]) == (1 if scenario == "append_transient" else 2)
+        if scenario in {"retry_late", "append_transient"}:
+            assert any("may answer this same mail" in w["code"] for w in warnings_before_append)
+        if scenario == "append_transient":
+            assert len(append_attempts) == 2
+            assert len({str(parsed(raw)["Message-ID"]) for raw in append_attempts}) == 1
+        assert "may answer this same mail" in printed.err
+        # The warning is stored with the result as well as printed on the first reply.
+        assert any("may answer this same mail" in w["code"] for w in result["warnings"])
+        assert kernel._person_reply(settings, args) == 0
+        assert "may answer this same mail" in capsys.readouterr().err
+        assert len(appended) == 1

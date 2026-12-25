@@ -665,3 +665,50 @@ def test_a_body_that_is_not_the_one_already_read_is_transferred_again():
     with pytest.raises(MailboxProviderError, match="imap_draft_identity_changed"):
         mailbox.trash_draft(draft["id"], expected_identity=draft["identity"])
     assert wire.moves == 0
+
+
+@pytest.mark.parametrize("method,step", [("list", "LIST"), ("select", "EXAMINE"), ("uid", "UID SEARCH")])
+def test_provider_failure_logs_step_and_class_without_mail_content(monkeypatch, caplog, method, step):
+    wire = Wire()
+    mailbox = provider(wire)
+    def failed(*args, **kwargs):
+        raise TimeoutError("private@example.test secret-subject fixture-password")
+    monkeypatch.setattr(wire, method, failed)
+    with pytest.raises(MailboxProviderError, match="imap_provider_unavailable"):
+        mailbox.draft_headers()
+    assert step in caplog.text and "TimeoutError" in caplog.text
+    for private in ("private@example.test", "secret-subject", "fixture-password"):
+        assert private not in caplog.text
+
+
+def test_interrupted_transport_aborts_before_logout(monkeypatch):
+    from zylch.email.imap_client import IMAPClient
+
+    wire = Wire()
+    client = IMAPClient(email_addr=OWNER, password="fixture-only", imap_host="imap.example.test")
+    client._conn = wire
+    class Socket:
+        closed = False
+        def settimeout(self, seconds):
+            pass
+        def shutdown(self, *_):
+            self.closed = True
+        def close(self):
+            self.closed = True
+    wire.sock = Socket()
+    logouts = []
+    wire.noop = lambda: ("OK", [])
+    wire.shutdown = wire.sock.close
+    def logout():
+        logouts.append(True)
+        raise TimeoutError("interrupted stream")
+    wire.logout = logout
+    mailbox = IMAPMailbox(OWNER, client=client, mailbox_id="primary")
+    def timeout(*args, **kwargs):
+        raise TimeoutError("LIST did not arrive")
+    monkeypatch.setattr(wire, "list", timeout)
+    with pytest.raises(MailboxProviderError, match="imap_provider_unavailable"):
+        mailbox.draft_headers()
+    assert client._conn is None and wire.sock.closed
+    mailbox.close()
+    assert not logouts

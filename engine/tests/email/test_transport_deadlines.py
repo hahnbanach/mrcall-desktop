@@ -43,6 +43,9 @@ class _FakeSocket:
     def settimeout(self, value):
         self.timeouts.append(value)
 
+    def shutdown(self, _how):
+        pass
+
 
 class _FakeIMAP:
     """Records how imaplib was constructed; never touches a network."""
@@ -304,3 +307,67 @@ def test_smtp_attachment_reply_preserves_long_threading(monkeypatch, tmp_path, a
                          b"", headers)
         return headers, body
     assert without_threading(raw) == without_threading(expected[0])
+
+
+def test_nested_deadline_restores_the_outer_socket_budget(monkeypatch):
+    import time
+    monkeypatch.setattr(mod.imaplib, "IMAP4_SSL", _FakeIMAP)
+    client = _client()
+    with client.provider_deadline(time.monotonic() + 30):
+        client.connect()
+        with client.provider_deadline(time.monotonic() + 0.1):
+            assert client._conn.sock.timeouts[-1] <= 0.1
+        assert 25 < client._conn.sock.timeouts[-1] <= 30
+    assert client._conn.sock.timeouts[-1] == mod.IMAP_COMMAND_TIMEOUT_SECONDS
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_failed_inner_deadline_discards_connection_and_restores_outer(monkeypatch, expired):
+    import time
+    monkeypatch.setattr(mod.imaplib, "IMAP4_SSL", _FakeIMAP)
+    client = _client()
+    with client.provider_deadline(time.monotonic() + 30):
+        client.connect()
+        old = client._conn
+        with pytest.raises((IMAPError, OSError)):
+            with client.provider_deadline(time.monotonic() + 0.04):
+                if expired:
+                    time.sleep(0.06)
+                else:
+                    raise OSError("read interrupted")
+        assert client._conn is None and old.shutdown_calls == 1
+        client.connect()
+        assert 25 < client._conn.sock.timeouts[-1] <= 30
+
+
+def test_explicit_login_rejection_is_distinguished_from_transport_failure(monkeypatch):
+    monkeypatch.setattr(mod.imaplib, "IMAP4_SSL", _FakeIMAP)
+    _FakeIMAP.login_error = mod.imaplib.IMAP4.error("AUTHENTICATIONFAILED")
+    with pytest.raises(IMAPError) as error:
+        _client().connect()
+    assert type(error.value).__name__ == "IMAPLoginRefused"
+    assert len(_FakeIMAP.calls) == 1
+
+
+def test_logout_failure_closes_the_socket(monkeypatch):
+    monkeypatch.setattr(mod.imaplib, "IMAP4_SSL", _FakeIMAP)
+    client = _client()
+    client.connect()
+    conn = client._conn
+
+    def broken():
+        raise TimeoutError("interrupted logout")
+
+    conn.logout = broken
+    client.disconnect()
+    assert client._conn is None and conn.shutdown_calls == 1
+
+
+@pytest.mark.parametrize("response", [b"[UNAVAILABLE] Try later", "NO [TRYLATER] Retry",
+                                      b"[SERVERBUG] Internal error", b"[INUSE] Locked", b"[LIMIT] Slow down"])
+def test_temporary_login_response_is_not_a_credential_rejection(monkeypatch, response):
+    monkeypatch.setattr(mod.imaplib, "IMAP4_SSL", _FakeIMAP)
+    _FakeIMAP.login_error = mod.imaplib.IMAP4.error(response)
+    with pytest.raises(IMAPError) as error:
+        _client().connect()
+    assert type(error.value) is IMAPError

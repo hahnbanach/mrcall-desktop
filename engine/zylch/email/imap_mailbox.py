@@ -17,6 +17,7 @@ from zylch.services.exact_draft_retirement_imap import RetirementMailbox
 
 from .imap_mailbox_protocol import IMAPProtocol, _quote, _rfc_id
 from .mailbox_errors import MailboxProviderError
+from .imap_client import IMAPLoginRefused, temporary_imap_response
 
 
 def _mime_signature(raw: bytes, *, sending: bool = False):
@@ -35,12 +36,13 @@ def _mime_signature(raw: bytes, *, sending: bool = False):
 class IMAPMailbox(IMAPProtocol):
     """Exact current-message handles, one APPEND/DATA and recoverable UID MOVE."""
 
-    def __init__(self, owner: str, *, client=None, mailbox_id: str | None = None) -> None:
+    def __init__(self, owner: str, *, client=None, mailbox_id: str | None = None, deadline=None) -> None:
         self.owner = owner.strip().lower()
         self.client = None
         self.folder = None
         self._closed = False
-        self._deadline = time.monotonic() + 120
+        self._deadline = deadline if deadline is not None else time.monotonic() + 120
+        self._bounded_read = deadline is not None
         self._scope = None
         try:
             if client is None:
@@ -64,6 +66,12 @@ class IMAPMailbox(IMAPProtocol):
             self.capabilities = self._authenticated_capabilities()
             self.gmail_extensions = "X-GM-EXT-1" in self.capabilities
             self.can_move = "MOVE" in self.capabilities
+        except IMAPLoginRefused:
+            try:
+                self.close()
+            finally:
+                raise MailboxProviderError("imap_login_refused" if self._bounded_read else "mailbox_connection_unavailable",
+                                           non_dispatch=True) from None
         except MailboxProviderError:
             self.close()
             raise
@@ -103,6 +111,8 @@ class IMAPMailbox(IMAPProtocol):
             return
         self._closed = True
         try:
+            if self._bounded_read and self.client is not None and hasattr(self.client, "_abort_provider"):
+                self.client._abort_provider()
             if self._scope is not None:
                 scope, self._scope = self._scope, None
                 try:
@@ -180,19 +190,45 @@ class IMAPMailbox(IMAPProtocol):
             raise MailboxProviderError("imap_source_inventory_incomplete")
         return selected
 
+    def _append_deadline(self):
+        """A bounded preparation is over; APPEND and its verification get their usual budget."""
+        if not self._bounded_read:
+            return
+        scope, self._scope = self._scope, None
+        try:
+            scope.__exit__(None, None, None)
+            if getattr(self.client, "_conn", self.conn) is not self.conn:
+                raise MailboxProviderError("imap_provider_unavailable")
+            self._deadline = time.monotonic() + 120
+            scope = self.client.provider_deadline(self._deadline) if hasattr(self.client, "provider_deadline") else nullcontext()
+            scope.__enter__()
+            self._scope = scope
+            self._bounded_read = False
+        except Exception:
+            raise MailboxProviderError("imap_observation_unavailable", non_dispatch=True) from None
+
     def create_draft(self, raw: bytes, thread_id=None) -> dict[str, Any]:
         if not isinstance(raw, bytes) or not raw or len(raw) > self.MAX_MESSAGE_BYTES:
             raise MailboxProviderError("mailbox_message_invalid", non_dispatch=True)
         message_id = _rfc_id(self._header(raw, "Message-ID"))
-        self._select("Drafts")
-        # An existing identity is never an invitation to APPEND another copy.
-        if self.find_drafts(message_id):
-            raise MailboxProviderError("imap_message_id_already_exists", non_dispatch=True)
-        self._select("Drafts")
-        self.conn.untagged_responses.pop("APPENDUID", None)
+        try:
+            self._select("Drafts")
+            # An existing identity is never an invitation to APPEND another copy.
+            if self.find_drafts(message_id):
+                raise MailboxProviderError("imap_message_id_already_exists", non_dispatch=True)
+            self._select("Drafts")
+            self.conn.untagged_responses.pop("APPENDUID", None)
+            self._append_deadline()
+        except MailboxProviderError as error:
+            error.before_append = True  # No APPEND has been attempted.
+            raise
         status, data = self._call("append", self.folder, "(\\Draft)", None, raw)
         if status != "OK":
-            raise MailboxProviderError("imap_append_refused", non_dispatch=True)
+            error = MailboxProviderError("imap_append_refused", non_dispatch=True)
+            # Only a complete tagged NO with a temporary response code proves a retryable rejection.
+            error.temporary_rejection = (status == "NO" and isinstance(data, list) and len(data) == 1
+                                         and temporary_imap_response(data[0]))
+            raise error
         append_responses = list(data or []) + list(self.conn.untagged_responses.get("APPENDUID", []))
         found = self.find_drafts(message_id)
         if len(found) != 1:

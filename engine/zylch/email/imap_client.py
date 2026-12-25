@@ -124,6 +124,10 @@ class IMAPError(RuntimeError):
     """
 
 
+class IMAPLoginRefused(IMAPError):
+    """The server explicitly rejected LOGIN."""
+
+
 class IMAPFolderError(IMAPError):
     """SELECT/EXAMINE of a folder failed, or the folder is unusable."""
 
@@ -151,6 +155,13 @@ def _scrub_secret(text: str, secret: str) -> str:
         if form:
             text = text.replace(form, "***")
     return text
+
+
+def temporary_imap_response(response) -> bool:
+    """Recognize the response code without using the server's descriptive text."""
+    if isinstance(response, bytes):
+        response = response.decode("ascii", "replace")
+    return bool(re.match(r"(?i)^(?:NO\s+)?\[(?:UNAVAILABLE|SERVERBUG|INUSE|LIMIT|TRYLATER|TEMPFAIL)\]", str(response).strip()))
 
 
 def _safe_login_error(error: BaseException) -> str:
@@ -821,7 +832,7 @@ class IMAPClient:
             timer.start()
             yield self
             self._deadline_check()
-        except Exception:
+        except BaseException:
             self._abort_provider()
             raise
         finally:
@@ -835,11 +846,14 @@ class IMAPClient:
             self._provider_deadline = previous
             if previous is None:
                 self._deadline_connection = None
-            if previous is None and self._conn is not None:
-                sock = getattr(self._conn, "sock", None)
-                if sock is not None:
-                    sock.settimeout(IMAP_COMMAND_TIMEOUT_SECONDS)
-            self._imap_lock.release()
+            try:
+                if self._conn is not None:
+                    try:
+                        self._deadline_check()
+                    except (IMAPError, OSError):
+                        self._abort_provider()
+            finally:
+                self._imap_lock.release()
 
     def _select_folder(self, conn: Any, folder: str, *, readonly: bool = False) -> tuple:
         self._selected_read = None
@@ -1127,6 +1141,7 @@ class IMAPClient:
             f"(timeout={IMAP_CONNECT_TIMEOUT_SECONDS}s)"
         )
         conn = None
+        logging_in = False
         try:
             factory = imaplib.IMAP4_SSL
             if self._provider_diagnostic is not None:
@@ -1164,7 +1179,9 @@ class IMAPClient:
                 self.imap_port,
                 timeout=self._remaining_timeout(IMAP_CONNECT_TIMEOUT_SECONDS),
             )
+            logging_in = True
             conn.login(self.email_addr, self.password)
+            logging_in = False
             # Authenticated: give ordinary commands room to breathe.
             sock = getattr(conn, "sock", None)
             if sock is not None:
@@ -1186,7 +1203,11 @@ class IMAPClient:
             self._discard_connection(conn)
             # Never the server's text here: it could echo the credential. The
             # cause preserves classification without retaining credential-bearing text.
-            raise IMAPError(
+            rejected = logging_in and isinstance(e, imaplib.IMAP4.error) and not isinstance(e, imaplib.IMAP4.abort)
+            if rejected:
+                rejected = not temporary_imap_response(e.args[0] if e.args else "")
+            kind = IMAPLoginRefused if rejected else IMAPError
+            raise kind(
                 f"IMAP login for {self.email_addr} failed: {type(e).__name__}: "
                 f"{_safe_login_error(e)}"
             ) from _safe_connect_cause(e, self.password)
@@ -1203,7 +1224,13 @@ class IMAPClient:
         try:
             conn.shutdown()
         except Exception as e:
-            logger.debug(f"[IMAP] discarding failed connection: {e}")
+            logger.debug("[IMAP] discarding failed connection: %s", type(e).__name__)
+            sock = getattr(conn, "sock", None)
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
 
     @_imap_serialized
     def disconnect(self) -> None:
@@ -1212,7 +1239,7 @@ class IMAPClient:
             try:
                 self._conn.logout()
             except Exception:
-                pass
+                self._discard_connection(self._conn)
             self._conn = None
             logger.debug("[IMAP] Disconnected")
 

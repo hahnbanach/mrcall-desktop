@@ -24,7 +24,8 @@ composition; they never adopt another message for an old operation.
 The adapter is `email/imap_mailbox.py:IMAPMailbox`, extending the existing primary
 mailbox selection, IMAP client, complete ReviewMailbox inventories and exact
 RetirementMailbox MOVE/COPYUID helpers. Each facade owns a separate connection
-and a bounded lock/deadline scope. Folder reads require complete observations except the reported partial header inventory of a person’s reply.
+and a bounded lock/deadline scope. Folder reads require complete observations except the reported partial or unavailable
+header inventory of a person’s new reply.
 Quoted and atom Gmail labels are parsed as structured IMAP attributes; reserved
 Sent and Draft/Drafts labels retain their meaning. Malformed metadata refuses.
 Trash uses exact UID and UIDVALIDITY proof plus recoverable destination evidence;
@@ -88,8 +89,8 @@ named cause, in the result that the
 [RPC contract](ipc-contract.md#a-persons-reply) specifies. The person may name
 the mail, bring the text, replace the Cc or a draft, or check without writing.
 The order is fixed: choose the mail, look for a draft that already answers it,
-build the context, obtain the text, write. No model is paid before the drafts
-are known. After the text exists the engine compares the mail being answered
+build the context, obtain the text, write. Drafts are checked before a model is paid. After the text exists the engine
+compares the mail being answered
 and the instructions again, not the rest of the thread. The person's own text
 needs neither a model nor instructions.
 
@@ -102,8 +103,18 @@ it reports their count and warns that one may answer the same mail. A named
 replacement must be readable. An interrupted write stays uncertain while an
 unreadable draft could be its result. A successful individual UID fetch that
 returns NIL or no header counts as an inventory observation, even if it is the
-only draft in the folder. Failed folder reads and nonempty folders with no
-successful header or missing-header observation stop the reply. The only whole
+only draft in the folder. A failed folder reading is retried on fresh connections, at most twice more within
+about 15 seconds. Temporary login response codes are retried, while credential
+rejection stops retries. If the inventory is still
+unavailable, an ordinary new reply proceeds with a warning that a draft answering
+the same mail may already exist. Replacements and interrupted operations still
+require reliable inventory. The final inventory contributes its warnings to the saved
+reply. A temporary failure proven to precede APPEND, or a tagged temporary NO
+that explicitly rejects APPEND, is retried on fresh connections within the same
+receipt and a 15-second preparation deadline. Before retrying, the engine saves
+a warning that another draft may have arrived after the inventory was read.
+APPEND and readback
+retain their usual deadline. A failed write is reported as a write failure. The only whole
 drafts transferred are the one named by `replace_draft_id` and the one the
 request wrote. `drafts.list`, `drafts.get`, scheduled and MCP preparation read
 whole messages and present them strictly.
@@ -127,7 +138,8 @@ result names the actual recipients and warns when they differ from the sender
 or any Reply-To entry cannot be used.
 The engine stores the header at sync, including the original inside certified
 mail. For an older row with no stored header it attempts one bounded read from
-the source mailbox. If that fails, it asks the person to check the recipient.
+the source mailbox. This connection is closed before reading Drafts. If the lookup
+fails, it asks the person to check the recipient.
 When no mail is named and no other mail is answerable, it checks at most the
 three newest legacy own-sender candidates, stopping at the first answerable one.
 It retains the source's Cc addresses, excluding its sender, the reply recipients,
