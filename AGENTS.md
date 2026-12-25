@@ -106,7 +106,7 @@ Each subdir has its own `CLAUDE.md` and `docs/` (mirroring the three-tree
 structure). Read those for details:
 
 - [`engine/CLAUDE.md`](engine/CLAUDE.md) + [`engine/docs/`](engine/docs/) — engine doc index, install, channel matrix, critical rules.
-- [`engine/docs/active-context.md`](engine/docs/active-context.md) — **freshest source** for what's working / in-flight on the engine side.
+- [`engine/docs/active-context.md`](engine/docs/active-context.md) — **freshest source** for what's working / in-flight on the engine side. Hosted release and rollback bindings live in [`docs/active-context.md`](docs/active-context.md#hosted-engines).
 - [`app/CLAUDE.md`](app/CLAUDE.md) + [`app/docs/`](app/docs/) — Electron layout, dev workflow, packaging.
 - [`docs/`](docs/) — cross-cutting docs: IPC contract, release pipeline, brand/rename rollout.
 

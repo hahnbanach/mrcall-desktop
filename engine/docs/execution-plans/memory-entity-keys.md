@@ -8,9 +8,9 @@ origin: extracted from cs-kernel `docs/execution-plans/2026-07-28-eternal-operat
 Entity memory must resolve identity by **key** (email, phone, exact name)
 before any similarity search, so that one real-world customer is one blob.
 Machine-verifiable when done, on the support@ profile
-(`~mrcalld/.zylch/profiles/9nXeYF8OXPetUFsSP4zDC3F2i673/zylch.db`):
+(`~mrcalld/.zylch/profiles/<profile-id>/zylch.db`):
 
-- `Tandoori Villa Postipuisto` counts **1** (today: 25);
+- `a restaurant customer` counts **1** (today: 25);
 - re-processing the same inbound mail twice produces **0** new `user:` blobs;
 - a week of live traffic produces **0** new blobs whose multi-word `Name:`
   already exists.
@@ -32,20 +32,20 @@ fragments instead of collapsing: **116 blobs created after the rebuild
 duplicate a `Name:` that already existed**, accelerating with traffic (14 on
 23 Jul, 15 on 25 Jul, 32 on 28 Jul alone).
 
-### The mechanism, caught verbatim in the engine log
+### The mechanism, observed in the engine log (identities anonymized)
 
-`ambulatorio cavoretto`, duplicated 2026-07-28 00:21 — every link failing:
+`a medical clinic`, duplicated 2026-07-28 00:21 — every link failing:
 
 1. A blob for this customer existed since 28 Jun, **with** its
    `person_identifiers` email row — findable by key.
 2. The extractor emitted a stub **without the sender's address**:
-   `Name: Ambulatorio Cavoretto | Website: (none) | Address: (none) |
+   `Name: Medical Clinic | Website: (none) | Address: (none) |
    VAT: (none)`. No email → the identifier lookup had nothing to key on —
    even though the pipeline *knew* the sender: the source email row's
    `from_email` is structured data the extractor simply does not carry over.
 3. Hybrid search ranked candidates for the stub and returned three unrelated
-   businesses (`Studio Pusceddu` 0.637, `Into the wild dog village` 0.612,
-   `Studio Ruzzon` 0.584) — the real blob nowhere. The text-search terms
+   businesses (`professional practice A` 0.637, `dog care business` 0.612,
+   `professional practice B` 0.584) — the real blob nowhere. The text-search terms
    literally include the scaffolding tokens `entity`, `type:`, `company`,
    `(none)`, diluting the two tokens that matter.
 4. `Found 0 candidates above threshold 0.65` → new blob created — itself
@@ -71,7 +71,7 @@ blob instantly, no LLM, no threshold.
 | `facts:` blobs | 738 — **0** linked to any contact, **243** contain a `+39` number |
 
 The `facts:` point is a safety issue, not only a quality one: rows like
-`Category: MrCall setup | Key: Call forwarding number | +390289040647` are
+`Category: Phone setup | Key: Call forwarding number | <customer phone>` are
 facts about ONE customer stored as facts about NOBODY. Nothing in
 `hybrid_search.py` scopes a fact to the customer it came from; the failure mode
 of heavier memory use is handing customer A customer B's forwarding number.
@@ -119,8 +119,7 @@ want a registry later; not required for this plan.)
 
 ## Status (2026-07-31)
 
-Design points 1–4 are **landed** in commit `ebb1c7f` (uncommitted when built
-this session, committed by Mario before end of session):
+Design points 1–4 are **landed** in commit `ebb1c7f`:
 
 1. ✅ **Carry the source identifier into the upsert.** `_upsert_entity()`
    (`workers/memory.py`) now takes `contact_identifier`; `process_email`
@@ -136,7 +135,7 @@ this session, committed by Mario before end of session):
 2. ✅ **Candidate lookup order: identifier → exact `Name:` → similarity.**
    (Identifier-first was already live since Phase 1b; the point above now
    guarantees the identifier is *present* in the parse.)
-3. ✅ **No identifier → no blob** (simplified 2026-07-31 with Mario: no
+3. ✅ **No identifier → no blob** (simplified 2026-07-31: no
    queue / dream-pass / join-table staging). An entity with no email, no
    phone and no exact-name match is discarded with a `logger.warning`.
    The source identifier is *always* available from the channel row
@@ -170,8 +169,8 @@ Each step verifiable by count, in this order:
 1. Backfill `person_identifiers` for the 143 blobs stating an address in prose.
 2. Collapse duplicates: the 174 multi-word names (856 blobs) merge on exact
    name (union of `#HISTORY`, one row out); the 59 one-word first names need an
-   identifier or an LLM check first — never a blind name-merge ("Andrea" ×2
-   may be two people).
+   identifier or an LLM check first — never a blind name-merge (a first name appearing twice
+   may identify two people).
 3. Move the 164 `STYLE`/template blobs out of the entity namespace into their
    own — they are our writing samples, not customers, and they compete for
    top-k slots.

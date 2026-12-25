@@ -5,7 +5,7 @@ status: active
 # Repair scheduled draft scope
 
 [Brief](../briefs/2026-12-24-scheduled-mailbox-scope.md). The approved engine
-part is on branch `scheduled-two-mailbox`. It waits for the kernel changes. Kernel v0.78.2 still holds duplicate copies under either
+part is on branch `scheduled-two-mailbox`. It waits for the kernel changes. Kernel v0.79.0 still holds duplicate copies under either
 the same or different thread IDs.
 
 The first company's 13 holds cover 11 roots. Export positions 1–5, 7 and 9–11
@@ -20,12 +20,13 @@ dispositions remain unverified.
 mailboxes, with the primary UUID as representative. Marked draft admission
 and its locked recheck use this component, active inventory and all profile
 Sent sources. Legacy shared reads, person requests, signed operations,
-scheduled transmission and recovery retain dev91 behavior. The new refusal
+scheduled transmission and recovery retain dev94 behavior, including the dev93
+Reply-To and identifier handling and dev94 Drafts recovery. The new refusal
 codes and bounded inventory reads are in place. No database migration is needed.
 
 ## M2 — Scheduled read provenance
 
-Kernel v0.78.2 runs the following path. The cron starts with `cs review --json`
+Kernel v0.79.0 runs the following path. The cron starts with `cs review --json`
 and then `cs unanswered --days 14 --json --all-buckets`. Discovery finds RFC
 roots directly in Gmail inbound and Sent. Sync, ordinary task and draft
 inventory, instructions and Gmail history/contact checks keep their contracts.
@@ -39,7 +40,8 @@ inventory, instructions and Gmail history/contact checks keep their contracts.
 | 5. Reserved-root `assignment status --selected` (`assignment_cli.run`, `task_assignment.project`), then `dossier` (`cli.cmd_dossier`, batch projections) | `tasks.assignment.project(thread_key)` again on each account and alias retry. Missing. |
 | 6. Read selected mail bodies (`cli.cmd_rpc`, also `cmd_thread --full` when used) | `emails.list_by_thread(thread_id)` for exact source UUID and content, including repeated selected-root reads. Missing. |
 | 7. `draft-reply` (`interactive_draft._scheduled_reply`, `task_assignment.guard`) | `tasks.assignment.project(thread_key)` before composition, including peers and retries. Missing. |
-| 8. `interactive_draft._scheduled_reply` | `system.capabilities`, then `drafts.compose_reply` with exact root, source UUID, request key and mode. The origin pair already exists; the engine rechecks and writes the draft. |
+| 8. `interactive_draft._scheduled_reply`, `operator_dossier.require_local_effect_allowed` | `system.capabilities`, then for a fresh selected operation `emails.list_by_thread(thread_id)` to check the exact source sender against reserved contacts and current local ownership/suppression. The read origin is missing. Recovery skips this local guard. |
+| 9. `interactive_draft._scheduled_reply` | `drafts.compose_reply` with exact root, source UUID, request key and mode. The origin pair already exists; the engine rechecks and writes the draft. |
 
 Use the existing pair `operator_origin="scheduled_operator"` and
 `operator_origin_version=1` on the three read methods in a scheduled
@@ -57,7 +59,7 @@ primary UUID precedence for marked thread reads, and judge newest primary
 inbound for marked reply need. Use primary inbound automatic flags for the
 sweep's timestamp join. Keep Sent, authority and refusal checks.
 Advertise a new `system.capabilities` entry `scheduled_copy_reads: 1` only
-when all three read handlers support it. Unmarked calls use dev91 behavior.
+when all three read handlers support it. Unmarked calls use dev94 behavior.
 
 Check that capability before the first scoped read on every participating
 engine. A new kernel with an older engine uses the existing unmarked path
@@ -74,11 +76,11 @@ actual scheduled path, including every repeated guard, primary UUID and
 recipient, duplicate prevention, conflicting copies, missing primary mail,
 Sent replies, assignments and mixed versions. Verify shared-read equivalence
 (rows, order, errors), person requests, signed/send fences, locked rechecks,
-diagnostics and interrupted receipt recovery against dev91.
+diagnostics and interrupted receipt recovery against dev94, including dev93 addressing and threading and dev94 Drafts retries.
 
 After 30 December 2026, pause preparation, install the engine release
-that holds this part and the new kernel together at Café 124, and verify the actual scheduled run creates drafts for
+that holds this part and the new kernel together at the pilot company, and verify the actual scheduled run creates drafts for
 eligible conversations held solely by two-mailbox evidence. Other dispositions
 stay the same. Resume and extend the same pair to the remaining companies
-only after Café 124 acceptance. Preserve databases, drafts and receipts for
+only after pilot-company acceptance. Preserve databases, drafts and receipts for
 joint rollback; no transmission or customer data in test artifacts.

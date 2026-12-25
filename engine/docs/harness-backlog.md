@@ -42,8 +42,8 @@ Enforcement gaps, missing tooling, and documentation debt.
   `[assignment-mail]` and `[task-roots]` appear there only as `[finance] … event=processing`, without the ID.
 - [ ] **The closing of answered tasks has gaps (discovered 2026-12-24).** They concern `zylch/workers/task_answered.py`:
   - A task never closes by itself when the mail it was made from is no longer stored, although its thread is known. On
-    25 December that holds for 7 of the 17 open mail tasks on Support and for 1 of 18 on Café 124. Two more on Support,
-    answered in October, were closed by hand that day.
+    25 December that holds for 7 of the 17 open mail tasks on one mailbox and for 1 of 18 on the other. Two more on the
+    first mailbox, answered in October, were closed by hand that day.
   - A reply that leaves while the analysis is making the task is older than the task, so that task stays open.
   - A mail that the server never hands over holds back the closings of all conversations in its mailbox. Nothing gives
     up on such a mail.
@@ -130,12 +130,12 @@ Enforcement gaps, missing tooling, and documentation debt.
     that comes from mail. It has 10 seconds for the whole list, and it also refuses more than
     200 tasks or 1,000 source mails. Past any of these limits the whole call fails with
     -32060 "Task source authority is unavailable", which does not name the cause.
-  - Measured on 24 December on `dev88`. Support: 140 tasks take 10.1 seconds, and 150 are
-    refused. Café 124: 100 tasks take 8.5 seconds, and 120 are refused. That is 70 to 85 ms
+  - Measured on 24 December on `dev88`. One mailbox: 140 tasks take 10.1 seconds, and 150 are
+    refused. The other: 100 tasks take 8.5 seconds, and 120 are refused. That is 70 to 85 ms
     per task. The default limit of the method is 200, so both mailboxes fail with it.
   - Impact: the Desktop's Tasks view shows an error under the filter for closed tasks, open
     conversations do not get back their link to a closed task, and `cs tasks --all` fails
-    unless `--limit` is about 100. Lists of open tasks work: 49 on Support, 21 on Café 124.
+    unless `--limit` is about 100. Lists of open tasks work: 49 on the first mailbox, 21 on the second.
   - Where the time goes: for each conversation `component` in
     `zylch/services/task_assignment_mail.py` runs twice, once directly and once in
     `authority`. Each run searches `references` for a substring in all stored mail.
@@ -183,8 +183,8 @@ Enforcement gaps, missing tooling, and documentation debt.
     be told apart. With or without those 28 the same conversations count as answered.
   - Not repaired: `ZwpL…`, because its mailbox refuses the login; and drafts written under
     an address of ours that the profile does not know as its own. Three of these carry the
-    draft label today: `97fad77c` on `x59G…`, `7ba14acc` and `0cd34fa6` on `Gn9I…` (Café
-    124). The engine takes them for mail from someone else. They close no task, but
+    draft label today: one on a company mailbox and two on the production mailbox. The engine
+    takes them for mail from someone else. They close no task, but
     `emails.needs_reply` judges the draft instead of the customer's mail before it.
   - The Desktop app up to `v0.1.58` still stores unsent drafts. Its next release brings the
     rule for new mail, but the rows already stored on a user's computer stay in `emails`:
@@ -214,8 +214,8 @@ Enforcement gaps, missing tooling, and documentation debt.
     a colleague who answers from any other address is an outsider: `emails.needs_reply`
     takes the answer for the newest mail of the other side and judges that one. The
     step after sync also treats that reply as inbound, so it leaves the task open.
-  - Known case on `Gn9I…` (Café 124): a colleague answered the customer mail `a7a8f946`
-    with `87518f27`, in the same conversation. The task `d1be7232` was analysed again
+  - Known case on the production mailbox: a colleague answered the customer mail in
+    the same conversation. The associated task was analysed again
     after that and stayed open.
   - `EMAIL_ALIASES` is no way out. `emails.needs_reply` leaves aliases out on purpose. And
     the memory takes a mail from an alias for the user's own: it marks the mail as
@@ -237,7 +237,7 @@ Enforcement gaps, missing tooling, and documentation debt.
     engine releases and in `.github/workflows/reply-generation.yml`, and run the
     operator MCP suites against it before a deployment.
 
-- [ ] **Two certified envelopes of the Café 124 mailbox are stored without their original (discovered 2026-12-23).**
+- [ ] **Two certified envelopes of the production mailbox are stored without their original (discovered 2026-12-23).**
   - They were synchronized before `email/pec.py` unwrapped envelopes: the sender
     is the provider and there are no `pec_markers`. A reply to them is refused
     with `certified_original_unavailable`.
@@ -260,7 +260,7 @@ Enforcement gaps, missing tooling, and documentation debt.
     classification behind `emails.needs_reply`. `dev84` logged no cause. The refusal
     came in the same second as the request, so the call did not wait for a lock.
   - Later releases log `[budget] ledger transaction failed error=… sqlite=…`
-    (`zylch/llm/budget.py`), and no such line had appeared on Support or Café 124
+    (`zylch/llm/budget.py`), and no such line had appeared on either operator mailbox
     production by 09:36 UTC that day.
   - Lead, not verified: the connect hook in `zylch/storage/database.py` sets
     `journal_mode=WAL` before `busy_timeout`.
@@ -305,7 +305,7 @@ Enforcement gaps, missing tooling, and documentation debt.
 - [ ] **No test for the secret-redactor `rpc/dispatch._redact_params` (discovered 2026-06-05).**
   - It masks `id_token` / `api_key` / etc. out of the DEBUG `[rpc] method=…
     params=…` line (stderr → renderer narration → Anthropic request logs). A
-    regression here silently re-opens the Firebase-JWT leak Mario caught, and
+    regression here silently re-opens the Firebase-JWT leak the operator caught, and
     `_SECRET_PARAM_KEYS_*` must be kept in sync by hand whenever a new RPC takes
     a secret param. No unit test asserts the mask.
   - Worse: this very fix sat **uncommitted in the worktree for the whole
@@ -321,7 +321,7 @@ Enforcement gaps, missing tooling, and documentation debt.
     `rpc/methods.update_run`. Other RPC handlers that hit the network
     still raise raw `httpx`/`imaplib` errors and the dispatcher logs
     the full traceback: `rpc/account.py:account_balance` (the
-    "DNS flaky" case Mario hit on his hotspot), `rpc/email_actions.py`
+    "DNS flaky" case an operator encountered on a hotspot), `rpc/email_actions.py`
     test-connection, chat tools, solve tools. The classifier already
     walks `__cause__` so the wrapped `httpx.ConnectError` →
     `socket.gaierror` chain classifies as `dns` — just needs each
@@ -338,7 +338,7 @@ Enforcement gaps, missing tooling, and documentation debt.
     sets `entry_type`. A misbehaving model that omits the field can
     still pollute a contact blob with a behavioral rule. The approval
     card on `update_memory` is the human backstop (it already let
-    Mario decline the Pautasso write).
+    the operator decline an inappropriate contact-blob write).
   - Action options: (a) require `entry_type` (reject calls without
     it); (b) add an LLM content-classification step on contact-targeted
     update_memory calls (heavier, but airtight); (c) accept the
@@ -383,7 +383,7 @@ Enforcement gaps, missing tooling, and documentation debt.
   - Fix: add `pinned=0` to the test INSERT, OR change the model to have `default=False`. Latter is the cleaner fix because production callers that insert via the ORM rely on the default being false; bare-SQL callers in tests are the exception.
 
 - [ ] **`_normalise_phone` doesn't split on `/`-separated phones (Phase 1a era, surfaced during Phase 2 live verification).**
-  - Real Mario data: a blob `#IDENTIFIERS` block containing `Phone: 02 316562 / 338 594946` is parsed as a single value. `_normalise_phone` strips spaces/dots/dashes/parens/slashes BUT does not treat ` / ` as a value separator, so the two phones get concatenated into one 18-digit "phone" `023165623385949462`, indexed in `person_identifiers` as `kind='phone'`. False-match risk if any unrelated entity has this concatenation as a substring.
+  - Observed in live data: a blob `#IDENTIFIERS` block containing `Phone: <number A> / <number B>` is parsed as a single value. `_normalise_phone` strips spaces/dots/dashes/parens/slashes BUT does not treat ` / ` as a value separator, so the two phones get concatenated into one value, indexed in `person_identifiers` as `kind='phone'`. False-match risk if any unrelated entity has this concatenation as a substring.
   - `_parse_identifiers_block` splits multi-value lines on `,` only. Add ` / ` (slash with whitespace) as an additional split delimiter; bare `/` mid-number must stay valid (e.g. `+39/02-…` formatting). 14 such rows visible on the gmail profile before the Phase 2 cleanup; after the cleanup the count reverts to whatever the cosine-fallback / future re-extractions produce.
 
 - [ ] **`LID:` kind never indexed on profiles that haven't retrained the memory agent.**
@@ -416,6 +416,21 @@ Enforcement gaps, missing tooling, and documentation debt.
   would answer it.
 
 ## Resolved
+
+- [x] **Conversation lookup without indexes and header identity errors (dev93).**
+  Owner-and-identifier indexes and partial indexes for legacy header forms are
+  installed by `ensure_email_lookup_indexes` in `zylch/storage/database.py`.
+  Person reply targeting uses Reply-To and reports recipients and warnings.
+  The Sent evidence reader recognizes HTML-escaped threading headers, and
+  `read_identifiers` ignores surrounding comments. Individual unreadable draft headers
+  become a warning on a new person reply.
+- [x] **A short header lookup deadline persists on the connection (dev94).**
+  `provider_deadline` restores the outer socket budget and discards an interrupted
+  connection. Drafts are read up to three times on fresh connections; a new person
+  reply can proceed with an inventory warning while replacement, recovery and scheduled
+  paths still require readable Drafts. A temporary proven APPEND rejection is
+  retried within the same receipt. A controlled live probe has 80 of 80 good reads
+  compared with 76 of 80 on dev93.
 
 - [x] `tools/factory.py` exceeds 500-line limit → split into 6 modules (2026-04-01)
 - [x] `SupabaseStorage` misleading name → renamed to `Storage` (2026-04-01)

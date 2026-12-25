@@ -311,6 +311,18 @@ Every release before `dev90` can refuse its own writes with `database is locked`
 pooled connection, and SQLite then refuses each write over that connection as soon as
 another connection has written. It ends by itself after some minutes, or with a restart.
 
+The current hosted bindings and rollback releases are in the [fleet table](active-context.md#hosted-engines).
+Use the retained per-engine rollback scripts for that binding. For the six drop-in-based units,
+the switch rewrites `z~~engine-release.conf` and verifies its final sort position and effective
+command. The remaining unit switches its tenant INTERPRETER declaration. The rollback
+rewrites the same binding. dev92 ignores the extra stored Reply-To
+column and both dev92 and dev93 have tested rollback from dev94.
+
+Every release before `dev93` ignores Reply-To in person replies and can misread comments
+beside identifiers or miss an answer with HTML-escaped threading headers. dev93 leaves a
+bounded header lookup's timeout on the connection; dev94 restores it and retries Drafts on
+new connections. The [mailbox contract](mailbox-drafts.md) defines the warning and refusal boundaries.
+
 Every release before `dev92` writes identifiers of 78 characters and more in
 `In-Reply-To` and `References` as encoded words, which mail programs do not read.
 
@@ -536,8 +548,8 @@ The second form runs `zylch -p <uid> memory-join <key>` as the profile's
 tenant user: the preview echo (self-notion, size, contributors), a confirmation
 prompt, then the merge and the switch (`--yes` as a third argument skips
 the prompt, for scripts). **There is no company check**: the key is the
-capability, so joining `support@` to a Café 124 key merges MrCall's memory
-into Café 124's store — read the echo before confirming. A join is refused
+capability, so joining a profile from one company to another company's key
+merges its memory into the other company's store — read the echo before confirming. A join is refused
 while the profile's own memory work in its current company is unsettled;
 the refusal lists each operation and the command that settles it
 (`zylch -p <uid> memory-join --drain <key>`, which first runs one memory pass

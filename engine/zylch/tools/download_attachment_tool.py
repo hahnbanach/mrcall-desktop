@@ -1,7 +1,7 @@
 """Download attachments from an email (ported from solve_tools._download_attachment).
 
 Exposes attachment download as a canonical Tool subclass so ChatService can
-solve attachment-heavy tasks (e.g. Jacobacci patent review) without going
+solve attachment-heavy tasks (e.g. patent counsel review) without going
 through TaskExecutor.
 """
 

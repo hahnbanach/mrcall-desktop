@@ -36,8 +36,8 @@ and three are unlocated with no established actor or cause ([evidence](active-co
 
 Company assignments retain published Desktop v0.1.56 acceptance. Six company
 profiles have trusted membership, root-owned verification trust and tenant-
-inaccessible signing keys. Café shares one company store; MrCall support and
-its peer share support's memory and projects. Ordinary mail, tasks and Qonto
+inaccessible signing keys. Four company profiles share one store; the support mailbox
+and its peer share the support mailbox's memory and projects. Ordinary mail, tasks and Qonto
 remain private. No real task assignment is established by these source checks.
 The contextual email/enrollment and typed Qonto candidates remain outside main;
 `main-before-hosted-line-20261120` retains them.
@@ -66,7 +66,7 @@ funded credit acceptance and an isolated uncertain hold remain open.
 Engine budgets cover engine API requests; clone Claude reasoning and kernel
 classifiers have independent controls. Production's budget is USD 20/day and
 its preparation is paused by an explicit pause;
-Mario's Café profile (USD 15/day) and the two staff profiles (USD 5/day) keep
+Company profile `C06x…` (USD 15/day) and the two staff profiles (USD 5/day) keep
 enabled, unpaused preparation.
 No release check authorizes backlog generation. Support outbound calls retain
 approval and prior authenticated conversation requirements.
@@ -76,37 +76,39 @@ and the old failed Support generation remains fenced
 ([memory plan](../../docs/execution-plans/2026-12-03-memory-quality.md)).
 
 A retired saved model gives way to the role table, chat included
-([model policy](features/daily-llm-budget.md#explicit-model-policy)). Support, Café 124
-production and Mario's Café profile hold no hand-written models.
+([model policy](features/daily-llm-budget.md#explicit-model-policy)). Profiles
+`9nXe…`, `Gn9I…` and `C06x…` hold no hand-written models.
 
 ## Unresolved
 
 - The profiles `YZNI…`, `ZwpL…`, `x59G…` and `HxiZ…` keep hand-written models in
-  `.env`. Anthropic economy ranks no NARRATION model. A Support opus-5-5 source audit is in retry
+  `.env`. Anthropic economy ranks no NARRATION model. A support mailbox opus-5-5 source audit is in retry
   after reaching its 3,072-token output cap.
 
 - The closing step after mail sync relies on a qualifying stored reply without
   asking the mailbox whether it holds the reply ([mailboxes](features/mailboxes.md#sync-per-mailbox)).
   The stored-draft [repair](../../docs/execution-plans/2026-12-24-draft-not-sent.md) covers six profiles. `ZwpL…` remains unrepaired because its mailbox refuses login.
-  The cause of one paid Support call refusal, "budget ledger is unavailable", remains
-  unknown. The deployed dev92 engine still refuses a person's reply if one draft's
-  headers are unavailable. The candidate engine allows a partial header inventory
-  with a warning and preserves uncertain operations; release verification remains open.
-  `drafts.list` and scheduled preparation download the body of every draft.
+  The cause of one paid support mailbox call refusal, "budget ledger is unavailable", remains
+  unknown. dev94 permits new person replies with a partial or unavailable Drafts
+  inventory and a warning after bounded retries. Replacement, interrupted requests
+  and scheduled preparation retain the required inventory. `drafts.list` and
+  scheduled preparation download the body of every draft.
   The [backlog](harness-backlog.md) holds the remaining gaps.
 
 - The extra dev16 518 case remains failed, and three older controlled messages
   have recoverable Trash proof with unknown cause ([mailbox delivery plan](../../docs/execution-plans/2026-11-23-mailbox-drafts.md)).
 - Main's broad test tree and RPC contract checks have recorded pre-existing
-  failures, including Qonto finance rules that no hosted unit runs. Candidate
-  focused checks do not claim that broad baseline is repaired.
+  failures, including Qonto finance rules that no hosted unit runs. dev94 adds no
+  failing tests relative to dev93 in the full suite (411 red in each). Main's
+  Reply generation passes; the Push on main workflow remains red.
 - Six unit drop-ins sort after `tenant.conf`; reconcile returns 3. Profile
   changes, a base-checkout advance or an unattended system-library upgrade can
   restart the fleet without checking for a telephone call. DEBUG journal records include addresses.
-- Kernel selection allows two conversations per tick and retains ordinary holds,
-  with clean existing-draft suppression unverified ([examination](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
-- The cause of the 177-second Café intake against a 180-second caller wait and
-  three Support assignment projections remain unknown ([evidence](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
+- Kernel selection allows four conversations per tick on both clones and retains ordinary holds.
+  The first ordinary scheduled runs with this workset and clean existing-draft suppression
+  remain unverified ([examination](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
+- The cause of the 177-second production intake against a 180-second caller wait and
+  three support mailbox assignment projections remain unknown ([evidence](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
 - Native Sent search differs from Gmail's full Sent semantics. Superhuman
   reminders are classified as outside-person mail. Two staff profiles have
   recurrent reanalysis budget-window refusals; one staff IMAP login fails.

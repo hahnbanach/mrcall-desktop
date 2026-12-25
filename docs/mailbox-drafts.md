@@ -179,9 +179,12 @@ the same ID, `&lt;ID&gt;`, because replies that the engine sent in September 202
 carried escaped threading headers and the customers' programs copied them.
 `Storage.get_thread_emails` returns both halves for either form, so the source,
 the history, later mail and an earlier answer are read from the whole
-conversation. The rule is `thread_id_forms` in `zylch/utils/msgid.py`: only the
-exact `html.escape` of the same Message-ID is equal to it. New rows store
-`<ID>`; stored rows keep the form they have. The result names the plain ID, and
+conversation. `thread_id_forms` in `zylch/utils/msgid.py` matches the plain ID
+and its exact HTML-escaped forms. The lookup also matches legacy thread text
+whose first identifier agrees with a stored References, In-Reply-To or
+Message-ID identifier, and nonstandard thread keys whose References starts
+with the requested identifier. New rows store `<ID>`; stored rows keep the
+form they have. The result names the plain ID, and
 `In-Reply-To` and `References` of the draft carry identifiers read from the
 headers, ignoring surrounding comments, commas and words. A bracketed
 identifier without an @ can be the stored conversation root. Only writable
@@ -197,7 +200,7 @@ MIME policy, and control bytes are excluded from threading identifiers. The
 engine reads the encoded identifiers that releases before `dev92` wrote, also
 where the space between two of them is missing; such a draft leaves with plain
 identifiers once it is edited or sent. After a way back to `dev91`, sending a
-draft that `dev92` wrote with long identifiers can end as
+draft that `dev92` or later wrote with long identifiers can end as
 `imap_draft_changed_before_send`; `cs draft-reply --replace` writes it again.
 
 ## Reply generation and recovery
@@ -379,9 +382,9 @@ as draft deletion. An alias collision rolls back the import and deletions.
 Synthetic provider-wire, public MCP/RPC, task/approval, subprocess-restart,
 migration and Chromium UI checks exercise the source. Installed evidence covers
 a saved Gmail IMAP edit, MCP send and lookup of the same send after an actual
-Café service restart with the original key and an alias accepted through RPC.
+pilot service restart with the original key and an alias accepted through RPC.
 Packaged Linux Desktop restores authentication after restart and has historical
-opening proof for the first ordinary Café draft. That old object is now absent;
+opening proof for the first ordinary pilot draft. That old object is now absent;
 its earlier observations retain their time/version scope. The two normal public
 kernel installations and their scoped FULL judgment pass. Installed dev16
 prepares a controlled personal-K3 draft with an approved body. Its later absent

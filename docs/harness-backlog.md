@@ -20,20 +20,6 @@ materialises) `app/docs/harness-backlog.md`.
   Recommendation: reconcile the spend ledger, reserve room for mandatory smokes within the cap and exclude unavailable
   endpoints with an explicit reason while retaining publication gates. Verify that a scheduled run publishes a fresh snapshot.
 
-- [ ] **The release of a hosted engine is chosen by a file name that grows with
-  every release.**
-  Discovered: 2026-12-24. Six of the seven units take their command line from the
-  last drop-in in the sort order. Each rollout adds one drop-in named after the
-  last one plus the release, such as `….dev88.dev89.conf`, and a rollback adds
-  another. The file system allows 255 bytes for a name. On the Café 124 unit the
-  name has 238 with `dev91`; `dev92` is the last release for which the name of its
-  own rollback still fits. Beyond that the switch stops before it changes the
-  unit, so the engine keeps running, but it can move neither forward nor back.
-  Recommendation: one release drop-in with a fixed name that sorts last, rewritten
-  by each switch and rollback, and removal of the older drop-ins that set
-  `ExecStart`, after a check that the unit's effective command and environment
-  stay the same.
-
 - [ ] **A process that connected to WhatsApp may not exit by itself.**
   Discovered: 2026-12-24. With neonize 0.12.4, a Python process that started a
   WhatsApp connection and then ends normally stays alive on a non-daemon thread
@@ -136,7 +122,7 @@ materialises) `app/docs/harness-backlog.md`.
 
 - [ ] **No CI check that mrcall-agent's pricing YAML stays aligned with Anthropic's published prices.**
   Discovered: 2026-05-31 (Opus 4.7 priced at $15/$75, the Opus 4.1
-  price; Mario was overcharged for weeks).
+  price; one user was overcharged for weeks).
   Impact: `mrcall-agent/config/llm_pricing.yaml` is hand-maintained.
   Anthropic's docs page lists current pricing per model ID. A drift
   here either overcharges (user pain) or undercharges (revenue leak)
@@ -194,14 +180,14 @@ materialises) `app/docs/harness-backlog.md`.
       up opportunistically each run.
   (c) a scheduled smoke-build on `main` (weekly?) would catch upstream
       regressions decoupled from the tag-release cadence, so a broken
-      runner isn't discovered the day Mario tries to ship.
+      runner isn't discovered on release day.
 
 - [ ] **No E2E test for multi-window Firebase auth flows.**
   Discovered: 2026-05-12 (during the pre-Firebase legacy-code sweep)
   Impact: two distinct identity bugs in two months — IndexedDB cross-window
   bleed (2026-05-08: legacy window inherited the proper window's
   `auth.currentUser`) and the "no identity at all" state in legacy
-  windows post-rollback (2026-05-12). Both were caught only by Mario
+  windows post-rollback (2026-05-12). Both were caught only by the operator
   manually opening two BrowserWindows and visually checking the
   IdentityBanner. The current renderer uses refresh-only IndexedDB in
   partitioned Chromium and binds profiles by UID. The focused
@@ -291,6 +277,12 @@ split indexes.**
   begin that separate workstream.
 
 ## Resolved
+
+- [x] **Hosted release drop-in names reach the filesystem limit (dev93).**
+  The six drop-in-based units use one fixed `z~~engine-release.conf` for switch and
+  rollback, with refusal if another drop-in sorts after it. Older drop-ins remain
+  overridden. The seventh uses its tenant INTERPRETER declaration.
+  All seven dev94 switches and both disposable-engine rollback paths have acceptance.
 
 - RPC signature enforcement includes `llm.models(provider?)` (2026-10-07).
 - RPC secret-redaction/registry checks, task transport contracts, app typecheck

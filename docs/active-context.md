@@ -21,9 +21,9 @@ what is *current*, targeting ≤ ~120 lines.
 
 ### Hosted engines
 
-This table is the only place that names the release of each engine. `dev92` is
-`hosted-engine-0.1.57.dev92-a1014486bc74`, built from the tag
-`hosted-engine-0.1.57.dev92`. There a person's reply answers mail of every mailbox
+This table is the only place that names the release of each engine. `dev94` is
+`hosted-engine-0.1.57.dev94-cfcb2b4d30fc`, built from the tag
+`hosted-engine-0.1.57.dev94` at commit `cfcb2b4d30fcd8d75dac2d38f62e1e073c9fe94c`. A person's reply answers mail of every mailbox
 the profile has or had ([contract](ipc-contract.md#a-persons-reply)). The reply's
 headers name that mail in plain text, however long its identifier is
 ([mailbox drafts](mailbox-drafts.md)). A sent reply closes its task at the next mail
@@ -37,20 +37,28 @@ WhatsApp is connected on `HxiZ…`, the only engine that uses it.
 
 | Engine | Profile | Release | Running since (UTC) | Rollback release |
 |---|---|---|---|---|
-| `9nXe…` | Support | `dev92` | 2026-12-25 02:13 | `dev91-3cb3e0d67a3f` |
-| `Gn9I…` | Café 124 production | `dev92` | 2026-12-25 02:12 | `dev91-3cb3e0d67a3f` |
-| `C06x…` | Mario, Café 124 | `dev92` | 2026-12-25 02:28 | `dev91-3cb3e0d67a3f` |
-| `YZNI…` | Café 124 staff | `dev92` | 2026-12-25 02:29 | `dev91-3cb3e0d67a3f` |
-| `ZwpL…` | Café 124 staff | `dev92` | 2026-12-25 02:44 | `dev91-3cb3e0d67a3f` |
-| `x59G…` | Mario, MrCall | `dev92` | 2026-12-25 02:28 | `dev91-3cb3e0d67a3f` |
-| `HxiZ…` | Mario, personal mailbox | `dev92` | 2026-12-25 02:44 | `dev91-3cb3e0d67a3f` |
+| `9nXe…` | Support mailbox | `dev94` | 2026-12-25 11:23 | `dev93-664b9c31c062` |
+| `Gn9I…` | Production mailbox | `dev94` | 2026-12-25 11:23 | `dev93-664b9c31c062` |
+| `C06x…` | Company mailbox | `dev94` | 2026-12-25 11:07 | `dev93-664b9c31c062` |
+| `YZNI…` | Staff mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
+| `ZwpL…` | Staff mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
+| `x59G…` | Company mailbox | `dev94` | 2026-12-25 11:07 | `dev93-664b9c31c062` |
+| `HxiZ…` | Personal mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
+
+Both rollback releases have disposable-engine acceptance. Each hosted engine has 15 minutes of
+observation without database locks or reads open over 45 seconds. Both clones pass live draft
+acceptance (20 and 67 stored conversations) and a controlled Reply-To exchange on dev94.
+Installed FULL collaudo passes with kernel v0.79.0; both run in draft mode with four
+conversations per workset.
 
 ### Capabilities and boundaries
 
 A person's reply returns one mailbox draft or one named cause ([mailbox drafts](mailbox-drafts.md#public-paths),
 capability `person_reply: 1` from `dev84`). It skips quoted-text comparison. The
-Drafts lookup reads headers. Other drafts do not block a reply. The engine retries
-a model answer without text once. Both operator clones require the capability
+Drafts lookup reads headers and retries on fresh connections. An unavailable inventory
+warns a person preparing a new reply; replacement, interrupted requests and scheduled
+replies require the inventory. Reply-To recipients and warnings are returned. The engine
+retries a model answer without text once. Both operator clones require the capability
 ([rollback order](remote-backend.md#engine-release-and-operator-kernel)). Each clone
 lists its kernel version in `requirements.txt`. Its brief and plan are
 `2026-12-23-person-reply-never-refused.md` in `cs-kernel`.
@@ -58,11 +66,10 @@ lists its kernel version in `requirements.txt`. Its brief and plan are
 The engines carry [company memory](execution-plans/2026-12-03-memory-quality.md) and
 free, read-only, paged [memory listing](execution-plans/2026-12-17-memory-list-rpc.md)
 via `cs rpc memory.list` outside Desktop. A [retired saved model](execution-plans/2026-12-17-saved-model-retirement.md)
-gives way to the role table when absent from the price snapshot. Support, Café 124
-production and Mario's Café profile have no hand-written models in `.env`; the
-other four do. [R5](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
-Owner test windows are closed, with original daily limits in force. Café Production
-is the routed operator MCP profile.
+gives way to the role table when absent from the price snapshot. Three profiles
+(`9nXe…`, `Gn9I…`, `C06x…`) have no hand-written models in `.env`; the other four do. [R5](execution-plans/2026-12-15-r5-evidence-coverage.md) remains paused.
+Owner test windows are closed, with original daily limits in force. The production
+mailbox is the routed operator MCP profile.
 
 The [mailbox implementation](mailbox-drafts.md) uses existing primary IMAP/SMTP app
 passwords. The engine owns the mailbox draft, SMTP transmission and exact Sent
@@ -103,9 +110,8 @@ and [knowledge](execution-plans/2026-09-28-voice-company-knowledge.md) owners. [
 keeps engine provider, model, budget and preparation controls separate from headless
 operator and direct kernel classifier controls.
 
-Ordinary clone controls require an exact draft without sending for Café Production,
-and an exact received and Sent reply without a draft for Support. The original failed
-Support generation stays fenced. TEST and production gateways run `8c6fc7b8`. The
+Ordinary scheduled clone controls require an exact draft without sending for both mailboxes.
+The original failed support generation stays fenced. TEST and production gateways run `8c6fc7b8`. The
 authenticated selected business has a free balance and quote route ([memory delivery plan](execution-plans/2026-12-03-memory-quality.md)).
 
 ## Unresolved
@@ -113,7 +119,8 @@ authenticated selected business has a free balance and quote route ([memory deli
 - Ordinary dev16 recipient delivery remains unobserved ([memory delivery plan](execution-plans/2026-12-03-memory-quality.md)).
 - Native automatic bootstrap, broad RPC parity, customer reply quality and full
   Desktop packaging retain the parent operator obligations. Historical MCP helper
-  pairing does not establish wider kernel CLI or installed FULL acceptance.
+  pairing does not establish wider kernel CLI acceptance for unrelated work.
+- The first scheduled runs with the four-conversation workset remain unjudged.
 - Qonto packaged/provider comparison, Stripe GUI acceptance, live PEC, Windows
   imports and Intel installer acceptance retain their existing owners.
 - Provisioning/membership, product chat, approval isolation, Calendar and
@@ -123,7 +130,7 @@ authenticated selected business has a free balance and quote route ([memory deli
 
 ## Next
 
-Support's memory backlog continues under the [memory plan](execution-plans/2026-12-03-memory-quality.md).
+The support mailbox's memory backlog continues under the [memory plan](execution-plans/2026-12-03-memory-quality.md).
 The credits unit retains its route check after the first post-switch chat
 reservation with account-holder agreement.
 The private credits test needs a funded business, and the public Mac installer
