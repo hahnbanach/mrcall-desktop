@@ -40,6 +40,12 @@ def validate_types(params) -> None:
             raise invalid(f"{name} is required")
     if params.get("mode", "draft") not in ("draft", "send"):
         raise invalid("mode must be draft or send")
+    if "colleague_roster_sha256" in params:
+        value = params["colleague_roster_sha256"]
+        if params.get("operator_origin") != "scheduled_operator":
+            raise invalid("colleague_roster_sha256 requires a scheduled request")
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise invalid("colleague_roster_sha256 must be a lowercase SHA-256 digest")
     for names, check, kind in (
         (_TEXT, lambda value: isinstance(value, str), "a string"),
         (_FLAGS, lambda value: isinstance(value, bool), "boolean"),

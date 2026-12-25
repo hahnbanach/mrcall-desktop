@@ -261,6 +261,8 @@ SETTINGS_SCHEMA: List[SettingsField] = [
             "and the task stays open."
         ),
     },
+    {"key": "COLLEAGUE_ADDRESSES", "label": "Colleague addresses", "type": "text", "group": "Email",
+     "optional": True, "help": "Exact comma-separated addresses of colleagues who answer customers."},
     # ─── Sync ────────────────────────────────────────────────
     #
     # While the desktop app is open, the renderer schedules an

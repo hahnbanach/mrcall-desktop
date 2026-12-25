@@ -58,7 +58,7 @@ async def emails_needs_reply(params: Dict[str, Any], notify: NotifyFn) -> Any:
     method existed. `note` is set when some thread could not be read at all.
     """
     from zylch.api.token_storage import get_email, get_provider
-    from zylch.email.identity import verified_user_addresses
+    from zylch.email.identity import verified_user_addresses, colleague_addresses
     from zylch.storage.storage import Storage
     from zylch.utils.reply_need import classify
 
@@ -101,6 +101,7 @@ async def emails_needs_reply(params: Dict[str, Any], notify: NotifyFn) -> Any:
     # reading (D2). `emails.list_by_thread` reports `is_user_sent` from the
     # same set, so what is ours here is ours there.
     ours = set(verified_user_addresses(owner_id))
+    colleagues = colleague_addresses()
     if user_email:
         ours.add(user_email)
 
@@ -131,6 +132,8 @@ async def emails_needs_reply(params: Dict[str, Any], notify: NotifyFn) -> Any:
         answered_before = False
         for r in rows:
             from_email = (r.get("from_email") or "").strip().lower()
+            if from_email in colleagues:
+                continue
             is_ours = from_email in ours
             if is_ours:
                 if not r.get("is_auto_reply"):

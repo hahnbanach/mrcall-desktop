@@ -98,11 +98,22 @@ operations, scheduled sends, person requests and unmarked assignment projection
 retain strict admission. Marked scheduled draft reads support copy-aware observations;
 peer evidence must be complete, including Sent coverage, even when the peer has
 no primary copy of the inbound message. A primary source is still required for draft
-admission. Unmarked thread and reply-need reads retain their ordinary results.
+admission. Unmarked thread and reply-need reads retain their ordinary copy scope,
+including the configured colleague classification.
+Marked Sent observations use exact-root entries within the existing bounded cache;
+independent roots can be read concurrently and each rechecks the live folder state.
+The configured colleague roster excludes those senders from inbound coverage.
+Sent evidence continues to require the verified member sender and provider identity.
 When marked projection finds one missing exact Sent witness, it verifies the
 provider identity and inserts the absent archive row once, without updating
-existing mail or the sync cursor. It then repeats projection once. Unavailable
-or conflicting evidence stays held.
+existing mail or the sync cursor. It then repeats projection once. Concurrent
+archive insertion does not replace live Sent verification. Reprojection lifts
+the hold only with complete evidence for the original provider witness.
+For reopened assignments, the previous covered reply carries observation-only
+proof from the fresh Sent headers. Legacy omitted references are accepted when
+the verified live chain matches the inherited ancestry. Live ancestry determines
+whether the reply covers new inbound and therefore still holds.
+Unavailable or conflicting evidence stays held.
 Copy-scoped provider reads use metadata-only logging. Refusals write stable
 condition codes through private RPC logging without message data or exception
 contents. Marked reads retain allowlisted ancestry and authority predicate codes

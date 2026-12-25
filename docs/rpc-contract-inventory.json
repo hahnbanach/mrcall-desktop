@@ -211,6 +211,7 @@
         "body",
         "cc",
         "check",
+        "colleague_roster_sha256",
         "instruction_versions",
         "mode",
         "operator_origin",

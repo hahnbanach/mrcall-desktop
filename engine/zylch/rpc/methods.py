@@ -1190,7 +1190,7 @@ async def system_capabilities(params: Dict[str, Any], notify: NotifyFn) -> Any:
 
     from zylch.workflows.resources import list_workflows
 
-    return {"observability": 1, "private_workflows": 1, "workflow_selection_method": "workflows.suggest", "workflows": list_workflows(), "chat_read_only_policy": READ_ONLY_POLICY_VERSION, "chat_history_binding": 1, "assignment_draft_policy": 1, "operator_reply_provenance": 1, "stripe": 1, "stripe_payment_method_links": 1, "stripe_payment_links": 1, "mailbox_drafts": 1, "mailbox_reply": 1, "scheduled_copy_reads": 1, "person_reply": 1, "memory_list": 1}
+    return {"observability": 1, "private_workflows": 1, "workflow_selection_method": "workflows.suggest", "workflows": list_workflows(), "chat_read_only_policy": READ_ONLY_POLICY_VERSION, "chat_history_binding": 1, "assignment_draft_policy": 1, "operator_reply_provenance": 1, "stripe": 1, "stripe_payment_method_links": 1, "stripe_payment_links": 1, "mailbox_drafts": 1, "mailbox_reply": 1, "scheduled_copy_reads": 1, "scheduled_projection_parallelism": 4, "scheduled_colleague_answers": 1, "person_reply": 1, "memory_list": 1}
 
 
 async def chat_approve(params: Dict[str, Any], notify: NotifyFn) -> Any:
@@ -1804,8 +1804,9 @@ async def emails_list_by_thread(
     # Ours = the primary plus the active mailboxes' addresses (verified by
     # their connections); declared aliases are not, exactly as
     # `emails.needs_reply` reads it (D2), so the two never disagree.
-    from zylch.email.identity import verified_user_addresses
+    from zylch.email.identity import verified_user_addresses, colleague_addresses
 
+    colleagues = colleague_addresses()
     user_set = set(verified_user_addresses(owner_id))
     if user_email:
         user_set.add(user_email)
@@ -1870,6 +1871,7 @@ async def emails_list_by_thread(
                     "body_html": body_html_raw,
                     "is_auto_reply": bool(r.get("is_auto_reply")),
                     "is_user_sent": from_email.lower() in user_set,
+                    **({"is_colleague": True} if from_email.lower() in colleagues else {}),
                     "has_attachments": bool(r.get("has_attachments")) or bool(attach_names),
                     "attachment_filenames": attach_names,
                     # The mailbox this copy came from, and the PEC original

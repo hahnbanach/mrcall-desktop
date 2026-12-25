@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.57.dev96] - 2026-12-25 (unreleased)
+
+- Independent marked assignment projections use bounded exact-root Sent observation entries.
+  Supporting callers negotiate `scheduled_projection_parallelism: 4`; each root retains fresh
+  provider verification and exact Sent recovery remains serialized.
+- Recovery preserves the hold when a Sent witness disappears; reopened conversations preserve
+  verified ancestry of a reply to covered inbound, including inherited legacy references.
+- An exact `COLLEAGUE_ADDRESSES` roster excludes colleague mail from customer and scheduled
+  source classification. Scheduled mailbox preflight and the final mailbox-effect check
+  detect real replies to the latest customer's message. A newly proved answer leaves a
+  not-dispatched receipt. Supporting engines advertise `scheduled_colleague_answers: 1`.
+  Scheduled callers with active rosters bind the normalized digest; mismatch
+  at admission or drift before the mailbox effect is refused without dispatch.
+  The roster grants no sending identity.
+- Company-memory join protects keys beginning with a dash with an option delimiter.
+
 ## [0.1.57.dev95] - 2026-12-25 (unreleased)
 
 - Scheduled draft callers negotiate copy-aware read scope; unmarked callers retain their

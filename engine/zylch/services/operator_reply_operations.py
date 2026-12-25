@@ -21,6 +21,12 @@ class ReplyRefusal(ValueError):
     pass
 
 
+def _terminal_without_dispatch(outcome):
+    return (isinstance(outcome, dict) and outcome.get("cause") in {"scheduled_answered", "colleague_roster_mismatch"}
+            and outcome.get("state") == "not_dispatched" and outcome.get("effect_certainty") == "not-dispatched"
+            and isinstance(outcome.get("operation_id"), str) and bool(outcome["operation_id"]))
+
+
 _PRE_DISPATCH_REFUSALS = {
     "structured_draft_required", "structured_reply_decision_required",
     "incomplete_or_tool_generation_refused", "generation_response_too_large",
@@ -30,7 +36,7 @@ _PRE_DISPATCH_REFUSALS = {
     "review_fact_not_string", "review_fact_blank", "review_fact_invalid_utf8", "review_fact_too_large",
     "reply_generation_provider_error", "reply_generation_budget_or_provider_refusal",
     "authorized_context_changed", "current_instruction_versions_required", "exact_source_required",
-    "scheduled_answered", "scheduled_draft_exists", "profile_binding_changed",
+    "scheduled_answered", "scheduled_draft_exists", "profile_binding_changed", "colleague_roster_mismatch",
     "current_profile_mismatch", "published_identity_and_procedures_required",
     "instructions_changed_before_private_commit", "correspondence_changed_before_private_commit",
     "native_review_profile_mismatch", "native_review_source_scope_held",
@@ -474,11 +480,17 @@ class ReplyOperations:
                 await asyncio.to_thread(self._finish_review, actor, operation, context, body)
             else:
                 from .operator_reply_generation import persist, reply_fields
+                from .mailbox_draft_mime import MailboxDraftError
                 stage = "addressing"
                 fields = reply_fields(context["source"], actor)
                 stage = "mailbox"
-                outcome = await asyncio.to_thread(persist, fields, body, actor,
-                                                  request_key="prepare:" + operation, mode=self.mode)
+                try:
+                    outcome = await asyncio.to_thread(persist, fields, body, actor,
+                                                      request_key="prepare:" + operation, mode=self.mode)
+                except MailboxDraftError as error:
+                    outcome = error.details.get("outcome")
+                    if not _terminal_without_dispatch(outcome):
+                        raise
                 await asyncio.to_thread(self._finish_mailbox, actor, operation, outcome, body)
             if not _active.get()[3][0]:
                 raise ReplyRefusal("native_draft_receipt_missing")
@@ -510,7 +522,12 @@ class ReplyOperations:
         self._check(actor)
         if not isinstance(outcome, dict):
             raise ReplyRefusal("mailbox_operation_receipt_required")
-        if self.mode == "draft":
+        state = "completed"
+        if _terminal_without_dispatch(outcome):
+            state = "answered" if outcome["cause"] == "scheduled_answered" else "failed_before_dispatch"
+            result = {"cause": outcome["cause"], "effect_certainty": outcome["effect_certainty"],
+                      "mailbox_operation_id": outcome["operation_id"]}
+        elif self.mode == "draft":
             draft_id = outcome.get("id") or outcome.get("draft_id")
             if not draft_id:
                 raise ReplyRefusal("mailbox_draft_receipt_required")
@@ -519,18 +536,19 @@ class ReplyOperations:
         else:
             result = {key: outcome.get(key) for key in ("ok", "state", "message_id", "operation_id", "effect_certainty", "cause")}
             result["mailbox_operation"] = "prepare:" + operation
-        if body is not None:
+        if body is not None and state == "completed":
             result["body_sha256"] = hashlib.sha256(body.encode()).hexdigest()
         with _transaction() as conn:
             changed = conn.execute(update(_operations).where(
                 _operations.c.id == operation, *_where(actor),
                 _operations.c.state.in_(("running", "uncertain")), _operations.c.result.is_(None),
-            ).values(state="completed", result=_json(result), updated_at=time.time())).rowcount
+            ).values(state=state, result=_json(result), updated_at=time.time())).rowcount
             if changed != 1:
                 completed = conn.execute(select(_operations.c.result).where(
-                    _operations.c.id == operation, *_where(actor), _operations.c.state == "completed",
+                    _operations.c.id == operation, *_where(actor), _operations.c.state == state,
                 )).scalar_one_or_none()
-                if not completed or json.loads(completed).get("mailbox_operation") != result["mailbox_operation"]:
+                key = "mailbox_operation" if state == "completed" else "mailbox_operation_id"
+                if not completed or json.loads(completed).get(key) != result[key]:
                     raise ReplyRefusal("operation_not_claimed_or_already_completed")
         active = _active.get()
         if active is not None:
@@ -620,7 +638,7 @@ class ReplyOperations:
                           "message_id": receipt["message_id"], "mailbox_operation_id": receipt["id"]}
             else:
                 recovered = await asyncio.to_thread(mailbox.recover, mailbox_key)
-                if recovered.get("ok"):
+                if recovered.get("ok") or _terminal_without_dispatch(recovered):
                     self.mode = payload.get("mode", "draft")
                     outcome = recovered.get("draft") or recovered.get("result") or recovered
                     await asyncio.to_thread(self._finish_mailbox, actor, row["id"], outcome)

@@ -45,11 +45,14 @@ def _cli_for(monkeypatch, tmp_path, name):
     return cli_main.cli
 
 
-def test_memory_status_and_join_from_the_cli(monkeypatch, tmp_path, stub_embedder):
+@pytest.mark.parametrize("first_character", ["A", "-"])
+def test_memory_status_and_join_from_the_cli(monkeypatch, tmp_path, stub_embedder, first_character):
     from zylch.memory.blob_storage import BlobStorage
     from zylch.memory.company_key import entity_namespace
     from zylch.storage.database import get_session
 
+    minted_keys = iter((first_character + "A" * 21, "B" + "A" * 21))
+    monkeypatch.setattr("zylch.memory.company_key.mint_key", lambda: next(minted_keys))
     a = _boot(monkeypatch, tmp_path, "a", key=None, source=None)
     key_a = current_company_key()
     seeding.store_blob(BlobStorage(get_session, stub_embedder),
@@ -70,12 +73,12 @@ def test_memory_status_and_join_from_the_cli(monkeypatch, tmp_path, stub_embedde
 
     dbm.dispose_engine()
     Storage._instance = None
-    r = CliRunner().invoke(cli, ["-p", "b", "memory-join", "--yes", key_a])
+    r = CliRunner().invoke(cli, ["-p", "b", "memory-join", "--yes", "--", key_a])
     assert r.exit_code == 0, r.output
     assert "joined:" in r.output and "contributors: a@company.test" in r.output
     assert "MEMORY_KEY=" + key_a in (tmp_path / "b" / ".env").read_text()
 
     dbm.dispose_engine()
     Storage._instance = None
-    r = CliRunner().invoke(cli, ["-p", "b", "memory-join", "--yes", "AbCdEfGhIjKlMnOpQrStUv"])
+    r = CliRunner().invoke(cli, ["-p", "b", "memory-join", "--yes", "--", "AbCdEfGhIjKlMnOpQrStUv"])
     assert r.exit_code == 2 and "refused" in r.output

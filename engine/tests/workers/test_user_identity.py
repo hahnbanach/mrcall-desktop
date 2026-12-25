@@ -63,7 +63,7 @@ def _rows(db_path: str, sql: str, params=()):
 
 
 def _mail(mid: str, thread: str, sender: str, to: str, minutes: int, subject="invoice") -> dict:
-    when = datetime(2026, 9, 20, 10, 0, tzinfo=timezone.utc) + timedelta(minutes=minutes)
+    when = datetime.now(timezone.utc) - timedelta(days=1) + timedelta(minutes=minutes)
     return {
         "id": mid,
         "thread_id": thread,
@@ -192,7 +192,11 @@ def test_list_by_thread_and_needs_reply_count_the_pec_reply_but_not_the_alias(en
 def test_task_worker_knows_the_user_without_being_told(env):
     from zylch.workers import task_creation as tc_mod
 
-    with patch.object(tc_mod, "make_llm_client", return_value=MagicMock()):
+    with (
+        patch.object(tc_mod, "make_llm_client", return_value=MagicMock()),
+        patch.object(tc_mod, "EmbeddingEngine", MagicMock()),
+        patch.object(tc_mod, "HybridSearchEngine", MagicMock()),
+    ):
         worker = tc_mod.TaskWorker(storage=env["store"], owner_id=OWNER)
     assert worker.user_email == OWNER
     assert worker._is_user_email(PEC) and worker._is_user_email(ALIAS.upper())
@@ -288,3 +292,27 @@ def test_memory_worker_marks_own_mail_processed_without_a_contact_entity(bench):
     assert identity.is_user_address(owner, PEC) and pec.address == PEC
     assert run(worker, "process_email", own) is True
     assert email_processed("own-1") and blobs() == {}
+
+
+def test_colleague_flag_is_additive_and_never_grants_our_identity(env, monkeypatch, tmp_path):
+    from zylch.config import Settings
+    from zylch.rpc import methods
+    from zylch.services.settings_schema import KNOWN_KEYS
+    from zylch.services import settings_io
+
+    path = tmp_path / "settings.env"
+    monkeypatch.setattr(settings_io, "_env_path", lambda: str(path))
+    monkeypatch.setattr(settings_io, "get_active_profile", lambda: "example-profile")
+    _seed(env)
+    _wire_rpc(monkeypatch, env["store"])
+    params = {"thread_id": "C"}
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", "")
+    baseline = asyncio.run(methods.emails_list_by_thread(params, None))["emails"][0]
+    raw = f" {THIRD.upper()} "
+    assert asyncio.run(methods.settings_update({"updates": {"COLLEAGUE_ADDRESSES": raw}}, None))["ok"]
+    assert settings_io.read_env()["COLLEAGUE_ADDRESSES"] == raw
+    flagged = asyncio.run(methods.emails_list_by_thread(params, None))["emails"][0]
+    assert flagged.pop("is_colleague") is True
+    assert flagged == baseline and "is_colleague" not in baseline and not flagged["is_user_sent"]
+    assert THIRD not in identity.user_addresses(OWNER)
+    assert "COLLEAGUE_ADDRESSES" in KNOWN_KEYS and Settings().colleague_addresses.strip().lower() == THIRD

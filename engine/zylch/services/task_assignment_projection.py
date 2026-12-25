@@ -4,6 +4,7 @@ import logging
 import os
 import time
 from zylch.email import provider_diagnostics
+from zylch.email.identity import colleague_addresses
 
 from . import task_assignment_evidence as evidence
 from . import task_assignment_identity as identity
@@ -132,7 +133,7 @@ def _early_replies(actor, current, known, root, deadline, **read_scope):
     if absent:
         scope = mail.mailbox_digest(actor)
         for box in mail.evidence_boxes(actor, current, root, read_scope.get("mailbox_scope")):
-            entry = sent_index._entry(actor, box, scope, deadline)
+            entry = sent_index._entry(actor, box, scope, deadline, root=root if mail.copy_observation.get() else None)
             sent_index._acquire(entry.lock, deadline)
             try:
                 entry.invalidate()
@@ -260,17 +261,27 @@ def _project(root: str, deadline: float) -> dict:
             value.update(complete=True, state=state, hold_auto_reply=state != "later-inbound",
                          reason="NEW_INBOUND_AFTER_CLOSE" if state == "later-inbound" else "HANDLED_ACKNOWLEDGED")
             if mail.copy_mode.get() and state == "later-inbound":
-                for item in sent_index.candidates(actor, current, mail.rows(actor, root, deadline=deadline), root, deadline=deadline):
+                for item in sent_index.candidates(actor, current, mail.rows(actor, root, deadline=deadline), root,
+                                                  deadline=deadline, closed_witnesses=mail.copy_observation.get()):
                     sent_row = mail.scoped_source(actor, item["source_id"]) if "source_id" in item else {}
-                    if not sent_row or (set(current_ids) - set(covered_ids)).intersection(mail.references(sent_row.get("in_reply_to") or "") + mail.references(sent_row.get("references") or "")):
+                    ancestry = item.get("live_ancestry")
+                    if ancestry is None:
+                        ancestry = mail.references(sent_row.get("in_reply_to") or "") + mail.references(sent_row.get("references") or "")
+                    if not sent_row or (set(current_ids) - set(covered_ids)).intersection(ancestry):
                         value.update(complete=False, state="unknown", hold_auto_reply=True, reason="REPLY_SOURCE_UNAVAILABLE")
                         if mail.copy_observation.get() and item.get("complete") is False:
                             value["reply_evidence"] = [item]
                         report_refusal("SENT_REPLY_AFTER_COVERAGE")
                         break
+                    if item.get("source"):
+                        source = {**item["source"], "route_digest": value["route_digest"]}
+                        value["reply_evidence"].append(dict(version=1, actor_uid=actor.uid, space_id=space,
+                            thread_key=root, source_id=item["source_id"], complete=True,
+                            judgement="CLOSED_COVERAGE_SENT_WITNESS", reason="NEW_INBOUND_AFTER_CLOSE",
+                            source=source, digest=mail.digest(source)))
         else:
             known = mail.rows(actor, root, deadline=deadline)
-            aliases = {alias for group in current["members"].values() for alias in group}
+            aliases = {alias for group in current["members"].values() for alias in group} | colleague_addresses()
             primary = mail.primary_id(actor.mailbox) if mail.copy_mode.get() else None
             if primary:
                 aliases.update(mail.member_senders(actor, current))

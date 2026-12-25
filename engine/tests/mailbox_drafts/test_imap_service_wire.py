@@ -65,7 +65,7 @@ def test_discard_alias_accepts_long_handle_and_preserves_explicit_key(tmp_path, 
 def service(database: Path, wire):
     value = MailboxDrafts(OWNER, operations=MailboxOperations(create_engine('sqlite:///' + str(database))),
                           provider_factory=lambda _: provider(wire), mailbox_id='primary')
-    value._policy = lambda _: nullcontext()
+    value._policy = lambda _, *, client=None: nullcontext()
     return value
 
 

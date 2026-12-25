@@ -55,13 +55,15 @@ def _acquire(lock, deadline):
         raise AssignmentError("Sent observation deadline exceeded")
 
 
-def _entry(actor, box, scope, deadline):
+def _entry(actor, box, scope, deadline, *, root=None):
     key = (actor.uid, actor.binding, box.id, scope)
+    if root is not None:
+        key += (root,)
     _acquire(_entries_lock, deadline)
     try:
         # Do not detach or tear down an entry still being used by another read.
         for old in list(_entries):
-            if old != key and old[0] == actor.uid and old[2] == box.id:
+            if old[:4] != key[:4] and old[0] == actor.uid and old[2] == box.id:
                 entry = _entries[old]
                 _acquire(entry.lock, deadline)
                 try:
@@ -305,6 +307,7 @@ def _correspondence(actor, box, root, scoped, mid, count, deadline, folder, stat
 
 
 _missing_witness = ContextVar("scheduled_missing_sent_witness", default=None)
+_repair_lock = threading.Lock()
 
 
 def recover_projection(root, project):
@@ -319,8 +322,27 @@ def recover_projection(root, project):
     if (value.get("state") != "unknown" or len(missing) != 1 or len(unavailable) != 1
             or unavailable[0]["reason"] != "SENT_REPLY_NOT_SYNCED"):
         return value
-    if _recover_witness(root, *missing[0]):
-        return project(root, deadline=missing[0][-1])
+    # Independent scheduled projections can discover different missing witnesses.
+    # Wait only for another repair, within the original observation deadline.
+    deadline = missing[0][-1]
+    if _repair_lock.acquire(timeout=max(0, deadline - time.monotonic())):
+        try:
+            repaired = _recover_witness(root, *missing[0])
+        finally:
+            _repair_lock.release()
+        if repaired:
+            fresh = project(root, deadline=deadline)
+            if fresh.get("hold_auto_reply") is True:
+                return fresh
+            actor, box, _, folder, state, uid, header, _ = missing[0]
+            provider = {"folder": folder, "uidvalidity": state.uidvalidity, "uid": uid}
+            # A vanished Sent witness is not evidence that no reply was sent.
+            for item in fresh.get("reply_evidence", []):
+                source = item.get("source") or {}
+                if (item.get("complete") is True and source.get("actor_uid") == actor.uid
+                        and source.get("mailbox_id") == box.id and source.get("message_id") == header["message_id"]
+                        and source.get("provider") == provider):
+                    return fresh
     unavailable[0]["reason"] = "SENT_REPAIR_UNAVAILABLE"
     return value
 
@@ -336,14 +358,20 @@ def _recover_witness(root, actor, box, scope, folder, state, uid, header, deadli
     setup._email_intake_loop_run = None
     try:
         mid = header["message_id"]
-        if mail.mailbox_digest(actor) != scope or _archive_matches(actor, box, mid, deadline) != 0:
+        if mail.mailbox_digest(actor) != scope:
+            return False
+        count = _archive_matches(actor, box, mid, deadline)
+        if count not in (0, 1):
             return False
         with evidence.provider_client(actor, box, root, deadline) as client:
             fresh, observed = client.folder_headers(folder, deadline=deadline, uids=[uid], proof=True)
-            if (observed != state or set(fresh) != {uid}
+            if (observed.uidvalidity != state.uidvalidity or (count == 0 and observed != state) or set(fresh) != {uid}
                     or any(fresh[uid].get(k) != v for k, v in header.items() if k != "flags")
                     or {"\\Draft", "\\Deleted"}.intersection(fresh[uid]["flags"]) or fresh[uid].get("pec_markers")):
                 return False
+            # A concurrent insertion is usable only after fresh exact Sent proof.
+            if count == 1:
+                return True
             messages, failed = client.fetch_messages_by_uid(folder, [uid])
             if failed or set(messages) != {uid}:
                 return False
@@ -373,14 +401,14 @@ def _recover_witness(root, actor, box, scope, folder, state, uid, header, deadli
         setup._email_intake_lock.release()
 
 
-def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
+def candidates(actor, current, known, root, *, deadline, mailbox_scope=None, closed_witnesses=False):
     """Fresh complete Sent membership; never publish another owner's mail content."""
     from . import task_assignment_evidence as evidence
 
     scope = mail.mailbox_digest(actor)
     result = []
     for box in mail.evidence_boxes(actor, current, root, mailbox_scope):
-        entry = _entry(actor, box, scope, deadline)
+        entry = _entry(actor, box, scope, deadline, root=root if mail.copy_observation.get() else None)
         remaining = deadline - time.monotonic()
         if remaining <= 0 or not entry.lock.acquire(timeout=max(0, remaining)):
             raise AssignmentError("Sent observation deadline exceeded")
@@ -472,7 +500,8 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                         related.append(uid)
                 if len(related) > 20:
                     raise AssignmentError("Reply candidates exceed bounds")
-                fresh, observed = (client.folder_headers(entry.folder, deadline=deadline, uids=related, max_messages=max(state.exists, mail.MAX_MESSAGES))
+                fresh, observed = (client.folder_headers(entry.folder, deadline=deadline, uids=related, max_messages=max(state.exists, mail.MAX_MESSAGES),
+                                                       proof=closed_witnesses)
                                    if related else ({}, entry.state))
                 if observed != entry.state:
                     raise AssignmentError("Sent identity changed during observation")
@@ -482,6 +511,8 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                         # Flags may change; immutable identity/header bytes may not.
                         old = {k: v for k, v in entry.headers[uid].items() if k != "flags"}
                         now = {k: v for k, v in header.items() if k != "flags"}
+                        if closed_witnesses:
+                            now = {k: now[k] for k in old if k in now}
                         if old != now:
                             raise AssignmentError("Sent message identity changed")
                     if "\\Draft" in header["flags"]:
@@ -506,7 +537,23 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                         result.append({"complete": False, "judgement": "UNKNOWN",
                                        "reason": reason, "source": None})
                     else:
-                        result.append({"source_id": matches[0]["id"]})
+                        row = matches[0]
+                        item = {"source_id": row["id"]}
+                        if closed_witnesses:
+                            # Verify legacy inherited references against the fresh
+                            # exact Sent UID without another body read.
+                            matched = evidence._member_ancestry(row, header, search)
+                            if matched is None:
+                                raise AssignmentError("Conflicting RFC source identity")
+                            item["live_ancestry"], _ = matched
+                            senders = mail.addresses(header["from_email"])
+                            if (len(senders) == 1 and senders <= aliases and senders == mail.addresses(row["from_email"] or "")
+                                    and not {"\\Draft", "\\Deleted"}.intersection(header["flags"]) and not header["pec_markers"]
+                                    and mail.belongs({**header, "mailbox_id": box.id}, root, graph)):
+                                item["source"] = dict(actor_uid=actor.uid, mailbox_id=box.id, message_id=header["message_id"],
+                                                      thread_key=root, observation_only=True,
+                                                      provider=dict(folder=entry.folder, uid=uid, uidvalidity=state.uidvalidity))
+                        result.append(item)
                 if client.examine_existing(entry.folder, deadline=deadline) != entry.state:
                     raise AssignmentError("Sent identity changed during observation")
         except Exception:

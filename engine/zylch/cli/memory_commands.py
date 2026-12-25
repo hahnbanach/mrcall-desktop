@@ -101,6 +101,8 @@ def memory_sweep(ctx):
 def memory_join(ctx, key, yes, drain, release):
     """Join the company memory KEY names: preview (the echo), confirm, merge, switch.
 
+    Put ``--`` before KEY, since a valid URL-safe key can begin with a dash.
+
     The same gesture the desktop Settings card performs, for a headless
     profile on the host. Needs the profile lock: stop its daemon first
     (scripts/server/join-company.sh does stop, join, start). A join is refused

@@ -79,12 +79,13 @@ def test_no_bearer_401_no_internals(live_server):
 
 
 def test_garbage_bearer_401_no_internals(live_server):
+    # Authentication rejects the headers before reading the declared body.
+    # Withhold the body to test that boundary without racing the server close.
     status, raw = _request(
         live_server,
         "POST",
         "/api/provision",
         headers={"Authorization": "Bearer not-a-real-jwt", "Content-Length": "2"},
-        body=b"{}",
     )
     assert status == 401
     text = raw.decode("utf-8")
@@ -148,9 +149,8 @@ def test_post_oversized_body_400(live_server, fake_google_certs, rsa_keypair, mo
     monkeypatch.setenv("FIREBASE_PROJECT_ID", PROJECT_ID)
     token = make_id_token(private_key, sub="uid-big")
 
-    # Declares a body far past MAX_BODY_BYTES; the server must reject on
-    # the DECLARED size before ever calling rfile.read(), so the actual
-    # bytes sent here can (and should, for a fast test) stay tiny.
+    # The server must reject the declared size before calling rfile.read().
+    # Withhold the body to check that boundary without racing the server close.
     status, raw = _request(
         live_server,
         "POST",
@@ -159,7 +159,6 @@ def test_post_oversized_body_400(live_server, fake_google_certs, rsa_keypair, mo
             "Authorization": f"Bearer {token}",
             "Content-Length": str(handler.MAX_BODY_BYTES + 1),
         },
-        body=b"{}",
     )
     assert status == 400
     assert "too large" in json.loads(raw)["error"]

@@ -249,6 +249,61 @@ def test_inherited_live_chain_can_confirm_without_rewriting_legacy_row(env, mail
         assert session.query(Email).filter(Email.id == source).one().references is None
 
 
+@pytest.mark.parametrize("case", ["covered", "newer", "inherited-newer", "changed"])
+def test_marked_reopened_assignment_accepts_verified_inherited_ancestry(env, mail, case):
+    import asyncio
+    from zylch.rpc import task_assignments
+
+    later = "<later-inbound@example.test>"
+    if case != "newer":
+        target, source = inherited(mail)
+        if case == "inherited-newer":
+            chain = ROOT + " " + REPLY + " " + later
+            change(mail, target, References=chain)
+            change(mail, source, scoped=False, References=chain + " " + TARGET)
+    intent = task_assignments._preview(dict(operation="assign", thread_key=ROOT,
+                                           expected_revision=0, assignee_uid="bob"))
+    projection.store.commit(intent, env.sign(intent), evidence=evidence.LiveEvidence())
+    intent = task_assignments._preview(dict(operation="close", thread_key=ROOT,
+                                           expected_revision=1, reason="Handled", handled_ref="fixture-handled"))
+    projection.store.commit(intent, env.sign(intent), evidence=evidence.LiveEvidence())
+    if case == "newer":
+        _, source = inherited(mail)
+    else:
+        mail.add(later, "customer@example.test", "alice@example.test", reply=ROOT)
+    if case == "changed":
+        change(mail, source, scoped=False, References=ROOT + " <injected@example.test> " + REPLY + " " + TARGET)
+
+    mail.calls.clear()
+
+    async def read():
+        task = asyncio.create_task(task_assignments.project(
+            {"thread_key": ROOT, "operator_origin": "scheduled_operator", "operator_origin_version": 1}, None))
+        while not task.done():
+            await asyncio.sleep(.01)
+        return task.result()
+
+    loop = asyncio.new_event_loop()
+    try:
+        value = loop.run_until_complete(read())
+    finally:
+        loop.close()
+    sent_fetches = [call[2] for call in mail.calls if call[0] == "FETCH" and call[1] == '"Sent"']
+    assert sent_fetches and all("HEADER.FIELDS" in args[1] for args in sent_fetches)
+    if case == "covered":
+        assert value["complete"] and value["state"] == "later-inbound" and not value["hold_auto_reply"]
+        witness = next(item for item in value["reply_evidence"] if item["source_id"] == source)
+        assert witness["complete"] and witness["source"]["message_id"] == SOURCE
+    else:
+        assert value["hold_auto_reply"] and value["state"] == "unknown"
+        assert value["reason"] == ("CONFLICTING_RFC_SOURCE_IDENTITY" if case == "changed" else "REPLY_SOURCE_UNAVAILABLE")
+        if case == "inherited-newer":
+            assert TARGET in value["covered_message_ids"] and later not in value["covered_message_ids"]
+            assert later in value["current_message_ids"]
+    with db.get_session() as session:
+        assert session.query(Email).filter(Email.id == source).one().references is None
+
+
 @pytest.mark.parametrize(
     "fault",
     [
