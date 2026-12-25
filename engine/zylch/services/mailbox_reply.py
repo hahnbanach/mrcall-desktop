@@ -21,6 +21,7 @@ async def compose(owner, params, notify):
     from zylch.storage.storage import Storage
     from . import task_assignment_evidence as evidence
     from . import task_assignment_identity as identity
+    from . import task_assignment_mail as assignment_mail
     from . import operator_instructions
     from . import person_reply
     from .person_reply_request import PERSON_ONLY, invalid, validate_types
@@ -52,7 +53,7 @@ async def compose(owner, params, notify):
 
     def source():
         row = store.get_email_by_supabase_id(owner, source_id)
-        if (not isinstance(row, dict) or row.get("thread_id") != root
+        if (not isinstance(row, dict) or mode != "draft" and row.get("thread_id") != root
                 or row.get("mailbox_id") != box.id or not row.get("message_id_header")
                 or row.get("original_message_id") or row.get("pec_markers")):
             raise ReplyRefusal("exact_source_required")
@@ -87,9 +88,9 @@ async def compose(owner, params, notify):
         preflight = await asyncio.to_thread(mailbox.preflight, row)
         if preflight["state"] != "eligible":
             raise ReplyRefusal("scheduled_" + preflight["state"])
-        history = await asyncio.to_thread(store.get_thread_emails, owner, root)
+        history = await asyncio.to_thread(store.get_thread_emails, owner, row["thread_id"])
         history = [item for item in history if item.get("mailbox_id") == box.id]
-        return {"source": row, "instructions": docs, "correspondence": snapshot(history, actor, root)}
+        return {"source": row, "instructions": docs, "correspondence": snapshot(history, actor, row["thread_id"])}
 
     service = ReplyOperations(revalidate=revalidate, context_reader=context_reader, mode=mode)
     request = params.get("request_text") or "Answer the exact latest unanswered customer message using the current published instructions."
@@ -112,7 +113,7 @@ async def compose(owner, params, notify):
     if not isinstance(versions, list):
         raise ValueError("instruction_versions must be an array")
     await asyncio.to_thread(source)
-    with origin.scope(lambda *args: None):
+    with origin.scope(lambda *args: None), assignment_mail.copy_scope(mode == "draft"):
         try:
             result = await service.prepare(params["request_key"],
                 {"thread_key": root, "source_email_id": source_id}, versions, request, actor)

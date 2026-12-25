@@ -8,6 +8,25 @@ import uuid
 from typing import Any
 
 
+def report_refusal(stage, error=None):
+    """Use only a literal condition from assignment source, never exception payloads."""
+    from zylch.qonto.logging import assignment_reason
+
+    code = stage
+    location = error.__traceback__ if error is not None else None
+    if location is not None:
+        while location.tb_next is not None:
+            location = location.tb_next
+        source = location.tb_frame.f_code
+        # All named predicate messages are literals in the assignment implementation.
+        if (isinstance(error, AssignmentError) and source.co_filename.rsplit("/", 1)[-1].startswith("task_assignment_")
+                and error.args and isinstance(error.args[0], str) and error.args[0] in source.co_consts):
+            code = re.sub(r"[^A-Z0-9]+", "_", error.args[0].upper()).strip("_")
+        else:
+            code = re.sub(r"[^A-Z0-9_]+", "_", f"{stage}_{type(error).__name__}_{source.co_name}".upper()).strip("_")
+    assignment_reason(code)
+
+
 class AssignmentError(ValueError):
     def __init__(self, message: str, code: int = -32060) -> None:
         self.code = code

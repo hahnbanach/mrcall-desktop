@@ -11,7 +11,7 @@ from . import task_assignment_mail as mail
 from . import task_assignment_store as store
 from . import task_assignment_sent_index as sent_index
 from . import task_assignment_trust as trust
-from .task_assignment_types import AssignmentError, identifier, thread
+from .task_assignment_types import report_refusal, AssignmentError, identifier, thread
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +63,7 @@ def project(root: str) -> dict:
                     "failed", root, started, error=error)
         if value is None:
             raise
+        report_refusal("PROJECTION_CLEANUP_FAILED", error)
         value.update(
             complete=False, state="unknown", hold_auto_reply=True, reason="SOURCE_UNAVAILABLE"
         )
@@ -95,7 +96,7 @@ class _EarlyReplies(list):
 
 
 def _early_replies(actor, current, known, root, deadline, **read_scope):
-    own = set(current["members"][actor.uid])
+    own = mail.member_senders(actor, current)
     candidates, mids = {}, set()
     try:
         for row in known:
@@ -254,14 +255,28 @@ def _project(root: str, deadline: float) -> dict:
             snapshot = evidence.snapshot(root, deadline=deadline)
             value["current_inbound"] = snapshot["covered_inbound"]
             value["current_message_ids"] = message_ids(snapshot["covered_inbound"])
-            state = "later-inbound" if set(snapshot["covered_inbound"]) - set(task["covered_inbound"]) else "closed"
+            current_ids, covered_ids = (value["current_message_ids"], value["covered_message_ids"]) if mail.copy_mode.get() else (snapshot["covered_inbound"], task["covered_inbound"])
+            state = "later-inbound" if set(current_ids) - set(covered_ids) else "closed"
             value.update(complete=True, state=state, hold_auto_reply=state != "later-inbound",
                          reason="NEW_INBOUND_AFTER_CLOSE" if state == "later-inbound" else "HANDLED_ACKNOWLEDGED")
+            if mail.copy_mode.get() and state == "later-inbound":
+                for item in sent_index.candidates(actor, current, mail.rows(actor, root, deadline=deadline), root, deadline=deadline):
+                    sent_row = mail.scoped_source(actor, item["source_id"]) if "source_id" in item else {}
+                    if not sent_row or (set(current_ids) - set(covered_ids)).intersection(mail.references(sent_row.get("in_reply_to") or "") + mail.references(sent_row.get("references") or "")):
+                        value.update(complete=False, state="unknown", hold_auto_reply=True, reason="REPLY_SOURCE_UNAVAILABLE")
+                        report_refusal("SENT_REPLY_AFTER_COVERAGE")
+                        break
         else:
             known = mail.rows(actor, root, deadline=deadline)
             aliases = {alias for group in current["members"].values() for alias in group}
+            primary = mail.primary_id(actor.mailbox) if mail.copy_mode.get() else None
+            if primary:
+                aliases.update(mail.member_senders(actor, current))
+                if not any(row["mailbox_id"] == primary for row in known):
+                    value["reason"] = "PRIMARY_MAILBOX_REQUIRED"
+                    return value
             value["current_message_ids"] = sorted({row["message_id_header"] for row in known
-                                                   if not mail.addresses(row["from_email"] or "") <= aliases})
+                                                   if (not primary or row["mailbox_id"] == primary) and not mail.addresses(row["from_email"] or "") <= aliases})
             if task:
                 # Active company ownership is authoritative even without closure IO.
                 value.update(complete=True, state="assigned", hold_auto_reply=True,
@@ -296,10 +311,12 @@ def _project(root: str, deadline: float) -> dict:
                     raise AssignmentError("Ownership evidence deadline exceeded")
                 value["reply_evidence"] = replies
                 if any(not item["complete"] for item in replies):
+                    report_refusal("REPLY_SOURCE_UNAVAILABLE")
                     value["reason"] = "REPLY_SOURCE_UNAVAILABLE"
                 elif any(item["judgement"] in _HOLDING for item in replies):
                     # Only after the complete Sent membership, read above.
-                    if (full or recheck) and _member_hold_lapsed(actor, known, replies, aliases):
+                    expiry_rows = [row for row in known if not primary or row["mailbox_id"] == primary or any(item.get("source_id") == row["id"] for item in replies)]
+                    if (full or recheck) and _member_hold_lapsed(actor, expiry_rows, replies, aliases):
                         logger.info("[tasks.assignment] member hold expired")
                         value.update(complete=True, state="normal", hold_auto_reply=False,
                                      reason="MEMBER_ACTIVITY_HOLD_EXPIRED")
@@ -327,7 +344,7 @@ def _project(root: str, deadline: float) -> dict:
             value.update(authoritative_thread_key=root, component_thread_keys=[root], component_scope_present=False,
                          current_message_ids=[root] if verified else [], reply_evidence=[])
         _diagnostic("assignment.source.failed", "failed", root, started, error=error)
-        logger.warning("[tasks.assignment] projection held type=%s", type(error).__name__)
+        report_refusal("PROJECTION_SOURCE_UNAVAILABLE", error)
         value.update(
             complete=False, state="unknown", hold_auto_reply=True, reason="SOURCE_UNAVAILABLE"
         )

@@ -91,7 +91,9 @@ keep their own attribution. The copy of sent mail written by
 parent lookup are scoped to the primary. `Storage.get_email_by_id` is
 exact with a `mailbox_id`; without one it returns the unique match, the
 first stored copy when the rows are copies of one message, and raises
-`ValueError` when they differ.
+`ValueError` when they differ. Shared thread reads return the physical rows
+with their own UUIDs, including copies in different active mailboxes under
+the requested thread ID.
 
 ## Sync per mailbox
 

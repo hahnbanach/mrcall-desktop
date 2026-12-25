@@ -76,7 +76,7 @@ profile's private `diagnostics.events` response for the request trace. Match
 it to an active row from `mailboxes.list` by taking the lowercase hexadecimal
 SHA-256 of the row's UTF-8 `id`. This also distinguishes identical masked labels.
 In dev6, an unrelated active mailbox could make an entire projection unavailable.
-Starting with hosted dev7, an unassigned thread whose archived component is
+In strict projection, an unassigned thread whose archived component is
 wholly in the actor's verified mailboxes can be projected even if the profile
 also connects mailboxes verified to other company members. Provider reads
 remain inside the actor's verified mailboxes. A complete Sent scan includes
@@ -85,6 +85,24 @@ Before returning a result based on this narrower scope, the engine rechecks
 membership, active mailbox bindings and the thread rows. A mixed component,
 an unbound active address or a source whose mailbox cannot be identified stays
 held. Direct source confirmation and closure keep their existing full checks.
+
+The marked scheduled draft admission uses the profile's active primary
+mailbox. Copies with an equal RFC Message-ID and
+sender address collapse to one logical mail. The primary row represents it
+with its UUID. Different senders or duplicate identities within one mailbox
+hold. An absent primary conversation holds, and Sent observations include all
+active mailboxes. The draft writer rechecks component authority and the exact
+primary source under its reservation. The bound inventory contains only active
+mailboxes, with at most 20 entries and a SQLite deadline on the read. Signed
+operations, scheduled sends, person requests and unmarked assignment projection
+retain strict admission. Shared thread and reply-need reads return their
+ordinary results, so the kernel's unmarked assignment guard can still hold
+duplicate-copy conversations.
+Copy-scoped provider reads use metadata-only logging. Refusals write stable
+condition codes through private RPC logging without message data or exception
+contents. The strict task-source diagnostic identifies an unreadable stored
+mail by its UUID, without exception text. The evidence query closes its
+result even when identifier parsing raises.
 
 The engine reads public trust at the fixed path
 `/etc/mrcalld/assignment-trust/<space-id>.json`. Version 1 requires exactly:

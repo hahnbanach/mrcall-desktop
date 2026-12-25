@@ -884,9 +884,10 @@ async def _admit_operator_reply(owner_id, draft, notify):
         actor, space, _ = evidence.admission()
         if owner_id != actor.mailbox:
             raise AssignmentError('Scheduled reply profile owner mismatch')
+        scope = [Email.mailbox_id == mail.primary_id(owner_id)] if mail.copy_mode.get() else []
         with db.get_engine().connect() as conn:
             found = list(conn.execute(select(Email.__table__).where(
-                Email.owner_id == actor.mailbox, Email.message_id_header == target,
+                Email.owner_id == actor.mailbox, Email.message_id_header == target, *scope,
             ).limit(2)).mappings())
         if len(found) != 1:
             raise AssignmentError('Exact scheduled reply original unavailable')

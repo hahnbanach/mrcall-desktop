@@ -61,12 +61,19 @@ def mailbox_effect(owner, fields):
             raise AssignmentError("Person request source changed before mailbox effect")
         projected = None
     else:
+        inventory = mail.mailbox_digest(actor) if mail.copy_mode.get() else None
         projected = projection.project(root)
         if (not projected.get("complete") or projected.get("hold_auto_reply")
                 or target not in projected.get("current_message_ids", [])
                 or target not in projected.get("component_thread_keys", [])
                 or any(ref not in projected.get("component_thread_keys", []) for ref in refs)):
             raise AssignmentError("Assignment scope holds this mailbox effect")
+        if mail.copy_mode.get():
+            primary = mail.primary_id(actor.mailbox)
+            sources = [row for row in mail.rows(actor, root) if row["mailbox_id"] == primary and row["message_id_header"] == target]
+            if len(sources) != 1 or fields.get("source_id") not in (None, sources[0]["id"]):
+                raise AssignmentError("Primary draft source unavailable")
+            source = mail.row_identity(sources[0])
     with project_store.connection(space, write=True) as (conn, _):
         from . import task_assignment_store as store
         store._admit(actor, space, conn)
@@ -83,6 +90,13 @@ def mailbox_effect(owner, fields):
                     or keys != projected["component_thread_keys"]
                     or task != projected["task"] or task and task["state"] == "assigned"):
                 raise AssignmentError("Assignment changed before mailbox effect", -32061)
+            if mail.copy_mode.get():
+                if mail.mailbox_digest(actor, conn, "assignment_profile") != inventory:
+                    raise AssignmentError("Mailbox inventory changed before draft effect")
+                locked_primary = mail.primary_id(actor.mailbox, conn, "assignment_profile")
+                locked_source = [row for row in mail.rows(actor, root, conn, "assignment_profile") if row["id"] == source["id"] and row["mailbox_id"] == locked_primary]
+                if len(locked_source) != 1 or mail.row_identity(locked_source[0]) != source:
+                    raise AssignmentError("Primary draft source changed before mailbox effect")
         from .operator_reply_operations import check_mailbox_write
         check_mailbox_write(owner, conn)
         yield

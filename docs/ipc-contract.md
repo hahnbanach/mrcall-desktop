@@ -309,8 +309,10 @@ the same domain is never the user.
 
 Every row belongs to one mailbox (`mailbox_id`, see `mailboxes.*`); rows
 of a removed mailbox are absent from every list, search and count. A
-message delivered to two mailboxes is two rows (one per mailbox) in one
-thread.
+message delivered to two mailboxes is two rows (one per mailbox).
+`emails.list_by_thread` returns the physical rows matching the requested
+thread ID in chronological order. Copies with different stored thread IDs
+remain in their respective threads.
 
 | Method | Declared parameters | Returns |
 |---|---|---|

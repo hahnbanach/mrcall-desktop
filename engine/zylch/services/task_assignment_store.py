@@ -13,7 +13,7 @@ from zylch.storage.assigned_task_models import AssignedTask, AssignedTaskEvent, 
 from . import task_assignment_approval as approval
 from . import task_assignment_identity as identity
 from . import task_assignment_trust as trust
-from .task_assignment_types import AssignmentError, digest, thread, validate_intent
+from .task_assignment_types import report_refusal, AssignmentError, digest, thread, validate_intent
 
 logger = logging.getLogger(__name__)
 T, E, R = AssignedTask.__table__, AssignedTaskEvent.__table__, AssignedTaskReceipt.__table__
@@ -90,7 +90,8 @@ def get(thread_key: str, *, deadline=None) -> dict:
         try:
             row, authoritative, keys = authority(actor, space, thread_key, conn, deadline=deadline)
             complete = True
-        except AssignmentError:
+        except AssignmentError as error:
+            report_refusal("AUTHORITY_UNAVAILABLE", error)
             row = conn.execute(select(T).where(T.c.space_id == space, T.c.thread_key == thread_key)).mappings().one_or_none()
             authoritative, keys, complete = thread_key, [thread_key], False
         events = (

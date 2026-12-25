@@ -16,7 +16,7 @@ from contextlib import ExitStack, contextmanager
 
 from zylch.email import mailboxes
 from . import task_assignment_mail as mail
-from .task_assignment_types import AssignmentError
+from .task_assignment_types import report_refusal, AssignmentError
 
 
 @dataclass
@@ -86,8 +86,8 @@ def _entry(actor, box, scope, deadline):
         _entries_lock.release()
 
 
-def _component_headers(client, folder, scoped, root, state, deadline):
-    keys = {root}
+def _component_headers(client, folder, scoped, root, state, deadline, *, extra_keys=()):
+    keys = {root, *extra_keys}
     for row in scoped:
         keys.add(mail.thread(row["message_id_header"]))
         keys.update(mail.references(row.get("references") or ""))
@@ -325,14 +325,16 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                     raise AssignmentError("Actual Sent folder unavailable")
                 state = client.examine_existing(entry.folder, deadline=deadline)
                 scoped = [row for row in known if row["mailbox_id"] == box.id]
-                component_key = (root, mail.row_digest(scoped))
+                search = mail.preferred(known, mail.primary_id(actor.mailbox)) if mail.copy_mode.get() else scoped
+                extra_keys = [alias for row in known if (alias := mail.thread_alias(row))] if mail.copy_mode.get() else []
+                component_key = (root, mail.row_digest(known), tuple(sorted(set(extra_keys)))) if mail.copy_mode.get() else (root, mail.row_digest(scoped))
                 if state != entry.state or component_key != entry.component_key:
                     entry.headers = {}
                     entry.state = None
                     entry.component_key = None
-                    headers = _component_headers(client, entry.folder, scoped, root, state, deadline)
+                    headers = _component_headers(client, entry.folder, search, root, state, deadline, extra_keys=extra_keys) if extra_keys else _component_headers(client, entry.folder, search, root, state, deadline)
                     entry.headers, entry.state, entry.component_key = headers, state, component_key
-                aliases = set(current["members"][actor.uid])
+                aliases = mail.member_senders(actor, current, box)
                 related = []
                 scoped = [row for row in known if row["mailbox_id"] == box.id]
                 ancestry = {row["message_id_header"]: row for row in scoped}
@@ -343,6 +345,8 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                     _correspondence(actor, box, root, scoped, duplicate, 2, deadline,
                                     entry.folder, state)
                     raise AssignmentError("Ambiguous scoped RFC identity")
+                if mail.copy_mode.get():
+                    ancestry = {row["message_id_header"]: row for row in search}
                 provider_ids = set()
                 duplicate_ids = set()
                 for header in entry.headers.values():
@@ -354,8 +358,8 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                 # Only purported exact-root ancestry can hold this thread. A
                 # malformed unrelated historical message is not a global veto.
                 children = {}
-                component_ids = {root}
-                for row in scoped:
+                component_ids = {root, *extra_keys}
+                for row in search:
                     component_ids.add(row["message_id_header"])
                     component_ids.update(mail.references(row.get("references") or ""))
                     component_ids.update(mail.references(row.get("in_reply_to") or ""))
@@ -393,11 +397,11 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                         continue
                     if time.monotonic() >= deadline:
                         raise AssignmentError("Sent observation deadline exceeded")
-                    if not mail.addresses(header["from_email"]) <= aliases:
+                    if not mail.copy_mode.get() and not mail.addresses(header["from_email"]) <= aliases:
                         continue
                     if header["message_id"] == root:
                         continue
-                    if mail.belongs({**header, "mailbox_id": box.id}, root, graph):
+                    if mail.copy_mode.get() or mail.belongs({**header, "mailbox_id": box.id}, root, graph):
                         related.append(uid)
                 if len(related) > 20:
                     raise AssignmentError("Reply candidates exceed bounds")
@@ -419,6 +423,7 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                     _correspondence(actor, box, root, scoped, header["message_id"],
                                     len(matches), deadline, entry.folder, state, uid)
                     if len(matches) != 1:
+                        report_refusal("SENT_REPLY_NOT_SYNCED")
                         result.append({"complete": False, "judgement": "UNKNOWN",
                                        "reason": "SENT_REPLY_NOT_SYNCED", "source": None})
                     else:

@@ -20,7 +20,7 @@ from zylch.utils.msgid import plain_thread_id
 from . import task_assignment_identity as identity
 from . import task_assignment_mail as mail
 from . import task_assignment_trust as trust
-from .task_assignment_types import AssignmentError, digest, identifier, thread
+from .task_assignment_types import report_refusal, AssignmentError, digest, identifier, thread
 
 logger = logging.getLogger(__name__)
 
@@ -264,7 +264,10 @@ def reply(source_id: str, root: str, *, deadline=None, mailbox_scope=None) -> di
         if box is None or box.removed:
             raise AssignmentError("Scoped reply mailbox unavailable")
         mid = thread(row["message_id_header"])
-        scoped = [item for item in mail.rows(actor, root, deadline=deadline) if item["mailbox_id"] == box.id]
+        known = mail.rows(actor, root, deadline=deadline)
+        scoped = mail.preferred(known, mail.primary_id(actor.mailbox)) if mail.copy_mode.get() else [item for item in known if item["mailbox_id"] == box.id]
+        if mail.copy_mode.get():
+            scoped = [item for item in scoped if item["message_id_header"] != row["message_id_header"]] + [row]
         if not mail.belongs(row, root, scoped, deadline=deadline):
             raise AssignmentError("Scoped reply thread mismatch")
         provider_guard = ExitStack()
@@ -292,7 +295,7 @@ def reply(source_id: str, root: str, *, deadline=None, mailbox_scope=None) -> di
         for actual, stored in (("to", "to_email"), ("cc", "cc_email")):
             if mail.addresses(message.get(actual) or "") != mail.addresses(row[stored] or ""):
                 raise AssignmentError("Scoped and actual reply recipients differ")
-        aliases = set(current["members"][actor.uid])
+        aliases = mail.member_senders(actor, current, box)
         senders = mail.addresses(message.get("from_email") or "")
         if (
             len(senders) != 1
@@ -412,14 +415,13 @@ def reply(source_id: str, root: str, *, deadline=None, mailbox_scope=None) -> di
             reason="NEEDS_HUMAN_VERIFICATION" if own_target else ("AUTOMATIC_REPLY" if automatic else "NEEDS_HUMAN_VERIFICATION"),
         )
     except Exception as error:
-        logger.warning(
-            "[tasks.assignment] reply evidence unavailable type=%s", type(error).__name__
-        )
+        report_refusal("REPLY_EVIDENCE_UNAVAILABLE", error)
     finally:
         if provider_guard is not None:
             try:
                 provider_guard.close()
-            except Exception:
+            except Exception as error:
+                report_refusal("PROVIDER_CLEANUP_FAILED", error)
                 result.update(complete=False, judgement="UNKNOWN", reason="SOURCE_UNAVAILABLE", source=None, digest=None)
     return result
 
@@ -456,7 +458,10 @@ def _member_activity(source_id, root, *, deadline, local_hint=False, mailbox_sco
         box = next((item for item in boxes if item.id == row["mailbox_id"] and not item.removed), None)
         if box is None:
             raise AssignmentError("Member observation mailbox unavailable")
-        scoped = [item for item in mail.rows(actor, root, deadline=deadline) if item["mailbox_id"] == box.id]
+        known = mail.rows(actor, root, deadline=deadline)
+        scoped = mail.preferred(known, mail.primary_id(actor.mailbox)) if mail.copy_mode.get() else [item for item in known if item["mailbox_id"] == box.id]
+        if mail.copy_mode.get():
+            scoped = [item for item in scoped if item["message_id_header"] != row["message_id_header"]] + [row]
         if not mail.belongs(row, root, scoped, deadline=deadline):
             raise AssignmentError("Member observation source component differs")
         with provider_client(actor, box, root, deadline) as client:
@@ -477,7 +482,7 @@ def _member_activity(source_id, root, *, deadline, local_hint=False, mailbox_sco
                     raise AssignmentError("Exact live member activity unavailable")
                 message = found[0]
                 senders = mail.addresses(message.get("from_email") or "")
-                if (len(senders) != 1 or not senders <= set(current["members"][actor.uid])
+                if (len(senders) != 1 or not senders <= mail.member_senders(actor, current, box)
                         or senders != mail.addresses(row["from_email"] or "") or message.get("pec_markers")):
                     raise AssignmentError("Member observation sender differs")
                 actual_refs = mail.references(message.get("references") or "")
@@ -535,7 +540,7 @@ def _member_activity(source_id, root, *, deadline, local_hint=False, mailbox_sco
         state = _observation.get()
         if state is not None:
             state.envelopes.pop(source_id, None)
-        logger.warning("[tasks.assignment] member activity unavailable type=%s", type(error).__name__)
+        report_refusal("MEMBER_ACTIVITY_UNAVAILABLE", error)
         status = _ActivityStatus.UNKNOWN
         result.update(complete=False, judgement="UNKNOWN", reason="SOURCE_UNAVAILABLE", source=None, digest=None)
     return _MemberActivity(status, result if status in {_ActivityStatus.POSITIVE, _ActivityStatus.UNKNOWN} else None)
@@ -615,12 +620,13 @@ def malformed_own_sent(root: str, *, deadline=None) -> dict:
         result.update(complete=True, judgement="MALFORMED_OWN_SENT_REQUIRES_HUMAN_VERIFICATION",
                       reason="NEEDS_HUMAN_VERIFICATION", source=source, digest=digest(source))
     except Exception as error:
-        logger.warning("[tasks.assignment] malformed source unavailable type=%s", type(error).__name__)
+        report_refusal("MALFORMED_SOURCE_UNAVAILABLE", error)
     finally:
         if guard is not None:
             try:
                 guard.close()
-            except Exception:
+            except Exception as error:
+                report_refusal("PROVIDER_CLEANUP_FAILED", error)
                 result.update(complete=False, judgement="UNKNOWN", reason="SOURCE_UNAVAILABLE", source=None, digest=None)
     return result
 
@@ -634,6 +640,11 @@ def snapshot(root: str, *, deadline=None) -> dict:
     boxes = mail.configured(actor, current)
     box_digest = mail.mailbox_digest(actor)
     all_aliases = {alias for aliases in current["members"].values() for alias in aliases}
+    if mail.copy_mode.get():
+        primary = mail.primary_id(actor.mailbox)
+        all_aliases.update(box.address.lower() for box in boxes)
+        boxes = [box for box in boxes if box.id == primary]
+        known = [row for row in mail.preferred(known, primary) if row["mailbox_id"] == primary]
     inbound_rows = [
         row for row in known if not mail.addresses(row["from_email"] or "") <= all_aliases
     ]

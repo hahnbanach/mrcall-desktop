@@ -9,6 +9,7 @@ from functools import wraps
 _progress = ContextVar("finance_progress", default=None)
 _private = ContextVar("finance_private_logs", default=False)
 _safe_event = ContextVar("finance_safe_log", default=None)
+_assignment_reason = ContextVar("assignment_reason", default=None)
 
 _installed = False
 
@@ -25,7 +26,10 @@ def install():
 
         if _private.get() or history.is_managed():
             event = _safe_event.get()
-            if event is None:
+            reason = _assignment_reason.get()
+            if reason is not None and record.name == "zylch.services.task_assignment_types":
+                record.msg, record.args = "assignment.evidence reason=%s", (reason,)
+            elif event is None:
                 record.msg = "[finance] logger=%s level=%s event=processing"
                 record.args = (record.name, record.levelname)
             else:
@@ -78,3 +82,13 @@ def progress_scope(callback):
         yield
     finally:
         _progress.reset(token)
+
+
+def assignment_reason(code):
+    if not re.fullmatch(r"[A-Z0-9_]{1,128}", code):
+        code = "EVIDENCE_UNAVAILABLE"
+    token = _assignment_reason.set(code)
+    try:
+        logging.getLogger("zylch.services.task_assignment_types").warning("assignment.evidence reason=%s", code)
+    finally:
+        _assignment_reason.reset(token)

@@ -112,6 +112,11 @@ Scheduled calls carry `operator_origin: "scheduled_operator"` and
 existing drafts and assignment eligibility before generation. Existing drafts
 remain for human review in either mode. Draft mode creates one mailbox draft;
 send mode composes and dispatches without creating a draft resource.
+The marked scheduled draft admission groups archived copies by RFC Message-ID and sender address,
+using the active primary row as its exact source. Other active mailboxes
+contribute Sent evidence. Scheduled transmission retains strict archive admission.
+Shared discovery and assignment reads retain the same contract for all callers.
+Kernel v0.78.2 may therefore hold a conversation before calling draft admission.
 Full-MIME source matching normalizes surrounding header whitespace and requires
 one nondefective Message-ID header on exactly one source message. Missing or
 ambiguous source identity refuses before generation.
