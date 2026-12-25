@@ -261,9 +261,9 @@ Named for the second run, because the script cannot read their evidence:
 
    Each time `quick_check` was clean, no task changed, and the engine started with its lock and its log. The sync rounds
    after it put no moved row back.
-6. Final proof on a conversation between our own addresses: done in the night from 24 to 25 December with cs-kernel
-   `v0.78.1` on support@'s clone. The first part ran on engine release `hosted-engine-0.1.57.dev90`, the end on `dev91`,
-   which has section 6.
+6. Final proof on a conversation between our own addresses: done on support@'s clone in the night from 24 to 25
+   December. The first part, until 19:50 UTC, ran with cs-kernel `v0.78.1` on engine release
+   `hosted-engine-0.1.57.dev90`. The end, from 00:18 UTC, ran with cs-kernel `v0.78.2` on `dev91`, which has section 6.
 
    | UTC | Step | Result |
    |---|---|---|
@@ -292,7 +292,7 @@ Named for the second run, because the script cannot read their evidence:
 
 ### 6. The task of an answered conversation closes at the next mail sync
 
-The proof of step 6 showed that a sent reply closes no task on Support. The task detection closes the tasks of a
+Step 6 showed on dev90 that a sent reply closes no task on Support. The task detection closes the tasks of a
 conversation when it reads our reply (`workers/task_creation_email.py`, `user_reply`). It asks no model for that, but it
 runs only inside a paid run, and it reads the replies after the conversations that need the model.
 
@@ -321,8 +321,8 @@ mailbox failures and conditional closure. Paid detection tests cover the standal
 
 The read-only count at 21:34 UTC on 24 December named nine answered tasks: four on Support, three on Café 124, one each
 on x59G and HxiZ. The first sync on dev91 (25 December, 00:18 UTC) closed the three on Café 124 and two on Support. The
-other two on Support stay open, because the mail they were made from is no longer stored. A tenth task was made after its
-reply and stays open.
+other two on Support stayed open, because the mail they were made from is no longer stored; they were closed by hand at
+00:28 UTC, and the reason names our answers of 8 October. A tenth task was made after its reply and stays open.
 
 **Not in this release:** `tasks.reanalyze`, which the hosted engines refuse, and a share of the attempts reserved for the
 task detection. Both concern the protection of the spending and stand in `engine/docs/harness-backlog.md`.
