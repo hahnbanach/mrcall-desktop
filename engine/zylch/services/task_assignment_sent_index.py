@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from contextlib import ExitStack, contextmanager
 
 from zylch.email import mailboxes
+from zylch.utils.msgid import imap_or, imap_thread_terms, read_identifiers
 from . import task_assignment_mail as mail
 from .task_assignment_types import AssignmentError
 
@@ -95,24 +96,21 @@ def _component_headers(client, folder, scoped, root, state, deadline):
     searched, observed_uids, headers = set(), set(), {}
     query_bytes, requests = 0, 0
     byte_budget = [32 * 1024 * 1024]
-    while keys - searched:
+    while True:
         if time.monotonic() >= deadline:
             raise AssignmentError("Sent observation deadline exceeded")
         if len(keys) > mail.MAX_MESSAGES:
             raise AssignmentError("Sent component exceeds identity bounds")
-        batch, terms, length = [], [], 2
-        for key in sorted(keys - searched):
-            quoted = key.replace("\\", "\\\\").replace('"', '\\"')
-            term = f'(OR HEADER Message-ID "{quoted}" OR HEADER References "{quoted}" HEADER In-Reply-To "{quoted}")'
+        pending_terms = {term for key in keys for term in imap_thread_terms(key)} - searched
+        if not pending_terms:
+            break
+        batch, length = [], 2
+        for term in sorted(pending_terms):
             if batch and (len(batch) >= 32 or length + len(term) + 5 > 16384):
                 break
-            batch.append(key)
-            terms.append(term)
+            batch.append(term)
             length += len(term) + 5
-        query = terms[-1]
-        for term in reversed(terms[:-1]):
-            query = "OR " + term + " " + query
-        query = "(" + query + ")"
+        query = imap_or(batch)
         query_bytes += len(query)
         requests += 1
         if requests > 128 or query_bytes > 4 * 1024 * 1024:
@@ -128,8 +126,8 @@ def _component_headers(client, folder, scoped, root, state, deadline):
             raise AssignmentError("Sent component exceeds message bounds")
         for uid, header in found.items():
             mid = header["message_id"]
-            raw = ((header.get("references") or "") + " " + (header.get("in_reply_to") or "")).split()
-            if mid not in keys and not keys.intersection(raw):
+            parents = read_identifiers(header.get("references")) + read_identifiers(header.get("in_reply_to"))
+            if mid not in keys and not keys.intersection(parents):
                 continue
             mail.thread(mid)
             refs = mail.references(header.get("references") or "")
@@ -362,12 +360,10 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                 relevant_ids = set(component_ids)
                 for header in [*ancestry.values(), *entry.headers.values()]:
                     mid = header.get("message_id") or header.get("message_id_header")
-                    raw_refs = header.get("references") or ""
-                    raw_reply = header.get("in_reply_to") or ""
-                    if (component_ids & set((raw_refs + " " + raw_reply).split())
-                            or mid in component_ids):
+                    parents = read_identifiers(header.get("references")) + read_identifiers(header.get("in_reply_to"))
+                    if component_ids & set(parents) or mid in component_ids:
                         relevant_ids.add(mid)
-                    for parent in (raw_refs + " " + raw_reply).split():
+                    for parent in parents:
                         children.setdefault(parent, set()).add(mid)
                 pending = list(relevant_ids)
                 while pending:
@@ -381,7 +377,7 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                     header = ancestry.get(pending.pop())
                     if header is None:
                         continue
-                    for parent in ((header.get("references") or "") + " " + (header.get("in_reply_to") or "")).split():
+                    for parent in read_identifiers(header.get("references")) + read_identifiers(header.get("in_reply_to")):
                         if parent in ancestry and parent not in proof_ids:
                             proof_ids.add(parent)
                             pending.append(parent)
@@ -395,7 +391,7 @@ def candidates(actor, current, known, root, *, deadline, mailbox_scope=None):
                         raise AssignmentError("Sent observation deadline exceeded")
                     if not mail.addresses(header["from_email"]) <= aliases:
                         continue
-                    if header["message_id"] == root:
+                    if header["message_id"] == root and not (header.get("in_reply_to") or header.get("references")):
                         continue
                     if mail.belongs({**header, "mailbox_id": box.id}, root, graph):
                         related.append(uid)

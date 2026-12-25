@@ -60,10 +60,14 @@ def _completed(reply, saved, source) -> dict:
 
     draft_id = saved["draft_id"]
     try:
-        value = person_drafts.read(reply.service).values.get(draft_id)
+        drafts = person_drafts.read(reply.service)
+        value = drafts.values.get(draft_id)
     except Refusal as stop:
         raise Refusal(stop.cause, stop.detail, state="uncertain", certainty="unknown") from stop
+    reply.result["warnings"] += [warning for warning in drafts.warnings() if warning not in reply.result["warnings"]]
     if value is not None:
+        if not value["headers"]:
+            raise Refusal("drafts_unreadable", "named_draft_headers_unreadable", state="uncertain", certainty="unknown")
         current = person_drafts.outline(reply.owner, value)
         reply.result.update(to=current["to"], cc=current["cc"], subject=current["subject"],
                             bcc=person_drafts.people(value["headers"], "Bcc"))

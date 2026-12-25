@@ -22,9 +22,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 
-from .database import Base
+from .database import Base, EMAIL_IDENTIFIER_COLUMNS, odd_identifier_sql
 from zylch.utils.msgid import canonical_draft_thread_id
 
 # -------------------------------------------------------------------
@@ -198,6 +199,7 @@ class Email(DictMixin, Base):
     # NULL on every non-PEC row.
     original_message_id = Column(Text, nullable=True)
     pec_markers = Column(JSON(none_as_null=True), nullable=True)  # SQL NULL on ordinary mail
+    reply_to = Column(Text, nullable=True)  # NULL if sync has not read the header
 
     __table_args__ = (
         UniqueConstraint(
@@ -208,7 +210,9 @@ class Email(DictMixin, Base):
         ),
         # The first-copy rule (D2) correlates rows on the Message-ID header;
         # without this index the pickers and the ETA are quadratic.
-        Index("ix_emails_owner_message_id_header", "owner_id", "message_id_header"),
+        *(Index(f"ix_emails_owner_{column}", "owner_id", column) for column in EMAIL_IDENTIFIER_COLUMNS),
+        *(Index(f"ix_emails_odd_{column}", "owner_id", column, sqlite_where=text(odd_identifier_sql(column)))
+          for column in EMAIL_IDENTIFIER_COLUMNS),
     )
 
 

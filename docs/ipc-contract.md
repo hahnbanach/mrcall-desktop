@@ -854,18 +854,24 @@ is a normal result with one cause.
 | `cc` | Addresses that replace the Cc of the mail. `[]` means none; absent keeps it. |
 | `replace_draft_id` | Handle of the draft to overwrite. Its whole text becomes plain text, its Bcc stays and the old draft goes to Trash. |
 | `check` | `true` runs the same admission, addressing and context code, with no model call, no write and no stored operation. |
-| `own_addresses` | Up to 100 addresses that count as the company's own when a mail is chosen, beside those of the profile. They stay in Cc. |
+| `own_addresses` | Up to 100 addresses that count as the company's own when a mail is chosen, beside those of the profile. They are excluded from default Cc and from Reply-To. |
 | `instruction_versions` | The published instructions the caller has read. Other versions refuse with `instructions_changed`. |
 | `recover_only` | `true` only returns the stored outcome of `request_key`; an unknown key gives `request_key_conflict`. |
 
-A mail is answerable when it is in this thread, has a Message-ID and exactly one
-sender that is not the company's, and is not a certified receipt or an envelope
-without its original. It may lie in any mailbox the profile has or had: a customer
+A mail is answerable when it is in this thread, has a Message-ID and has a usable
+external reply address, and is not a certified receipt or an envelope without its
+original. The external addresses in Reply-To take precedence over the sender,
+including when a contact form uses an own sender. A legacy row gets one bounded
+mailbox lookup of its Reply-To. A failure asks the person to check the recipient.
+When no source is named and no other mail can be answered, the three newest
+legacy own-sender candidates are checked in order until one is answerable.
+A stored thread key without an identifier that joins several conversations
+requires an explicit source selection. It may lie in any mailbox the profile has or had: a customer
 who wrote to an additional mailbox, or to one that was switched off later, still
 gets an answer.
 
 - The draft is written in the primary mailbox and leaves from its address. The warning `other_mailbox` then names the mailbox the mail came to.
-- Copies share the Message-ID and sender address, using the original values for certified mail. Their usable stored thread IDs give one conversation. An empty or unusable ID adds no thread. When no source row is named, the primary's copy counts, else the copy of the mailbox added first; switched-off mailboxes come last. An explicit `source_email_id` supplies the exact source, including its sender, Cc, subject, text and threading headers. A repeated `request_key` may name another copy of that mail. A draft answering the same Message-ID counts as existing even if another sender shares that ID.
+- Copies share the Message-ID and sender address, using the original values for certified mail. Their usable stored thread IDs give one conversation. If a stored key is unusable, its threading headers can supply a valid root and join newer mail. When no source row is named, the primary's copy counts, else the copy of the mailbox added first; switched-off mailboxes come last. An explicit `source_email_id` supplies the exact source, including its sender, Cc, subject, text and threading headers. A repeated `request_key` may name another copy of that mail. A draft answering the same Message-ID counts as existing even if another sender shares that ID.
 - Our own answer to a mail of the conversation is in `newer_messages`, and gives the warning `already_answered`, under whatever thread ID it is stored.
 - The addresses of the profile's mailboxes and its declared aliases are the company's. What a mailbox sent itself is the company's in every copy, and stays so when the mailbox is switched off. When its former user writes to another mailbox, that mail can be answered, but it is chosen only when nobody else in the thread can be answered.
 - Drafts are read in the primary mailbox only. A draft written by hand in another mailbox is not seen, and `existing_draft` never names one.
@@ -910,7 +916,7 @@ draft can carry, counted from 1. The map is
 - `existing_draft` is `{id, to, cc, subject, updated_at}`. `refers_to` is the stored mail a certified receipt is about, with `answerable`.
 - `review` holds the model's doubts and missing facts. They never replace the text and are never in it. With `generation_unusable` after two model answers without a usable text it holds the reason the model gave, which may be empty. When the provider refuses or does not complete the first answer there is no second request and `review` is `null`.
 - `unsaved_body` returns the text when it was written and no draft holds it. It is never stored or logged.
-- `newer_messages` and the warning `already_answered` report mail that is later than the one being answered. The other warnings are `cc_unreadable`, `cc_read_leniently`, `certified_source`, `other_mailbox`, whose value is a sentence for the person with both addresses, and `draft_unreadable`, whose value is the handle of a draft that names no mail and whose headers cannot be presented. An unusable address in the customer's Cc is left out with one of the two `cc_` warnings; it never stops the draft.
+- `newer_messages` and the warning `already_answered` report mail that is later than the one being answered. The other warnings are `cc_unreadable`, `cc_read_leniently`, `certified_source`, `other_mailbox`, whose value is a sentence for the person with both addresses, and `draft_unreadable`, whose value is the handle of a draft that names no mail and whose headers cannot be presented. An unusable address in the customer's Cc is left out with one of the two `cc_` warnings; it never stops the draft. The engine also returns human-readable warnings when Reply-To changes the destination or contains unusable entries, the mailbox could not supply a legacy Reply-To, or some Drafts headers could not be read. The latter warning states how many drafts may still answer the same mail, including when every UID fetch succeeds but returns no header. A failed folder inventory or all failed header transfers give `drafts_unreadable`.
 - `omitted` counts the other mail left out of the model's context, which holds at most 100 mails and 196,608 bytes. A text over 65,536 bytes of the mail being answered is cut.
 
 The same `request_key` with the same arguments returns the stored outcome, a

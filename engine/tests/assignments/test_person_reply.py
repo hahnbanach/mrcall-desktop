@@ -112,7 +112,7 @@ def test_an_unusual_message_id_and_a_folded_subject_still_get_a_draft(person):
                   references="garbage <a@b>,<c@d>")
     result = person.ask(source_email_id=person.source)
     assert result["ok"], result
-    assert the_draft()["In-Reply-To"] == "<a@b@example.test>" and the_draft()["References"] == ROOT
+    assert the_draft()["In-Reply-To"] == "<a@b@example.test>" and str(the_draft()["References"]).split() == [ROOT, "<a@b>", "<c@d>"]
     assert result["subject"] == the_draft()["Subject"] == "Re: A long subject folded"
 
 

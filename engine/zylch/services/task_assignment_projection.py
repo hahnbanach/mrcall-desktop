@@ -103,7 +103,7 @@ def _early_replies(actor, current, known, root, deadline, **read_scope):
             if not senders or not senders <= own:
                 continue
             mid = thread(row["message_id_header"])
-            if mid == root:
+            if mid == root and not (row["in_reply_to"] or row["references"]):
                 continue
             source_id = identifier(row["id"])
             if source_id in candidates or mid in mids:
@@ -116,10 +116,10 @@ def _early_replies(actor, current, known, root, deadline, **read_scope):
         return []
     replies = []
     absent = False
-    for source_id in candidates:
+    for source_id, mid in candidates.items():
         if time.monotonic() >= deadline:
             raise AssignmentError("Ownership evidence deadline exceeded")
-        activity = evidence._member_activity(source_id, root, deadline=deadline, local_hint=True, **read_scope)
+        activity = evidence._member_activity(source_id, root, deadline=deadline, local_hint=mid != root, **read_scope)
         if activity.status is evidence._ActivityStatus.ABSENT:
             absent = True
         elif activity.status is evidence._ActivityStatus.NON_WITNESS:

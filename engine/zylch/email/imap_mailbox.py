@@ -11,7 +11,7 @@ import re
 import time
 from typing import Any
 
-from zylch.utils.msgid import read_threading
+from zylch.utils.msgid import imap_or, imap_thread_terms, read_identifiers, read_threading
 from zylch.services.exact_draft_delivery import EvidenceRefusal
 from zylch.services.exact_draft_retirement_imap import RetirementMailbox
 
@@ -129,9 +129,12 @@ class IMAPMailbox(IMAPProtocol):
     def list_drafts(self) -> list[dict[str, Any]]:
         return self._current(self._inventory("Drafts"))
 
-    def draft_headers(self) -> list[dict[str, Any]]:
+    def draft_headers(self, *, partial=False) -> list[dict[str, Any]]:
         """Every current draft as ``id`` and ``headers``, for a caller that needs no body."""
-        return self._current(self._headers("Drafts"))
+        rows = self._current(self._headers("Drafts", partial=partial))
+        if rows and not any(row["headers"] or row.get("header_fetch_ok") for row in rows):
+            raise MailboxProviderError("imap_inventory_incomplete")
+        return rows
 
     def get_draft(self, draft_id: str) -> dict[str, Any] | None:
         return self._draft(draft_id)
@@ -165,14 +168,13 @@ class IMAPMailbox(IMAPProtocol):
                     or sum(self._header(row["raw"], "Message-ID") == wanted for row in rows) != 1):
                 raise MailboxProviderError("imap_source_inventory_incomplete")
             return rows
-        criteria = "(OR HEADER Message-ID " + quote + " OR HEADER References " + quote + " HEADER In-Reply-To " + quote + ")"
+        criteria = imap_or(imap_thread_terms(wanted))
         rows = self._inventory("All", criteria)
         selected = []
         for row in rows:
             message = BytesParser(policy=policy.default).parsebytes(row["raw"], headersonly=True)
-            refs = read_threading(message.get("References")).split()
-            if (self._header(row["raw"], "Message-ID") == wanted
-                    or self._header(row["raw"], "In-Reply-To") == wanted or wanted in refs):
+            refs = read_identifiers(message.get("References")) + read_identifiers(message.get("In-Reply-To"))
+            if self._header(row["raw"], "Message-ID") == wanted or wanted in refs:
                 selected.append(row)
         if sum(self._header(row["raw"], "Message-ID") == wanted for row in selected) != 1:
             raise MailboxProviderError("imap_source_inventory_incomplete")

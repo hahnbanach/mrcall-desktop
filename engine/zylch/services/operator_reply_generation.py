@@ -241,7 +241,7 @@ def _bounded(value, limit) -> str:
     return raw.decode("utf-8") if len(raw) <= limit else raw[:limit - 3].decode("utf-8", "ignore") + "\u2026"
 
 
-def reply_fields(source, actor):
+def reply_fields(source, actor, *, own=None):
     from zylch.services import person_request
     from zylch.services.task_assignment_mail import references
     request = person_request.active()
@@ -252,10 +252,15 @@ def reply_fields(source, actor):
     target, root = person_request.reply_target(source), source.get("thread_id")
     if not all(isinstance(value, str) and value for value in (source_id, target, request.root if request else root)):
         raise ReplyRefusal("exact_source_headers_required")
-    recipients = getaddresses([source.get("from_email") or ""])
     if request is not None:
-        recipients = [("", address) for address in person_request.addresses(source)]
-    if len(recipients) != 1 or not recipients[0][1] or recipients[0][1].lower() == actor.mailbox_address.lower():
+        from zylch.email.identity import mailbox_addresses, user_addresses
+        own = own if own is not None else (user_addresses(actor.mailbox_address)
+              | mailbox_addresses(actor.mailbox_address, include_removed=True) | {actor.mailbox_address.lower()})
+        recipients = person_request.reply_recipients(source, own)
+    else:
+        recipients = [address for _, address in getaddresses([source.get("from_email") or ""])]
+    if not recipients or (request is None and len(recipients) != 1) or actor.mailbox_address.lower() in {
+            address.lower() for address in recipients}:
         raise ReplyRefusal("one_external_source_sender_required")
     subject = source.get("subject") or ""
     if request is not None:
@@ -269,13 +274,16 @@ def reply_fields(source, actor):
     refs = list(dict.fromkeys([root, *ancestors, target]))
     if request is not None:
         # In-Reply-To names a target that is unusual but valid; References holds strict identifiers only.
-        refs = [value for value in refs if person_request.strict_identifier(value)]
-    fields = {"to": [recipients[0][1]], "subject": subject, "in_reply_to": target,
+        refs = [value for value in dict.fromkeys([root, *(ref for ref in ancestors if ref != target), target])
+                if person_request.strict_identifier(value)]
+        while len(refs) > person_request.MAX_REFERENCES or len(" ".join(refs)) > 16384:
+            del refs[1]
+    fields = {"to": recipients, "subject": subject, "in_reply_to": target,
               "references": refs, "thread_id": root, "source_id": source_id}
     if request is not None:
         # A person's draft keeps the people the customer copied; the person reviews it before
         # sending. Unattended replies still go to the sender alone.
-        cc, _ = copied(source, actor.mailbox_address, exclude={recipients[0][1]})
+        cc, _ = copied(source, actor.mailbox_address, exclude=set(recipients) | set(person_request.addresses(source)) | own)
         if cc:
             fields["cc"] = cc
     return fields

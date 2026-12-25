@@ -89,9 +89,11 @@ production and Mario's Café profile hold no hand-written models.
   asking the mailbox whether it holds the reply ([mailboxes](features/mailboxes.md#sync-per-mailbox)).
   The stored-draft [repair](../../docs/execution-plans/2026-12-24-draft-not-sent.md) covers six profiles. `ZwpL…` remains unrepaired because its mailbox refuses login.
   The cause of one paid Support call refusal, "budget ledger is unavailable", remains
-  unknown. A draft whose headers the server never delivers blocks a person's replies
-  in that mailbox. `drafts.list` and scheduled preparation download the
-  body of every draft. The [backlog](harness-backlog.md) holds the four.
+  unknown. The deployed dev92 engine still refuses a person's reply if one draft's
+  headers are unavailable. The candidate engine allows a partial header inventory
+  with a warning and preserves uncertain operations; release verification remains open.
+  `drafts.list` and scheduled preparation download the body of every draft.
+  The [backlog](harness-backlog.md) holds the remaining gaps.
 
 - The extra dev16 518 case remains failed, and three older controlled messages
   have recoverable Trash proof with unknown cause ([mailbox delivery plan](../../docs/execution-plans/2026-11-23-mailbox-drafts.md)).

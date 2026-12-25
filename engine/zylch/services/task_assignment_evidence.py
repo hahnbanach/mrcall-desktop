@@ -317,7 +317,13 @@ def reply(source_id: str, root: str, *, deadline=None, mailbox_scope=None) -> di
         recipients = mail.addresses(message.get("to") or "") | mail.addresses(
             message.get("cc") or ""
         )
-        own_target = mail.addresses(original["from_email"] or "") == senders
+        from .person_request import reply_recipients
+        from zylch.email.identity import declared_aliases, mailbox_addresses
+        own = aliases | declared_aliases() | mailbox_addresses(actor.mailbox, include_removed=True)
+        original_sender = mail.addresses(original["from_email"] or "")
+        contact_form = original_sender == senders and any(address.lower() not in own
+                       for address in reply_recipients(original, own))
+        own_target = original_sender == senders and not contact_form
         trusted = {alias for group in current["members"].values() for alias in group}
         internal = own_target and bool(recipients) and recipients <= trusted
         outbound = own_target and not internal
@@ -329,10 +335,8 @@ def reply(source_id: str, root: str, *, deadline=None, mailbox_scope=None) -> di
                     raise AssignmentError("Scoped and actual internal recipients differ")
             incoming, _ = _target(client, sent, targets[0], deadline)
         else:
-            if mail.addresses(original["from_email"] or "") <= aliases:
+            if original_sender <= aliases and not contact_form:
                 raise AssignmentError("Reply target member identity unavailable")
-            if not mail.addresses(original["from_email"] or "") & recipients:
-                raise AssignmentError("Reply recipient mismatch")
             incoming, _ = _target(client, client.find_archive_folder() or "INBOX", targets[0], deadline)
         if len(incoming) != 1:
             raise AssignmentError("Live reply target unavailable")
@@ -364,6 +368,9 @@ def reply(source_id: str, root: str, *, deadline=None, mailbox_scope=None) -> di
                 if mail.references(incoming[0].get(header) or "") != mail.references(original[header] or ""):
                     raise AssignmentError("Scoped and actual internal target ancestry differ")
         else:
+            routed = {address.lower() for address in reply_recipients(incoming[0], own)} - own
+            if (contact_form or not original_sender & recipients) and not routed & recipients:
+                raise AssignmentError("Reply recipient mismatch")
             mail.inbound_recipient(actor, current, box, original, incoming[0])
         if _date(message.get("date")) < _date(incoming[0].get("date")):
             raise AssignmentError("Reply predates inbound target")

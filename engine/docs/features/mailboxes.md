@@ -111,7 +111,7 @@ DNS, TLS or timeout cause. `sync.run` `errors[]` entries and
 
 After the last mailbox, `task_answered.py` closes tasks whose conversation has
 an answer later than the task's creation, last reopening and every incoming or
-self-addressed mail. Only well-formed Message-IDs join mails, and an unusable
+self-addressed mail. Only identifiers read from threading headers join mails, and an unusable
 date, absence of an external recipient, or incomplete coverage leaves a task open.
 The write checks the open state and creation and reopening times. A commit from
 another connection to the profile database invalidates outstanding decisions.
@@ -153,7 +153,19 @@ reply is the exception: it reads the conversation with
 is still a customer's mail. That function covers every mailbox the profile has or
 had and joins the usable threads of rows with the same Message-ID and sender
 address (the original values for certified mail). The explicitly selected row
-supplies the reply fields. Rows, cursors and the memory
+supplies the reply fields. A legacy non-identifier thread key can lead to
+the valid root in the stored threading headers and to newer synced mail
+under that root. If the key combines different conversations, the person
+must select the source mail.
+The nullable `emails.reply_to` column records the header seen at sync; an empty
+value means absent and NULL means the header was not read. A person answering
+a NULL row gets one bounded mailbox lookup without rewriting the row. The
+reply addresses exclude configured own addresses and current and former
+mailboxes. Unquoted display names do not discard usable Reply-To addresses.
+The reply warns about unusable entries. An own sender with an external
+Reply-To is answerable. Without an explicit selection or other answerable mail, the engine checks the
+newest three legacy own-sender candidates at most.
+Rows, cursors and the memory
 extracted from them are kept: that memory is company knowledge. The attachment tools refuse a removed mailbox. Adding
 an address that matches a removed row revives that row with its id, rows
 and cursors; the duplicate refusal applies to active rows and to the
@@ -205,7 +217,7 @@ PEC.net envelope matches them is unconfirmed.
 `multipart/*` container (the provider's S/MIME-signed layout included),
 never into a `message/rfc822` payload, and takes `postacert.eml` — else
 the first `message/rfc822` part — as the original. Sender, recipients,
-subject, date, body, attachments, `In-Reply-To`, `References`, the thread
+subject, date, body, attachments, `Reply-To`, `In-Reply-To`, `References`, the thread
 id and the auto-reply headers come from the original; `gmail_id` and
 `message_id_header` stay the envelope's Message-ID, because sync, archive
 and attachment fetch find the message on the server by that id; the

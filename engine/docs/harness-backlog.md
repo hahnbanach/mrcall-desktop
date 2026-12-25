@@ -105,19 +105,6 @@ Enforcement gaps, missing tooling, and documentation debt.
     `zylch/memory/store.py`), as `company_transaction(write=True)` in
     `zylch/memory/mnemonic/session.py` does.
 
-- [ ] **A reply ignores the customer's `Reply-To` address (discovered 2026-12-24).**
-  - The engine neither reads nor stores this header. A person's reply and a scheduled reply
-    both go to the address in `From` (`reply_fields` in
-    `zylch/services/operator_reply_generation.py`). A customer whose program asks for the
-    answer at another address does not get it there.
-  - 38 received mails of Café 124 and 37 of Support were checked in Gmail. One mail, of
-    Café 124, names another address in `Reply-To`.
-  - A person sees the recipient in the answer of `cs draft-reply --check` before anything is
-    written. A scheduled reply in send mode has no such look.
-  - Action: store the header at mail sync and name it in that answer, so that the person
-    chooses. A scheduled reply should not follow it by itself, because the writer of a mail
-    can put any address there; it can leave such a mail to a person.
-
 - [ ] **The repair of the lost database lock leaves five points open (discovered 2026-12-24).**
   The rule behind them is in [ARCHITECTURE.md](ARCHITECTURE.md): no process that has a
   database open may open and close the same file by hand.
@@ -282,23 +269,15 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 - [ ] **A person's reply without a text can leave its operation open (discovered 2026-12-24):** `_Reply.without_text` in `zylch/services/person_reply.py` skips `stop` when `note` fails; close the operation also then.
 - [ ] **A paid request that the operation does not allow is shown as `budget_reached` (discovered 2026-12-24):** the refusal `one_paid_dispatch_per_operation` is reported like an exhausted budget; give it its own cause.
-- [ ] **A draft whose headers a server always answers with `NIL` blocks replies in that mailbox (discovered 2026-12-24):** the folder reading fails, so each person's reply ends as `drafts_unreadable`; skip that draft with a `draft_unreadable` warning.
 - [ ] **Parts of Desktop still read a conversation stored under two forms of its ID as two (discovered 2026-12-24):**
-  `Storage.get_thread_emails` joins `<ID>` and `&lt;ID&gt;`; the thread lists, search, pin, read, archive and delete,
-  `thread_presenter` and `task_gating` compare `Email.thread_id` as stored. Only rows of
-  September 2026 have the escaped form. Use `thread_id_forms` there too, all in one change, so that a list and the
-  actions on its entries agree. Rows under `<&lt;ID&gt;>`, a form some servers produced, stay separate everywhere.
+  `Storage.get_thread_emails` reads identifiers in legacy keys and threading headers. The thread lists, search,
+  pin, read, archive, delete, `thread_presenter` and `task_gating` compare `Email.thread_id` as stored.
+  Use the shared reader there too, so that a list and the actions on its entries agree.
 - [ ] **Mail stored before `dev92` with a MIME-encoded `References` lies in a conversation of its own (discovered 2026-12-24):**
   `dev92` decodes the header when it reads a mail. Rows stored earlier keep the first encoded word as their thread ID.
   The lists show such a mail apart from its conversation, and a scheduled reply to it ends with "Exact RFC thread root
   Message-ID required". A person's reply takes the root from the mail's own headers and works. 4 rows of the Support
-  store have this form, the latest of December 2026. They need their own repair, because no query can list the encoded
-  forms of an ID.
-- [ ] **A header with loose text beside its identifiers leaves a task unresolved (discovered 2026-12-24):** `references()`
-  in `zylch/services/task_assignment_mail.py` refuses the whole header when one part is not a plain `<…@…>`
-  (`&lt;…&gt;`, loose text), and the task of that conversation stays `unresolved`. On Support that was 28 of 3,441
-  mails, counted together with the encoded ones before `dev92`, and one of 49 open tasks.
-
+  store have this form. Thread lists and scheduled admission still need to read these stored keys.
 - [ ] **`tests/server/test_qonto_egress_policy.py` errors at setup under pytest (discovered 2026-10-09).**
   - The root `tests/conftest.py` has an autouse `cleanup_test_data` fixture
     that requests `storage`, whose setup reads `settings.supabase_url`:

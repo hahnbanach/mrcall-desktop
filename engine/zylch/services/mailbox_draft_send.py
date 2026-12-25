@@ -202,6 +202,16 @@ def answered(service, source):
             selected.append((value, msg))
     if len(selected) != 1:
         raise MailboxDraftError("mailbox_source_unavailable")
+    if "reply_to" in source and source["reply_to"] is None:
+        from zylch.email.identity import declared_aliases, mailbox_addresses
+        from .person_request import addresses, reply_recipients
+        from .operator_reply_operations import ReplyRefusal
+
+        observed = {**source, "reply_to": ", ".join(str(value) for name, value in selected[0][1].raw_items()
+                                                    if name.lower() == "reply-to")}
+        own = declared_aliases() | mailbox_addresses(service.owner, include_removed=True) | {service.owner}
+        if reply_recipients(observed, own) != addresses(source):
+            raise ReplyRefusal("scheduled_reply_to_review")
     source_date = _date(selected[0][1])
     newer_sent = []
     newer_inbound = []

@@ -13,7 +13,7 @@ from sqlalchemy import or_, select
 from zylch.email import mailboxes
 from zylch.storage import database as db
 from zylch.storage.models import Email
-from zylch.utils.msgid import read_threading
+from zylch.utils.msgid import imap_or, imap_thread_terms, read_threading
 from .task_assignment_types import AssignmentError, digest, thread
 
 logger = logging.getLogger(__name__)
@@ -33,13 +33,14 @@ def addresses(value: str) -> set[str]:
     return result
 
 
-def references(value: str) -> list[str]:
+def references(value: str, *, stored=True) -> list[str]:
     if not isinstance(value, str):
         raise AssignmentError("Mail thread identity unavailable")
+    from zylch.utils.msgid import header_ids
     value = " ".join(read_threading(value).split())
     if len(value) > 16384:
         raise AssignmentError("Mail thread identity unavailable")
-    return [thread(part) for part in value.split()]
+    return [thread(part) for part in (header_ids(value) if stored else value).split()]
 
 
 class RFCAncestryConflict(AssignmentError):
@@ -153,7 +154,7 @@ def criteria(root: str, *, exact: bool = False) -> str:
     quoted = root.replace("\\", "\\\\").replace('"', '\\"')
     if exact:
         return f'(HEADER Message-ID "{quoted}" NOT DRAFT)'
-    return f'(OR HEADER Message-ID "{quoted}" OR HEADER References "{quoted}" HEADER In-Reply-To "{quoted}" NOT DRAFT)'
+    return f"({imap_or(imap_thread_terms(root))} NOT DRAFT)"
 
 
 def rows(actor, root: str, connection=None, schema=None, *, deadline=None) -> list[dict]:
@@ -163,7 +164,7 @@ def rows(actor, root: str, connection=None, schema=None, *, deadline=None) -> li
 
         table = table.to_metadata(MetaData(), schema=schema)
     columns = [table.c[name] for name in ("id", "mailbox_id", "message_id_header", "thread_id",
-               "from_email", "to_email", "cc_email", "in_reply_to", "references")]
+               "from_email", "to_email", "cc_email", "in_reply_to", "references", "reply_to")]
     limit = time.monotonic() + 40 if deadline is None else deadline
 
     def read(conn):

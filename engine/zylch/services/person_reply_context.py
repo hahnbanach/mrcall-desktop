@@ -26,7 +26,7 @@ MAX_SOURCE_TEXT = 65536
 # The fields that make a stored mail the same mail (``check_mailbox_write`` compares them too).
 IDENTITY = ("id", "mailbox_id", "thread_id", "message_id_header", "from_email", "subject", "body_plain", "body_html")
 _KEPT = ("id", "mailbox_id", "thread_id", "message_id_header", "references", "from_email", "to_email", "cc_email",
-         "subject", "date", "has_attachments", "attachment_filenames", "original_message_id", "pec_markers")
+         "subject", "date", "has_attachments", "attachment_filenames", "original_message_id", "pec_markers", "reply_to")
 _SHOWN = ("id", "from_email", "to_email", "cc_email", "subject", "date", "has_attachments", "attachment_filenames")
 
 

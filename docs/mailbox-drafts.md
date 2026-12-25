@@ -24,7 +24,7 @@ composition; they never adopt another message for an old operation.
 The adapter is `email/imap_mailbox.py:IMAPMailbox`, extending the existing primary
 mailbox selection, IMAP client, complete ReviewMailbox inventories and exact
 RetirementMailbox MOVE/COPYUID helpers. Each facade owns a separate connection
-and a bounded lock/deadline scope. Folder reads require complete observations.
+and a bounded lock/deadline scope. Folder reads require complete observations except the reported partial header inventory of a person’s reply.
 Quoted and atom Gmail labels are parsed as structured IMAP attributes; reserved
 Sent and Draft/Drafts labels retain their meaning. Malformed metadata refuses.
 Trash uses exact UID and UIDVALIDITY proof plus recoverable destination evidence;
@@ -97,9 +97,13 @@ For a person the Drafts folder is read by headers alone
 (`IMAPMailbox.draft_headers`, `services/person_drafts.py`): one request for the
 whole folder, whatever its drafts weigh. The reading is complete when a search
 names no draft whose headers are missing; a draft saved meanwhile is read in one
-more round. A listed draft whose headers the server never delivers is a failure
-to read the folder, because it could answer the same mail. A draft whose headers
-cannot be presented stops only the reply to the mail it names. The only whole
+more round. The engine retries missing headers once. If some drafts still cannot be read,
+it reports their count and warns that one may answer the same mail. A named
+replacement must be readable. An interrupted write stays uncertain while an
+unreadable draft could be its result. A successful individual UID fetch that
+returns NIL or no header counts as an inventory observation, even if it is the
+only draft in the folder. Failed folder reads and nonempty folders with no
+successful header or missing-header observation stop the reply. The only whole
 drafts transferred are the one named by `replace_draft_id` and the one the
 request wrote. `drafts.list`, `drafts.get`, scheduled and MCP preparation read
 whole messages and present them strictly.
@@ -116,13 +120,23 @@ Full-MIME source matching normalizes surrounding header whitespace and requires
 one nondefective Message-ID header on exactly one source message. Missing or
 ambiguous source identity refuses before generation.
 
-A reply a person asks for, through the kernel, Desktop or the operator MCP, goes
-to the source's sender and keeps the source's Cc addresses. The primary mailbox,
-its declared aliases and every other mailbox the profile has or had are left out.
-A malformed Cc keeps every address that can be read and reports the rest. A
-scheduled reply goes to the sender alone. The sender is the address in `From`;
-the engine does not read `Reply-To`
-([open point](../engine/docs/harness-backlog.md)).
+A person's reply goes to every usable external address in the source's
+`Reply-To`, or to the sender when no usable external address is present. Unquoted display
+names do not discard usable addresses. This includes contact forms sent from our own mailbox. The
+result names the actual recipients and warns when they differ from the sender
+or any Reply-To entry cannot be used.
+The engine stores the header at sync, including the original inside certified
+mail. For an older row with no stored header it attempts one bounded read from
+the source mailbox. If that fails, it asks the person to check the recipient.
+When no mail is named and no other mail is answerable, it checks at most the
+three newest legacy own-sender candidates, stopping at the first answerable one.
+It retains the source's Cc addresses, excluding its sender, the reply recipients,
+our aliases and current and former mailboxes. A malformed Cc keeps readable
+addresses and reports the rest. A scheduled reply to a different Reply-To
+address is held for review with a cause; other scheduled replies go to the
+sender alone. For a legacy row, scheduled preflight checks Reply-To in the
+exact live source already read for Sent coverage. Member-reply evidence checks the live source's Reply-To when
+the sent answer addresses another recipient.
 
 `services/person_reply.py` answers mail of every mailbox the profile has or had;
 [the reply contract](ipc-contract.md#a-persons-reply) says which copy counts and
@@ -156,7 +170,13 @@ the history, later mail and an earlier answer are read from the whole
 conversation. The rule is `thread_id_forms` in `zylch/utils/msgid.py`: only the
 exact `html.escape` of the same Message-ID is equal to it. New rows store
 `<ID>`; stored rows keep the form they have. The result names the plain ID, and
-`In-Reply-To` and `References` of the draft carry the real IDs. A draft in the
+`In-Reply-To` and `References` of the draft carry identifiers read from the
+headers, ignoring surrounding comments, commas and words. A bracketed
+identifier without an @ can be the stored conversation root. Only writable
+identifiers appear in the reply headers. References keeps
+the root, answered mail and newest intervening identifiers within 100 IDs and
+16,384 characters including separators. The sync identity is the original
+Message-ID text, so existing rows and operation receipts stay usable. A draft in the
 folder whose own threading headers are escaped still counts as an answer to its
 mail. `In-Reply-To` and `References` are folded only between complete
 identifiers, at up to 998 characters a line, so that no identifier is ever

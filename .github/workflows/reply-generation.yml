@@ -25,7 +25,7 @@ jobs:
         working-directory: engine
         run: |
           python -m pip install -e '.[operator-mcp]' pytest pytest-asyncio \
-            'cs-kernel @ git+https://github.com/malemi/cs-kernel.git@3e393c42e8c99f3a71ba0c1ace77f467b3b71b7d'
+            'cs-kernel @ git+https://github.com/malemi/cs-kernel.git@a2906edb80f4c633f298e41e8742e1217524fe14'
       - name: Generate replies through the provider SDK shape
         working-directory: engine
         run: |

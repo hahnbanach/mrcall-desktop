@@ -20,7 +20,7 @@ class NativeMailbox:
         pass
     def list_drafts(self):
         return [self.get_draft(identifier) for identifier in self.drafts]
-    def draft_headers(self):
+    def draft_headers(self, *, partial=False):
         return [{"id": identifier, "headers": re.split(rb"(?<=\n)\r?\n", row["raw"], maxsplit=1)[0] + b"\r\n"}
                 for identifier, row in self.drafts.items()]
     def get_draft(self, identifier):

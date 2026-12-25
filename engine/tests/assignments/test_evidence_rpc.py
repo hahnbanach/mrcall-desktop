@@ -349,3 +349,19 @@ def test_claimed_thread_without_exact_rfc_identity_is_unknown(env, mail, message
     assert projected["state"] == "unknown" and not projected["complete"]
     assert projected["hold_auto_reply"] and projected["reason"] == "SOURCE_UNAVAILABLE"
     assert result("get", thread_key=ROOT)["task"] is None
+
+
+@pytest.mark.parametrize("sender", ["customer@example.test", "alice@example.test"])
+@pytest.mark.parametrize("reply_to", ["answer@example.test", "Rossi S.r.l. <answer@example.test>",
+                                       'Dott. Rossi <"answer"@example.test>'])
+def test_reply_to_is_proven_by_live_source_for_reply_evidence(env, mail, sender, reply_to):
+    from zylch.storage import database as db
+    from zylch.storage.models import Email
+
+    mail.messages['"Archive"'].clear()
+    with db.get_session() as session:
+        session.query(Email).filter_by(id=mail.root_id).delete()
+    mail.root_id = mail.add(ROOT, sender, "alice@example.test", headers={"Reply-To": reply_to})
+    mail.replace_reply(recipient="answer@example.test")
+    source = result("reply_evidence", source_id=mail.reply_id, thread_key=ROOT)
+    assert source["complete"] and source["judgement"] == "NONAUTOMATIC_MEMBER_REPLY_CANDIDATE", source

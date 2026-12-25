@@ -9,7 +9,6 @@ read whole, and only a failure to read the folder itself stops the request.
 from __future__ import annotations
 
 import logging
-import re
 import time
 from dataclasses import dataclass, field
 from email import policy
@@ -18,7 +17,7 @@ from email.parser import BytesParser
 from email.utils import parsedate_to_datetime
 
 from zylch.email.mailbox_errors import MailboxProviderError
-from zylch.utils.msgid import read_threading, unescape_ids
+from zylch.utils.msgid import first_identifier, read_identifiers
 
 from .mailbox_draft_mime import MailboxDraftError, attachments, handle, native_id, parse, recipients
 from .person_reply_result import Refusal, internal_name
@@ -38,7 +37,7 @@ def answered_mail(raw) -> set:
     """The Message-IDs a draft answers: In-Reply-To, or else the last of References."""
     message = _headers(raw)
     for name in ("In-Reply-To", "References"):
-        found = re.findall(r"<[^<>\s]+>", unescape_ids(read_threading(" ".join(str(value) for value in message.get_all(name, [])))))
+        found = read_identifiers(" ".join(str(value) for value in message.get_all(name, [])))
         if found:
             return set(found) if name == "In-Reply-To" else {found[-1]}
     return set()
@@ -97,8 +96,11 @@ class Folder:
 
     def warnings(self) -> list:
         """The drafts nobody can read and that do not say which mail they answer."""
-        found = []
+        missing = sum(not value["headers"] for value in self.values.values())
+        found = [{"code": "Some drafts could not be read and may answer this same mail", "value": str(missing)}] if missing else []
         for identifier, value in self.values.items():
+            if not value["headers"]:
+                continue
             if answered_mail(value["headers"]):
                 continue
             try:
@@ -109,7 +111,7 @@ class Folder:
         return found
 
     def holds(self, message_id) -> bool:
-        return any(" ".join(str(_headers(value["headers"]).get("Message-ID") or "").split()) == message_id
+        return any(first_identifier(_headers(value["headers"]).get("Message-ID")) == first_identifier(message_id)
                    for value in self.values.values())
 
 
@@ -117,11 +119,11 @@ def folder(owner, client) -> Folder:
     """Every draft of the mailbox. Gmail saves while a person types, so a folder that
     moved during the reading is read once more."""
     try:
-        values = client.draft_headers()
+        values = client.draft_headers(partial=True)
     except MailboxProviderError as error:
-        if error.reason not in {"imap_inventory_changed", "imap_inventory_incomplete"}:
+        if error.reason != "imap_inventory_changed":
             raise
-        values = client.draft_headers()
+        values = client.draft_headers(partial=True)
     return Folder(owner, {handle(owner, value["id"]): value for value in values})
 
 
@@ -156,7 +158,8 @@ def settlement(receipt, drafts: Folder) -> tuple | None:
     if receipt["stage"] == "reserved":
         # A write marks its receipt before it touches the mailbox. This one never got there.
         return "not_dispatched", "mailbox_operation_abandoned"
-    if receipt["kind"] not in {"create", "update"} or drafts.holds(receipt["message_id"]):
+    if (receipt["kind"] not in {"create", "update"} or drafts.holds(receipt["message_id"])
+            or any(not value["headers"] for value in drafts.values.values())):
         return None
     if receipt["kind"] == "update" and receipt["target"] in drafts.values:
         return "not_dispatched", "draft_update_not_dispatched"
@@ -191,6 +194,8 @@ def fence(service, target, drafts: Folder, *, read_only=False) -> dict | None:
         seen.add(receipt["id"])
         if settle(service, receipt, drafts):
             continue
+        if any(not value["headers"] for value in drafts.values.values()):
+            return receipt
         try:
             recovered = service.recover(receipt["request_key"])
         except Exception as error:

@@ -58,6 +58,45 @@ def read_threading(value) -> str:
     return value.replace("><", "> <")
 
 
+_BRACKETED = re.compile(r"<[^<>\s\x00-\x1f\x7f]+>")
+
+
+def outside_comments(value, *, quoted_names=False):
+    """Remove nested comments, preserving bracketed tokens and quoted address names."""
+    depth = 0
+    kept = []
+    pattern = r'<[^<>]*>|\\.|[()]|[^<"()\\]+|[<"\\]'
+    if quoted_names:
+        pattern = r'"(?:\\.|[^"\\])*"|' + pattern
+    for token in re.findall(pattern, value):
+        if token == "(":
+            depth += 1
+        elif token == ")" and depth:
+            depth -= 1
+        elif not depth:
+            kept.append(token)
+    return "".join(kept)
+
+
+def read_identifiers(value) -> list[str]:
+    """Read bracketed identifiers, also the local IDs that cannot be written in replies."""
+    value = str(value or "")
+    if _BRACKETED.fullmatch(value) and "&lt;" not in value and "&gt;" not in value:
+        return [value]
+    text = unescape_ids(read_threading(value))
+    return _BRACKETED.findall(outside_comments(text) if "(" in text else text)
+
+
+def header_ids(value) -> str:
+    """Canonical header text, keeping the old text when there is no identifier."""
+    return " ".join(read_identifiers(value)) or read_threading(value).strip()
+
+
+def first_identifier(value) -> str:
+    ids = read_identifiers(value)
+    return ids[0] if ids else str(value or "").strip()
+
+
 def legacy_threading(message, name):
     """Only allow header defects explained by a recoverable encoded ID chain."""
     raw = next((value for key, value in message.raw_items() if key.lower() == name.lower()), "")
@@ -167,6 +206,21 @@ def thread_id_forms(value: Optional[str]) -> List[Optional[str]]:
     if not isinstance(plain, str) or not _MSGID.match(plain):
         return [value]
     return list(dict.fromkeys([plain, *_escaped_forms(plain)]))
+
+
+def imap_thread_terms(value: str) -> list[str]:
+    """Search candidates for plain and historically escaped ancestry."""
+    terms = []
+    for form in thread_id_forms(value):
+        quoted = form.replace("\\", "\\\\").replace('"', '\\"')
+        ancestry = f'OR HEADER References "{quoted}" HEADER In-Reply-To "{quoted}"'
+        terms.append(f'(OR HEADER Message-ID "{quoted}" {ancestry})' if form == value else f'({ancestry})')
+    return terms
+
+
+def imap_or(terms: list[str]) -> str:
+    return terms[0] if len(terms) == 1 else "(" + " ".join(
+        ["OR " + term for term in terms[:-1]] + terms[-1:]) + ")"
 
 
 def clean_message_id(value: Optional[str]) -> Optional[str]:

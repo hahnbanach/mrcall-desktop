@@ -80,6 +80,11 @@ async def compose(owner, params, notify):
         expected = [{key: doc[key] for key in ("path", "revision", "sha256")} for doc in docs]
         if sorted(versions, key=lambda doc: doc["path"]) != sorted(expected, key=lambda doc: doc["path"]):
             raise ReplyRefusal("current_instruction_versions_required")
+        from .person_request import reply_recipients, addresses
+        from zylch.email.identity import user_addresses, mailbox_addresses
+        own = user_addresses(owner) | mailbox_addresses(owner, include_removed=True) | {owner}
+        if reply_recipients(row, own) != addresses(row):
+            raise ReplyRefusal("scheduled_reply_to_review")
         from zylch.rpc.methods import _admit_operator_reply
         await _admit_operator_reply(owner, {"thread_id": root,
             "in_reply_to": row["message_id_header"],
@@ -118,6 +123,10 @@ async def compose(owner, params, notify):
                 {"thread_key": root, "source_email_id": source_id}, versions, request, actor)
         except ReplyRefusal as error:
             cause = str(error)
+            if cause == "scheduled_reply_to_review":
+                return {"ok": True, "state": "needs_review", "cause": "reply_to_requires_review",
+                        "review": {"reason": "The customer asks for a reply at another address."},
+                        "request_key": params["request_key"], "effect_certainty": "not-dispatched"}
             if cause.startswith("scheduled_"):
                 return {"ok": True, "state": cause.removeprefix("scheduled_"),
                         "request_key": params["request_key"], "effect_certainty": "not-dispatched"}

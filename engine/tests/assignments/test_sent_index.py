@@ -1,5 +1,6 @@
 """Consequential ownership freshness and exact-ancestry regressions."""
 
+import html
 import time
 from email import message_from_bytes
 
@@ -98,7 +99,8 @@ def test_empty_peer_and_fresh_complete_cache(env, mail):
     )
 
 
-def test_unsynced_new_sent_human_reply_invalidates_empty_cache(env, mail):
+@pytest.mark.parametrize("target", [ROOT, html.escape(ROOT)], ids=["plain", "escaped"])
+def test_unsynced_new_sent_human_reply_invalidates_empty_cache(env, mail, target):
     empty_sent(mail)
     assert projection.project(ROOT)["state"] == "normal"
     mail.add(
@@ -106,7 +108,7 @@ def test_unsynced_new_sent_human_reply_invalidates_empty_cache(env, mail):
         "alice@example.test",
         "customer@example.test",
         folder='"Sent"',
-        reply=ROOT,
+        headers={"In-Reply-To": target, "References": target},
         store=False,
     )
     held = projection.project(ROOT)

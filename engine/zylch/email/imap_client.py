@@ -29,7 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Iterato
 from datetime import datetime
 
 from . import provider_diagnostics
-from zylch.utils.msgid import clean_message_id, clean_references, read_threading, threading_policy
+from zylch.utils.msgid import clean_message_id, clean_references, first_identifier, header_ids, threading_policy
 from zylch.utils.safe_paths import (
     PathRefused,
     confine,
@@ -493,8 +493,8 @@ def _parse_message_bytes(raw: Any) -> Optional[Dict[str, Any]]:
                                         for value in source.get_all("Cc", []))))
     date_header = source.get("Date", "") or msg.get("Date", "")
     message_id = msg.get("Message-ID", "")
-    in_reply_to = read_threading(source.get("In-Reply-To", ""))
-    references_raw = read_threading(source.get("References", ""))
+    in_reply_to = header_ids(source.get("In-Reply-To", ""))
+    references_raw = header_ids(source.get("References", ""))
 
     # Parse from name/email
     from_name, from_email = parseaddr(from_header)
@@ -517,13 +517,13 @@ def _parse_message_bytes(raw: Any) -> Optional[Dict[str, Any]]:
     # Thread ID: use References chain or Message-ID. A wrapped original
     # threads by its own id: replies to it reference that id, not the
     # envelope's.
-    anchor = original_message_id or message_id
+    anchor = first_identifier(original_message_id or message_id)
     thread_id = ""
     if references_raw:
         refs = references_raw.strip().split()
         thread_id = refs[0] if refs else anchor
     elif in_reply_to:
-        thread_id = in_reply_to
+        thread_id = first_identifier(in_reply_to)
     else:
         thread_id = anchor
 
@@ -535,6 +535,7 @@ def _parse_message_bytes(raw: Any) -> Optional[Dict[str, Any]]:
         "to_email": to_header,
         "to": to_header,
         "cc_email": cc_header,
+        "reply_to": ", ".join(str(value) for value in source.get_all("Reply-To", [])),
         "cc": cc_header,
         "subject": subject,
         "date": date_header,
@@ -1012,7 +1013,7 @@ class IMAPClient:
                         if proof:
                             from zylch.email.pec import MARKER_HEADERS, detect_envelope
 
-                            fields += " DATE " + " ".join(MARKER_HEADERS)
+                            fields += " DATE REPLY-TO " + " ".join(MARKER_HEADERS)
                         for start in range(0, len(wanted), 200):
                             batch = set(wanted[start : start + 200])
                             self._check_selected_read(selected)
@@ -1059,7 +1060,7 @@ class IMAPClient:
                                 if (
                                     parsed.get_payload()
                                     or any(name.lower() not in allowed for name in parsed.keys())
-                                    or any(len(parsed.get_all(name, [])) > 1 for name in allowed)
+                                    or any(len(parsed.get_all(name, [])) > 1 for name in allowed - {"reply-to"})
                                 ):
                                     raise IMAPError("Unexpected or duplicate inventory header")
                                 value = lambda name: " ".join(str(parsed.get(name, "")).split())
@@ -1070,8 +1071,8 @@ class IMAPClient:
                                     "from_email": value("From"),
                                     "to": value("To"),
                                     "cc": value("Cc"),
-                                    "references": read_threading(value("References")),
-                                    "in_reply_to": read_threading(value("In-Reply-To")),
+                                    "references": header_ids(value("References")),
+                                    "in_reply_to": header_ids(value("In-Reply-To")),
                                 }
                                 for field in (
                                     "Auto-Submitted",
@@ -1083,6 +1084,7 @@ class IMAPClient:
                                 if proof:
                                     marker = detect_envelope(parsed)
                                     row["date"] = value("Date")
+                                    row["reply_to"] = ", ".join(str(item) for item in parsed.get_all("Reply-To", []))
                                     row["pec_markers"] = marker.to_markers() if marker else None
                                 match = re.search(rb"\bFLAGS\s+\(([^)]*)\)", prefix, re.I)
                                 if match is not None:
@@ -2001,7 +2003,7 @@ class IMAPClient:
         return messages, failed
 
     @_imap_serialized
-    def get_message(self, message_id: str) -> Optional[Dict[str, Any]]:
+    def get_message(self, message_id: str, *, exact=False) -> Optional[Dict[str, Any]]:
         """Get a single message by Message-ID header.
 
         Searches INBOX and Sent folders.
@@ -2017,24 +2019,35 @@ class IMAPClient:
         logger.debug(f"[IMAP] get_message(message_id={message_id})")
 
         # Search INBOX first, then Sent
+        if exact:
+            # Search by the readable identifier and prove the exact stored text before returning.
+            wanted = first_identifier(message_id)
+            if any(char in wanted for char in "\r\n\x00"):
+                return None
+            query = '(HEADER Message-ID "' + wanted.replace("\\", "\\\\").replace('"', '\\"') + '" NOT DRAFT)'
+            for folder in self.sync_folders():
+                scan = self.scan_folder(folder, lambda _: query)
+                matches = [uid for uid, value in scan.message_ids.items() if value == message_id]
+                if scan.unresolved_uids or len(matches) > 1:
+                    return None
+                if matches:
+                    values, failed = self.fetch_messages_by_uid(folder, matches)
+                    value = values.get(matches[0])
+                    return value if not failed and value and value["message_id"] == message_id else None
+            return None
+
         folders = ["INBOX"]
         sent = self._find_sent_folder()
         if sent:
             folders.append(sent)
-
         for folder in folders:
             try:
                 self._select_folder(conn, folder, readonly=True)
             except Exception:
                 continue
-
-            status, data = conn.search(
-                None,
-                f'(HEADER Message-ID "{message_id}")',
-            )
+            status, data = conn.search(None, f'(HEADER Message-ID "{message_id}")')
             if status == "OK" and data[0]:
-                msg_num = data[0].split()[-1]
-                return self._fetch_one(conn, msg_num)
+                return self._fetch_one(conn, data[0].split()[-1])
 
         logger.debug(f"[IMAP] Message not found: {message_id}")
         return None

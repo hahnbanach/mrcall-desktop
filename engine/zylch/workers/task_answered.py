@@ -15,7 +15,7 @@ from typing import Any, Collection, Dict, FrozenSet, List, NamedTuple, Optional,
 from typing import TYPE_CHECKING
 
 from zylch.storage.models import Email, TaskItem
-from zylch.utils.msgid import is_message_id, read_threading, unescape_ids
+from zylch.utils.msgid import first_identifier, is_message_id, read_identifiers
 
 if TYPE_CHECKING:
     from zylch.storage.storage import Storage
@@ -51,7 +51,7 @@ def only_to_us(to_email: Any, ours: Collection[str]) -> bool:
 
 
 def _plain(identifier: Any) -> str:
-    name = unescape_ids(read_threading(identifier)).strip()
+    name = first_identifier(identifier)
     return name if is_message_id(name) else ""
 
 
@@ -63,7 +63,7 @@ def _conversations(owner_id: str):
         mails = session.query(
             Email.id, Email.mailbox_id, Email.thread_id, Email.message_id_header,
             Email.original_message_id, Email.in_reply_to, Email.from_email,
-            Email.to_email, Email.cc_email, Email.date_timestamp, Email.is_auto_reply,
+            Email.to_email, Email.cc_email, Email.date_timestamp, Email.is_auto_reply, Email.reply_to, Email.references,
         ).filter(Email.owner_id == owner_id, Storage.active_mailbox_filter(owner_id)).order_by(Email.created_at, Email.id).all()
     return mails, _roots(mails)
 
@@ -79,10 +79,10 @@ def _roots(mails):
 
     for mail in mails:
         row = f"row:{mail.id}"
-        for header in (mail.thread_id, mail.message_id_header, mail.original_message_id, mail.in_reply_to):
-            name = _plain(header)
-            if name:
-                parent[root(name)] = root(row)
+        for header in (mail.thread_id, mail.message_id_header, mail.original_message_id, mail.in_reply_to, mail.references):
+            for name in read_identifiers(header):
+                if "@" not in name or is_message_id(name):
+                    parent[root(name)] = root(row)
     return root
 
 
@@ -107,7 +107,7 @@ def open_tasks(owner_id: str, ours: Collection[str]) -> List[OpenTask]:
         if not tasks:
             return []
         identities = session.query(Email.id, Email.thread_id, Email.in_reply_to,
-                                   Email.message_id_header, Email.original_message_id, Email.from_email).filter(
+                                   Email.message_id_header, Email.original_message_id, Email.from_email, Email.references).filter(
             Email.owner_id == owner_id
         ).all()
     mails, root = _conversations(owner_id)
@@ -138,6 +138,13 @@ def open_tasks(owner_id: str, ours: Collection[str]) -> List[OpenTask]:
             uncertain.add(place)
             continue
         from_us = (mail.from_email or "").lower() in ours
+        if from_us and mail.reply_to:
+            from zylch.services.person_request import reply_recipients
+            from zylch.email.identity import mailbox_addresses
+            own = set(ours) | mailbox_addresses(owner_id, include_removed=True)
+            routes = reply_recipients(mail._asdict(), own)
+            if any(address.lower() not in own for address in routes):
+                from_us = False
         if from_us and mail.is_auto_reply:
             continue
         recipients = addresses(mail.to_email) or addresses(mail.cc_email)
@@ -149,7 +156,8 @@ def open_tasks(owner_id: str, ours: Collection[str]) -> List[OpenTask]:
     judged = []
     for task in tasks:
         sources = task.sources or {}
-        names = [_plain(sources.get("thread_id"))]
+        names = [name for name in read_identifiers(sources.get("thread_id"))[:1]
+                 if "@" not in name or is_message_id(name)]
         source_ids = sources.get("emails") or []
         if any(str(mail_id) not in row_ids for mail_id in source_ids):
             continue

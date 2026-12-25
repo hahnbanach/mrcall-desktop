@@ -126,6 +126,9 @@ BUILT_SQL = Counter(
         ("zylch/services/preparation.py", "_finish", "exec_driver_sql"): 1,
         ("zylch/services/preparation.py", "_update_state", "exec_driver_sql"): 1,
         ("zylch/storage/database.py", "_apply_column_migrations", "exec_driver_sql"): 4,
+        # Fixed email identifier columns and partial-index predicates on the private store.
+        ("zylch/storage/database.py", "ensure_email_lookup_indexes", "exec_driver_sql"): 2,
+        ("zylch/storage/storage.py", "_odd_email_ids", "text"): 1,
         ("zylch/storage/migrations.py", "applied_step_ids", "text"): 1,
         ("zylch/storage/migrations.py", "ensure_schema_version_table", "exec_driver_sql"): 1,
         ("zylch/storage/migrations.py", "record_step", "text"): 1,

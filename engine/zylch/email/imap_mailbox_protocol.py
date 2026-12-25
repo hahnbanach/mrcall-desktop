@@ -317,7 +317,8 @@ class IMAPProtocol(RetirementMailbox):
                 "thread_id": thread.decode() if thread else None, "labels": self._labels(special_use, observed_labels),
                 "flags": [item.decode("ascii") for item in flags], "raw": raw, "size": int(size), "identity": identity}
 
-    def _fetch_headers(self, uids: list[str], validity: str, special_use: str, *items: str) -> dict[str, dict[str, Any]]:
+    def _fetch_headers(self, uids: list[str], validity: str, special_use: str, *items: str,
+                       missing_ok=False) -> dict[str, dict[str, Any]]:
         """The headers of a run of messages, by UID. A message that is not here was not delivered readably."""
         status, parts = self._call("uid", "FETCH", uids[0] if len(uids) == 1 else uids[0] + ":" + uids[-1],
                                    self._items(*items, "BODY.PEEK[HEADER]"))
@@ -328,32 +329,45 @@ class IMAPProtocol(RetirementMailbox):
             return {**self._fetch_headers(uids[:half], validity, special_use, *items),
                     **self._fetch_headers(uids[half:], validity, special_use, *items)}
         rows = {}
-        for response in _responses(parts):
+        responses = _responses(parts)
+        if missing_ok and len(uids) == 1 and not responses:
+            # Successful UID FETCH with no response is a missing draft header,
+            # just like explicit NIL. The final SEARCH still verifies the UID.
+            uid = uids[0]
+            return {uid: {"id": self._token({"k": "d", "f": self.folder, "v": validity, "u": uid}),
+                          "headers": b"", "labels": [], "flags": [], "header_fetch_ok": True}}
+        for response in responses:
             try:
                 attributes = _fetch_attributes(*response)
             except MailboxProviderError:
                 continue
             uid, flags = attributes.get(b"UID"), attributes.get(b"FLAGS")
-            # NIL is a server saying that it has no headers to give.
-            if not isinstance(uid, bytes) or not isinstance(attributes.get(b"BODY[HEADER]"), bytes):
+            raw = attributes.get(b"BODY[HEADER]")
+            if not isinstance(uid, bytes):
                 continue
             uid = uid.decode("latin-1")
+            # On the individual retry, an observed UID with NIL is readable
+            # inventory metadata even though its header is unavailable.
+            if not isinstance(raw, bytes) and not (missing_ok and raw is None and uid in uids):
+                continue
             rows[uid] = {
                 "id": self._token({"k": "d", "f": self.folder, "v": validity, "u": uid}),
                 "labels": self._labels(special_use, attributes.get(b"X-GM-LABELS")),
                 "flags": [flag.decode("latin-1") for flag in flags if isinstance(flag, bytes)]
                 if isinstance(flags, list) else [],
-                "headers": attributes[b"BODY[HEADER]"]}
+                "headers": raw or b""}
+            if missing_ok:
+                rows[uid]["header_fetch_ok"] = True
         return rows
 
-    def _headers(self, special_use: str) -> list[dict[str, Any]]:
+    def _headers(self, special_use: str, *, partial=False) -> list[dict[str, Any]]:
         """Every message of a folder by its headers. No body is transferred, whatever a message weighs.
 
         The reading is complete when a SEARCH names no message whose headers
         are missing, so a message saved meanwhile costs one more round and not a
         failure. A message that was not delivered readably with the others is asked
         for alone, without labels but with flags, so that a deleted draft never counts
-        as current. One that is never delivered is a failure to read the folder.
+        as current. Missing headers may be reported to a person after one retry.
         """
         validity = self._select(special_use)
         folder, rows, asked = self.folder, {}, set()
@@ -361,13 +375,20 @@ class IMAPProtocol(RetirementMailbox):
             uids = self._search("ALL")
             missing = [uid for uid in uids if uid not in rows]
             if not missing:
+                if uids and not any(rows[uid]["headers"] or rows[uid].get("header_fetch_ok") for uid in uids):
+                    raise MailboxProviderError("imap_inventory_incomplete")
                 return [rows[uid] for uid in uids]
             fresh = [uid for uid in missing if uid not in asked]
             for start in range(0, len(fresh), self.HEADER_BATCH):
                 rows.update(self._fetch_headers(fresh[start:start + self.HEADER_BATCH], validity, special_use,
                                                 "FLAGS", "X-GM-LABELS"))
-            for uid in asked.intersection(missing):
-                rows.update(self._fetch_headers([uid], validity, special_use, "FLAGS"))
+            retried = asked.intersection(missing)
+            for uid in retried:
+                rows.update(self._fetch_headers([uid], validity, special_use, "FLAGS", missing_ok=partial))
+            if partial:
+                for uid in retried - rows.keys():
+                    rows[uid] = {"id": self._token({"k": "d", "f": folder, "v": validity, "u": uid}),
+                                 "headers": b"", "flags": [], "labels": []}
             asked.update(missing)
             if self._select(special_use) != validity or self.folder != folder:
                 raise MailboxProviderError("imap_inventory_changed")

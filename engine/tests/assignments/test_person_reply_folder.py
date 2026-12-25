@@ -62,7 +62,7 @@ def test_a_transfer_that_breaks_is_a_folder_nobody_read(person, drafts):  # noqa
     drafts.missing = 1
     drafts.add(saved(OTHER))
     refused(person.ask(source_email_id=person.source, body="Mine."), "drafts_unreadable", "imap_inventory_incomplete")
-    drafts.missing, drafts.withheld = 0, "1"
+    drafts.missing, drafts.refused = 0, "1"
     refused(person.ask(source_email_id=person.source, body="Mine."), "drafts_unreadable", "imap_inventory_incomplete")
     assert drafts.appends == 0
 
@@ -145,3 +145,106 @@ def test_a_large_draft_with_attachments_is_not_replaced(person, drafts):  # noqa
     refused(person.ask(source_email_id=person.source, body="A new text.", replace_draft_id=handle_of(drafts, uid)),
             "named_draft_has_attachments")
     assert drafts.moves == drafts.appends == 0
+
+
+def test_one_missing_header_warns_but_other_drafts_can_be_read(person, drafts):
+    drafts.add(saved(OTHER))
+    drafts.withheld = drafts.add(saved("<unreadable@example.test>"))
+    result = person.ask(source_email_id=person.source, body="Mine.")
+    assert result["ok"], result
+    assert any("may answer" in warning["code"] and warning["value"] == "1"
+               for warning in result["warnings"])
+
+
+@pytest.mark.parametrize("other_readable", [True, False])
+def test_unreadable_draft_does_not_settle_interrupted_write(person, drafts, other_readable):
+    from zylch.storage.mailbox_operations import MailboxOperations
+    from zylch.storage import database as db
+    operations = MailboxOperations()
+    receipt, token = operations.reserve(owner=OWNER, request_key="interrupted-header-key", kind="create",
+                                        target=ROOT, source=ROOT, payload_digest="0" * 64,
+                                        message_id="<unknown-draft@example.test>")
+    operations.advance(receipt, token, "dispatch_possible")
+    with db.get_engine().begin() as conn:
+        conn.exec_driver_sql("UPDATE mailbox_operation_receipts SET updated_at=updated_at-400")
+    if other_readable:
+        drafts.add(saved(OTHER))
+    drafts.withheld = drafts.add(saved())
+    result = person.ask(source_email_id=person.source, body="Mine.")
+    assert result["cause"] == "effect_unconfirmed" and result["state"] == "uncertain", result
+    assert drafts.appends == 0
+
+
+@pytest.mark.parametrize("other_readable", [True, False])
+def test_missing_headers_of_named_replacement_refuse(person, drafts, other_readable):
+    if other_readable:
+        drafts.add(saved(OTHER))
+    drafts.withheld = drafts.add(saved())
+    result = person.ask(source_email_id=person.source, body="Mine.", replace_draft_id=handle_of(drafts, drafts.withheld))
+    assert result["cause"] == "drafts_unreadable" and drafts.appends == 0, result
+
+
+@pytest.mark.parametrize("count,explicit_nil", [(1, False), (1, True), (2, True)])
+def test_missing_headers_in_successful_folder_inventory_are_warned(person, drafts, monkeypatch, count, explicit_nil):
+    missing = {drafts.add(saved(f"<unreadable-{index}@example.test>")) for index in range(count)}
+    if explicit_nil:
+        original = drafts.fetched
+
+        def without_header(uid, value, items):
+            if uid in missing and "BODY.PEEK[HEADER]" in items:
+                return [f"{uid} (UID {uid} FLAGS () X-GM-LABELS () BODY[HEADER] NIL)".encode()]
+            return original(uid, value, items)
+
+        monkeypatch.setattr(drafts, "fetched", without_header)
+    else:
+        drafts.withheld = next(iter(missing))
+    checked = person.ask(source_email_id=person.source, check=True)
+    assert checked["ok"], checked
+    assert len(drafts.fetches) == 1 + count
+    result = person.ask(source_email_id=person.source, body="Mine.")
+    assert result["ok"] and drafts.appends == 1 and not drafts.moves, result
+    assert any("may answer" in warning["code"] and warning["value"] == str(count)
+               for warning in result["warnings"])
+    assert missing <= drafts.rows["Drafts"].keys()
+
+
+def test_installed_kernel_warns_for_single_unreadable_draft(person, drafts, monkeypatch, tmp_path, capsys):
+    import asyncio
+    import json
+    from types import SimpleNamespace
+    kernel = pytest.importorskip("cs.interactive_draft")
+    from zylch.rpc.dispatch import dispatch_raw
+
+    missing = drafts.add(saved(OTHER))
+    original = drafts.fetched
+
+    def nil(uid, value, items):
+        if uid == missing and "BODY.PEEK[HEADER]" in items:
+            return [f"{uid} (UID {uid} FLAGS () X-GM-LABELS () BODY[HEADER] NIL)".encode()]
+        return original(uid, value, items)
+
+    def call(settings, method, params, timeout=None):
+        response = asyncio.run(dispatch_raw(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                                                       "params": params}), lambda *a: None))
+        assert "error" not in response, response
+        return response["result"]
+
+    monkeypatch.setattr(drafts, "fetched", nil)
+    monkeypatch.setattr(kernel.rpc, "call_sync", call)
+    monkeypatch.setattr(kernel.observability_operations, "record", lambda *a, **k: None)
+    monkeypatch.setattr(kernel.observability_operations, "person_reply", lambda *a, **k: None)
+    monkeypatch.setattr(kernel, "_prepared", lambda *a, **k: None)
+    for key in ("CS_OPERATOR_HEADLESS", "CS_HEADLESS_SEND", "CS_OPERATOR_HEALTH_CONTEXT"):
+        monkeypatch.delenv(key, raising=False)
+
+    settings = SimpleNamespace(email_address=OWNER, self_email_set={OWNER}, db_path=tmp_path / "kernel.db")
+    body = tmp_path / "reply.txt"
+    body.write_text("Answer.")
+    args = SimpleNamespace(thread_id=ROOT, source_id=person.source, operation_id="singleton-draft-cli-0001",
+                           timeout=150, body_file=str(body), message=None)
+    assert kernel._person_reply(settings, args) == 0
+    printed = capsys.readouterr()
+    assert "may answer this same mail" in printed.err
+    result = json.loads(printed.out)
+    assert result["ok"] and result["to"] == [CUSTOMER] and drafts.appends == 1
+    assert missing in drafts.rows["Drafts"]

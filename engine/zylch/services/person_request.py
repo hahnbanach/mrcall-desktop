@@ -22,7 +22,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from email.utils import getaddresses
 
-from zylch.utils.msgid import plain_thread_id, read_threading, unescape_ids
+from zylch.utils.msgid import first_identifier, outside_comments, plain_thread_id, read_identifiers
 
 from .task_assignment_types import AssignmentError, thread
 
@@ -45,6 +45,7 @@ class PersonRequest:
     target: str
     references: tuple
     thread_id: str | None = None
+    reply_to: str | None = None
 
     def known_identifiers(self) -> set:
         return {self.root, self.target, *self.references}
@@ -56,7 +57,7 @@ def reply_target(row) -> str:
     Certified mail is stored under the provider envelope's identity; the
     correspondent knows only the original message inside it.
     """
-    return row.get("original_message_id") or row.get("message_id_header") or ""
+    return first_identifier(row.get("original_message_id") or row.get("message_id_header"))
 
 
 def certified_refusal(row) -> str | None:
@@ -72,18 +73,18 @@ def certified_refusal(row) -> str | None:
 def mail_message_id(row) -> str:
     """The original Message-ID, or the receipt's own ID for a certified receipt."""
     if certified_refusal(row) == "certified_receipt":
-        return row.get("message_id_header") or ""
+        return first_identifier(row.get("message_id_header"))
     return reply_target(row)
 
 
 def mail_identity(row) -> tuple | None:
     """Copies share the Message-ID and sender address."""
     identifier, sender = mail_message_id(row), senders(row)
-    return (identifier, sender[0]) if identifier and len(sender) == 1 else None
+    return (identifier, sender[0]) if _MESSAGE_ID.fullmatch(identifier) and len(sender) == 1 else None
 
 
 def stored_thread(row) -> str | None:
-    value = plain_thread_id(row.get("thread_id"))
+    value = first_identifier(row.get("thread_id"))
     return value if strict_identifier(value) else None
 
 
@@ -131,7 +132,7 @@ def conversation(owner, thread_id, ours=lambda row: False, *, source_id=None) ->
                 named = named or store.get_email_by_supabase_id(owner, source_id)
                 if named is not None:
                     identity = mail_identity(named)
-                    if not strict_identifier(plain_thread_id(thread_id)) and any(
+                    if not read_identifiers(thread_id) and any(
                             row["id"] == source_id or identity and mail_identity(row) == identity for row in found):
                         # A named mail can enter through a malformed alias; unrelated
                         # rows stored under that unusable identifier do not follow it.
@@ -149,9 +150,11 @@ def conversation(owner, thread_id, ours=lambda row: False, *, source_id=None) ->
             if mail_message_id(row) in targets:
                 identities.setdefault(mail_message_id(row), set()).add(mail_identity(row))
         unambiguous = {target for target, known in identities.items() if len(known) == 1 and None not in known}
-        answers = [row for row in near if row.get("in_reply_to") in unambiguous and ours(row)]
+        answers = [row for row in near if set(read_identifiers(row.get("in_reply_to"))) & unambiguous and ours(row)]
         rows.update((row["id"], row) for row in (*found, *copies, *answers))
-        waiting = {stored_thread(row) for row in copies} - read - {None}
+        # A legacy alias may be unusable even though its References names a real root.
+        waiting = {conversation_root(row) for row in copies} - read
+        waiting = {name for name in waiting if read_identifiers(name)}
     return list(rows.values())
 
 
@@ -175,7 +178,7 @@ def answered_by(owner, draft, source_id=None) -> dict | None:
     from zylch.email import mailboxes
     from zylch.storage.storage import Storage
 
-    rows = source_rows(owner, draft.get("in_reply_to"))
+    rows = source_rows(owner, first_identifier(draft.get("in_reply_to")))
     if source_id and Storage.get_instance().get_email_by_supabase_id(owner, source_id):
         return next((row for row in rows if row["id"] == source_id), None)
     identities = {mail_identity(row) for row in rows}
@@ -202,7 +205,58 @@ def strict_identifier(value) -> bool:
         return False
 
 
-def unanswerable(row, own=frozenset()) -> str | None:
+def reply_addresses(value):
+    """Read usable addresses even when the display names are malformed."""
+    from .operator_reply_generation import complete_address
+    from email import policy
+    from email.headerregistry import Address
+
+    header = " ".join((value or "").split())
+    if not header:
+        return [], False
+    try:
+        parsed = policy.default.header_factory("Reply-To", header)
+        if not parsed.defects:
+            found = [complete_address(address.addr_spec) for address in parsed.addresses]
+            return [address for address in found if address], not found or not all(found)
+    except Exception:  # Malformed headers can also raise in the parser.
+        pass
+    # Normalize a quoted local part before masking the remaining quoted names.
+    def quoted(match):
+        if match[1]:
+            try:
+                return complete_address(Address(addr_spec=match[0]).addr_spec) or '""'
+            except Exception:  # An unusable quoted address still counts as a failed entry.
+                pass
+        return '""'
+
+    clean = re.sub(r'"(?:\\.|[^"\\])*"(?:\s*(@[^\s<>,;]+))?|"(?:\\.|[^"\\])*$',
+                   quoted, outside_comments(header, quoted_names=True))
+    parts = re.split(r"[,;]", clean)
+    found, unusable = [], False
+    for index, part in enumerate(parts):
+        brackets = re.findall(r"<([^<>]*)>", part)
+        candidates = [*brackets, *part.rsplit(">", 1)[-1].split()] if brackets else part.split()
+        addresses = [complete_address(candidate) for candidate in candidates]
+        found.extend(address for address in addresses if address)
+        # A comma in an unquoted display name may precede the angle address.
+        name = ("@" not in part and not brackets and part.strip() != '""'
+                and index + 1 < len(parts) and "<" in parts[index + 1])
+        unusable |= bool(part.strip() and not name and (not addresses or not all(addresses)))
+    return found, unusable or not found
+
+
+def reply_recipients(row, own=()):
+    """Usable external Reply-To addresses, or the original sender."""
+    found, _ = reply_addresses(row.get("reply_to"))
+    external = {}
+    for address in found:
+        if address.lower() not in own:
+            external.setdefault(address.lower(), address)
+    return list(external.values()) or addresses(row)
+
+
+def unanswerable(row, own=frozenset(), former=()) -> str | None:
     """Why a person cannot answer this row, or ``None``.
 
     ``own`` holds the lower-cased addresses the company writes from.
@@ -217,9 +271,10 @@ def unanswerable(row, own=frozenset()) -> str | None:
         return "certified_original_unavailable"
     if not _MESSAGE_ID.fullmatch(reply_target(row)):
         return "source_unknown"
-    if len(found) != 1:
+    recipients = reply_recipients(row, own.union(former))
+    if not recipients or (recipients == addresses(row) and len(found) != 1):
         return "source_sender_unusable"
-    return "source_own_address" if found[0] in own else None
+    return "source_own_address" if all(address.lower() in own for address in recipients) else None
 
 
 def usable_references(row) -> list:
@@ -229,7 +284,7 @@ def usable_references(row) -> list:
     an answer; what cannot be named is left out of the reply's own header.
     """
     found = []
-    for part in unescape_ids(read_threading(row.get("references"))).split():
+    for part in read_identifiers(row.get("references")):
         try:
             found.append(thread(part))
         except AssignmentError:
@@ -238,13 +293,19 @@ def usable_references(row) -> list:
     return found if len(found) <= MAX_REFERENCES else [found[0], *found[1 - MAX_REFERENCES:]]
 
 
+def conversation_root(row):
+    identifiers = read_identifiers(row.get("thread_id")) or read_identifiers(row.get("references"))
+    return identifiers[0] if identifiers and "@" not in identifiers[0] else source_root(row)
+
+
 def source_root(row) -> str:
     """The row's usable stored root or its own threading headers."""
     try:
-        return thread(unescape_ids(row.get("thread_id") or ""))
+        return thread(first_identifier(row.get("thread_id")))
     except AssignmentError:
         references = usable_references(row)
-        return references[0] if references else reply_target(row)
+        return references[0] if references else next((name for name in read_identifiers(row.get("in_reply_to"))
+                                                      if strict_identifier(name)), reply_target(row))
 
 
 def from_row(mailbox: str, row, *, draft=None) -> PersonRequest:
@@ -288,6 +349,7 @@ def from_row(mailbox: str, row, *, draft=None) -> PersonRequest:
         target=target,
         references=references,
         thread_id=row["thread_id"],
+        reply_to=row.get("reply_to"),
     )
 
 
@@ -299,6 +361,7 @@ def matches_row(request: PersonRequest, row) -> bool:
         and row.get("mailbox_id") == request.mailbox_id
         and row.get("thread_id") == (request.root if request.thread_id is None else request.thread_id)
         and reply_target(row) == request.target
+        and (row.get("reply_to") is None or row.get("reply_to") == request.reply_to)
         and certified_refusal(row) is None
     )
 

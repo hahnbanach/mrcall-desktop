@@ -596,6 +596,7 @@ class EmailArchiveManager:
             "from_name": from_name,
             "to_email": self._extract_emails_from_header(msg.get("to", "")),
             "cc_email": self._extract_emails_from_header(msg.get("cc", "")),
+            "reply_to": msg.get("reply_to"),
             "subject": msg.get("subject", ""),
             "date": date_iso,
             "date_timestamp": date_timestamp,

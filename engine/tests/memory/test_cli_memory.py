@@ -30,6 +30,7 @@ def _cli_for(monkeypatch, tmp_path, name):
     """Point the CLI's profile machinery at the throwaway profiles dir."""
     from zylch.cli import main as cli_main
     from zylch.cli import profiles as pm
+    from zylch import config
 
     monkeypatch.setattr(pm, "PROFILES_DIR", str(tmp_path))
     monkeypatch.setattr(pm, "ZYLCH_DIR", str(tmp_path))
@@ -38,6 +39,7 @@ def _cli_for(monkeypatch, tmp_path, name):
     # persist_company_key() writes into this test's profile dir
     monkeypatch.setattr(pm, "_active_profile_dir", None)
     monkeypatch.setattr(pm, "_active_profile", None)
+    monkeypatch.setattr(config, "settings", config.settings)  # activate_profile replaces this singleton.
     monkeypatch.setattr(cli_main, "_configure_logging", lambda: None)
     monkeypatch.setattr(cli_main, "_setup_log_file", lambda: None, raising=False)
     return cli_main.cli

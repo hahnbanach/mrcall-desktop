@@ -168,3 +168,28 @@ def test_a_scheduled_reply_reads_the_whole_history(person):
     result = asyncio.run(invoke(person.model, mode="draft"))
     assert result["ok"] and result["state"] == "completed", result
     assert own in model_mail(person)
+
+
+def test_ordinary_lookup_does_not_parse_ordinary_stored_identifiers(person):
+    from zylch.storage import database as db
+    from zylch.services.person_request import conversation
+
+    add_mail(19, thread="<unrelated@example.test>")
+    calls = []
+    with db.get_engine().connect() as conn:
+        raw = conn.connection.driver_connection
+        def identifier(value):
+            calls.append(value)
+            return value or ""
+        raw.create_function("mail_identifier", 1, identifier)
+        raw.create_function("mail_has_identifier", 2, lambda value, _: identifier(value) and 0)
+    try:
+        assert conversation(OWNER, ROOT)
+        assert not calls, calls
+    finally:
+        from zylch.utils.msgid import first_identifier, read_identifiers
+        import json
+        with db.get_engine().connect() as conn:
+            raw = conn.connection.driver_connection
+            raw.create_function("mail_identifier", 1, first_identifier, deterministic=True)
+            raw.create_function("mail_has_identifier", 2, lambda value, ids: bool(set(read_identifiers(value)) & set(json.loads(ids))), deterministic=True)

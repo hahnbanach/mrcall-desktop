@@ -1,6 +1,7 @@
 """Exercise the real adapter against complete stateful IMAP responses."""
 
 from email import policy
+import html
 from email.message import EmailMessage
 from email.parser import BytesParser
 import re
@@ -269,6 +270,37 @@ def test_sent_exact_id_and_conversation_complete_header_matching():
     assert len(mailbox.sent("<reply@example.test>")) == 1
     rows = mailbox.conversation("<source@example.test>")
     assert len(rows) == 3 and any("SENT" in row["labels"] for row in rows)
+
+
+@pytest.mark.parametrize("escaped", [False, True])
+def test_non_gmail_conversation_matches_exact_ancestry(escaped):
+    class SearchWire(Wire):
+        capabilities = (b"UIDPLUS", b"MOVE")
+
+        def uid(self, command, *args):
+            if command == "SEARCH" and str(args[-1]).startswith("(OR"):
+                terms = re.findall(r'HEADER ([\w-]+) "((?:\\.|[^"\\])*)"', args[-1])
+                selected = []
+                for uid, value in self.rows[self.folder].items():
+                    msg = BytesParser().parsebytes(value["raw"])
+                    if any(term.lower() in str(msg.get(field, "")).lower() for field, term in terms):
+                        selected.append(uid)
+                return "OK", [" ".join(selected).encode()]
+            return super().uid(command, *args)
+
+    wire = SearchWire()
+    root = "<source@example.test>"
+    wire.add(mime(root), "All")
+    target = html.escape(root) if escaped else root
+    other = html.escape(root.upper()) if escaped else root.upper()
+    for mid, ref in [("<reply@example.test>", target),
+                     ("<other@example.test>", other),
+                     ("<comment@example.test>", "(gateway " + target + ")")]:
+        msg = BytesParser(policy=policy.default).parsebytes(mime(mid))
+        msg["In-Reply-To"] = msg["References"] = ref
+        wire.add(msg.as_bytes(policy=policy.SMTP), "All")
+    rows = provider(wire).conversation(root)
+    assert {row["identity"]["rfc_message_id"] for row in rows} == {root, "<reply@example.test>"}
 
 
 def test_default_factory_uses_existing_password_and_dedicated_locked_clients(monkeypatch):

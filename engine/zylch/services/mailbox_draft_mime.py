@@ -7,7 +7,7 @@ from email.parser import BytesParser
 from email.utils import formatdate, getaddresses, make_msgid
 
 
-from zylch.utils.msgid import read_threading, threading_policy
+from zylch.utils.msgid import header_ids, threading_policy
 
 
 class MailboxDraftError(ValueError):
@@ -58,9 +58,9 @@ def writable(address) -> bool:
         return False
 
 
-def references(value):
+def references(value, *, stored=True):
     from .task_assignment_mail import references as parsed
-    return parsed(" ".join(value) if isinstance(value, (list, tuple)) else value or "")
+    return parsed(" ".join(value) if isinstance(value, (list, tuple)) else value or "", stored=stored)
 
 
 def parse(raw, *, headersonly=False):
@@ -94,7 +94,7 @@ def row(owner, draft, *, provenance=None):
         body_part = msg
     body = body_part.get_content() if body_part is not None else ""
     refs = references(str(msg.get("References") or ""))
-    target = read_threading(msg.get("In-Reply-To")).strip() or None
+    target = header_ids(msg.get("In-Reply-To")) or None
     root = refs[0] if refs else target
     identifier = handle(owner, draft["id"])
     result = {
@@ -133,7 +133,7 @@ def build(owner, *, to, subject, body, cc=None, bcc=None, in_reply_to=None,
     if in_reply_to:
         msg["In-Reply-To"] = in_reply_to
     if references:
-        msg["References"] = " ".join(globals()["references"](references))
+        msg["References"] = " ".join(globals()["references"](references, stored=False))
     if body_format not in {"plain", "html"} or not isinstance(body, str):
         raise MailboxDraftError("unsupported_draft_body")
     msg.set_content(body, subtype=body_format)

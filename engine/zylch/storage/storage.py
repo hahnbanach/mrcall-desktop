@@ -9,7 +9,7 @@ from contextlib import nullcontext
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import and_, exists, func, or_, select, Connection
+from sqlalchemy import and_, case, exists, func, or_, select, text, union, literal_column, Connection
 from sqlalchemy.orm import aliased
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -19,11 +19,12 @@ from zylch.utils.msgid import (
     canonical_draft_thread_id,
     clean_message_id,
     clean_references,
+    first_identifier,
     plain_thread_id,
     thread_id_forms,
 )
 
-from .database import get_session
+from .database import get_session, odd_identifier_sql
 from .models import (
     Mailbox,
     Email,
@@ -38,6 +39,12 @@ from .models import (
     Contact,
     SyncState,
 )
+
+def _odd_email_ids(owner_id, column):
+    # Force the partial index: SQLite may otherwise prefer an owner-only index.
+    return select(literal_column("id")).select_from(text(f"emails INDEXED BY ix_emails_odd_{column}")).where(
+        literal_column("owner_id") == owner_id, text(odd_identifier_sql(column)))
+
 
 logger = logging.getLogger(__name__)
 
@@ -512,6 +519,7 @@ class Storage:
             "from_name": email.get("from_name"),
             "to_email": email.get("to_email"),
             "cc_email": email.get("cc_email"),
+            "reply_to": email.get("reply_to"),
             "subject": email.get("subject"),
             "date": email.get("date"),
             "date_timestamp": email.get("date_timestamp"),
@@ -607,6 +615,7 @@ class Storage:
                 "from_name": email.get("from_name"),
                 "to_email": email.get("to_email"),
                 "cc_email": email.get("cc_email"),
+                "reply_to": email.get("reply_to"),
                 "subject": email.get("subject"),
                 "date": raw_date,
                 "date_timestamp": email.get("date_timestamp"),
@@ -768,14 +777,23 @@ class Storage:
         may still answer it.
         """
         scope = [] if every_mailbox else [Email.mailbox_id.in_(_active_mailboxes(owner_id))]
+        wanted = first_identifier(thread_id)
+        forms = thread_id_forms(thread_id)
+        exact = select(Email.id).where(Email.owner_id == owner_id, Email.thread_id.in_(forms))
+        evidence = or_(*(case((text(odd_identifier_sql(column)), func.mail_identifier(literal_column(column))),
+                              else_=literal_column(column)) == wanted
+                         for column in ('"references"', "in_reply_to", "message_id_header")))
+        stored = literal_column("thread_id")
+        odd = _odd_email_ids(owner_id, "thread_id").where(
+            or_(and_(func.mail_identifier(stored) == wanted, evidence),
+                and_(stored.not_like("<%@%>"), func.mail_identifier(literal_column('"references"')) == wanted)))
+        matches = [exact, odd]
+        if wanted not in forms:
+            matches.append(select(Email.id).where(Email.owner_id == owner_id, Email.thread_id == wanted, evidence))
         with get_session() as session:
             rows = (
                 session.query(Email)
-                .filter(
-                    Email.owner_id == owner_id,
-                    *scope,
-                    Email.thread_id.in_(thread_id_forms(thread_id)),
-                )
+                .filter(Email.id.in_(union(*matches)), *scope)
                 .order_by(Email.date_timestamp.asc())
                 .all()
             )
@@ -795,13 +813,19 @@ class Storage:
             return []
         columns = [Email.message_id_header, Email.original_message_id]
         columns += [Email.in_reply_to] if answers else []
+        matches = []
+        for column in columns:
+            ids = select(Email.id).where(Email.owner_id == owner_id)
+            matches.append(ids.where(column.in_(message_ids)))
+            stored = literal_column(column.key)
+            normalized = func.mail_identifier(stored).in_(message_ids)
+            if answers and column is Email.in_reply_to:
+                normalized = or_(normalized, func.mail_has_identifier(stored, json.dumps(message_ids)))
+            matches.append(_odd_email_ids(owner_id, column.key).where(normalized))
         with get_session() as session:
             rows = (
                 session.query(Email)
-                .filter(
-                    Email.owner_id == owner_id,
-                    or_(*(column.in_(message_ids) for column in columns)),
-                )
+                .filter(Email.id.in_(union(*matches)))
                 .order_by(Email.date_timestamp.asc())
                 .all()
             )

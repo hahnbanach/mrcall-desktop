@@ -8,6 +8,7 @@ exception.
 Database file: ~/.zylch/zylch.db (created automatically).
 """
 
+import json
 import logging
 import os
 from contextlib import contextmanager
@@ -49,6 +50,28 @@ _memory_engine: Engine | None = None
 _memory_reason: str | None = "memory store not attached yet"
 
 
+def odd_identifier_sql(column):
+    # A single bracketed token needs no Python parsing. Keep this predicate
+    # identical in the partial indexes and the lookup queries.
+    forbidden = "<>" + "".join(chr(n) for n in range(1, 33)) + "\x7f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000"
+    return (f"{column} IS NOT NULL AND {column} != '' AND "
+            f"({column} NOT GLOB '<?*>' OR substr({column}, 2, length({column})-2) GLOB '*[{forbidden}]*' "
+            f"OR instr({column}, '&lt;') OR instr({column}, '&gt;') OR instr({column}, char(0)))")
+
+
+EMAIL_IDENTIFIER_COLUMNS = ("thread_id", "message_id_header", "original_message_id", "in_reply_to")
+
+
+def ensure_email_lookup_indexes(conn):
+    existing = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(emails)")}
+    for column in EMAIL_IDENTIFIER_COLUMNS:
+        if column not in existing:
+            continue  # The mailbox rebuild installs indexes for columns it adds.
+        conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_emails_owner_{column} ON emails(owner_id, {column})")
+        conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_emails_odd_{column} ON emails(owner_id, {column}) "
+                             f"WHERE {odd_identifier_sql(column)}")
+
+
 def get_engine() -> Engine:
     """Get or create the singleton SQLAlchemy engine.
 
@@ -68,6 +91,11 @@ def get_engine() -> Engine:
 
         @event.listens_for(_engine, "connect")
         def _set_sqlite_pragma(dbapi_conn, connection_record):
+            from zylch.utils.msgid import first_identifier, read_identifiers
+            dbapi_conn.create_function("mail_identifier", 1, first_identifier, deterministic=True)
+            dbapi_conn.create_function("mail_has_identifier", 2,
+                lambda header, wanted: bool(set(read_identifiers(header)).intersection(json.loads(wanted))),
+                deterministic=True)
             cursor = dbapi_conn.cursor()
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA foreign_keys=ON")
@@ -416,6 +444,8 @@ def _apply_column_migrations(engine: Engine) -> None:
         # available without re-fetching the MIME from IMAP. Populated at sync
         # time by IMAPClient._fetch_one and at send time by insert_sent_email.
         ("emails", "has_attachments", "BOOLEAN DEFAULT 0"),
+        ("emails", "reply_to", "TEXT"),
+        ("emails", "original_message_id", "TEXT"),
         ("emails", "attachment_filenames", "JSON DEFAULT '[]'"),
         # 2026-04-17: thread-level pin flag + per-row read marker backing
         # the desktop Email tab. `emails.pin` RPC sets pinned_at on all
@@ -545,6 +575,9 @@ def _apply_column_migrations(engine: Engine) -> None:
                 conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS {idx_name} ON {table}({cols})")
             except Exception as e:
                 logger.warning(f"[migrate] Failed to ensure index {idx_name}: {e}")
+
+        if "emails" in present:
+            ensure_email_lookup_indexes(conn)
 
 
 def _apply_data_backfills() -> None:

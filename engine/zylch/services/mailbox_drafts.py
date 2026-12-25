@@ -63,10 +63,12 @@ class MailboxDrafts:
     def existing_for_source(self, in_reply_to, thread_id=None):
         # Exact mailbox handles identify current messages. Headers only find work
         # before composing; they never rebind a missing named draft.
+        from zylch.utils.msgid import first_identifier
         if not in_reply_to:
             return []
+        in_reply_to = first_identifier(in_reply_to)
         return [draft for draft in self.list() if
-                draft.get("in_reply_to") == in_reply_to or
+                first_identifier(draft.get("in_reply_to")) == in_reply_to or
                 (not draft.get("in_reply_to") and draft.get("references")
                  and draft["references"][-1] == in_reply_to)]
 

@@ -130,7 +130,7 @@ def test_malformed_references_do_not_stop_a_person(env, mail):
     assert request.root == request.references[0] == ROOT
     assert len(request.references) == person_request.MAX_REFERENCES
     assert request.references[-1] == "<reference-899@example.test>"
-    unusable = {**row, "thread_id": "<a@b>,<c@d>"}
+    unusable = {**row, "thread_id": "(gateway)", "references": "(gateway) " + row["references"]}
     request = person_request.from_row(OWNER, unusable)
     assert request.root == ROOT and person_request.matches_row(request, unusable)
 

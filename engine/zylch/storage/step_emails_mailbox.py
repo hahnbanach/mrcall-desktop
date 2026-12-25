@@ -88,6 +88,7 @@ CREATE TABLE emails_new (
     deleted_at DATETIME,
     original_message_id TEXT,
     pec_markers JSON,
+    reply_to TEXT,
     PRIMARY KEY (id),
     CONSTRAINT {NEW_CONSTRAINT} UNIQUE (owner_id, mailbox_id, gmail_id)
 )
@@ -128,6 +129,7 @@ EMAILS_COLUMNS = (
     "deleted_at",
     "original_message_id",
     "pec_markers",
+    "reply_to",
 )
 
 EMAILS_INDEXES = (
@@ -254,6 +256,8 @@ def _rebuild_emails(conn: Connection) -> tuple[int, int]:
         conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_emails_{col} ON emails ({col})")
     for name, cols in EMAILS_COMPOSITE_INDEXES:
         conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS {name} ON emails ({cols})")
+    from .database import ensure_email_lookup_indexes
+    ensure_email_lookup_indexes(conn)
     return before, res.rowcount
 
 

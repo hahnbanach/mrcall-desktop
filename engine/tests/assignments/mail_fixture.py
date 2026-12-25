@@ -95,6 +95,7 @@ class MailFixture:
                         thread_id=parsed["thread_id"],
                         message_id_header=mid,
                         from_email=sender,
+                        **({"reply_to": parsed.get("reply_to", "")} if hasattr(Email, "reply_to") else {}),
                         to_email=recipient,
                         references=parsed["references"],
                         in_reply_to=parsed["in_reply_to"],
@@ -140,7 +141,8 @@ class MailFixture:
             criteria = args[-1]
             if criteria == "ALL":
                 return "OK", [b" ".join(str(uid).encode() for uid in self.messages[self.selected])]
-            targets = re.findall(r'"(<[^" ]+>)"', criteria)
+            targets = [re.sub(r"\\(.)", r"\1", value)
+                       for value in re.findall(r'"((?:\\.|[^"\\])*)"', criteria)]
             result = []
             for uid, raw in self.messages[self.selected].items():
                 msg = message_from_bytes(raw)

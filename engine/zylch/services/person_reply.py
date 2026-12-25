@@ -59,6 +59,7 @@ class _Reply:
         self.result = outcome.blank(ask.key)
         self.rows, self.copies, self.sent = [], {}, set()
         self.source, self.documents, self.model_context = None, None, None
+        self.legacy_folder = None
 
     async def run(self):
         ask = self.ask = self.ask.correct()
@@ -175,27 +176,84 @@ class _Reply:
     def refusal(self, row) -> str | None:
         """Why this mail cannot be answered."""
         ours = person_request.senders(row) if self.sent_by_us(row) else ()
-        return person_request.unanswerable(row, self.own.union(ours))
+        return person_request.unanswerable(row, self.own.union(ours), self.former)
 
     def ours(self, source):
         """Tells which mails are our own beside the one being answered. The user of a switched-off
         mailbox counts too, unless that is who the reply goes to."""
         own = self.own | (self.former - set(person_request.senders(source)))
-        return lambda row: self.sent_by_us(row) or not own.isdisjoint(person_request.senders(row))
+        return lambda row: (self.sent_by_us(row) or not own.isdisjoint(person_request.senders(row))) and all(
+            address.lower() in own for address in person_request.reply_recipients(row, own | self.former))
 
     def newest(self) -> dict | None:
         """The mail to answer when the person names none. The user of a switched-off mailbox comes after
         everybody else: a reply must not go to a former colleague instead of the customer."""
         return max((row for row in self.rows if self.refusal(row) is None), default=None,
-                   key=lambda row: (self.former.isdisjoint(person_request.senders(row)), context.order(row)))
+                   key=lambda row: (self.former.isdisjoint(
+                       address.lower() for address in person_request.reply_recipients(row, self.own | self.former)),
+                       context.order(row)))
 
     def named(self) -> dict | None:
         """The exact row the person named, including a different mailbox's copy."""
         return self.copies.get(self.ask.source_id)
 
+    def read_reply_to(self, row):
+        """One bounded lookup of a legacy mail, without changing its stored row."""
+        from time import monotonic
+        from zylch.email import mailboxes
+
+        if row.get("reply_to") is not None:
+            return row
+        box = mailboxes.by_id(self.owner, row["mailbox_id"])
+        if box is None or box.removed_at is not None:
+            return row
+
+        def lookup(client):
+            with client.provider_deadline(monotonic() + 5):
+                value = client.get_message(row["message_id_header"], exact=True)
+            if (value and person_request.reply_target(value | {"message_id_header": value["message_id"]}) == person_request.reply_target(row)
+                    and person_request.senders(value) == person_request.senders(row)):
+                return {**row, "reply_to": value.get("reply_to")}
+            return row
+
+        try:
+            if box.id == self.box.id:
+                with self.service.provider() as provider:
+                    if hasattr(provider, "client"):
+                        resolved = lookup(provider.client)
+                        if self.refusal(resolved) is None:
+                            try:
+                                self.legacy_folder = person_drafts.folder(self.owner, provider)
+                            except Exception as error:
+                                raise Refusal("drafts_unreadable", internal_name(error)) from error
+                        return resolved
+            client = mailboxes.build_imap_client(box)
+            try:
+                return lookup(client)
+            finally:
+                client.disconnect()
+        except Refusal:
+            raise
+        except Exception as error:
+            logger.info("[person-reply] legacy Reply-To unavailable: %s", internal_name(error))
+            return row
+
     def choose(self):
         self.rows = self.thread()
+        if self.ask.source_id is None and not person_request.read_identifiers(self.ask.thread):
+            if len({person_request.source_root(row) for row in self.rows}) > 1:
+                raise self.wrong_source("source_unknown", "ambiguous_stored_thread")
         self.source = self.newest() if self.ask.source_id is None else self.named()
+        if self.source is None and self.ask.source_id is None:
+            candidates = sorted((row for row in self.rows if row.get("reply_to") is None
+                                 and self.refusal(row) == "source_own_address"), key=context.order, reverse=True)
+            for candidate in candidates[:3]:
+                resolved = self.read_reply_to(candidate)
+                if self.refusal(resolved) is None:
+                    self.source = resolved
+                    break
+        elif self.source is not None:
+            self.source = self.read_reply_to(self.source)
         if self.source is None:
             raise (Refusal("no_answerable_mail") if self.ask.source_id is None
                    else self.wrong_source("source_unknown", "exact_source_required"))
@@ -243,7 +301,7 @@ class _Reply:
 
         try:
             with person_request.scope(self.request):
-                fields = reply_fields(self.source, self.actor)
+                fields = reply_fields(self.source, self.actor, own=self.own | self.former)
             if self.ask.cc is None:
                 _, unread = copied(self.source, self.owner)
                 if unread:
@@ -256,16 +314,24 @@ class _Reply:
             name = internal_name(error)
             cause = "source_sender_unusable" if name == "invalid_recipients" else contract_cause(name)
             raise (self.wrong_source(cause, name) if cause in outcome.SOURCE_CAUSES else Refusal(cause, name)) from error
+        if self.source.get("reply_to") is None:
+            self.warn("Check the recipient because the mailbox did not supply Reply-To", "")
+        elif {address.lower() for address in fields["to"]} != set(person_request.senders(self.source)):
+            self.warn("Reply goes to Reply-To rather than the sender", ", ".join(fields["to"]))
+        if person_request.reply_addresses(self.source.get("reply_to"))[1]:
+            self.warn("Some unusable Reply-To entries were ignored", self.source["reply_to"])
         self.fields = fields
         self.result.update(to=fields["to"], cc=fields.get("cc") or [], subject=fields["subject"].strip())
 
     def look(self):
         """The drafts that answer this mail. An unfinished earlier write counts as one."""
-        drafts = person_drafts.read(self.service)
+        drafts = self.legacy_folder or person_drafts.read(self.service)
         self.result["warnings"] += drafts.warnings()
         current = drafts.answering(self.request.target)
         if self.ask.replace is not None:
             named = drafts.values.get(self.ask.replace)
+            if named is not None and not named["headers"]:
+                raise Refusal("drafts_unreadable", "named_draft_headers_unreadable")
             if named is not None and self.request.target not in person_drafts.answered_mail(named["headers"]):
                 raise Refusal("named_draft_answers_another_mail", existing_draft=current)
             raw = person_drafts.whole(self.service, self.ask.replace) if named is not None else None
@@ -332,7 +398,8 @@ class _Reply:
         from zylch.storage.storage import Storage
 
         stored = Storage.get_instance().get_email_by_supabase_id(self.owner, self.source["id"])
-        if stored is None or any(stored.get(key) != self.source.get(key) for key in context.IDENTITY):
+        if (stored is None or any(stored.get(key) != self.source.get(key) for key in context.IDENTITY)
+                or not person_request.matches_row(self.request, stored)):
             raise self.wrong_source("source_changed", "source_changed_before_mailbox_effect")
         if self.documents is not None and _versions(self.instructions()) != _versions(self.documents):
             raise Refusal("instructions_changed", "current_instruction_versions_required")

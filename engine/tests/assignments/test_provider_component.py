@@ -146,22 +146,15 @@ def test_component_absence_cache_is_not_global_absence(env, mail):
     assert found and found[0]["reason"] == "SENT_REPLY_NOT_SYNCED"
 
 
-def test_search_superset_never_grants_exact_identity(env, mail, monkeypatch):
+@pytest.mark.parametrize("refs,state", [(ROOT.upper(), "normal"), ("prefix" + ROOT + "suffix", "unknown")])
+def test_search_superset_never_grants_exact_identity(env, mail, monkeypatch, refs, state):
     empty_sent(mail)
     mail.add(
-        "<casefold-only@example.test>",
+        "<candidate@example.test>",
         "alice@example.test",
         "customer@example.test",
         folder='"Sent"',
-        headers={"References": ROOT.upper()},
-        store=False,
-    )
-    mail.add(
-        "<substring-only@example.test>",
-        "alice@example.test",
-        "customer@example.test",
-        folder='"Sent"',
-        headers={"References": "prefix" + ROOT + "suffix"},
+        headers={"References": refs},
         store=False,
     )
     original = mail.uid
@@ -169,11 +162,15 @@ def test_search_superset_never_grants_exact_identity(env, mail, monkeypatch):
     def superset(command, *args):
         if command == "SEARCH":
             original(command, *args)
-            return "OK", [b"3 4"]
+            return "OK", [b"3"]
         return original(command, *args)
 
     monkeypatch.setattr(mail, "uid", superset)
-    assert projection.project(ROOT)["state"] == "normal"
+    observed = projection.project(ROOT)
+    assert observed["state"] == state
+    assert observed["hold_auto_reply"] == (state != "normal")
+    if state == "unknown":
+        assert any(row["reason"] == "SENT_REPLY_NOT_SYNCED" for row in observed["reply_evidence"])
 
 
 @pytest.mark.parametrize(
@@ -393,8 +390,12 @@ def test_a_malformed_own_sent_row_stored_under_the_plain_id_is_still_observed(en
     with db.get_session() as session:
         session.query(Email).filter_by(id=source).update({"thread_id": "<historical-parent@example.test>"})
     observed = result("project", thread_key=malformed)
-    assert not observed["complete"] and observed["hold_auto_reply"]
-    assert observed["state"] == "needs-assignment" and observed["hold_scope"] == "exact_observed_message"
+    parent = result("project", thread_key="<historical-parent@example.test>")
+    for projection_result in (observed, parent):
+        assert not projection_result["complete"] and projection_result["hold_auto_reply"], projection_result
+        assert projection_result["state"] == "needs-assignment"
+        assert any(item["source_id"] == source and item["source"]["observation_only"]
+                   for item in projection_result["reply_evidence"])
 
 
 @pytest.mark.parametrize("fault", [None, "provider-missing", "recipient-drift"])

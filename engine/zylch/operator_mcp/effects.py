@@ -79,7 +79,7 @@ class GrantedEffects:
                     or sorted(versions, key=lambda doc: str(doc['path'])) != expected):
                 raise ReadError('read_current_instruction_versions_before_preparing')
             fields = ('id', 'mailbox_id', 'thread_id', 'message_id_header', 'references',
-                      'from_email', 'to_email', 'cc_email', 'subject', 'body_plain', 'body_html')
+                      'from_email', 'to_email', 'cc_email', 'reply_to', 'subject', 'body_plain', 'body_html')
             # Run the existing free native scope gate before spending. The
             # native writer still repeats its locked admission before commit.
             def preflight():

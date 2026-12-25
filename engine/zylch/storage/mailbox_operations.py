@@ -13,6 +13,8 @@ from uuid import uuid4
 from sqlalchemy import Column, Float, ForeignKey, MetaData, String, Table, Text, UniqueConstraint, inspect, select
 from sqlalchemy.schema import CreateTable
 
+from zylch.utils.msgid import first_identifier
+
 logger = logging.getLogger(__name__)
 _metadata = MetaData()
 RECEIPTS = Table(
@@ -198,11 +200,11 @@ class MailboxOperations:
                 if active_target is not None:
                     raise ReceiptConflict(f"draft_{active_target.kind}_operation_unconfirmed")
             if source and kind in {"create", "update", "send", "send_message"}:
-                active = conn.execute(select(RECEIPTS.c.id).where(
-                    RECEIPTS.c.owner == owner, RECEIPTS.c.source == source,
+                active = conn.execute(select(RECEIPTS.c.source).where(
+                    RECEIPTS.c.owner == owner,
                     RECEIPTS.c.stage.in_(["reserved", "dispatch_possible", "unconfirmed"]),
-                )).first()
-                if active:
+                )).scalars()
+                if any(first_identifier(value) == first_identifier(source) for value in active):
                     raise ReceiptConflict("source_operation_unconfirmed")
             now, token = time.time(), secrets.token_hex(32)
             row = dict(id=str(uuid4()), owner=owner, request_key=request_key, kind=kind,
@@ -273,11 +275,11 @@ class MailboxOperations:
             return None
         with self.engine.connect() as conn:
             rows = conn.execute(select(RECEIPTS).where(
-                RECEIPTS.c.owner == owner, RECEIPTS.c.source == source,
+                RECEIPTS.c.owner == owner,
                 RECEIPTS.c.request_key.like("legacy-send:%"),
                 RECEIPTS.c.stage.in_(["reserved", "dispatch_possible", "unconfirmed"]),
             )).mappings().all()
-        return _public(rows[0]) if rows else None
+        return next((_public(row) for row in rows if first_identifier(row["source"]) == first_identifier(source)), None)
 
     def pending_source(self, owner, source):
         """Keep preparation and partial replacement fenced across an empty Drafts gap."""
@@ -285,22 +287,22 @@ class MailboxOperations:
             return None
         with self.engine.connect() as conn:
             rows = conn.execute(select(RECEIPTS).where(
-                RECEIPTS.c.owner == owner, RECEIPTS.c.source == source,
+                RECEIPTS.c.owner == owner,
                 RECEIPTS.c.kind.in_(["create", "update", "send", "send_message"]),
                 RECEIPTS.c.stage.in_(["reserved", "dispatch_possible", "unconfirmed"]),
             ).order_by(RECEIPTS.c.created_at)).mappings().all()
-        return _public(rows[0]) if rows else None
+        return next((_public(row) for row in rows if first_identifier(row["source"]) == first_identifier(source)), None)
 
     def pending_send(self, owner, source):
         if not source:
             return None
         with self.engine.connect() as conn:
             rows = conn.execute(select(RECEIPTS).where(
-                RECEIPTS.c.owner == owner, RECEIPTS.c.source == source,
+                RECEIPTS.c.owner == owner,
                 RECEIPTS.c.kind.in_(["send", "send_message"]),
                 RECEIPTS.c.stage.in_(["reserved", "dispatch_possible", "unconfirmed"]),
             )).mappings().all()
-        return _public(rows[0]) if rows else None
+        return next((_public(row) for row in rows if first_identifier(row["source"]) == first_identifier(source)), None)
 
 
 class RecordedOperations(MailboxOperations):
