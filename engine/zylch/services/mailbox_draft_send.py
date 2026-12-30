@@ -1,5 +1,6 @@
 """Single SMTP dispatch, exact Sent reconciliation and recoverable draft retirement."""
 
+from contextlib import nullcontext
 from datetime import timezone
 from email.utils import getaddresses, parsedate_to_datetime
 
@@ -121,7 +122,7 @@ def send(service, draft_id, request_key):
             receipt = service.operations.advance(receipt, token, "dispatch_possible",
                 result=service._outcome(receipt, state="unconfirmed", draft_identity=identity,
                                        draft_cleanup={"state": "pending"}))
-            with service._policy(draft):
+            with service._policy(draft, client=client):
                 # SMTP does not consume a draft. The exact snapshot is checked
                 # again by the transport; retirement follows Sent proof only.
                 dispatched = True
@@ -162,7 +163,7 @@ def send_message(service, to, subject, body, *, request_key, cc=None, bcc=None,
                     service.operations.advance(receipt, token, "not_dispatched", result=result)
                     return result
             receipt = service.operations.advance(receipt, token, "dispatch_possible")
-            with service._policy(fields):
+            with service._policy(fields, client=client):
                 dispatched = True
                 client.send_message(raw)
         return confirm(service, receipt)
@@ -181,17 +182,20 @@ def _date(message):
     return result.replace(tzinfo=result.tzinfo or timezone.utc).astimezone(timezone.utc)
 
 
-def answered(service, source):
+def answered(service, source, *, client=None):
     """Observe current Sent in the mailbox conversation before composing.
 
     Company-member answers outside this mailbox still pass through the existing
     assignment projection, which owns trusted member identity and coverage.
     """
+    from .operator_reply_origin import checked_colleague_roster
+    checked_colleague_roster()
     target = source.get("message_id_header") or source.get("in_reply_to")
     if not target:
         raise MailboxDraftError("exact_source_headers_required")
-    with service.provider() as client:
+    with nullcontext(client) if client is not None else service.provider() as client:
         values = client.conversation(target)
+    colleagues = checked_colleague_roster()
     messages = [(value, parse(value["raw"])) for value in values]
     selected = []
     for value, msg in messages:
@@ -212,7 +216,20 @@ def answered(service, source):
         own = declared_aliases() | mailbox_addresses(service.owner, include_removed=True) | {service.owner}
         if reply_recipients(observed, own) != addresses(source):
             raise ReplyRefusal("scheduled_reply_to_review")
-    source_date = _date(selected[0][1])
+    from zylch.utils.auto_reply_detector import detect_auto_reply
+    from zylch.utils.msgid import read_identifiers
+
+    observed_source = selected[0][1]
+    customer = [address.lower() for _, address in getaddresses(observed_source.get_all("From", []))] if colleagues else []
+    source_refs = read_identifiers(observed_source.get("References")) if colleagues else []
+    source_reply = read_identifiers(observed_source.get("In-Reply-To")) if colleagues else []
+    root = (source_refs or source_reply or [target])[0]
+    source_ancestry_clear = (len(source_reply) <= 1 and len(observed_source.get_all("References", [])) <= 1
+                             and len(observed_source.get_all("In-Reply-To", [])) <= 1
+                             and target not in source_refs + source_reply and len(set(source_refs)) == len(source_refs)
+                             and (not source_refs or not source_reply or source_refs[-1:] == source_reply))
+    source_date = _date(observed_source)
+    colleague_answers, customer_is_latest = [], True
     newer_sent = []
     newer_inbound = []
     for value, msg in messages:
@@ -221,10 +238,29 @@ def answered(service, source):
             continue
         sender = [address.lower() for _, address in getaddresses([str(msg.get("From") or "")])]
         when = _date(msg)
+        if (colleagues and msg is not observed_source and when >= source_date
+                and any(a.lower() in customer for _, a in getaddresses(msg.get_all("From", [])))):
+            customer_is_latest = False
+        if len(sender) == 1 and sender[0] in colleagues:
+            refs = read_identifiers(msg.get("References"))
+            if (len(customer) == 1 and customer[0] and len(observed_source.get_all("From", [])) == 1
+                    and len(msg.get_all("From", [])) == 1 and len(msg.get_all("Message-ID", [])) == 1
+                    and len(read_identifiers(msg.get("Message-ID"))) == 1 and read_identifiers(msg.get("Message-ID")) != [target]
+                    and len(msg.get_all("In-Reply-To", [])) == 1 and read_identifiers(msg.get("In-Reply-To")) == [target]
+                    and len(msg.get_all("References", [])) <= 1
+                    and ((not msg.get("References") and target == root) or (refs and refs[0] == root and refs[-1] == target))
+                    and not {flag.lower() for flag in value.get("flags") or []} & {"\\draft", "\\deleted"}
+                    and all(str(v).strip().lower() == "no" for v in msg.get_all("Auto-Submitted", []))
+                    and not detect_auto_reply(dict(msg.items()), sender[0])
+                    and customer[0] in {a.lower() for _, a in getaddresses(msg.get_all("To", []) + msg.get_all("Cc", []))}):
+                colleague_answers.append(when)
+            continue
         if "SENT" in labels and when >= source_date:
             newer_sent.append((when, value))
         elif sender != [service.owner] and when > source_date:
             newer_inbound.append(when)
+    if source_ancestry_clear and customer_is_latest and colleague_answers and max(colleague_answers) > source_date:
+        return True
     if not newer_sent:
         return False
     latest = max(when for when, _ in newer_sent)

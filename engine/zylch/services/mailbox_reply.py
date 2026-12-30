@@ -6,6 +6,8 @@ confirmed send, with every hold and correspondence check.
 """
 import asyncio
 import base64
+import hashlib
+import json
 
 from .operator_reply_operations import ActorBinding, ReplyOperations, ReplyRefusal
 from . import operator_reply_origin as origin
@@ -18,6 +20,7 @@ def _outcome(operation, mode):
 
 async def compose(owner, params, notify):
     from zylch.email import mailboxes
+    from zylch.email.identity import colleague_addresses
     from zylch.storage.storage import Storage
     from . import task_assignment_evidence as evidence
     from . import task_assignment_identity as identity
@@ -55,7 +58,8 @@ async def compose(owner, params, notify):
         row = store.get_email_by_supabase_id(owner, source_id)
         if (not isinstance(row, dict) or mode != "draft" and row.get("thread_id") != root
                 or row.get("mailbox_id") != box.id or not row.get("message_id_header")
-                or row.get("original_message_id") or row.get("pec_markers")):
+                or row.get("original_message_id") or row.get("pec_markers")
+                or (row.get("from_email") or "").strip().lower() in origin.checked_colleague_roster()):
             raise ReplyRefusal("exact_source_required")
         return row
 
@@ -91,6 +95,7 @@ async def compose(owner, params, notify):
             "in_reply_to": row["message_id_header"],
             "references": list(dict.fromkeys([root, row["message_id_header"]]))}, notify)
         preflight = await asyncio.to_thread(mailbox.preflight, row)
+        origin.checked_colleague_roster()
         if preflight["state"] != "eligible":
             raise ReplyRefusal("scheduled_" + preflight["state"])
         history = await asyncio.to_thread(store.get_thread_emails, owner, row["thread_id"])
@@ -111,19 +116,32 @@ async def compose(owner, params, notify):
         return _outcome(result, mode)
     if params.get("recover_only") is True:
         raise ReplyRefusal("reply_operation_not_found")
+    roster = colleague_addresses()
+    supplied_digest = params.get("colleague_roster_sha256")
+    actual_digest = hashlib.sha256(json.dumps(sorted(roster), separators=(",", ":"), ensure_ascii=True).encode("utf-8")).hexdigest()
+
+    def roster_refusal():
+        return {"ok": False, "state": "refused", "cause": "colleague_roster_mismatch",
+                "request_key": params["request_key"], "effect_certainty": "not-dispatched"}
+
+    if supplied_digest is not None and supplied_digest != actual_digest:
+        return roster_refusal()
     docs = await asyncio.to_thread(documents)
     versions = params.get("instruction_versions")
     if versions is None:
         versions = [{key: doc[key] for key in ("path", "revision", "sha256")} for doc in docs]
     if not isinstance(versions, list):
         raise ValueError("instruction_versions must be an array")
-    await asyncio.to_thread(source)
-    with origin.scope(lambda *args: None), assignment_mail.copy_scope(mode == "draft"):
+    pinned_roster = roster if supplied_digest is not None or roster else None
+    with origin.scope(lambda *args: None, colleague_roster=pinned_roster), assignment_mail.copy_scope(mode == "draft"):
         try:
+            await asyncio.to_thread(source)
             result = await service.prepare(params["request_key"],
                 {"thread_key": root, "source_email_id": source_id}, versions, request, actor)
         except ReplyRefusal as error:
             cause = str(error)
+            if cause == "colleague_roster_mismatch":
+                return roster_refusal()
             if cause == "scheduled_reply_to_review":
                 return {"ok": True, "state": "needs_review", "cause": "reply_to_requires_review",
                         "review": {"reason": "The customer asks for a reply at another address."},

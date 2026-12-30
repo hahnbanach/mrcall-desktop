@@ -68,6 +68,13 @@ def declared_aliases() -> frozenset[str]:
         return frozenset()
 
 
+def colleague_addresses() -> frozenset[str]:
+    """The live roster classifies correspondents without granting sending identity."""
+    from zylch.config import settings
+
+    return parse_user_aliases(os.environ.get("COLLEAGUE_ADDRESSES", getattr(settings, "colleague_addresses", "")))
+
+
 def mailbox_addresses(owner_id: str, *, include_removed: bool = False) -> frozenset[str]:
     """Addresses of the owner's mailboxes (lower-cased); removed ones only on request."""
     try:

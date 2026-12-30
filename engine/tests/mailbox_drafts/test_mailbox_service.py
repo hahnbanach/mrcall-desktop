@@ -134,7 +134,7 @@ def service(state, owner=OWNER):
     engine, provider = state
     value = MailboxDrafts(owner, provider_factory=lambda _: provider,
                          operations=MailboxOperations(engine), mailbox_id="mailbox-uuid")
-    value._policy = lambda fields: nullcontext()
+    value._policy = lambda fields, *, client=None: nullcontext()
     return value
 
 
@@ -811,3 +811,45 @@ def test_legacy_long_create_receipt_recovers_without_reappend(state, monkeypatch
     result = service(state).send(saved["id"], "legacy-create-long-send-001")
     assert result["ok"] and provider.transmissions == 1
     assert b"=?" not in provider.outgoing[0]["raw"].split(b"\r\n\r\n", 1)[0]
+
+
+@pytest.mark.parametrize("case, expected", [
+    ("to", True), ("cc", True), ("other_customer", True), ("later_customer", False),
+    ("wrong_recipient", False), ("other_root", False), ("auto", False), ("draft", False),
+    ("same_date", False), ("unconfigured", False), ("missing", False),
+    ("draft_flag", False), ("deleted", False), ("conflicting_refs", False), ("sibling", False),
+    ("stale_target", False), ("equal_customer_date", False), ("ambiguous_customer", False),
+    ("conflicting_source_ancestry", False), ("older_root_with_refs", True), ("older_root_no_refs", False),
+])
+def test_colleague_preflight_requires_actual_current_customer_answer(state, monkeypatch, case, expected):
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", "" if case == "unconfigured" else " teammate@example.test ")
+    source = (b"Message-ID: <original@example.test>\r\nFrom: customer@example.test\r\n"
+              b"To: owner@example.test\r\nDate: Tue, 24 Nov 2026 12:00:00 +0000\r\n"
+              + (b"References: <different-root@example.test>\r\nIn-Reply-To: <parent@example.test>\r\n"
+                 if case == "conflicting_source_ancestry" else
+                 b"References: <older@example.test>\r\nIn-Reply-To: <older@example.test>\r\n"
+                 if case in {"older_root_with_refs", "older_root_no_refs"} else b"") + b"\r\nRequest.\r\n")
+    recipient = b"Cc: customer@example.test\r\nTo: owner@example.test\r\n" if case == "cc" else (
+        b"To: stranger@example.test\r\n" if case == "wrong_recipient" else b"To: customer@example.test\r\n")
+    root = b"<unrelated@example.test>" if case in {"other_root", "sibling"} else b"<original@example.test>"
+    references = (b"References: <different-root@example.test> <original@example.test>\r\n" if case == "conflicting_refs"
+                  else b"References: <original@example.test> <unrelated@example.test>\r\n" if case == "sibling"
+                  else b"References: <older@example.test> <original@example.test>\r\n" if case == "older_root_with_refs" else b"")
+    date = b"12:00:00" if case == "same_date" else b"12:03:00" if case in {"stale_target", "ambiguous_customer"} else b"12:01:00"
+    reply = (b"Message-ID: <observed@example.test>\r\nFrom: teammate@example.test\r\n" + recipient
+             + b"Date: Tue, 24 Nov 2026 " + date + b" +0000\r\nIn-Reply-To: " + root + b"\r\n"
+             + references + (b"Auto-Submitted: auto-replied\r\n" if case == "auto" else b"") + b"\r\nAnswer.\r\n")
+    conversation = [{"raw": source, "labels": ["INBOX"]}]
+    if case != "missing":
+        conversation.append({"raw": reply, "labels": ["DRAFT"] if case == "draft" else ["INBOX"],
+                             "flags": ["\\Draft"] if case == "draft_flag" else ["\\Deleted"] if case == "deleted" else []})
+    if case in {"other_customer", "later_customer", "stale_target", "equal_customer_date", "ambiguous_customer"}:
+        sender = (b"stranger@example.test" if case == "other_customer" else
+                  b"stranger@example.test, customer@example.test" if case == "ambiguous_customer" else b"customer@example.test")
+        inbound_date = b"12:00:00" if case == "equal_customer_date" else b"12:02:00"
+        conversation.append({"raw": b"Message-ID: <later@example.test>\r\nFrom: " + sender
+                             + b"\r\nTo: owner@example.test\r\nDate: Tue, 24 Nov 2026 " + inbound_date + b" +0000\r\n"
+                             b"In-Reply-To: <original@example.test>\r\n\r\nQuestion.\r\n", "labels": ["INBOX"]})
+    monkeypatch.setattr(state[1], "conversation", lambda target: conversation, raising=False)
+    assert service(state).answered({"message_id_header": TARGET}) is expected
+    assert state[1].creations == state[1].transmissions == 0

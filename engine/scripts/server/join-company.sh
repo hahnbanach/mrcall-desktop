@@ -4,7 +4,7 @@
 # The desktop Settings card does this over WebSocket for a signed-in user;
 # on the host, for a daemon nobody is signed into, this does the same:
 # stop the profile's daemon (the join needs the profile lock), run
-# `zylch -p <uid> memory-join <key>` as the service user (preview echo,
+# `zylch -p <uid> memory-join -- <key>` as the service user (preview echo,
 # then merge + switch), start the daemon again.
 #
 # Usage:
@@ -97,7 +97,7 @@ echo "== joining $uid to $key =="
 # shellcheck disable=SC2086
 # umask 007: a store or -wal/-shm created here must stay group-writable
 sudo -u "$tenant_user" env HOME="$PROFILES/$uid" ZYLCH_HOME="/home/$SVC_USER/.zylch" MEMORY_DB_DIR="$MEMORY" \
-  bash -c 'umask 007; exec "$@"' _ "$VENV/bin/zylch" -p "$uid" memory-join $yes_flag "$key"
+  bash -c 'umask 007; exec "$@"' _ "$VENV/bin/zylch" -p "$uid" memory-join $yes_flag -- "$key"
 
 echo "== regenerating the drop-in for the new key; old group stays until you run: =="
 echo "   mrcall-tenant unjoin $uid $old_group     # after zylch memory-status shows the join finished"

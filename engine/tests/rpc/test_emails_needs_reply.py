@@ -265,3 +265,17 @@ def test_the_handler_writes_nothing(wired):
     wired(threads)
     _call({"thread_ids": ["t1"]})
     assert threads["t1"] == before
+
+
+def test_colleague_archive_mail_is_neither_a_customer_nor_answer_evidence(wired, monkeypatch):
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", " Teammate@Example.Test ")
+    customer = "customer@example.test"
+    colleague = "teammate@example.test"
+    captured = wired({"t1": [_mail(customer, "2026-08-01T08:00:00"),
+                             _mail(colleague, "2026-08-01T09:00:00")],
+                      "t2": [_mail(colleague, "2026-08-01T08:00:00"),
+                             _mail(customer, "2026-08-01T09:00:00")],
+                      "t3": [_mail(colleague, "2026-08-01T09:00:00")]})
+    result = _call({"thread_ids": ["t1", "t2", "t3"]})
+    assert set(result["threads"]) == {"t1", "t2"}
+    assert all(c["from_email"] == customer and not c["answered_before"] for c in captured["candidates"])

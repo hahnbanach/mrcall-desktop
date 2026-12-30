@@ -171,10 +171,24 @@ class MailboxDrafts:
                      receipt["kind"], stage, result["cause"])
         return result
 
-    def _policy(self, fields):
+    @contextmanager
+    def _policy(self, fields, *, client=None):
+        from .operator_reply_origin import is_scheduled, checked_colleague_roster
+        from .operator_reply_operations import ReplyRefusal
         from .task_assignment_draft_policy import mailbox_effect
         self._legacy_safe(fields.get("in_reply_to"))
-        return mailbox_effect(self.owner, {"owner_id": self.owner, **fields})
+        with mailbox_effect(self.owner, {"owner_id": self.owner, **fields}):
+            if is_scheduled():
+                try:
+                    answered = checked_colleague_roster() and self.answered(fields, client=client)
+                    checked_colleague_roster()
+                except ReplyRefusal as error:
+                    if str(error) == "colleague_roster_mismatch":
+                        raise MailboxDraftError("colleague_roster_mismatch") from error
+                    raise
+                if answered:
+                    raise MailboxDraftError("scheduled_answered")
+            yield
 
     def _legacy_safe(self, target):
         pending = self.operations.pending_legacy(self.owner, target)
@@ -246,7 +260,7 @@ class MailboxDrafts:
                         if receipt["stage"] == "reserved":
                             receipt = self.operations.advance(receipt, token, "dispatch_possible",
                                 result=self._outcome(receipt, state="unconfirmed", source_id=source_id))
-                        with self._policy(fields):
+                        with self._policy(fields, client=client):
                             dispatched = True
                             client.create_draft(raw, thread_id=native_thread)
                         found = client.find_drafts(receipt["message_id"])
@@ -278,6 +292,8 @@ class MailboxDrafts:
         receipt = self.operation(request_key)
         if receipt is None:
             raise MailboxDraftError("mailbox_operation_not_found")
+        if receipt["stage"] == "not_dispatched" and (receipt.get("result") or {}).get("cause") in {"scheduled_answered", "colleague_roster_mismatch"}:
+            return receipt["result"]
         if receipt["kind"] in {"send", "send_message"}:
             from .mailbox_draft_send import confirm
             return confirm(self, receipt)
@@ -461,7 +477,7 @@ class MailboxDrafts:
                                          source_id=old.get("source_id")))
                 # Both exact retirement and one APPEND may occur after this marker.
                 # Uncertainty never retries APPEND or releases the source fence.
-                with self._policy(reply) if reply is not None else nullcontext():
+                with self._policy(reply, client=client) if reply is not None else nullcontext():
                     dispatched = True
                     fresh = client.update_draft(identifier, raw, thread_id=value["thread_id"],
                                                  expected_identity=identity)
@@ -487,6 +503,6 @@ class MailboxDrafts:
             result = self._failure(receipt, token, error, dispatched=dispatched)
             raise MailboxDraftError(result["cause"], outcome=result) from error
 
-    def answered(self, source):
+    def answered(self, source, *, client=None):
         from .mailbox_draft_send import answered
-        return answered(self, source)
+        return answered(self, source, client=client)

@@ -68,7 +68,7 @@ CAUSES = {
         "reservation_operation_mismatch", "reply_generation_has_no_external_tools", "reply_generation_failed",
         "reply_operation_cancelled", "needs_review",
         # Limits and holds of the scheduled and MCP routes, which a person's reply does not have.
-        "scheduled_answered", "reply_context_check_failed", "reply_review_recording_failed",
+        "scheduled_answered", "colleague_roster_mismatch", "reply_context_check_failed", "reply_review_recording_failed",
         "exact_authorized_context_required", "generation_context_too_large",
         "bounded_thread_correspondence_required", "exact_ordinary_thread_correspondence_required")},
     **{name: "draft_not_saved" for name in (

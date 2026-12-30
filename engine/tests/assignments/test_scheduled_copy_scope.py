@@ -1,5 +1,6 @@
 """Public scheduled draft/read paths with disposable multi-mailbox evidence."""
 import asyncio
+import hashlib
 import json
 import uuid
 from datetime import datetime, timezone
@@ -149,6 +150,201 @@ def schedule(env, journey, monkeypatch, **params):
     return run_rpc(drafts_compose_reply({"source_email_id": journey.mail.root_id, "thread_key": ROOT,
         "request_key": "scheduled-copy-key-0001", "mode": "draft", "operator_origin": "scheduled_operator",
         "operator_origin_version": 1, **params}, lambda *args: None))
+
+
+@pytest.mark.parametrize("mode", ["draft", "send"])
+@pytest.mark.parametrize("roster", ["teammate@example.test", ""])
+def test_scheduled_effect_rechecks_late_colleague_answer(env, journey, monkeypatch, mode, roster):
+    from zylch.services import operator_reply_operations
+    from zylch.services.mailbox_drafts import MailboxDrafts
+    from zylch.storage.storage import Storage
+    Storage.get_instance()
+    publish_instructions(env)
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", roster)
+    observations = []
+
+    def conversation(self, target):
+        observations.append(target)
+        return [{"raw": raw, "labels": ["SENT" if folder == '"Sent"' else "INBOX"]}
+                for folder, messages in journey.mail.messages.items() for raw in messages.values()]
+
+    def send(self, raw):
+        type(self).transmissions += 1
+        self.delivered.append(raw)
+
+    monkeypatch.setattr(NativeMailbox, "conversation", conversation, raising=False)
+    monkeypatch.setattr(NativeMailbox, "send_message", send, raising=False)
+    original = operator_reply_operations.check_mailbox_write
+
+    def arrive_under_writer(owner, conn):
+        original(owner, conn)
+        journey.mail.add("<late-colleague-reply@example.test>", "teammate@example.test", "customer@example.test",
+                         reply=ROOT, date="Thu, 08 Oct 2026 10:10:00 +0000", store=False)
+
+    monkeypatch.setattr(operator_reply_operations, "check_mailbox_write", arrive_under_writer)
+    params = {"source_email_id": journey.mail.root_id, "thread_key": ROOT,
+              "request_key": "scheduled-late-answer-0001", "mode": mode,
+              "operator_origin": "scheduled_operator", "operator_origin_version": 1}
+    result = run_rpc(drafts_compose_reply(params, None))
+    if roster:
+        assert result["state"] == "answered" and result["ok"] and result["effect_certainty"] == "not-dispatched"
+        assert NativeMailbox.creates == NativeMailbox.transmissions == 0
+        receipt = MailboxDrafts("alice@example.test").operation("prepare:" + result["operation_id"])
+        assert receipt["stage"] == "not_dispatched"
+        assert len(observations) == 4
+    else:
+        assert result["state"] == ("completed" if mode == "draft" else "sent")
+        assert NativeMailbox.creates == int(mode == "draft") and NativeMailbox.transmissions == int(mode == "send")
+        assert len(observations) == 3
+    assert run_rpc(drafts_compose_reply({**params, "recover_only": True}, None)) == result
+    if roster:
+        # A stop after the mailbox refusal receipt but before the operator result
+        # must recover the same answer without another model or mailbox effect.
+        with db.get_engine().begin() as conn:
+            conn.exec_driver_sql("UPDATE operator_reply_operations SET state='uncertain',result=NULL WHERE id=?",
+                                 (result["operation_id"],))
+        assert run_rpc(drafts_compose_reply({**params, "recover_only": True}, None)) == result
+        assert NativeMailbox.creates == NativeMailbox.transmissions == 0
+        assert len(observations) == 4
+    assert len(journey.calls) == 1
+
+
+def test_person_reply_skips_scheduled_colleague_effect_check(env, journey, monkeypatch):
+    from zylch.storage.storage import Storage
+    Storage.get_instance()
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", "teammate@example.test")
+    journey.mail.add("<colleague-reply@example.test>", "teammate@example.test", "customer@example.test",
+                     reply=ROOT, date="Thu, 08 Oct 2026 10:10:00 +0000", store=False)
+    monkeypatch.setattr(NativeMailbox, "conversation", lambda *args: pytest.fail("scheduled answer read"), raising=False)
+    result = run_rpc(drafts_compose_reply({"source_email_id": journey.mail.root_id, "thread_key": ROOT,
+        "request_key": "person-on-covered-source-01", "body": "A person's own reply."}, None))
+    assert result["ok"] and result["state"] == "completed"
+    assert NativeMailbox.creates == 1 and NativeMailbox.transmissions == 0
+
+
+@pytest.mark.parametrize("mode", ["draft", "send"])
+@pytest.mark.parametrize("change", ["missing", "during_generation", "before_effect", "during_effect_read"])
+def test_scheduled_reply_binds_colleague_roster(env, journey, monkeypatch, mode, change):
+    from zylch.services import operator_reply_generation, operator_reply_operations
+    from zylch.services.mailbox_drafts import MailboxDrafts
+    from zylch.storage.storage import Storage
+    Storage.get_instance()
+    publish_instructions(env)
+    teammate = "teammate@example.test"
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", "" if change == "missing" else " TEAMMATE@example.test , teammate@example.test")
+    observations = []
+
+    def arrive():
+        monkeypatch.setenv("COLLEAGUE_ADDRESSES", "")
+        journey.mail.add("<roster-mismatch-reply@example.test>", teammate, "customer@example.test",
+                         reply=ROOT, date="Thu, 08 Oct 2026 10:10:00 +0000", store=False)
+
+    def conversation(self, target):
+        observations.append(target)
+        if change == "during_effect_read" and len(observations) == 4:
+            arrive()
+        return [{"raw": raw, "labels": ["SENT" if folder == '"Sent"' else "INBOX"]}
+                for folder, messages in journey.mail.messages.items() for raw in messages.values()]
+
+    def send(self, raw):
+        type(self).transmissions += 1
+        self.delivered.append(raw)
+
+    monkeypatch.setattr(NativeMailbox, "conversation", conversation, raising=False)
+    monkeypatch.setattr(NativeMailbox, "send_message", send, raising=False)
+    if change == "missing":
+        arrive()
+    if change == "during_generation":
+        generate = operator_reply_generation.generate
+
+        async def change_roster(*args):
+            value = await generate(*args)
+            arrive()
+            return value
+
+        monkeypatch.setattr(operator_reply_generation, "generate", change_roster)
+    if change == "before_effect":
+        original = operator_reply_operations.check_mailbox_write
+
+        def arrive_under_writer(owner, conn):
+            original(owner, conn)
+            arrive()
+
+        monkeypatch.setattr(operator_reply_operations, "check_mailbox_write", arrive_under_writer)
+    params = {"source_email_id": journey.mail.root_id, "thread_key": ROOT,
+              "request_key": "scheduled-roster-binding-0001", "mode": mode,
+              "operator_origin": "scheduled_operator", "operator_origin_version": 1,
+              "colleague_roster_sha256": hashlib.sha256(json.dumps([teammate], separators=(",", ":")).encode()).hexdigest()}
+    result = run_rpc(drafts_compose_reply(params, None))
+    assert not result["ok"] and result["cause"] == "colleague_roster_mismatch"
+    assert result["effect_certainty"] == "not-dispatched"
+    assert NativeMailbox.creates == NativeMailbox.transmissions == 0
+    if change in {"before_effect", "during_effect_read"}:
+        receipt = MailboxDrafts("alice@example.test").operation("prepare:" + result["operation_id"])
+        assert receipt["stage"] == "not_dispatched"
+        assert receipt["result"]["cause"] == "colleague_roster_mismatch"
+        with db.get_engine().begin() as conn:
+            conn.exec_driver_sql("UPDATE operator_reply_operations SET state='uncertain',result=NULL WHERE id=?",
+                                 (result["operation_id"],))
+        assert run_rpc(drafts_compose_reply({**params, "recover_only": True}, None)) == result
+        assert NativeMailbox.creates == NativeMailbox.transmissions == 0
+
+
+def test_scheduled_roster_digest_rpc_contract(env, journey, monkeypatch):
+    from zylch.rpc.dispatch import dispatch_raw
+    from zylch.storage.storage import Storage
+    Storage.get_instance()
+    publish_instructions(env)
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", "TEAMMATE@example.test, helper@example.test, teammate@example.test")
+    digest = hashlib.sha256(json.dumps(["helper@example.test", "teammate@example.test"],
+                                       separators=(",", ":")).encode()).hexdigest()
+    raw = next(raw for folder in journey.mail.messages.values() for raw in folder.values() if str(parsed(raw)["Message-ID"]) == ROOT)
+    monkeypatch.setattr(NativeMailbox, "conversation", lambda self, target: [{"raw": raw, "labels": ["INBOX"]}], raising=False)
+    params = {"source_email_id": journey.mail.root_id, "thread_key": ROOT,
+              "request_key": "scheduled-roster-contract-0001", "mode": "draft",
+              "operator_origin": "scheduled_operator", "operator_origin_version": 1,
+              "colleague_roster_sha256": digest}
+
+    def call(fields):
+        return run_rpc(dispatch_raw(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "drafts.compose_reply",
+                                                "params": fields}), lambda *args: None))
+
+    assert call({**params, "colleague_roster_sha256": "bad"})["error"]["code"] == -32602
+    unmarked = {key: value for key, value in params.items() if not key.startswith("operator_origin")}
+    assert call(unmarked)["error"]["code"] == -32602
+    result = call(params)["result"]
+    assert result["ok"] and result["state"] == "completed" and digest not in json.dumps(result)
+    assert NativeMailbox.creates == 1 and NativeMailbox.transmissions == 0
+
+
+def test_legacy_empty_roster_keeps_live_answer_check(env, journey, monkeypatch):
+    from zylch.services import operator_reply_generation
+    from zylch.storage.storage import Storage
+    Storage.get_instance()
+    publish_instructions(env)
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", "")
+    teammate = "teammate@example.test"
+
+    def conversation(self, target):
+        return [{"raw": raw, "labels": ["SENT" if folder == '"Sent"' else "INBOX"]}
+                for folder, messages in journey.mail.messages.items() for raw in messages.values()]
+
+    monkeypatch.setattr(NativeMailbox, "conversation", conversation, raising=False)
+    generate = operator_reply_generation.generate
+
+    async def activate_roster(*args):
+        value = await generate(*args)
+        monkeypatch.setenv("COLLEAGUE_ADDRESSES", teammate)
+        journey.mail.add("<legacy-roster-reply@example.test>", teammate, "customer@example.test",
+                         reply=ROOT, date="Thu, 08 Oct 2026 10:10:00 +0000", store=False)
+        return value
+
+    monkeypatch.setattr(operator_reply_generation, "generate", activate_roster)
+    result = run_rpc(drafts_compose_reply({"source_email_id": journey.mail.root_id, "thread_key": ROOT,
+        "request_key": "scheduled-legacy-roster-0001", "mode": "draft", "operator_origin": "scheduled_operator",
+        "operator_origin_version": 1}, None))
+    assert result["state"] == "answered" and result["ok"] and result["effect_certainty"] == "not-dispatched"
+    assert NativeMailbox.creates == NativeMailbox.transmissions == 0
 
 
 @pytest.mark.parametrize("alias", [ROOT, "<copy-alias@example.test>"])
@@ -312,14 +508,20 @@ def test_locked_mailbox_digest_interrupts_sqlite_and_clears_handler(two, monkeyp
 
 def run_rpc(coro):
     """Drive the real event loop even on a host that cannot wake its self-pipe."""
-    loop = asyncio.new_event_loop()
-    def wake():
+    def make_loop():
+        loop = asyncio.new_event_loop()
+        def wake():
+            loop.call_later(.01, wake)
         loop.call_later(.01, wake)
-    loop.call_later(.01, wake)
-    try:
-        return loop.run_until_complete(asyncio.wait_for(coro, timeout=30))
-    finally:
-        loop.close()
+        return loop
+    with asyncio.Runner(loop_factory=make_loop) as runner:
+        return runner.run(asyncio.wait_for(coro, timeout=30))
+
+
+@pytest.fixture(autouse=True)
+def wake_nested_runs(monkeypatch):
+    # The operation receipt revalidates authority in its own event loop.
+    monkeypatch.setattr(asyncio, "run", run_rpc)
 
 
 
@@ -385,7 +587,8 @@ def test_marked_reads_select_primary_and_keep_legacy(two, monkeypatch):
         return [Verdict(True, "fixture", "fixture") for _ in candidates]
 
     monkeypatch.setattr("zylch.utils.reply_need.classify", classify)
-    assert run_rpc(system_capabilities({}, None))["scheduled_copy_reads"] == 1
+    capabilities = run_rpc(system_capabilities({}, None))
+    assert capabilities["scheduled_copy_reads"] == capabilities["scheduled_colleague_answers"] == 1
     assert run_rpc(rpc.project({"thread_key": alias, **marked}, None))["complete"]
     assert run_rpc(emails_list_by_thread({"thread_id": alias, **marked}, None))["emails"][0]["id"] == first.root_id
     assert run_rpc(emails_needs_reply({"thread_ids": [alias], **marked}, None))["threads"][alias]["message_id"] == first.root_id
@@ -415,3 +618,26 @@ def test_task_list_resolves_rfc_and_uuid_from_ordinary_create(two):
     duplicate(first, peer)
     result = task_source_roots.enrich(actor, actor.mailbox, [task], deadline=time.monotonic() + 40)
     assert result[0]["source_root_state"] == "unresolved"
+
+
+def test_colleague_is_not_scheduled_inbound(two, monkeypatch):
+    first, _peer = two
+    mid = "<colleague-reply@example.test>"
+    first.add(mid, "teammate@example.test", "customer@example.test", reply=ROOT)
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", "teammate@example.test")
+    result = read()
+    assert result["current_message_ids"] == [ROOT]
+    with projection.mail.copy_scope():
+        snapshot = evidence.snapshot(ROOT)
+    assert all(not item.endswith(":" + mid) for item in snapshot["covered_inbound"])
+
+
+def test_scheduled_compose_rejects_colleague_source(env, journey, two, monkeypatch):
+    from zylch.services.operator_reply_operations import ReplyOperations, ReplyRefusal
+    async def generation(*args, **kwargs):
+        pytest.fail("Generation reached for a declared colleague")
+    monkeypatch.setattr(ReplyOperations, "prepare", generation)
+    monkeypatch.setenv("COLLEAGUE_ADDRESSES", "customer@example.test")
+    with pytest.raises(ReplyRefusal, match="exact_source_required"):
+        schedule(env, journey, monkeypatch)
+    assert NativeMailbox.creates == NativeMailbox.transmissions == 0

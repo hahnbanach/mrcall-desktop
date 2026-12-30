@@ -18,8 +18,8 @@ def validate(params):
 
 
 @contextmanager
-def scope(callback):
-    request = {'callback': callback, 'active': True} if callback is not None else None
+def scope(callback, *, colleague_roster=None):
+    request = {'callback': callback, 'active': True, 'colleague_roster': colleague_roster} if callback is not None else None
     token = _request.set(request)
     try:
         yield
@@ -104,3 +104,15 @@ def automatic(sender, target, references):
 
 def is_scheduled():
     return _request.get() is not None
+
+
+def checked_colleague_roster():
+    from zylch.email.identity import colleague_addresses
+    from .operator_reply_operations import ReplyRefusal
+
+    roster = colleague_addresses()
+    request = _request.get()
+    pinned = request.get('colleague_roster') if request is not None else None
+    if pinned is not None and roster != pinned:
+        raise ReplyRefusal('colleague_roster_mismatch')
+    return roster

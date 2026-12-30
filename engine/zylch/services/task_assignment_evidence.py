@@ -14,6 +14,7 @@ from email.utils import parsedate_to_datetime
 
 
 from zylch.email import mailboxes
+from zylch.email.identity import colleague_addresses
 from zylch.services import project_store
 from zylch.utils.auto_reply_detector import message_is_auto_reply
 from zylch.utils.msgid import plain_thread_id
@@ -447,6 +448,19 @@ class _MemberActivity:
     payload: dict | None
 
 
+def _member_ancestry(row, message, scoped):
+    actual_refs = mail.references(message.get("references") or "")
+    stored_refs = mail.references(row["references"] or "")
+    target = mail.references(message.get("in_reply_to") or "")
+    stored_target = mail.references(row["in_reply_to"] or "")
+    targets = [item for item in scoped if len(stored_target) == 1 and item["message_id_header"] == stored_target[0]]
+    inherited = mail.references(targets[0].get("references") or "") + stored_target if len(targets) == 1 else None
+    omitted = not stored_refs and inherited is not None and actual_refs == inherited
+    if target != stored_target or (actual_refs != stored_refs and not omitted):
+        return None
+    return actual_refs + target, omitted
+
+
 def _member_activity(source_id, root, *, deadline, local_hint=False, mailbox_scope=None):
     thread(root)
     identifier(source_id)
@@ -492,15 +506,10 @@ def _member_activity(source_id, root, *, deadline, local_hint=False, mailbox_sco
                 if (len(senders) != 1 or not senders <= mail.member_senders(actor, current, box)
                         or senders != mail.addresses(row["from_email"] or "") or message.get("pec_markers")):
                     raise AssignmentError("Member observation sender differs")
-                actual_refs = mail.references(message.get("references") or "")
-                stored_refs = mail.references(row["references"] or "")
-                target = mail.references(message.get("in_reply_to") or "")
-                stored_target = mail.references(row["in_reply_to"] or "")
-                targets = [item for item in scoped if len(stored_target) == 1 and item["message_id_header"] == stored_target[0]]
-                inherited = mail.references(targets[0].get("references") or "") + stored_target if len(targets) == 1 else None
-                omitted = not stored_refs and inherited is not None and actual_refs == inherited
-                if target != stored_target or (actual_refs != stored_refs and not omitted):
+                ancestry = _member_ancestry(row, message, scoped)
+                if ancestry is None:
                     raise AssignmentError("Member observation ancestry differs")
+                _, omitted = ancestry
                 observed_scope = [dict(item, references=message.get("references")) if omitted and item["id"] == row["id"] else item for item in scoped]
                 if not mail.belongs(message, root, observed_scope, deadline=deadline):
                     raise AssignmentError("Live member observation component differs")
@@ -646,7 +655,7 @@ def snapshot(root: str, *, deadline=None) -> dict:
     known = mail.rows(actor, root, deadline=deadline)
     boxes = mail.configured(actor, current)
     box_digest = mail.mailbox_digest(actor)
-    all_aliases = {alias for aliases in current["members"].values() for alias in aliases}
+    all_aliases = {alias for aliases in current["members"].values() for alias in aliases} | colleague_addresses()
     if mail.copy_mode.get():
         primary = mail.primary_id(actor.mailbox)
         all_aliases.update(box.address.lower() for box in boxes)

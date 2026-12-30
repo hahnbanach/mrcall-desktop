@@ -544,15 +544,16 @@ engine/scripts/server/join-company.sh table                  # uid, email, key, 
 engine/scripts/server/join-company.sh <uid> <MEMORY_KEY>     # stop the daemon, echo, confirm, join, start it
 ```
 
-The second form runs `zylch -p <uid> memory-join <key>` as the profile's
-tenant user: the preview echo (self-notion, size, contributors), a confirmation
+The second form runs `zylch -p <uid> memory-join -- <key>` as the profile's
+tenant user. The option delimiter protects keys starting with a dash. The preview echo
+(self-notion, size, contributors) precedes a confirmation
 prompt, then the merge and the switch (`--yes` as a third argument skips
 the prompt, for scripts). **There is no company check**: the key is the
 capability, so joining a profile from one company to another company's key
 merges its memory into the other company's store — read the echo before confirming. A join is refused
 while the profile's own memory work in its current company is unsettled;
 the refusal lists each operation and the command that settles it
-(`zylch -p <uid> memory-join --drain <key>`, which first runs one memory pass
+(`zylch -p <uid> memory-join --drain -- <key>`, which first runs one memory pass
 and may pay, or `zylch -p <uid> memory-reviews --retry|--dismiss <id>`).
 A join also refuses a source store containing assignment state or retained
 assignment history, and refuses unsupported assignment schema, until a lossless

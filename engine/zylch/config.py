@@ -195,6 +195,8 @@ class Settings(BaseSettings):
         ),
     )
 
+    colleague_addresses: str = Field(default="", description="Colleague addresses, comma-separated")
+
     # Email archive
     email_archive_batch_size: int = Field(
         default=10,

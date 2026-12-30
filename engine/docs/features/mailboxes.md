@@ -196,6 +196,20 @@ removed or edited through `mailboxes.*`.
   `emails.list_by_thread.is_user_sent` use it: a mailbox address is
   verified by its connection, a declared alias is not, and counting an
   unverified alias as ours could mark a customer's thread as answered.
+- `COLLEAGUE_ADDRESSES` declares exact, comma-separated addresses of colleagues
+  whose mail is excluded from scheduled reply sources. The archive alone
+  establishes no answer from a colleague. Scheduled mailbox preflight checks
+  a later nonautomatic provider reply to the latest observed customer Message-ID
+  (To or Cc) under the same RFC root. A reply without References qualifies only
+  when it directly answers the root. Drafts and deleted mail are excluded. Mail
+  stays pending when another message from the same customer is equally recent
+  or newer than the selected source. With a roster, the same provider check
+  runs immediately before the scheduled mailbox effect, after the authority and
+  source checks. A proved answer records an `answered`, not-dispatched outcome.
+  A scheduled caller with an active roster supplies its normalized digest; a
+  disagreement at admission or a roster change during preparation refuses the
+  effect with `colleague_roster_mismatch` and a not-dispatched outcome. An empty
+  unbound setting preserves existing behavior.
 - `is_user_sender(owner_id, address, user_email)` is the trainers' and the
   CLI's rule: the primary's domain counts as the user's, then exact match
   on `user_addresses`. Another mailbox's domain — a PEC provider's — is

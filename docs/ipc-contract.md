@@ -305,7 +305,22 @@ case-insensitively, the primary `EMAIL_ADDRESS`, an address in
 (`engine/zylch/email/identity.py:user_addresses`); `emails.needs_reply`
 and `is_user_sent` use only the primary and active mailbox addresses,
 because a declared alias is not verified by a connection. A colleague on
-the same domain is never the user.
+the same domain is never the user. `COLLEAGUE_ADDRESSES` is an optional
+comma-separated list of exact addresses, compared case-insensitively. It can
+be set via `settings.update`. Rows from these senders expose `is_colleague: true`
+in `emails.list_by_thread` and are excluded from `emails.needs_reply` and
+scheduled inbound coverage. The setting does not establish a sending identity.
+`scheduled_colleague_answers: 1` advertises support for the roster and its final
+provider-backed answer check before a scheduled mailbox effect. A newly proved
+answer returns `answered` with `effect_certainty: not-dispatched`. Activate the
+roster only when the scheduled caller and every configured engine support it.
+An active caller roster binds `drafts.compose_reply` to its lowercase hexadecimal
+SHA-256 digest (`colleague_roster_sha256`) of the sorted normalized address set,
+encoded as compact ASCII JSON and hashed as UTF-8 bytes. The engine verifies the
+digest at admission and retains the roster for the final mailbox-effect check.
+Disagreement or a subsequent roster change returns `colleague_roster_mismatch`
+with `ok: false` and `effect_certainty: not-dispatched`. Recovery of an already
+admitted operation does not require the current roster to match.
 
 Every row belongs to one mailbox (`mailbox_id`, see `mailboxes.*`); rows
 of a removed mailbox are absent from every list, search and count. A
@@ -315,8 +330,11 @@ thread ID in chronological order. Copies with different stored thread IDs
 remain in their respective threads. Engines advertising `scheduled_copy_reads: 1` support
 the strict scheduled origin pair on thread, reply-need and assignment projection
 reads. The marked scope groups eligible copies for draft preparation, preserving
-primary-source checks and positive or incomplete peer evidence. Unmarked read
-responses preserve their existing shape and ordering.
+primary-source checks and positive or incomplete peer evidence. Unmarked reads
+retain their copy scope and ordering, with the colleague metadata and classification
+described above. `scheduled_projection_parallelism: 4`
+advertises independent marked-root observation scopes. Each projection retains its current
+provider and ownership verification; unmarked callers keep the existing scope.
 
 | Method | Declared parameters | Returns |
 |---|---|---|
@@ -819,7 +837,7 @@ use current mailbox state and never insert an editable engine draft row.
 | `drafts.send` | `draft_id, request_key` | Sent-confirmed delivery or unconfirmed/refused outcome. Current native MIME and recipients are used. |
 | `drafts.trash` | `draft_id, request_key` | Confirmed recoverable Trash outcome or named uncertainty/refusal. |
 | `drafts.discard` | `draft_id, request_key?` | Compatibility alias for native Trash, including `discarded`. It never deletes a private row. |
-| `drafts.compose_reply` | `thread_key, request_key, source_email_id?, mode?, request_text?, instruction_versions?, operator_origin?, operator_origin_version?, recover_only?, body?, cc?, replace_draft_id?, check?, own_addresses?` | A person's request returns the one result of [a person's reply](#a-persons-reply). With a scheduled origin: durable reply operation outcome; `mode=draft` prepares a native draft, `mode=send` sends directly without creating one. |
+| `drafts.compose_reply` | `thread_key, request_key, source_email_id?, mode?, request_text?, instruction_versions?, operator_origin?, operator_origin_version?, colleague_roster_sha256?, recover_only?, body?, cc?, replace_draft_id?, check?, own_addresses?` | A person's request returns the one result of [a person's reply](#a-persons-reply). With a scheduled origin: durable reply operation outcome; `mode=draft` prepares a native draft, `mode=send` sends directly without creating one. |
 
 Get and mutation handlers return a safe refusal or receipt result for mailbox
 service failures. The [send and replay contract](mailbox-drafts.md#sending-and-replay)

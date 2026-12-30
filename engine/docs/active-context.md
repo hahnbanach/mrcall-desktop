@@ -8,6 +8,12 @@ are preserved verbatim in [active-context-archive.md](active-context-archive.md)
 
 ## State now
 
+The source prepares hosted engine dev96 for kernel v0.81.0. Marked assignment
+reads use independent bounded root scopes, and an exact colleague-address roster
+excludes colleague mail from customer coverage while retaining Sent ownership
+checks ([assignments](features/task-assignment.md), [mailboxes](features/mailboxes.md)).
+Release installation and scheduled-pass timing remain pending.
+
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
 all seven engines; [one table](../../docs/active-context.md#hosted-engines) names the
 release of each. A [person's reply](../../docs/mailbox-drafts.md#public-paths)
