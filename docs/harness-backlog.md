@@ -282,7 +282,7 @@ split indexes.**
   The six drop-in-based units use one fixed `z~~engine-release.conf` for switch and
   rollback, with refusal if another drop-in sorts after it. Older drop-ins remain
   overridden. The seventh uses its tenant INTERPRETER declaration.
-  All seven dev94 switches and both disposable-engine rollback paths have acceptance.
+  All seven dev94 switches and both disposable-engine rollback paths have acceptance (25 December 2026).
 
 - RPC signature enforcement includes `llm.models(provider?)` (2026-10-07).
 - RPC secret-redaction/registry checks, task transport contracts, app typecheck

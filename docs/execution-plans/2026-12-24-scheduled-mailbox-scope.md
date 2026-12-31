@@ -4,7 +4,7 @@ status: active
 
 # Repair scheduled draft scope
 
-[Brief](../briefs/2026-12-24-scheduled-mailbox-scope.md). The approved engine
+[Brief](../briefs/2026-12-24-scheduled-mailbox-scope.md). The 24 December baseline follows. The approved engine
 part is on branch `scheduled-two-mailbox`. It waits for the kernel changes. Kernel v0.79.0 still holds duplicate copies under either
 the same or different thread IDs.
 
@@ -26,7 +26,7 @@ codes and bounded inventory reads are in place. No database migration is needed.
 
 ## M2 — Scheduled read provenance
 
-Kernel v0.79.0 runs the following path. The cron starts with `cs review --json`
+At the 24 December baseline, kernel v0.79.0 runs the following path. The cron starts with `cs review --json`
 and then `cs unanswered --days 14 --json --all-buckets`. Discovery finds RFC
 roots directly in Gmail inbound and Sent. Sync, ordinary task and draft
 inventory, instructions and Gmail history/contact checks keep their contracts.
@@ -84,3 +84,13 @@ eligible conversations held solely by two-mailbox evidence. Other dispositions
 stay the same. Resume and extend the same pair to the remaining companies
 only after pilot-company acceptance. Preserve databases, drafts and receipts for
 joint rollback; no transmission or customer data in test artifacts.
+
+## Delivery evidence — 30–31 December 2026
+
+Dev95 and kernel v0.80.0 deliver copy-aware scheduled origin and read admission.
+Dev96 and kernel v0.81.0 add the bounded independent exact-root reads and
+colleague answer checks. Both pairs have installed acceptance.
+The current binding lives in the [fleet table](../active-context.md#hosted-engines).
+The [engine snapshot](../../engine/docs/active-context.md) records the first
+natural-run timing and unresolved holds. No new draft is confirmed in those
+runs, so the scheduled-draft creation acceptance remains open.

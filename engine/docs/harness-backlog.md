@@ -4,6 +4,17 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **A scheduled reply fails before operation creation when its source is absent from the mailbox (2026-12-30).**
+  Two draft attempts for the same task fail with `MailboxProviderError: imap_source_inventory_incomplete`.
+  The scheduled run exits 1 with no confirmed draft. Source preflight precedes new operation creation. The scheduled reply context calls
+  `MailboxDrafts.preflight`, then `mailbox_draft_send.answered`, which calls
+  `IMAPMailbox.conversation`. The Gmail All Mail lookup requires exactly one exact source
+  Message-ID match. Zero or multiple matches raise the same provider error.
+  Dev96 retains this path. A person's reply takes a separate path.
+  Action: distinguish a missing source as a named not-dispatched cause and log the match count
+  without message data. The kernel should hold that conversation and continue the run.
+  This differs from a failure to resolve the root of a stored task.
+
 - [ ] **Hosted engine shutdown can exceed the service stop timeout (reported 2026-12-24).** Systemd then kills the process.
   `zylch/cli/main.py` catches KeyboardInterrupt but has no SIGTERM-driven cancellation.
   `zylch/rpc/server_ws.py` awaits cancelled background jobs without a deadline. The runtime cause remains unverified.

@@ -1,3 +1,35 @@
+## 2026-12-31 — Superseded hosted-engine documentation snapshot
+
+This table is the only place that names the release of each engine. `dev94` is
+`hosted-engine-0.1.57.dev94-cfcb2b4d30fc`, built from the tag
+`hosted-engine-0.1.57.dev94` at commit `cfcb2b4d30fcd8d75dac2d38f62e1e073c9fe94c`. A person's reply answers mail of every mailbox
+the profile has or had ([contract](ipc-contract.md#a-persons-reply)). The reply's
+headers name that mail in plain text, however long its identifier is
+([mailbox drafts](mailbox-drafts.md)). A sent reply closes its task at the next mail
+sync, without a model, only when the stored conversation proves the answer
+([mailboxes](../engine/docs/features/mailboxes.md)).
+Mail analysis refused by the provider restarts by itself and can use a Claude subscription
+([bounded preparation](../engine/docs/features/bounded-preparation.md)).
+Every engine keeps the lock on its own databases
+([caveats](remote-backend.md#caveats)) and carries `neonize` 0.12.4, with which
+WhatsApp is connected on `HxiZ…`, the only engine that uses it.
+
+| Engine | Profile | Release | Running since (UTC) | Rollback release |
+|---|---|---|---|---|
+| `9nXe…` | Support mailbox | `dev94` | 2026-12-25 11:23 | `dev93-664b9c31c062` |
+| `Gn9I…` | Production mailbox | `dev94` | 2026-12-25 11:23 | `dev93-664b9c31c062` |
+| `C06x…` | Company mailbox | `dev94` | 2026-12-25 11:07 | `dev93-664b9c31c062` |
+| `YZNI…` | Staff mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
+| `ZwpL…` | Staff mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
+| `x59G…` | Company mailbox | `dev94` | 2026-12-25 11:07 | `dev93-664b9c31c062` |
+| `HxiZ…` | Personal mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
+
+Both rollback releases have disposable-engine acceptance. Each hosted engine has 15 minutes of
+observation without database locks or reads open over 45 seconds. Both clones pass live draft
+acceptance (20 and 67 stored conversations) and a controlled Reply-To exchange on dev94.
+Installed FULL collaudo passes with kernel v0.79.0; both run in draft mode with four
+conversations per workset.
+
 ## 2026-12-25 — Mailbox migration and acceptance evidence
 
 All seven actual

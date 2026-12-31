@@ -315,8 +315,17 @@ The current hosted bindings and rollback releases are in the [fleet table](activ
 Use the retained per-engine rollback scripts for that binding. For the six drop-in-based units,
 the switch rewrites `z~~engine-release.conf` and verifies its final sort position and effective
 command. The remaining unit switches its tenant INTERPRETER declaration. The rollback
-rewrites the same binding. dev92 ignores the extra stored Reply-To
-column and both dev92 and dev93 have tested rollback from dev94.
+rewrites the same binding. The release evidence contains one
+`release96/go/rollback-<engine>.sh` per engine. Both dev94 and dev95 pass the
+disposable-engine rollback test from dev96.
+The older dev92 ignores the extra stored Reply-To column.
+Both dev92 and dev93 passed rollback tests from dev94.
+Before rolling back a profile with an active colleague roster below dev96,
+pause scheduled callers and restore a compatible roster and kernel configuration
+before resuming. The older engine lacks `scheduled_colleague_answers`.
+The daily disk-reclaim job runs at 04:30 UTC and has no explicit rollback keep-list.
+Unreferenced releases beyond its retention limit can be removed. Check the
+rollback package remains available before changing an engine.
 
 Every release before `dev93` ignores Reply-To in person replies and can misread comments
 beside identifiers or miss an answer with HTML-escaped threading headers. dev93 leaves a

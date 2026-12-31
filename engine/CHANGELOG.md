@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.57.dev96] - 2026-12-25 (unreleased)
+## [0.1.57.dev96] - 2026-12-30
 
 - Independent marked assignment projections use bounded exact-root Sent observation entries.
   Supporting callers negotiate `scheduled_projection_parallelism: 4`; each root retains fresh
@@ -16,7 +16,7 @@
   The roster grants no sending identity.
 - Company-memory join protects keys beginning with a dash with an option delimiter.
 
-## [0.1.57.dev95] - 2026-12-25 (unreleased)
+## [0.1.57.dev95] - 2026-12-25
 
 - Scheduled draft callers negotiate copy-aware read scope; unmarked callers retain their
   existing read contract.
@@ -24,7 +24,7 @@
 - A marked projection can restore one verified missing Sent archive row without
   modifying existing mail or the sync cursor; unavailable evidence stays held.
 - Scheduled evidence refusals retain bounded diagnostic causes without message contents.
-- Hosted release candidate; immutable publication and fleet acceptance remain pending.
+- Hosted release published and installed on the four operator-reading engines on 25 December.
 
 ## [0.1.0] - 2026-04-01
 

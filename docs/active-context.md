@@ -21,9 +21,11 @@ what is *current*, targeting ≤ ~120 lines.
 
 ### Hosted engines
 
-This table is the only place that names the release of each engine. `dev94` is
-`hosted-engine-0.1.57.dev94-cfcb2b4d30fc`, built from the tag
-`hosted-engine-0.1.57.dev94` at commit `cfcb2b4d30fcd8d75dac2d38f62e1e073c9fe94c`. A person's reply answers mail of every mailbox
+This table is the only place that names the release of each engine. `dev96` is
+`hosted-engine-0.1.57.dev96-9262a788ef11`, built from the tag
+`hosted-engine-0.1.57.dev96` at commit `9262a788ef1166880cbf8487096f082610339899`.
+The main merge is `600463eb3fbaf79103779f88de75b49c78b8a662`; only the root instruction file differs from the build.
+A person's reply answers mail of every mailbox
 the profile has or had ([contract](ipc-contract.md#a-persons-reply)). The reply's
 headers name that mail in plain text, however long its identifier is
 ([mailbox drafts](mailbox-drafts.md)). A sent reply closes its task at the next mail
@@ -37,19 +39,23 @@ WhatsApp is connected on `HxiZ…`, the only engine that uses it.
 
 | Engine | Profile | Release | Running since (UTC) | Rollback release |
 |---|---|---|---|---|
-| `9nXe…` | Support mailbox | `dev94` | 2026-12-25 11:23 | `dev93-664b9c31c062` |
-| `Gn9I…` | Production mailbox | `dev94` | 2026-12-25 11:23 | `dev93-664b9c31c062` |
-| `C06x…` | Company mailbox | `dev94` | 2026-12-25 11:07 | `dev93-664b9c31c062` |
-| `YZNI…` | Staff mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
-| `ZwpL…` | Staff mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
-| `x59G…` | Company mailbox | `dev94` | 2026-12-25 11:07 | `dev93-664b9c31c062` |
-| `HxiZ…` | Personal mailbox | `dev94` | 2026-12-25 12:01 | `dev92-a1014486bc74` |
+| `9nXe…` | Support mailbox | `dev96` | 2026-12-30 19:45:53 | `dev95-4a4346b151c2` |
+| `Gn9I…` | Production mailbox | `dev96` | 2026-12-30 19:45:33 | `dev95-4a4346b151c2` |
+| `C06x…` | Company mailbox | `dev96` | 2026-12-30 19:29:52 | `dev95-4a4346b151c2` |
+| `YZNI…` | Staff mailbox | `dev96` | 2026-12-30 20:18:30 | `dev94-cfcb2b4d30fc` |
+| `ZwpL…` | Staff mailbox | `dev96` | 2026-12-30 20:18:47 | `dev94-cfcb2b4d30fc` |
+| `x59G…` | Company mailbox | `dev96` | 2026-12-30 19:29:32 | `dev95-4a4346b151c2` |
+| `HxiZ…` | Personal mailbox | `dev96` | 2026-12-30 20:19:06 | `dev94-cfcb2b4d30fc` |
 
-Both rollback releases have disposable-engine acceptance. Each hosted engine has 15 minutes of
-observation without database locks or reads open over 45 seconds. Both clones pass live draft
-acceptance (20 and 67 stored conversations) and a controlled Reply-To exchange on dev94.
-Installed FULL collaudo passes with kernel v0.79.0; both run in draft mode with four
-conversations per workset.
+Both rollback targets pass on a disposable engine. Each switched engine has a clean
+15-minute observation with no locked database or read open over 45 seconds.
+Both clones pass short acceptance on dev96 with kernel v0.80.0 at 20:18 UTC.
+FULL pre-tag acceptance on dev96 and installed acceptance pass for kernel v0.81.0;
+both clones now run in draft mode with four conversations per workset.
+Release and rollback evidence: `first96.resumed.log`, `accept96.resumed.log`,
+`rest96.resumed.log`, `way-back-94.txt`, `way-back-95.txt` and `checks-main.txt`.
+The fleet rollout finishes at 20:34:34 UTC. The release acceptance decision is due
+by the evening of 1 January 2027, before the scheduled reclaim can remove rollback artifacts.
 
 ### Capabilities and boundaries
 
@@ -120,7 +126,8 @@ authenticated selected business has a free balance and quote route ([memory deli
 - Native automatic bootstrap, broad RPC parity, customer reply quality and full
   Desktop packaging retain the parent operator obligations. Historical MCP helper
   pairing does not establish wider kernel CLI acceptance for unrelated work.
-- The first scheduled runs with the four-conversation workset remain unjudged.
+- The first scheduled runs with kernel v0.81.0 and dev96 complete without a new draft.
+  The [engine snapshot](../engine/docs/active-context.md) records the remaining preparation holds.
 - Qonto packaged/provider comparison, Stripe GUI acceptance, live PEC, Windows
   imports and Intel installer acceptance retain their existing owners.
 - Provisioning/membership, product chat, approval isolation, Calendar and
