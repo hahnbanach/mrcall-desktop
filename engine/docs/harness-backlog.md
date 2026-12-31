@@ -32,9 +32,29 @@ Enforcement gaps, missing tooling, and documentation debt.
   inconsistent thread inventory raise the same provider error. The retained failure
   record does not identify which condition occurs. Dev96 retains this path.
   A person's reply takes a separate path.
-  Action: distinguish a missing source as a named not-dispatched cause, report other
-  inventory failures separately and log the match count without message data.
-  The kernel should hold that conversation and continue the run.
+  The reviewed dev97 source distinguishes proven absence with the negotiated
+  `scheduled_missing_source_hold: 1` capability and `missing_source_hold_version: 1`
+  on scheduled draft requests. A complete, stable provider observation through
+  connection closure must establish the exact missing Message-ID. The result
+  `mailbox_source_missing` binds the request, root and source with
+  `effect_certainty: not-dispatched`. Incomplete or contradictory observations
+  retain the existing failure and a finite, content-free diagnostic cause.
+  An admitted hold preserves the original operation and reservation identities.
+  A pre-admission hold creates no operation, and exact-key recovery of an absent
+  admission returns `reply_operation_not_found`. A later attempt needs fresh
+  source evidence. The isolated package matrix verifies continuation with kernel
+  v0.82.0, including rollback recovery, with no duplicate draft or send.
+  Action: release and verify the paired packages on the real hosted provider
+  routes. Independently verify the original key's recovery-only disposition and
+  corroborate it with complete Drafts and primary Sent inventories. On natural ticks
+  of both operator clones, require the exact source mailbox and missing Message-ID,
+  a named hold with definite zero mailbox effect and continued progress on
+  independent eligible work when the missing-source case is selected. The original
+  task must remain open. Verify preservation of the four-place workset, roster
+  and protective holds, with no duplicate draft or operator send. The first
+  natural missing-source observation on a real provider must validate the
+  recognizer. Synthetic IMAP and Gmail observations leave this unverified.
+  Keep this item open until live acceptance and independent review are complete.
   This differs from a failure to resolve the root of a stored task.
 
 - [ ] **Hosted engine shutdown can exceed the service stop timeout (reported 2026-12-24).** Systemd then kills the process.

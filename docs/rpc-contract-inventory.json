@@ -805,6 +805,41 @@
       "declared_return": "pending proposals for the verified owner.",
       "open": false
     },
+    "preparation.external_answer": {
+      "accepted": [
+        "answer",
+        "failure",
+        "request_id",
+        "usage"
+      ],
+      "required": [
+        "request_id"
+      ],
+      "declared_return": "accepted or not.",
+      "open": false
+    },
+    "preparation.external_next": {
+      "accepted": [
+        "backlog_state",
+        "wait"
+      ],
+      "required": [],
+      "declared_return": "the next request of the run.",
+      "open": false
+    },
+    "preparation.external_start": {
+      "accepted": [
+        "limit",
+        "max_seconds",
+        "since",
+        "until"
+      ],
+      "required": [
+        "since"
+      ],
+      "declared_return": "started or busy.",
+      "open": false
+    },
     "preparation.pause": {
       "accepted": [],
       "required": [],
@@ -837,6 +872,7 @@
     },
     "preparation.unpause": {
       "accepted": [
+        "all_mail",
         "since"
       ],
       "required": [],
@@ -3756,11 +3792,103 @@
   ],
   "kernel_calls": [
     {
+      "file": "cs/analysis.py",
+      "line": 97,
+      "callee": "client.call",
+      "method": null,
+      "method_expression": "method",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/analysis.py",
+      "line": 135,
+      "callee": "client.call",
+      "method": "preparation.external_start",
+      "method_expression": "'preparation.external_start'",
+      "keys": [
+        "limit",
+        "max_seconds",
+        "since",
+        "until"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/analysis.py",
+      "line": 154,
+      "callee": "client.call",
+      "method": "preparation.external_next",
+      "method_expression": "'preparation.external_next'",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/analysis.py",
+      "line": 162,
+      "callee": "client.call",
+      "method": "preparation.status",
+      "method_expression": "'preparation.status'",
+      "keys": [],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/analysis.py",
+      "line": 190,
+      "callee": "client.call",
+      "method": "preparation.external_answer",
+      "method_expression": "'preparation.external_answer'",
+      "keys": [
+        "failure",
+        "request_id"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/analysis.py",
+      "line": 193,
+      "callee": "client.call",
+      "method": "preparation.external_answer",
+      "method_expression": "'preparation.external_answer'",
+      "keys": [
+        "answer",
+        "request_id",
+        "usage"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
       "file": "cs/assignment_cli.py",
-      "line": 86,
+      "line": 101,
       "callee": "rpc.call_sync",
       "method": "tasks.assignment.preview",
       "method_expression": "'tasks.assignment.preview'",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/bootstrap.py",
+      "line": 113,
+      "callee": "call",
+      "method": null,
+      "method_expression": "settings",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/bootstrap.py",
+      "line": 122,
+      "callee": "call",
+      "method": null,
+      "method_expression": "settings",
       "keys": [],
       "dynamic_payload": true,
       "return": "Any at EngineClient.call; no runtime return schema"
@@ -3789,7 +3917,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 410,
+      "line": 414,
       "callee": "rpc.call_sync",
       "method": "campaign.contacts",
       "method_expression": "'campaign.contacts'",
@@ -3801,7 +3929,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 465,
+      "line": 469,
       "callee": "rpc.call_sync",
       "method": "campaign.update_contact",
       "method_expression": "'campaign.update_contact'",
@@ -3811,7 +3939,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 484,
+      "line": 488,
       "callee": "rpc.call_sync",
       "method": "campaign.update_contact",
       "method_expression": "'campaign.update_contact'",
@@ -3821,7 +3949,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 543,
+      "line": 550,
       "callee": "rpc.call_sync",
       "method": "campaign.update_contact",
       "method_expression": "'campaign.update_contact'",
@@ -3831,7 +3959,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 553,
+      "line": 560,
       "callee": "rpc.call_sync",
       "method": "campaign.update_contact",
       "method_expression": "'campaign.update_contact'",
@@ -3845,7 +3973,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 729,
+      "line": 749,
       "callee": "rpc.call_sync",
       "method": "campaign.update_contact",
       "method_expression": "'campaign.update_contact'",
@@ -3858,7 +3986,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 735,
+      "line": 755,
       "callee": "rpc.call_sync",
       "method": "campaign.update_contact",
       "method_expression": "'campaign.update_contact'",
@@ -3871,7 +3999,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 835,
+      "line": 855,
       "callee": "rpc.call_sync",
       "method": "campaign.update_contact",
       "method_expression": "'campaign.update_contact'",
@@ -3885,7 +4013,7 @@
     },
     {
       "file": "cs/campaign.py",
-      "line": 893,
+      "line": 915,
       "callee": "rpc.call_sync",
       "method": "campaign.update_contact",
       "method_expression": "'campaign.update_contact'",
@@ -3898,7 +4026,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 137,
+      "line": 139,
       "callee": "rpc.call_sync",
       "method": "account.who_am_i",
       "method_expression": "'account.who_am_i'",
@@ -3908,7 +4036,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 206,
+      "line": 203,
       "callee": "rpc.call_sync",
       "method": null,
       "method_expression": "args.method",
@@ -3918,7 +4046,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 211,
+      "line": 208,
       "callee": "rpc.call_sync",
       "method": "emails.search",
       "method_expression": "'emails.search'",
@@ -3932,7 +4060,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 247,
+      "line": 244,
       "callee": "rpc.call_sync",
       "method": "emails.list_by_thread",
       "method_expression": "'emails.list_by_thread'",
@@ -3944,7 +4072,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 515,
+      "line": 540,
       "callee": "rpc.call_sync",
       "method": "sync.run",
       "method_expression": "'sync.run'",
@@ -3957,7 +4085,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 726,
+      "line": 769,
       "callee": "rpc.call_sync",
       "method": "tasks.list",
       "method_expression": "'tasks.list'",
@@ -3970,7 +4098,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 779,
+      "line": 825,
       "callee": "rpc.call_sync",
       "method": "tasks.create",
       "method_expression": "'tasks.create'",
@@ -3980,7 +4108,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 801,
+      "line": 850,
       "callee": "rpc.call_sync",
       "method": "tasks.complete",
       "method_expression": "'tasks.complete'",
@@ -3990,7 +4118,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 964,
+      "line": 1013,
       "callee": "rpc.call_sync",
       "method": "tasks.list",
       "method_expression": "'tasks.list'",
@@ -4003,7 +4131,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 977,
+      "line": 1026,
       "callee": "rpc.call_sync",
       "method": "tasks.complete",
       "method_expression": "'tasks.complete'",
@@ -4018,7 +4146,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 1344,
+      "line": 1393,
       "callee": "rpc.call_sync",
       "method": "tasks.list",
       "method_expression": "'tasks.list'",
@@ -4030,7 +4158,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 1679,
+      "line": 1728,
       "callee": "rpc.call_sync",
       "method": "sync.run",
       "method_expression": "'sync.run'",
@@ -4040,7 +4168,7 @@
     },
     {
       "file": "cs/cli.py",
-      "line": 1684,
+      "line": 1733,
       "callee": "rpc.call_sync",
       "method": "update.run",
       "method_expression": "'update.run'",
@@ -4106,6 +4234,245 @@
       "return": "Any at EngineClient.call; no runtime return schema"
     },
     {
+      "file": "cs/desktop_managed.py",
+      "line": 119,
+      "callee": "client.call",
+      "method": "account.who_am_i",
+      "method_expression": "'account.who_am_i'",
+      "keys": [],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 194,
+      "callee": "client.call",
+      "method": "projects.list",
+      "method_expression": "'projects.list'",
+      "keys": [
+        "limit",
+        "offset"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 244,
+      "callee": "client.call",
+      "method": "setup.state",
+      "method_expression": "'setup.state'",
+      "keys": [],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 305,
+      "callee": "operator.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 313,
+      "callee": "operator.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 323,
+      "callee": "operator.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 328,
+      "callee": "operator.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_managed.py",
+      "line": 357,
+      "callee": "client.call",
+      "method": "projects.list",
+      "method_expression": "'projects.list'",
+      "keys": [
+        "limit",
+        "offset"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 76,
+      "callee": "client.call",
+      "method": null,
+      "method_expression": "method",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 91,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 109,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 121,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 126,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 128,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 132,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 134,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 142,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 145,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 157,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 175,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 182,
+      "callee": "client.call",
+      "method": "chat.approve",
+      "method_expression": "'chat.approve'",
+      "keys": [
+        "mode",
+        "tool_use_id"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 184,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/desktop_mcp.py",
+      "line": 188,
+      "callee": "self.call",
+      "method": null,
+      "method_expression": "client",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
       "file": "cs/engine_view.py",
       "line": 190,
       "callee": "rpc.call_sync",
@@ -4134,13 +4501,11 @@
     },
     {
       "file": "cs/interactive_draft.py",
-      "line": 151,
+      "line": 67,
       "callee": "rpc.call_sync",
-      "method": "emails.list_by_thread",
-      "method_expression": "'emails.list_by_thread'",
-      "keys": [
-        "thread_id"
-      ],
+      "method": "system.capabilities",
+      "method_expression": "'system.capabilities'",
+      "keys": [],
       "dynamic_payload": false,
       "return": "Any at EngineClient.call; no runtime return schema"
     },
@@ -4175,6 +4540,16 @@
       "return": "Any at EngineClient.call; no runtime return schema"
     },
     {
+      "file": "cs/interactive_draft.py",
+      "line": 439,
+      "callee": "rpc.call_sync",
+      "method": "drafts.compose_reply",
+      "method_expression": "'drafts.compose_reply'",
+      "keys": [],
+      "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
       "file": "cs/login.py",
       "line": 421,
       "callee": "rpc.call_sync",
@@ -4186,7 +4561,7 @@
     },
     {
       "file": "cs/logs_cli.py",
-      "line": 140,
+      "line": 141,
       "callee": "client.call",
       "method": "system.capabilities",
       "method_expression": "'system.capabilities'",
@@ -4196,7 +4571,7 @@
     },
     {
       "file": "cs/logs_cli.py",
-      "line": 144,
+      "line": 145,
       "callee": "client.call",
       "method": null,
       "method_expression": "'diagnostics.' + view",
@@ -4227,8 +4602,20 @@
       "return": "Any at EngineClient.call; no runtime return schema"
     },
     {
+      "file": "cs/operator_dossier.py",
+      "line": 109,
+      "callee": "rpc.call_sync",
+      "method": "emails.list_by_thread",
+      "method_expression": "'emails.list_by_thread'",
+      "keys": [
+        "thread_id"
+      ],
+      "dynamic_payload": false,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
       "file": "cs/operator_recovery.py",
-      "line": 998,
+      "line": 1036,
       "callee": "client.call",
       "method": "sync.run",
       "method_expression": "'sync.run'",
@@ -4241,7 +4628,7 @@
     },
     {
       "file": "cs/operator_recovery.py",
-      "line": 1027,
+      "line": 1065,
       "callee": "client.call",
       "method": "settings.get_secret",
       "method_expression": "'settings.get_secret'",
@@ -4263,7 +4650,7 @@
     },
     {
       "file": "cs/project_init.py",
-      "line": 186,
+      "line": 188,
       "callee": "rpc.call_sync",
       "method": "settings.get_secret",
       "method_expression": "'settings.get_secret'",
@@ -4275,7 +4662,7 @@
     },
     {
       "file": "cs/project_init.py",
-      "line": 209,
+      "line": 211,
       "callee": "rpc.call_sync",
       "method": "settings.get",
       "method_expression": "'settings.get'",
@@ -4309,7 +4696,7 @@
     },
     {
       "file": "cs/review.py",
-      "line": 300,
+      "line": 311,
       "callee": "rpc.call_sync",
       "method": "drafts.list",
       "method_expression": "'drafts.list'",
@@ -4319,7 +4706,7 @@
     },
     {
       "file": "cs/review.py",
-      "line": 328,
+      "line": 339,
       "callee": "rpc.call_sync",
       "method": "tasks.list",
       "method_expression": "'tasks.list'",
@@ -4399,12 +4786,22 @@
     },
     {
       "file": "cs/rpc_reads.py",
-      "line": 130,
+      "line": 137,
       "callee": "client.call",
       "method": null,
       "method_expression": "method",
       "keys": [],
       "dynamic_payload": true,
+      "return": "Any at EngineClient.call; no runtime return schema"
+    },
+    {
+      "file": "cs/rpc_reads.py",
+      "line": 169,
+      "callee": "client.call",
+      "method": "system.capabilities",
+      "method_expression": "'system.capabilities'",
+      "keys": [],
+      "dynamic_payload": false,
       "return": "Any at EngineClient.call; no runtime return schema"
     },
     {
@@ -4469,7 +4866,7 @@
     },
     {
       "file": "cs/task_assignment.py",
-      "line": 62,
+      "line": 63,
       "callee": "rpc.call_sync",
       "method": "tasks.assignment.list",
       "method_expression": "'tasks.assignment.list'",
@@ -4479,7 +4876,7 @@
     },
     {
       "file": "cs/task_assignment.py",
-      "line": 131,
+      "line": 132,
       "callee": "rpc.call_sync",
       "method": "tasks.assignment.project",
       "method_expression": "'tasks.assignment.project'",
@@ -4491,7 +4888,7 @@
     },
     {
       "file": "cs/task_assignment.py",
-      "line": 766,
+      "line": 860,
       "callee": "rpc.call_sync",
       "method": "tasks.assignment.commit",
       "method_expression": "'tasks.assignment.commit'",

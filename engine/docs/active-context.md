@@ -126,8 +126,13 @@ A retired saved model gives way to the role table, chat included
   reopening, the final reply-source refusal and final-effect refusal remain unverified.
   Scheduled draft creation across both exact copy arrangements and clean existing-draft suppression remain unverified. The [delivery plan](../../docs/execution-plans/2026-12-24-scheduled-mailbox-scope.md)
   owns the run evidence. Incomplete provider source inventory can fail a scheduled
-  reply before operation creation (`imap_source_inventory_incomplete`). The
-  [backlog](harness-backlog.md) owns that repair and colleague task-closure and memory treatment.
+  reply before operation creation (`imap_source_inventory_incomplete`) on dev96.
+  The dev97 source adds the negotiated `scheduled_missing_source_hold: 1`
+  contract for kernel v0.82.0. The isolated review verifies a definite no-effect
+  hold for proven absence and continuation on another eligible root. Installation,
+  real-provider recognition and natural scheduled-run acceptance remain pending.
+  The [backlog](harness-backlog.md) owns those checks and colleague task-closure
+  and memory treatment.
 - The cause of the 177-second production intake against a 180-second caller wait and
   three support mailbox assignment projections remain unknown ([evidence](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
 - Native Sent search differs from Gmail's full Sent semantics. Superhuman

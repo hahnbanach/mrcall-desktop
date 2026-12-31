@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.57.dev97] - 2026-12-31 (unreleased)
+
+- Scheduled draft callers can negotiate `scheduled_missing_source_hold: 1`.
+  A complete, stable provider observation that proves the exact source absent
+  from the eligible mailbox inventory returns `mailbox_source_missing` with
+  `effect_certainty: not-dispatched`, allowing kernel v0.82.0 to hold that
+  conversation and continue independent work.
+- Incomplete, contradictory or unrecognized provider evidence retains the
+  existing failure path and a finite diagnostic cause in private attribution.
+  Recovery preserves the admitted operation and reservation identities. A
+  pre-admission hold creates no operation. Direct sends and callers without
+  the negotiated option retain their existing contract.
+
 ## [0.1.57.dev96] - 2026-12-30
 
 - Independent marked assignment projections use bounded exact-root Sent observation entries.

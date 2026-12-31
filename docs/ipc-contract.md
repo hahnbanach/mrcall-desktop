@@ -206,9 +206,13 @@ The latter uses the TypeScript checker to compare preload payload keys with
 engine accepted/required names and renderer arguments/declared returns with
 preload declarations. `npm run inventory:rpc` regenerates
 [rpc-contract-inventory.json](rpc-contract-inventory.json). Both commands accept
-`ENGINE_PYTHON` and `CS_KERNEL_ROOT`. The current local inventory uses a clean
-Git export of cs-kernel `v0.76.1` at
-`6b5fa007c8c0fa98c0d5f5a05a76052eea3f3d0f` for `CS_KERNEL_ROOT`.
+`ENGINE_PYTHON` and `CS_KERNEL_ROOT`. The dev97 inventory uses the engine
+registry and app caller source at `0b8ec0bd813f8d26e628a3bccfd4e5ab966302ca`
+in the release worktree, and the frozen cs-kernel v0.82.0 worktree at
+`48075a761f95ee22bd870ae23a5fc3b95d0b4e34` for `CS_KERNEL_ROOT`, with
+TypeScript 5.9.3. The generator and its negative proofs cover 175 engine
+methods, 93 preload calls, 121 renderer methods and 125 kernel call candidates.
+Of the kernel calls, 67 have unresolved methods or dynamic payloads.
 The inventory records dynamic kernel call sites and extraction limits.
 Shared runtime value and return validation remains outside this check, along
 with unresolved Python aliases/dataflow and values covered by `any`/`unknown`.
@@ -824,8 +828,9 @@ by breaking.
 ### Mailbox draft methods
 
 `system.capabilities` exposes `mailbox_drafts: 1`, `mailbox_reply: 1` and
-`person_reply: 1`. It advertises `scheduled_missing_source_hold: 1` for the
-optional scheduled-draft missing-source receipt.
+`person_reply: 1`. The dev97 candidate adds `scheduled_missing_source_hold: 1`
+for the optional scheduled-draft missing-source receipt. This capability
+requires dev97 or a compatible later engine. The installed dev96 predates it.
 The [mailbox contract](mailbox-drafts.md) owns identity, MIME limits and certainty.
 All draft identifiers are opaque handles bound to the primary IMAP mailbox. These methods
 use current mailbox state and never insert an editable engine draft row.

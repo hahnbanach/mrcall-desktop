@@ -333,10 +333,14 @@ capability and binds new scheduled requests to its normalized SHA-256 digest.
 The engine refuses a mismatch at admission or a roster change before the
 mailbox effect ([mailbox contract](mailbox-drafts.md#public-paths)).
 
-For rollback, pause and drain the scheduled callers. Clear the clone roster
-and every matching engine setting before reversing the upgrade order.
-Roll back the kernel first and then the engines. Verify compatible settings
-and capabilities before resuming. Engines before dev96 lack the roster capability.
+For rollback, pause and drain the scheduled callers. For the dev97 / kernel
+v0.82.0 release, retain the exact clone roster and every matching engine setting
+when restoring dev96 and kernel v0.81.0. Both predecessors support colleague
+answers. Only for a target pair that predates roster support (an engine before
+dev96 or a kernel before v0.81.0), clear the clone roster and every matching
+engine setting before reversing the upgrade. Roll back the kernel first and
+then the engines. Verify the restored roster, settings and capabilities before
+resuming, and retain the original reply keys, operation receipts and pending effects.
 A daily disk-reclaim job runs at 04:30 UTC with a seven-day age limit. It can
 remove release folders that nothing references. Check the rollback package
 remains available before changing an engine.
