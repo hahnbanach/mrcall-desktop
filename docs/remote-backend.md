@@ -311,8 +311,8 @@ Every release before `dev90` can refuse its own writes with `database is locked`
 pooled connection, and SQLite then refuses each write over that connection as soon as
 another connection has written. It ends by itself after some minutes, or with a restart.
 
-The current hosted bindings and rollback releases are in the [fleet table](active-context.md#hosted-engines).
-Use the retained per-engine rollback scripts for that binding. For the six drop-in-based units,
+The current hosted bindings and historical rollback targets are in the [fleet table](active-context.md#hosted-engines). Dev96 has operational acceptance on 31 December and is the predecessor to retain for the next engine release. Dev95 is no longer a required rollback artifact and may be reclaimed from 2 January 04:30 UTC.
+For a reversal of the dev96 rollout, the retained per-engine scripts identify its historical predecessor bindings. For the six drop-in-based units,
 the switch rewrites `z~~engine-release.conf` and verifies its final sort position and effective
 command. The remaining unit switches its tenant INTERPRETER declaration. The rollback
 rewrites the same binding. The release evidence contains one

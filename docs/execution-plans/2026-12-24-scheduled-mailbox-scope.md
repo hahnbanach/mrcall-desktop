@@ -124,8 +124,17 @@ and the final reply-source guard remain unexercised. The empty-roster comparison
 shows no change attributable to the roster. The watch state records daily and
 held mail for 31 December, without retained mail content or a delivery receipt.
 
-Ordinary roster-enabled drafting, final-effect refusal and the scheduled draft
-creation acceptance for both copy arrangements remain open. Clean existing-draft
-suppression in an ordinary run that also creates a new draft is unverified.
+Three subsequent ordinary runs on 31 December at 08:00, 10:00 and 10:50 UTC
+exit 0. The active-roster clone creates two drafts at 08:00 and the empty-roster
+clone creates one at 10:50. Actual mailbox readback confirms all three.
+The retained comparison shows all 30 earlier tasks and six identical drafts
+on the active-roster clone, plus two tasks and two drafts. The empty-roster
+clone retains all 45 earlier tasks and nine identical drafts, plus one draft.
+Its complete primary Sent inventory is identical before and after the 10:50 run
+(4,322 rows); the active-roster clone lacks an equivalent paired inventory.
+Ordinary roster-enabled drafting is demonstrated. Final-effect refusal, final
+reply-source refusal and scheduled draft creation for both exact copy
+arrangements remain open. Clean existing-draft suppression across those
+arrangements is unverified.
 The installed checks and timing gains do not satisfy the pilot gate. The plan
 remains active.

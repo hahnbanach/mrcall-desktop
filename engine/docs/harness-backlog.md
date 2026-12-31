@@ -4,6 +4,25 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
+- [ ] **Automatic open-task reanalysis has no persistent consecutive-failure limit (2026-12-31).**
+  The activity filter in `zylch/workers/task_gating.py` selects open actionable
+  tasks with activity newer than `analyzed_at`. An unusable response in
+  `zylch/workers/task_reanalyze.py` leaves that timestamp unchanged.
+  `zylch/services/process_pipeline.py` only stops repeated provider overload
+  and does not apply the preparation attempt ledger to this path.
+  Two tasks can therefore trigger the same roughly 100,000-token requests each
+  ten-minute external analysis run. The pattern predates dev96 and continues
+  after installation. On 31 December through 11:40 UTC, 163 of 409 logged calls
+  exceed 90,000 input tokens, consuming 36.7 of 39.8 million recorded input tokens.
+  Of those large calls, 160 end at 2,000 output tokens; the reason for that exact
+  limit remains unproved. Input counts include cache tokens. The external
+  analysis schedule is suspended; mail sync and reply-driven task closure
+  continue while memory extraction and automatic new task creation wait.
+  Action: use a bounded persistent reanalysis attempt count per task, preserve
+  the true successful-analysis timestamp and keep the open obligation visible
+  after failures. Define how relevant new activity or a deliberate request
+  re-enables attempts. Review this change independently.
+
 - [ ] **Incomplete mailbox source inventory can fail a scheduled reply before operation creation (2026-12-30).**
   Two draft attempts for the same task fail with `MailboxProviderError: imap_source_inventory_incomplete`.
   The scheduled run exits 1 with no confirmed draft. Source preflight precedes new operation creation. The scheduled reply context calls

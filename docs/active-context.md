@@ -37,7 +37,7 @@ Every engine keeps the lock on its own databases
 ([caveats](remote-backend.md#caveats)) and carries `neonize` 0.12.4, with which
 WhatsApp is connected on `HxiZ…`, the only engine that uses it.
 
-| Engine | Profile | Release | Running since (UTC) | Rollback release |
+| Engine | Profile | Release | Running since (UTC) | Historical rollback target |
 |---|---|---|---|---|
 | `9nXe…` | Support mailbox | `dev96` | 2026-12-30 19:45:53 | `dev95-4a4346b151c2` |
 | `Gn9I…` | Production mailbox | `dev96` | 2026-12-30 19:45:33 | `dev95-4a4346b151c2` |
@@ -56,8 +56,18 @@ Both clones now run in draft mode with four conversations per workset.
 The operator clone that runs on a Claude subscription has an active roster, mirrored on both its engines. The other clone's roster is empty.
 Release and rollback evidence: `first96.resumed.log`, `accept96.resumed.log`,
 `rest96.resumed.log`, `way-back-94.txt`, `way-back-95.txt` and `checks-main.txt`.
-The fleet rollout finishes at 20:34:34 UTC. The lead schedules the release acceptance
-decision by the evening of 1 January 2027. Verify rollback artifact availability before that decision.
+The fleet rollout finishes at 20:34:34 UTC. The lead accepts dev96 operationally
+on 31 December. The separate final review verifies all 554 installed package-file
+hashes and the complete dev94 and dev95 directory digests. All five post-release
+scheduled runs exit 0, with three drafts confirmed by mailbox readback and no
+demonstrated release-induced failure. The 11:20 UTC fleet sample reports seven
+active engines and zero restarts. Continuous long-read observation is unavailable.
+The subscription-analysis loop predates dev96. The final review returns REVISE
+for documentation corrections and both deliveries retain open acceptance
+conditions. Dev96 is the predecessor and rollback target for the next engine
+release. Dev95 is no longer required and can be reclaimed from 2 January 04:30 UTC.
+Evidence: `final-review-1.md`, `fleet-status-20261231-1130.txt` and
+`runs.20261231{,b,c}.md`.
 
 ### Capabilities and boundaries
 
@@ -128,7 +138,7 @@ authenticated selected business has a free balance and quote route ([memory deli
 - Native automatic bootstrap, broad RPC parity, customer reply quality and full
   Desktop packaging retain the parent operator obligations. Historical MCP helper
   pairing does not establish wider kernel CLI acceptance for unrelated work.
-- The first ordinary runs with kernel v0.81.0 and dev96 complete without a new draft.
+- Five ordinary runs on kernel v0.81.0 and dev96 exit 0. Three drafts are confirmed by readback, two on the roster-enabled clone and one on the empty-roster clone.
   The [scheduled delivery plan](execution-plans/2026-12-24-scheduled-mailbox-scope.md)
   records the outstanding acceptance and the [engine snapshot](../engine/docs/active-context.md)
   names the remaining preparation holds.

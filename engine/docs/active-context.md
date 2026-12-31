@@ -8,7 +8,7 @@ are preserved with privacy edits in [active-context-archive.md](active-context-a
 
 ## State now
 
-All seven hosted engines run dev96. Both operator clones run kernel v0.81.0. Marked assignment
+All seven hosted engines run dev96, operationally accepted on 31 December. The [fleet table](../../docs/active-context.md#hosted-engines) owns release evidence and rollback retention. Both operator clones run kernel v0.81.0. Marked assignment
 reads use independent bounded root scopes, and an exact colleague-address roster
 excludes colleague mail from customer coverage while retaining Sent ownership
 checks ([assignments](features/task-assignment.md), [mailboxes](features/mailboxes.md)).
@@ -119,12 +119,12 @@ A retired saved model gives way to the role table, chat included
   changes, a base-checkout advance or an unattended system-library upgrade can
   restart the fleet without checking for a telephone call. DEBUG journal records include addresses.
 - Kernel selection allows four conversations per tick on both clones and retains ordinary holds.
-  The first two ordinary runs yield zero new drafts and `cs unanswered` exits 3
+  Five ordinary runs exit 0, including two drafts with the active roster and one with an empty roster, all confirmed by readback. `cs unanswered` exits 3
   with incomplete assignment evidence. Roster-enabled discovery recognises one
   colleague answer and later mail from a different correspondent stays open.
   Replay of four older roots lacks attributed-answer evidence. Review attribution, same-sender
-  reopening, the final reply-source guard and final-effect refusal remain unverified.
-  Both copy arrangements still need ordinary drafting acceptance. The [delivery plan](../../docs/execution-plans/2026-12-24-scheduled-mailbox-scope.md)
+  reopening, the final reply-source refusal and final-effect refusal remain unverified.
+  Scheduled draft creation across both exact copy arrangements and clean existing-draft suppression remain unverified. The [delivery plan](../../docs/execution-plans/2026-12-24-scheduled-mailbox-scope.md)
   owns the run evidence. Incomplete provider source inventory can fail a scheduled
   reply before operation creation (`imap_source_inventory_incomplete`). The
   [backlog](harness-backlog.md) owns that repair and colleague task-closure and memory treatment.
