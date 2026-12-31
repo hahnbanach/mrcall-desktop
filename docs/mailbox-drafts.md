@@ -133,6 +133,21 @@ contribute Sent evidence. Scheduled transmission retains strict archive admissio
 The `scheduled_copy_reads: 1` capability permits the marked scheduled draft caller to
 use the same copy-aware scope for discovery and source reads. Unmarked callers
 retain strict behavior and can hold a conversation before draft admission.
+Configured colleague addresses are excluded as scheduled reply sources.
+An active caller roster requires `scheduled_colleague_answers: 1` and supplies
+`colleague_roster_sha256`, the digest of the normalized roster specified by the
+[RPC contract](ipc-contract.md). The engine verifies a supplied digest at admission
+and pins the roster for preparation. The provider observation checks for a later
+nonautomatic reply from a roster address that answers the exact latest message
+from that customer on the same RFC root. The reply must address the customer in
+To or Cc and have consistent threading headers. Draft, deleted, Spam and Trash
+messages do not count. A newer or equally recent message from the same customer
+prevents that colleague answer from settling the selected source. With a roster,
+the provider answer check runs again inside the final mailbox-effect policy.
+A newly established answer holds the effect with `scheduled_answered`.
+A digest mismatch or a changed pinned roster refuses with `colleague_roster_mismatch`.
+Both causes preserve a not-dispatched effect outcome. Recovery of an already
+admitted operation retains its receipt and does not require the current roster to match.
 Full-MIME source matching normalizes surrounding header whitespace and requires
 one nondefective Message-ID header on exactly one source message. Missing or
 ambiguous source identity refuses before generation.

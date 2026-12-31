@@ -254,7 +254,7 @@ The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns th
 
 ## 2026-12-03 — Initial memory correction pending
 
-The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns M10 and blob quality through deployment. Its next check corrects the existing synthetic Cafe124 entity and verifies its identity and history across a fresh client read.
+The [memory delivery plan](execution-plans/2026-12-03-memory-quality.md) owns M10 and blob quality through deployment. Its next check corrects the existing synthetic company entity and verifies its identity and history across a fresh client read.
 
 ## 2026-12-03 — Earlier guided outbound state
 
@@ -1596,7 +1596,7 @@ headless operator and direct kernel classifier controls; see
 
 # Active Context Archive
 
-Historical snapshots and the previously committed archive are retained verbatim.
+Historical snapshots and the previously committed archive are retained with identifying details neutralized.
 This file is cold storage; current state is in active-context.md.
 
 ## 2026-11-24 — Before completed original-target next-step reconciliation
@@ -2388,7 +2388,7 @@ store per company while private profile files stay separate; the
 distinguishes OS isolation from engine-filtered personal rules.
 Production preserves its voice interpreter/configuration and listener;
 support preserves Qonto. Six company profiles retain assignment source pins,
-and Mario Gmail retains its attachment pin and CTO-reported mail/attachment/
+and the staff member's personal mailbox retains its attachment pin and CTO-reported mail/attachment/
 document acceptance. Seven operator pins use `t0-…`; production's Qonto
 permission has a separate earlier drop-in. Reconcile succeeds with seven ready.
 Self-serve provisioning stays closed; template/provisiond retain their shared
@@ -2496,7 +2496,7 @@ operational acceptance remain pending; existing hosted services are unchanged.
 
 The Stripe test installer `0.1.57-stripe.1` is signed/notarized and available from
 [Actions run 38878411430](https://github.com/hahnbanach/mrcall-desktop/actions/runs/38878411430).
-Mario Gmail's remote engine has independently reviewed Stripe enablement on its
+The remote engine for a staff member's personal mailbox has independently reviewed Stripe enablement on its
 preserved attachment source; authenticated status and tenant HTTPS connectivity
 pass. Other hosted profiles are unchanged. Real-key reads, installed GUI and
 full operational/public-release acceptance remain open.
@@ -2507,7 +2507,7 @@ The Stripe test installer `0.1.57-stripe.2` is signed/notarized in
 [Actions 38883997676](https://github.com/hahnbanach/mrcall-desktop/actions/runs/38883997676).
 It repairs session startup, bounds loading and exposes retry instead of leaving
 Settings at Checking. Source/fixture/typecheck/build and integration review pass;
-installed-user recovery and real-key reads remain pending. Mario Gmail retains
+installed-user recovery and real-key reads remain pending. The staff member's personal mailbox retains
 its reviewed remote Stripe enablement; this repair did not alter hosted runtimes.
 Full native-agent/operational acceptance and a stable Stripe release remain open.
 
@@ -2519,10 +2519,10 @@ listener; support preserves its Qonto host binding. Six company profiles use the
 reviewed assignment release source pin. Company stores use hashed hosted paths. Self-serve provisioning
 remains closed; template/provisiond still use the shared key. Sandbox acceptance and its retained operational obligations are recorded in the
 [rollout plan](execution-plans/2026-09-29-toward-sandbox.md).
-Mario Gmail has CTO-reported installed-app acceptance for mail, attachment
+The staff member's personal mailbox has CTO-reported installed-app acceptance for mail, attachment
 transfer and document lookup/read by basename. Its attachment source pin is
 separate from the service checkout. Representative dual-holder offboarding,
-actual egress cleanup and fresh Mario Gmail/support host isolation pass.
+actual egress cleanup and fresh host isolation of the personal mailbox and support pass.
 Seven operator pins use `t0-…`; production's existing Qonto write permission
 has its own earlier file with identical effective configuration. Reconcile
 succeeds with seven ready. The accepted app journey and dated concurrency
@@ -2556,7 +2556,7 @@ rollout plan. The Qonto workstream owns resolution of its pin and must use
 
 separate from the service checkout. R5 still needs runtime acceptance of the
 company-file handoff and egress cleanup repair; dual-identity rule removal and
-Mario Gmail/support isolation checks pass. The six assignment pins retain
+isolation checks for the personal mailbox and support pass. The six assignment pins retain
 `zz-…` after rollback: the attempted rename matched the 36 recorded hashes,
 but one immediate-before/after `ExecStart` comparison changed.
 Reconcile exits `3`: six ready, production refused because its independent
@@ -2568,7 +2568,7 @@ gates and the unexplained pre-reload `mc-fd58d04802f1` `ExecStart` hash discrepa
 
 separate from the service checkout. R5 is blocked by scratch offboarding that
 leaves company database/WAL/SHM ownership with the deleted user; dual-identity
-rule removal and Mario Gmail/support isolation checks pass. Six assignment
+rule removal and isolation checks for the personal mailbox and support pass. Six assignment
 release pins also cause helper reapplication refusals despite reconcile wrapper
 success; their units remain untouched. The rollout plan owns both blockers.
 
@@ -2592,7 +2592,7 @@ acceptance; release verification creates no real assignment.
 
 ## 2026-10-08 — Superseded sandbox final-gate state
 
-Mario Gmail has CTO-reported installed-app acceptance for mail, attachment
+The staff member's personal mailbox has CTO-reported installed-app acceptance for mail, attachment
 transfer and document lookup/read by basename. Its attachment source pin is
 separate from the service checkout. R5 still requires representative scratch
 lifecycle and consistent A/B isolation evidence, followed by final reviews.
@@ -2660,7 +2660,7 @@ automatic work off and paused preparation.
 Historical narrative pruned out of [`active-context.md`](active-context.md).
 That file is a living snapshot and carries only `State now` / `Unresolved` /
 `Next`; anything chronological lands here instead. Newest section first.
-Nothing is discarded — only relocated, verbatim.
+Historical technical details are preserved with identifying details neutralized.
 
 
 ## 2026-10-08 — Assignment verification before final native acceptance
@@ -2695,7 +2695,7 @@ prerequisites and empty-table observations below are superseded.
 
 ## Existing evidence and verification limits — planning snapshot, 2026-10-04
 
-Lead-provided host discovery identifies support as UID `9nXeYF8OXPetUFsSP4zDC3F2i673`, tenant `mc-16d5836d57be`, unit `zylch-server@9nXeYF8OXPetUFsSP4zDC3F2i673.service` and `/home/mrcalld/.zylch/profiles/9nXeYF8OXPetUFsSP4zDC3F2i673`. Only `QONTO_API_KEY` is present and it is not combined login:key; live provider authentication therefore awaits the organization API login. Fresh read-only host metadata now shows the serving checkout at `d30e5680f42117516c58333ed01b84050bdc3694`, matching the development base, after a concurrent external update. Earlier discovery found `d7c1e9afe884ca495a8e8f8ccde7f69626095396` with a bounded-proxy source difference. Revalidate checkout/process and unit metadata immediately before deployment; stage from the then-serving tree and preserve its billing code and all concurrent changes. Refuse a stale rollout if those fingerprints change during staging.
+Lead-provided host discovery identifies the support profile, tenant `mc-16d5836d57be`, its per-UID service unit and its UID-keyed profile directory. Only `QONTO_API_KEY` is present and it is not combined login:key; live provider authentication therefore awaits the organization API login. Fresh read-only host metadata now shows the serving checkout at `d30e5680f42117516c58333ed01b84050bdc3694`, matching the development base, after a concurrent external update. Earlier discovery found `d7c1e9afe884ca495a8e8f8ccde7f69626095396` with a bounded-proxy source difference. Revalidate checkout/process and unit metadata immediately before deployment; stage from the then-serving tree and preserve its billing code and all concurrent changes. Refuse a stale rollout if those fingerprints change during staging.
 Planning was read-only apart from scratch evidence. Relevant source confirms the profile/company split, email-valued legacy owner, all-tool schema registration, bounded preparation run/item API, mnemonic commit reauthorization, blanket company join import and suffix-based hosted egress. App/engine documentation contains some historical identity assertions; code governs this plan.
 Planning check: engine `venv/bin/python -m pytest -q --disable-warnings tests/services/test_preparation.py tests/memory/test_mnemonic_join_cutover.py tests/storage/test_migration_runner.py tests/rpc/test_contract_boundaries.py` returned **50 passed, 1 failed**; the pre-existing failure is undeclared `llm.models` parameters. Evidence: `/tmp/mrcall-ai-kit/qonto-native-plan/baseline-pytest.log`.
 Planning check: `venv/bin/python -m unittest discover -s tests/server -p test_egress_policy.py` returned **11 tests, OK**. Running this unittest module through repository-wide pytest fixtures instead fails on the legacy absent `Settings.supabase_url`; use its native unittest entry. Evidence: `/tmp/mrcall-ai-kit/qonto-native-plan/baseline-egress.log`.
@@ -2874,9 +2874,9 @@ procedures. Claude Code headless and kernel direct classifiers have separate
 billing and pause controls. See [operator setup](operator-setup.md#ai-execution-and-controls).
 
 GPT-Live is the sole telephone model. Café 124 serves its Desktop socket and
-+390250552776 through the existing tunnel, bound to business
-`d44a1864-23cc-34f9-aec5-6e04bb2fd2ef-desktop`, UID
-`Gn9IcuWzYyY7DBMHkVUGB7bIiTp2`, starter and voice configuration revision 6.
+production telephone number through the existing tunnel. The binding selects the
+intended business and production profile UID on the starter plan.
+Voice configuration remains revision 6.
 Production imports `mrcall-voice-cafe124-phone-md-5ebe3fa`, built from M1 base
 `706fe2a` plus the reviewed voice/confinement patch. Conversion uses stored
 `operator-instructions/phone.md` revision 1 (`cf61cd70…`), prompt/schema 8/6.
@@ -3031,9 +3031,9 @@ Local retirement commits and the rebased origin equivalents leave main diverged;
 publication needs a merge. Retirement deployment claims require their own review.
 
 GPT-Live is the sole telephone model. The Café 124 production daemon serves its
-Desktop socket and +390250552776 through the existing tunnel. Authenticated
-binding remains business `d44a1864-23cc-34f9-aec5-6e04bb2fd2ef-desktop`, UID
-`Gn9IcuWzYyY7DBMHkVUGB7bIiTp2`, `starter` and voice config revision 6.
+Desktop socket and production telephone number through the existing tunnel. Authenticated
+binding remains the selected business and production profile UID on the `starter` plan.
+Voice config remains revision 6.
 Caller history is restricted to a uniquely matched selected contact. Archive
 acceptance remains APPROVED; nine funded calls have private archive rows,
 including the October 1 closed call. StarChat transcript upload is cancelled.
@@ -3054,9 +3054,9 @@ quarantined.
 ## 2026-10-01 — Before owner handset acceptance
 
 GPT-Live is the sole telephone model. The Café 124 production daemon serves its
-Desktop socket and +390250552776 through the existing tunnel. Authenticated
-readback binds business `d44a1864-23cc-34f9-aec5-6e04bb2fd2ef-desktop`, UID
-`Gn9IcuWzYyY7DBMHkVUGB7bIiTp2` and `starter`; voice config remains revision 6.
+Desktop socket and production telephone number through the existing tunnel. Authenticated
+readback binds the selected business and production profile UID on the
+`starter` plan. Voice config remains revision 6.
 Caller history is disclosed only for a uniquely matched selected contact.
 Local archive acceptance is independently APPROVED: eight private matching rows,
 three legacy and five reconstructed; September 28 archive calls need no repeat.
@@ -3101,10 +3101,10 @@ revision is admitted. Independent trial readiness is APPROVED; the owner can now
 
 
 GPT-Live M4 is phone-accepted for the isolated fixture. The Café 124 production
-daemon serves both its Desktop socket and +390250552776 through the existing
-Cloudflare tunnel and URL. StarChat readback binds business
-`d44a1864-23cc-34f9-aec5-6e04bb2fd2ef-desktop`, UID
-`Gn9IcuWzYyY7DBMHkVUGB7bIiTp2` and `starter`. Pinned release `8fb21d3`
+daemon serves both its Desktop socket and production telephone number through the existing
+Cloudflare tunnel and URL. StarChat readback binds the selected
+business and production profile UID on the
+`starter` plan. Pinned release `8fb21d3`
 and voice config revision 6 are live; health and negative
 webhook probes pass. The caller policy validates incoming numbers with
 libphonenumber and allows on-demand filtered history only for a uniquely
@@ -3731,8 +3731,8 @@ harness v3 bootstrap. It was the "Recent landings (last ~2 weeks)" table.*
 
 | Date | What | Spans | Refs |
 |---|---|---|---|
-| 2026-06-15 | **support@ auto-responder incident + `send_sms` on MrCall credits.** Two coupled engine bugs (Italian `Ciao MrCaller!` auto-reply mis-classified + multi-thread urgency-cap judging the wrong turn) starved the task list; both fixed, 138 rows backfilled, `pmscasevacanze` recovery verified live. Separately `send_sms` now bills the unified CALLCREDIT pool via `mrcall-agent`'s `/api/desktop/sms/send` (was a deleted-`sms_tools` broken import that crash-looped all 6 daemons). Engine detail in [`../engine/docs/active-context.md`](../engine/docs/active-context.md); incident in `~/hb/docs/known-issues-and-solutions.md`. | engine + ops + server | `b889eb8` `170cae7` `70172c9..d01a04f` |
-| 2026-06-05 | **Multi-profile routing — LIVE.** `mrcalld` service user + per-uid Unix sockets (`serve --unix`) + static Caddy `path_regexp` + idempotent `update-daemons.sh` (discover / enable / restart / `--prune`). `<prod-uid>` migrated `mal`→`mrcalld` (data intact), multi-profile proven on one URL; `server_ws.py` socket `chmod 0o660` + stale-`unlink`; unit `ExecStopPost`. App unchanged. `remote-backend.md` rewritten. | engine + ops + docs | [multi-profile-routing.md](execution-plans/multi-profile-routing.md) |
+| 2026-06-15 | **support@ auto-responder incident + `send_sms` on MrCall credits.** Two coupled engine bugs (misclassified greeting in Italian automated replies + multi-thread urgency-cap judging the wrong turn) starved the task list. Both bugs are fixed. The backfill covers 138 rows. Recovery for an affected customer has live verification. Separately `send_sms` now bills the unified CALLCREDIT pool via `mrcall-agent`'s `/api/desktop/sms/send` (was a deleted-`sms_tools` broken import that crash-looped all 6 daemons). Engine detail in [`../engine/docs/active-context.md`](../engine/docs/active-context.md); incident in `~/hb/docs/known-issues-and-solutions.md`. | engine + ops + server | `b889eb8` `170cae7` `70172c9..d01a04f` |
+| 2026-06-05 | **Multi-profile routing — LIVE.** `mrcalld` service user + per-uid Unix sockets (`serve --unix`) + static Caddy `path_regexp` + idempotent `update-daemons.sh` (discover / enable / restart / `--prune`). `<prod-uid>` migrated from a staff Unix account to `mrcalld` (data intact), multi-profile proven on one URL; `server_ws.py` socket `chmod 0o660` + stale-`unlink`; unit `ExecStopPost`. App unchanged. `remote-backend.md` rewritten. | engine + ops + docs | [multi-profile-routing.md](execution-plans/multi-profile-routing.md) |
 | 2026-06-04 | **Remote-backend deploy via git + docs.** Engine deploys/updates by `git clone`/`git pull` → `~/mrcall-desktop/engine` (profile stays rsync — private); operator guide + agent runbook in `docs/remote-backend.md`; README local-first quickstart. Also: 6 stale engine tests removed (suite green). | ops + docs + engine | [`remote-backend.md`](remote-backend.md) |
 | 2026-06-02 | **Cross-machine transport — Phase 1–3b live** (`wss://desktop.mrcall.ai`, no tunnel). Engine `serve --ws`/`--unix` + shared `rpc/dispatch.py` + Firebase-JWT gate (`rpc/server_ws.py`, `rpc/firebase_auth.py`, `auth.refresh`/4401); app `WebSocketRpcClient` (base URL + `/ws/<uid>`, `account:pushToken` token flow, `BackendLocationCard`); VPS deploy = `zylch-server@<uid>` systemd + Caddy/LE. (Multi-profile per-uid sockets → landed 2026-06-05.) | engine + app + IPC + ops | [cross-machine-transport.md](execution-plans/cross-machine-transport.md) |
 | 2026-05-31 | **MrCall credits — leak fix, gzip SSE, secret redaction, balance self-heal, DEBUG default** + companion server-side fixes in `mrcall-agent/production` (allowlist + identity encoding + aiter_bytes). End-to-end verified: 10 230 in / 264 out / 3 303 cache_creation on a Sonnet 4.5 reanalyze actually billed. | engine + app + server | `ed6eeef8` |

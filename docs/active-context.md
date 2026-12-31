@@ -50,12 +50,14 @@ WhatsApp is connected on `HxiZ…`, the only engine that uses it.
 Both rollback targets pass on a disposable engine. Each switched engine has a clean
 15-minute observation with no locked database or read open over 45 seconds.
 Both clones pass short acceptance on dev96 with kernel v0.80.0 at 20:18 UTC.
-FULL pre-tag acceptance on dev96 and installed acceptance pass for kernel v0.81.0;
-both clones now run in draft mode with four conversations per workset.
+The FULL pre-tag checks for kernel v0.81.0 pass on dev96 with empty colleague rosters.
+Both installed identity/check-only tests pass in that configuration.
+Both clones now run in draft mode with four conversations per workset.
+The operator clone that runs on a Claude subscription has an active roster, mirrored on both its engines. The other clone's roster is empty.
 Release and rollback evidence: `first96.resumed.log`, `accept96.resumed.log`,
 `rest96.resumed.log`, `way-back-94.txt`, `way-back-95.txt` and `checks-main.txt`.
-The fleet rollout finishes at 20:34:34 UTC. The release acceptance decision is due
-by the evening of 1 January 2027, before the scheduled reclaim can remove rollback artifacts.
+The fleet rollout finishes at 20:34:34 UTC. The lead schedules the release acceptance
+decision by the evening of 1 January 2027. Verify rollback artifact availability before that decision.
 
 ### Capabilities and boundaries
 
@@ -126,8 +128,10 @@ authenticated selected business has a free balance and quote route ([memory deli
 - Native automatic bootstrap, broad RPC parity, customer reply quality and full
   Desktop packaging retain the parent operator obligations. Historical MCP helper
   pairing does not establish wider kernel CLI acceptance for unrelated work.
-- The first scheduled runs with kernel v0.81.0 and dev96 complete without a new draft.
-  The [engine snapshot](../engine/docs/active-context.md) records the remaining preparation holds.
+- The first ordinary runs with kernel v0.81.0 and dev96 complete without a new draft.
+  The [scheduled delivery plan](execution-plans/2026-12-24-scheduled-mailbox-scope.md)
+  records the outstanding acceptance and the [engine snapshot](../engine/docs/active-context.md)
+  names the remaining preparation holds.
 - Qonto packaged/provider comparison, Stripe GUI acceptance, live PEC, Windows
   imports and Intel installer acceptance retain their existing owners.
 - Provisioning/membership, product chat, approval isolation, Calendar and
@@ -141,8 +145,8 @@ The support mailbox's memory backlog continues under the [memory plan](execution
 The credits unit retains its route check after the first post-switch chat
 reservation with account-holder agreement.
 The private credits test needs a funded business, and the public Mac installer
-needs an accepted Apple agreement. The host retains the prior packages and
-the allocated rollback reserve.
+needs an accepted Apple agreement. Verify the retained rollback packages and
+the allocated rollback reserve before release changes.
 
 1. Retain verified public artifact evidence under the primary delivery plan.
 2. Preserve Gmail qualifications, absent operations, ordinary tick scopes, pauses,

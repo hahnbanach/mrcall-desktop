@@ -320,12 +320,26 @@ rewrites the same binding. The release evidence contains one
 disposable-engine rollback test from dev96.
 The older dev92 ignores the extra stored Reply-To column.
 Both dev92 and dev93 passed rollback tests from dev94.
-Before rolling back a profile with an active colleague roster below dev96,
-pause scheduled callers and restore a compatible roster and kernel configuration
-before resuming. The older engine lacks `scheduled_colleague_answers`.
-The daily disk-reclaim job runs at 04:30 UTC and has no explicit rollback keep-list.
-Unreferenced releases beyond its retention limit can be removed. Check the
-rollback package remains available before changing an engine.
+To activate colleague answers, pause and drain scheduled callers. Upgrade every
+configured engine to dev96 or a compatible later release before re-pinning the
+clone to kernel v0.81.0 or a compatible later release and running `cs update`.
+Verify `scheduled_colleague_answers: 1` from `system.capabilities` on each
+configured engine account. Set `[knobs].colleague_addresses` in the clone's
+`manifest.toml` to the exact comma-separated roster. Set `COLLEAGUE_ADDRESSES`
+through `settings.update` on every configured engine. Read back the manifest
+and engine settings and compare the normalized address sets before resuming.
+An empty roster retains the ordinary sweep. An active roster requires the
+capability and binds new scheduled requests to its normalized SHA-256 digest.
+The engine refuses a mismatch at admission or a roster change before the
+mailbox effect ([mailbox contract](mailbox-drafts.md#public-paths)).
+
+For rollback, pause and drain the scheduled callers. Clear the clone roster
+and every matching engine setting before reversing the upgrade order.
+Roll back the kernel first and then the engines. Verify compatible settings
+and capabilities before resuming. Engines before dev96 lack the roster capability.
+A daily disk-reclaim job runs at 04:30 UTC with a seven-day age limit. It can
+remove release folders that nothing references. Check the rollback package
+remains available before changing an engine.
 
 Every release before `dev93` ignores Reply-To in person replies and can misread comments
 beside identifiers or miss an answer with HTML-escaped threading headers. dev93 leaves a
@@ -462,8 +476,8 @@ when `git pull` brought new commits (pass `--restart-all` to force).
 
 ### Remote (from your Mac or a checkout elsewhere)
 
-Set `SSH=<user@host>` (or an ssh-config alias; the production box answers at
-`mal@desktop.mrcall.ai`). Use a variable like `PROF`, **not** `UID` — `UID` is a
+Set `SSH=<user@host>` or use an SSH configuration alias for the production host.
+Use a variable like `PROF`, **not** `UID` — `UID` is a
 read-only shell variable, so the assignment silently fails and you target the
 wrong path.
 

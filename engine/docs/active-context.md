@@ -8,7 +8,7 @@ are preserved verbatim in [active-context-archive.md](active-context-archive.md)
 
 ## State now
 
-The fleet runs hosted engine dev96 with kernel v0.81.0. Marked assignment
+All seven hosted engines run dev96. Both operator clones run kernel v0.81.0. Marked assignment
 reads use independent bounded root scopes, and an exact colleague-address roster
 excludes colleague mail from customer coverage while retaining Sent ownership
 checks ([assignments](features/task-assignment.md), [mailboxes](features/mailboxes.md)).
@@ -16,8 +16,10 @@ The release advertises four independent marked projection scopes and exact-root
 Sent evidence. Missing verified Sent archive rows recover serially. Reopened
 requests retain verified earlier ancestry. The colleague roster binds the scheduled
 request at admission and before mailbox effects. The company-memory join command
-protects keys beginning with a dash. Two engines share one configured colleague
-roster of two entries; the other operator-reading engines have empty rosters.
+protects keys beginning with a dash. The operator clone that runs on a Claude
+subscription has one colleague with two addresses in its manifest. Its `Gn9I…` and
+`C06x…` engine settings match the roster. The other clone and its `9nXe…` and
+`x59G…` engines have empty rosters.
 
 The [mailbox draft implementation](../../docs/mailbox-drafts.md) runs on
 all seven engines; [one table](../../docs/active-context.md#hosted-engines) names the
@@ -117,14 +119,15 @@ A retired saved model gives way to the role table, chat included
   changes, a base-checkout advance or an unattended system-library upgrade can
   restart the fleet without checking for a telephone call. DEBUG journal records include addresses.
 - Kernel selection allows four conversations per tick on both clones and retains ordinary holds.
-  The first two natural runs on dev96 and kernel v0.81.0 complete in 26m40s and 13m08s.
-  Preparation review/unanswered projection takes 529/347s and 144/57s, compared with
-  2,336/1,255s and 1,522/491s on the preceding releases. The active roster recognises
-  a colleague answer while later customer mail remains open. Both runs yield zero new
-  drafts and `cs unanswered` exits 3 with incomplete assignment evidence.
-  Clean existing-draft suppression through an ordinary new draft remains unverified.
-  A scheduled reply whose source has left the mailbox can fail before operation creation
-  (`imap_source_inventory_incomplete`); the [backlog](harness-backlog.md) owns the repair.
+  The first two ordinary runs yield zero new drafts and `cs unanswered` exits 3
+  with incomplete assignment evidence. Roster-enabled discovery recognises one
+  colleague answer and later mail from a different correspondent stays open.
+  Replay of four older roots lacks attributed-answer evidence. Review attribution, same-sender
+  reopening, the final reply-source guard and final-effect refusal remain unverified.
+  Both copy arrangements still need ordinary drafting acceptance. The [delivery plan](../../docs/execution-plans/2026-12-24-scheduled-mailbox-scope.md)
+  owns the run evidence. Incomplete provider source inventory can fail a scheduled
+  reply before operation creation (`imap_source_inventory_incomplete`). The
+  [backlog](harness-backlog.md) owns that repair and colleague task-closure and memory treatment.
 - The cause of the 177-second production intake against a 180-second caller wait and
   three support mailbox assignment projections remain unknown ([evidence](active-context-archive.md#2026-12-24--migration-mailbox-and-operator-acceptance-evidence)).
 - Native Sent search differs from Gmail's full Sent semantics. Superhuman

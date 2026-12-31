@@ -4,15 +4,18 @@ Enforcement gaps, missing tooling, and documentation debt.
 
 ## Open
 
-- [ ] **A scheduled reply fails before operation creation when its source is absent from the mailbox (2026-12-30).**
+- [ ] **Incomplete mailbox source inventory can fail a scheduled reply before operation creation (2026-12-30).**
   Two draft attempts for the same task fail with `MailboxProviderError: imap_source_inventory_incomplete`.
   The scheduled run exits 1 with no confirmed draft. Source preflight precedes new operation creation. The scheduled reply context calls
   `MailboxDrafts.preflight`, then `mailbox_draft_send.answered`, which calls
   `IMAPMailbox.conversation`. The Gmail All Mail lookup requires exactly one exact source
-  Message-ID match. Zero or multiple matches raise the same provider error.
-  Dev96 retains this path. A person's reply takes a separate path.
-  Action: distinguish a missing source as a named not-dispatched cause and log the match count
-  without message data. The kernel should hold that conversation and continue the run.
+  Message-ID match and a consistent thread inventory. Zero matches, multiple matches or
+  inconsistent thread inventory raise the same provider error. The retained failure
+  record does not identify which condition occurs. Dev96 retains this path.
+  A person's reply takes a separate path.
+  Action: distinguish a missing source as a named not-dispatched cause, report other
+  inventory failures separately and log the match count without message data.
+  The kernel should hold that conversation and continue the run.
   This differs from a failure to resolve the root of a stored task.
 
 - [ ] **Hosted engine shutdown can exceed the service stop timeout (reported 2026-12-24).** Systemd then kills the process.
@@ -219,21 +222,24 @@ Enforcement gaps, missing tooling, and documentation debt.
     would move and counts the others as `not_proven`. `tasks ID` says whether a closed task
     was answered since. The head of the script shows how to run it on a hosted profile.
 
-- [ ] **An answer that a colleague sends from another address of the company does not count as ours (discovered 2026-12-24).**
-  - `emails.needs_reply` and `is_user_sent` know the addresses of the primary and of the
-    active mailboxes ([identity](features/mailboxes.md#identity-who-the-user-is)). To them
-    a colleague who answers from any other address is an outsider: `emails.needs_reply`
-    takes the answer for the newest mail of the other side and judges that one. The
-    step after sync also treats that reply as inbound, so it leaves the task open.
-  - Known case on the production mailbox: a colleague answered the customer mail in
-    the same conversation. The associated task was analysed again
-    after that and stayed open.
-  - `EMAIL_ALIASES` is no way out. `emails.needs_reply` leaves aliases out on purpose. And
-    the memory takes a mail from an alias for the user's own: it marks the mail as
-    processed for good and extracts nothing (`zylch/workers/memory.py`), so what the
-    colleague and the customer wrote in it is lost to the memory.
-  - Action, in a plan of its own: count such a mail as our answer, and still read it for
-    the memory.
+- [ ] **Colleague answers need task-closure and memory treatment (discovered 2026-12-24).**
+  - Dev96 excludes configured colleague senders from `emails.needs_reply` and
+    scheduled inbound coverage. Kernel v0.81.0 recognises provider-confirmed
+    answers to the latest customer mail on the exact root. Scheduled mailbox
+    preflight and the final effect check enforce that coverage
+    ([identity](features/mailboxes.md#identity-who-the-user-is)). The first roster-enabled
+    discovery recognises one colleague answer and leaves later customer mail open.
+  - The sync-driven task closure still uses the user's address set and stored
+    mail (`zylch/workers/task_answered.py`). A colleague outside that set can
+    answer a customer without closing the associated task.
+  - The roster grants no sending identity. `EMAIL_ALIASES` is excluded from
+    verified reply-need identity. Adding a colleague as an alias also causes
+    the memory worker to mark that sender's mail processed without extracting
+    its content (`zylch/workers/memory.py`). The separate colleague roster
+    does not implement a dedicated memory treatment for such correspondence.
+  - Action: establish verified colleague-answer task closure and preserve the
+    knowledge in colleague correspondence. Verify the cases independently of
+    the scheduled reply coverage acceptance.
 
 - [ ] **The engine releases install a kernel package that matches no commit (discovered 2026-12-23).**
   - Their `cs_kernel 0.51.0` is a local build. Its `cs/operator_read.py`, which

@@ -89,8 +89,43 @@ joint rollback; no transmission or customer data in test artifacts.
 
 Dev95 and kernel v0.80.0 deliver copy-aware scheduled origin and read admission.
 Dev96 and kernel v0.81.0 add the bounded independent exact-root reads and
-colleague answer checks. Both pairs have installed acceptance.
-The current binding lives in the [fleet table](../active-context.md#hosted-engines).
-The [engine snapshot](../../engine/docs/active-context.md) records the first
-natural-run timing and unresolved holds. No new draft is confirmed in those
-runs, so the scheduled-draft creation acceptance remains open.
+colleague answer checks. A capable engine advertises both `scheduled_copy_reads: 1`
+and `scheduled_projection_parallelism: 4`. The kernel permits up to four independent
+projections per capable engine and eight globally. Legacy accounts retain one
+projection per account and share a limit of four. Accounts awaiting a token
+refresh run serially. Unresolved workers consume capacity until their completion
+is established, and incomplete evidence retains its hold.
+
+The recorded rollout departs from the pilot gate in M3. All seven engines switch
+to dev96 by 20:34 UTC on 30 December, before a successful ordinary scheduled draft
+is established. The preceding short acceptance uses kernel v0.80.0. Both v0.81.0
+candidate FULL checks subsequently exit 0 on dev96 with empty colleague rosters.
+Both FULL runs verify no new Sent or Drafts identities and retain the qualified
+`cs unanswered` exit 3 with incomplete assignment evidence. Both installed
+v0.81.0 identity and check-only tests exit 0 with empty rosters. These checks do not
+exercise an active roster. The roster becomes active after installation on the
+operator clone that runs on a Claude subscription and on both its engines. The
+other clone and both its engines retain empty rosters. The [fleet table](../active-context.md#hosted-engines) owns release bindings.
+
+The first ordinary runs on the installed pair (31 December at 06:00 and 06:50 UTC)
+finish in 26m40s and 13m08s respectively. Review and unanswered preparation take
+529/347s and 144/57s, compared with 2,336/1,255s and 1,522/491s on the preceding pair.
+Both runs examine four conversations and create zero drafts. Both `cs unanswered`
+calls exit 3 with incomplete assignment evidence. The roster-enabled run recognises
+one colleague answer in discovery and moves one conversation to colleague review.
+The recognised answer postdates that customer's latest recorded inbound.
+Later mail from a different correspondent on the answered root stays open.
+All 30 previously open tasks and six identical ready drafts remain, with two new
+tasks. Neither roster address is selected as a customer or reply recipient.
+The four older original roots lack attributed answers in the retained run records.
+Replay of those roots remains unverified.
+Review of the recognised answer lacks its author and date. Same-sender reopening
+and the final reply-source guard remain unexercised. The empty-roster comparison
+shows no change attributable to the roster. The watch state records daily and
+held mail for 31 December, without retained mail content or a delivery receipt.
+
+Ordinary roster-enabled drafting, final-effect refusal and the scheduled draft
+creation acceptance for both copy arrangements remain open. Clean existing-draft
+suppression in an ordinary run that also creates a new draft is unverified.
+The installed checks and timing gains do not satisfy the pilot gate. The plan
+remains active.
