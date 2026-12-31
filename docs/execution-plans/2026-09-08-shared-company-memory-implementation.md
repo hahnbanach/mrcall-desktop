@@ -32,11 +32,11 @@ at first boot, and stayed up (zero restarts).
 State on the host after the operator's convergence (2026-09-09):
 
 - **Café 124**: one store (`E3R0z_…`, 325 blobs) shared by `production@`,
-  `mario.alemi@cafe124.it`, `riccardo.cargnel@`, `ivan.marchese@`. The last two
+  the operator’s staff mailbox and two other staff mailboxes. The last two
   are hand-made profiles carrying the key with `MEMORY_KEY_SOURCE=provision`.
-- **MrCall**: `support@mrcall.ai` on its own store (1728 blobs);
-  `mario.alemi@mrcall.ai` on its own (673) — not yet joined to support@'s.
-- `mario.alemi@gmail.com` (the uid formerly listed as unassigned) is a
+- **MrCall**: `support@` on its own store (1728 blobs);
+  the operator’s MrCall staff mailbox on its own (673) — not yet joined to support@'s.
+- The staff member’s personal mailbox (the uid formerly listed as unassigned) is a
   private profile, a company of one.
 
 Closed after shipping (2026-09-09): the reconsolidation sweep now runs
@@ -319,7 +319,7 @@ Not a milestone: none of this is verifiable in this tree, and all of it needs a 
 - **Converging the five live profiles.** They predate provisiond
   (`docs/active-context.md:33`), so M2.10 does not reach them; each joins through M3.4
   over `wss://`, one at a time. **Onto per-company keys, plural** — `support@` is
-  MrCall, `cafe124*` is Café 124, and `mario.alemi` and `HxiZhWEB` have no stated
+  MrCall, `cafe124*` is Café 124, and the private profile and `HxiZhWEB` have no stated
   company. That assignment is decision 1 below.
 - The packaged-app provision check described above.
 
@@ -332,7 +332,7 @@ Not a milestone: none of this is verifiable in this tree, and all of it needs a 
    |---|---|---|
    | `support@` | MrCall | with any other MrCall profile |
    | `cafe124`, `cafe124.it` | Café 124 | with each other |
-   | `mario.alemi` | private, a company of one | **never** — its own key, its own store |
+   | Staff member’s personal mailbox | private, a company of one | **never** — its own key, its own store |
    | `HxiZhWEB` | **still unassigned** | pending |
 
    A private profile needs no special case: M1 mints its key at first boot and no join

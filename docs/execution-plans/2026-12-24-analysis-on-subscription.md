@@ -110,7 +110,7 @@ Engine (`mrcall-desktop/engine`):
 
 Job (`cs-kernel`, `cs analysis run`):
 
-- Crontab every 10 minutes under `flock`, as user `mal`, output appended to a log file
+- Crontab every 10 minutes under `flock`, as the operator’s Unix user, output appended to a log file
   (`>> ~/.124-cs/analysis.log 2>&1`), so cron never mails anything. It calls the engine through `cs.rpc` in
   process, signed in as every `cs` call of the clone; it runs no model-chosen command and is not a
   scheduled operator run, so the list of allowed `cs rpc` methods does not reach it. `cs analysis` is

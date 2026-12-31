@@ -6,7 +6,7 @@ completed: 2026-05-12
 outcome: |
   Landed across 5 commits (df1e1fb1, 4cd8ec39, 336bc152, a1896df6,
   b36e15b3) on main. Live-verified by Mario on Mac dev against
-  real profile tasks (ExampleGov, Acme Utility, Google Workspace closed
+  real profile tasks (ExampleGov, Acme Utility, a closed software-service
   task). Engine + app + IPC contract all updated. See
   - engine/docs/active-context.md "Agentic task Open"
   - app/docs/active-context.md "Workspace + agentic Open flow"
@@ -472,14 +472,13 @@ Quindi:
 2. **Open task ExampleGov.** Aspettative:
    - Bubble assistant compare in <8s con: 1 frase recap in
      italiano (data scaduta, riferimenti chiave indagine /
-     codice utente), 1 frase azione concreta (chiamare 1510 o
+     codice utente), 1 frase azione concreta (chiamare l’ufficio competente o
      mail), 1 offerta ("Vuoi che ti scriva la mail di
      spiegazione adesso?").
    - Se l'utente clicca "Vuoi che..." → primo cliccare "Sì"
      (chat libera) → l'agente chiama `send_email` (NON
      `draft_email`) → approval card con preview completa
-     (To: org@example.com, subject: "Chiave indagine
-     00000 — Codice utente 00000000", body con scuse + richiesta
+     (To: org@example.com, subject: riferimenti dell’indagine e codice utente, body con scuse + richiesta
      submit tardivo).
    - Click "Send" sull'approval card → mail parte via SMTP →
      bubble di conferma engine-side.

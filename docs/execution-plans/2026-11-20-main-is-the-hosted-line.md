@@ -19,7 +19,7 @@ Owner of every milestone: Claude session
   form, its release procedure (M2), its store rehearsals and its per-unit
   procedures (M3, M4, M5) apply here with the new release name.
 - Work branch `integrate/one-engine-line-20261119`, worktree
-  `/home/mal/worktrees/mrcall-desktop-one-line`. `main` moves to its tip by
+  `~/worktrees/mrcall-desktop-one-line`. `main` moves to its tip by
   fast-forward.
 - Kernel `v0.73.3` in both clones, unchanged.
 - Operator ticks: the MrCall clone at 06:50, 10:50, 14:50 and 18:50 UTC, the

@@ -25,9 +25,9 @@ used for this number only. These are operator statements; the deployment gate
 below requires authorized provider and StarChat readback. Do not create another
 business, change its template, assign a different number or expand the app.
 
-On `desktop.mrcall.ai`, the isolated M4 listener under `mal` serves loopback
+On `desktop.mrcall.ai`, the isolated M4 listener under the operator’s Unix account serves loopback
 port 8787; the existing Cloudflare tunnel targets that port. The
-`production@cafe124.it` daemon under `mrcalld` serves its Desktop Unix socket
+`production@` daemon under `mrcalld` serves its Desktop Unix socket
 from a pinned release. Its unit currently has a versioned release `ExecStart`
 and drop-ins, including daily-budget and evolution-pilot settings. The shared
 `mrcalld` checkout is a different revision. Updating GitHub or that checkout
@@ -54,10 +54,10 @@ first-result fallback and must not be used for telephone binding.
 
 ### 1. Freeze the read-only deployment inventory
 
-- Resolve `production@cafe124.it` to its immutable Firebase UID and record the
+- Resolve `production@` to its immutable Firebase UID and record the
   profile path, company-memory membership, current voice-config revision,
   daemon unit/drop-ins, pinned release, socket health and ledger locations in a
-  private non-secret manifest. Inspect files as `mrcalld`; do not load `mal`'s
+  private non-secret manifest. Inspect files as `mrcalld`; do not load the operator's
   personal profile or copy the isolated M4 `.env` or ledgers.
 - Use an owner-authenticated StarChat read to check the **exact** business ID,
   owner UID, service number, `starter` template and business version. The
@@ -245,7 +245,7 @@ format/lint and a fresh independent code review before deployment.
   The live production daemon must not bind 8787 until the isolated listener
   releases it.
 - In one supervised window, stop only the idle isolated M4 listener under
-  `mal`. Restart only the `production@` daemon from its targeted release; the
+  the operator’s Unix account. Restart only the `production@` daemon from its targeted release; the
   same process must own both its existing Unix socket and `127.0.0.1:8787`.
   Leave the Cloudflare tunnel process and public URL running. Read back local
   `/healthz`, the public health route, signed/unsigned webhook behavior,
@@ -354,7 +354,7 @@ fix. It was not in the cutover release. Before any new activation, deploy a
 new targeted release and confirm the production journal does not
 record RPC frames. Treat previous private logs as sensitive.
 
-**Failed fact-selection gate:** the caller +393480727052 matched one contact in
+**Failed fact-selection gate:** the selected pilot caller matched one contact in
 the company store, but the initially selected sentence was unrelated private
 material. Its phone match was insufficient evidence for disclosure. The
 selection was removed and voice configuration disabled before a real call.
@@ -381,7 +381,7 @@ changed for rollback.
 The operator specified the greeting order: greet, use the caller's name if
 known, identify the Café 124 assistant, then invite the caller to speak. For
 this call the only approved caller-specific content is the first name from the
-unique contact matching +393480727052. No historical sentence is selected or
+unique contact matching the selected caller's number. No historical sentence is selected or
 authorized for disclosure. The production configuration revision 3 grants a
 display name to that contact's blob and an empty sentence list; unknown and
 ambiguous callers receive a generic greeting. A phone match is not identity
@@ -730,7 +730,7 @@ At this point, the operator deferred sending call transcripts to StarChat.
 The private production transcript remained retained. The later decision at the
 end of this plan cancels the upload rather than scheduling it as future work.
 
-The operator offered +393518808669 for an unknown-caller exercise. A read-only
+The operator offered an alternate caller number for an unknown-caller exercise. A read-only
 lookup of the production company's exact phone identifier found one match:
 the **same** configured pilot contact. The national-format identifier had no
 separate match, while the number also appears in company text. Calling from
@@ -749,7 +749,7 @@ caller facts, confirmed provider finalization, complete private diagnostics and
 transcript deltas. The ledger retained a 10,000,000-micro-USD reserve against a
 142,128-micro-USD accrued estimate for 117 voice seconds; reconciliation is
 `provisionally_covered`, not a settled charge. The operator heard a generic
-response and reported that saying they were Mario Alemi did not unlock history.
+response and reported that claiming the operator’s identity did not unlock history.
 They asked for an explicit rule that invalid or withheld incoming numbers may
 never read customer memory, even after a spoken identity claim.
 

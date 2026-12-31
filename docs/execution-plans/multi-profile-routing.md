@@ -39,7 +39,7 @@ sul live `<prod-uid>`):
 
 **Cutover (Phase 2 + Phase 4) — FATTO live 2026-06-05** (Mario: «non c'è
 produzione vera, continua pure»). `<prod-uid>` (<prod-profile>) migrato
-`mal`→`mrcalld`, dati intatti (54 email / 18 task), su unix socket; Caddy
+dall’account Unix dell’operatore a `mrcalld`, dati intatti (54 email / 18 task), su unix socket; Caddy
 passato a `path_regexp`. Verificato `https://desktop.mrcall.ai/ws/<prod-uid>` →
 401, uid inesistente → 502. **Multi-profilo dimostrato**: un 2° profilo
 sintetico → due daemon/due socket sullo STESSO url, poi rimosso con `--prune`
@@ -53,7 +53,7 @@ esplicito) → poi il VPS gira `git pull` invece dello scp di oggi; (2) test
 end-to-end dall'app col **token di Mario** (app → Remote → `wss://desktop.mrcall.ai`:
 firmando come owner di <prod-uid> vede i suoi dati; un altro uid → 403); (3)
 opzionale: portare il profilo `<uid-2>` (<your-account>) sul VPS per provarlo col
-proprio account; (4) rimuovere il vecchio `~mal/zylch-engine` + `/etc/zylch/`
+proprio account; (4) rimuovere il vecchio `<operator-home>/zylch-engine` + `/etc/zylch/`
 (tenuti ora come rollback).
 
 ## Obiettivo
@@ -161,7 +161,7 @@ si connette senza permission denied; (b) `kill -9` del daemon → `systemctl` lo
 fa ripartire e ri-binda lo stesso socket senza `EADDRINUSE`.
 
 ### Phase 2 ✅(Caddy fatto; app e2e = Mario) — Caddy per-uid + test end-to-end (un profilo)
-⚠️ **Accoppiata con Phase 4.** Oggi il live `<prod-uid>` gira su **TCP** (`mal`,
+⚠️ **Accoppiata con Phase 4.** Oggi il live `<prod-uid>` gira su **TCP** (account Unix dell’operatore,
 `127.0.0.1:5174`) e il Caddy attuale è `reverse_proxy /ws/* 127.0.0.1:5174`.
 Passando Caddy alla forma `path_regexp` → socket, il traffico di <prod-uid> verrebbe
 instradato a `/run/mrcalld/<prod-uid>….sock` che **non esiste** finché <prod-uid> non è
@@ -201,7 +201,7 @@ Idempotente, gira da root/`sudo`:
    `daemon-reload` una volta se il template è cambiato.
 4. `disable --now zylch-server@<uid>` per le istanze attive senza più dir
    profilo (orfani). **Opt-in `--prune` (OFF di default)**: un prune
-   pre-cutover vedrebbe il live `mal` <prod-uid> come orfano e lo spegnerebbe →
+   pre-cutover vedrebbe il live sull’account Unix dell’operatore <prod-uid> come orfano e lo spegnerebbe →
    production giù. Passare `--prune` SOLO dopo che ogni profilo è sotto mrcalld.
 5. log riassuntivo: N profili trovati / N avviati / N orfani. NON tocca Caddy
    (statico).
@@ -210,14 +210,14 @@ Idempotente, gira da root/`sudo`:
 raggiungibile; rimuove la dir → re-run → daemon spento; re-run a vuoto = no-op
 (stessi socket, nessun restart inutile se si decide di skippare i già-attivi).
 
-### Phase 4 ✅ — migrazione del live (`mal` → `mrcalld`) + cutover
+### Phase 4 ✅ — migrazione del live (dall’account Unix dell’operatore a `mrcalld`) + cutover
 - Finestra di downtime breve concordata con Mario.
 - `systemctl stop zylch-server@<uid>` (<prod-uid> = <prod-profile>, l'unico
-  daemon `mal` live) → rilascia il fcntl lock.
-- Sposta `~mal/.zylch/profiles/<uid>` → `/home/mrcalld/.zylch/profiles/`,
+  daemon live dell’operatore) → rilascia il fcntl lock.
+- Sposta `<operator-home>/.zylch/profiles/<uid>` → `/home/mrcalld/.zylch/profiles/`,
   `chown -R mrcalld:mrcalld`.
 - **WhatsApp (R2)**: `~/.zylch/whatsapp.db` (sessione neonize) è **globale, non
-  per-profilo** (known-issues engine) e sta in `~mal/.zylch/whatsapp.db`, FUORI
+  per-profilo** (known-issues engine) e sta in `<operator-home>/.zylch/whatsapp.db`, FUORI
   da `profiles/` → il move sopra NON la porta: spostala a mano in
   `/home/mrcalld/.zylch/whatsapp.db` se il profilo migrato usa WhatsApp, oppure
   accetta un re-pairing QR post-cutover. ⚠️ Con più profili sotto `mrcalld`
@@ -228,9 +228,9 @@ raggiungibile; rimuove la dir → re-run → daemon spento; re-run a vuoto = no-
   "tanti profili con WhatsApp".
 - `sudo update-daemons.sh` → tutto risale sotto mrcalld/socket.
 - Dismetti la vecchia unit `mal` (NB: il suo ExecStart su disco punta già a
-  `/home/mal/mrcall-desktop` che **non esiste** — il processo live gira ancora
-  dal vecchio `~mal/zylch-engine`, quindi un suo restart oggi fallirebbe),
-  `/etc/zylch/*.conf`, `~mal/zylch-engine`.
+  `<operator-home>/mrcall-desktop` che **non esiste** — il processo live gira ancora
+  dal vecchio `<operator-home>/zylch-engine`, quindi un suo restart oggi fallirebbe),
+  `/etc/zylch/*.conf`, `<operator-home>/zylch-engine`.
 
 **STOP.** Mario: <prod-profile> E <your-account>, stesso url, ognuno i propri
 dati in contemporanea; `kill -9` un daemon → respawn; `reboot` del server →

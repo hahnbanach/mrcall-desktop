@@ -188,7 +188,7 @@ updated enum.
 
 ### Item 4: Memory processing should extract person facts
 
-**Problem**: `/memory search "Antonietta Lonati"` returns generic TEMPLATE
+**Problem**: `/memory search "<customer full name>"` returns generic TEMPLATE
 entities instead of PERSON facts. The memory processing in
 `zylch/agents/trainers/memory_email.py` correctly defines PERSON, COMPANY,
 and TEMPLATE entity types, but the trained prompt apparently over-indexes
@@ -420,7 +420,7 @@ After implementation, verify each fix:
 - [ ] No references to `/gaps` in docs/ or zylch/ (grep for "gaps")
 - [ ] `/tasks` output includes CRITICAL and HIGH urgency items after
       re-training (`/agent train tasks`)
-- [ ] `/memory search "Antonietta Lonati"` returns PERSON entity after
+- [ ] `/memory search "<customer full name>"` returns PERSON entity after
       re-training (`/agent train memory`) and re-processing
 - [ ] First message after 24h+ triggers background sync automatically
 - [ ] `/connect google` generates correct redirect_uri on any port

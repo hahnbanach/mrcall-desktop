@@ -35,7 +35,7 @@ Planned improvements ranked by impact. Each needs analysis before implementation
 - Fix: `os.remove(wa_db)` before reconnect in setup wizard
 
 ### Task Deduplication
-- 34 tasks include duplicates (e.g. 5x "call back Pietro Giana")
+- 34 tasks include duplicates (e.g. 5 callback tasks for the same caller)
 - Dedup by contact_email: keep highest urgency, merge sources
 - Could run as part of dream prune phase
 

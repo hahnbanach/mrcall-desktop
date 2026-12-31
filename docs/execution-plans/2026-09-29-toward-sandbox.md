@@ -233,9 +233,9 @@ not started.
      | Tenant | Unix user | Main PID | Daemon/memory |
      |---|---|---|---|
      | support@ | `mc-16d5836d57be` | 3751348 | active; available |
-     | Mario Cafe124 | `mc-b75843f3770f` | 3751426 | active; available |
-     | Mario Gmail | `mc-0c008879b605` | 3751598 | active; available |
-     | Mario MrCall | `mc-fd58d04802f1` | 3751862 | active; available |
+     | the Café 124 operator mailbox | `mc-b75843f3770f` | 3751426 | active; available |
+     | the personal Gmail profile | `mc-0c008879b605` | 3751598 | active; available |
+     | the MrCall staff mailbox | `mc-fd58d04802f1` | 3751862 | active; available |
      | production@ | `mc-18f855d535e9` | 3751503 | active; available |
      | Ivan | `mc-3a94d888f0a7` | 3751754 | active; available |
      | Riccardo | `mc-e00a4971b76c` | 3751676 | active; available |
@@ -315,12 +315,12 @@ not started.
    is added.
 
    *R4.* Every profile is enforced now, one at a time, in this order:
-   Ivan, Riccardo, support, Mario MrCall, Mario Café124, Mario Gmail,
+   Ivan, Riccardo, support, the MrCall staff mailbox, the Café 124 operator mailbox, the personal Gmail profile,
    production. Each profile's set is built from three sources:
    - the VPS inventory;
    - whatever the observe logs have already recorded;
    - these explicit additions:
-     - WhatsApp: the `whatsapp.net` and `whatsapp.com` suffixes, Mario Gmail
+     - WhatsApp: the `whatsapp.net` and `whatsapp.com` suffixes, the personal Gmail profile
        only;
      - Hugging Face downloads: the `huggingface.co` and `hf.co` suffixes,
        plus `storage.googleapis.com`;
@@ -459,7 +459,7 @@ not started.
      `0bf8289e` was pulled and verified as an ancestor of HEAD. The host
      probes use A = Café124, B = support; a private key comparison confirms
      different companies. Riccardo is a second holder of A's company store.
-     The CTO's signed-app attempt below instead uses Mario Gmail. These
+     The CTO's signed-app attempt below instead uses the personal Gmail profile. These
      are distinct evidence sets, not one completed end-to-end A journey.
      Production is not a test target.
 
@@ -513,7 +513,7 @@ not started.
      `scratch-offboard.json`.
 
      **Signed-app gate: failed/incomplete.** The CTO reports signed app
-     0.1.52, Remote, Mario Gmail (`mc-0c008879b605`): two chat attempts
+     0.1.52, Remote, the personal Gmail profile (`mc-0c008879b605`): two chat attempts
      return `MrCall billing HTTP 400. Request unconfirmed; check
      reservations`; mail appears only through 2026-09-23. Attachment
      download and document search are not evidenced. This observation is
@@ -521,14 +521,14 @@ not started.
      The plan remains `status: active`; criterion 7 and the required
      single-profile signed-app journey prevent completion.
 
-   - **R5 Mario Gmail diagnosis — 2026-10-04, VPS; metadata only.**
+   - **R5 personal Gmail profile diagnosis — 2026-10-04, VPS; metadata only.**
      The CTO's “15:55 CET” is treated as Italian local summer time
      (CEST, 13:55 UTC): the matching daemon errors are at 13:51:12 and
      13:55:34–35 UTC. Literal CET would mean 14:55 UTC, later than this
      investigation. The inspected interval is 13:45–14:02 UTC.
 
-     1. **Request/billing/ledger:** both requests reach the running Mario
-        Gmail daemon. The journal and private `zylch.log` show the billing
+     1. **Request/billing/ledger:** both requests reach the running personal
+        Gmail profile daemon. The journal and private `zylch.log` show the billing
         HTTP 400 and `BudgetError`; balance requests to `zylch.mrcall.ai`
         also return HTTP 400 (`HTTPStatusError`). Installed client code
         requests a bounded quote before `reserve()`; its non-200 handler
@@ -624,11 +624,11 @@ not started.
      Repair brief/plan: [brief](../briefs/2026-10-04-r5-mail-owner-cleanup.md),
      [execution](2026-10-04-r5-mail-owner-cleanup.md). Clone pulled main
      through `d30e5680`; no direct writes to the service checkout.
-     Native Mario Gmail `-p <uid> sync` executes through the installed CLI
+     Native `-p <uid> sync` on the personal Gmail profile executes through the installed CLI
      as its actual daemon user and groups, preserving the per-unit key.
      The auxiliary operator uses a fresh private mount namespace and the
      tenant resolver, host network and unchanged per-UID firewall; this is
-     not a claim of the identical daemon mount sandbox. Only Mario Gmail
+     not a claim of the identical daemon mount sandbox. Only the personal Gmail profile
      is stopped for its CLI profile lock, then restarted in `finally`.
      Incidental update prompts are suppressed; native email code is used.
 
@@ -669,9 +669,9 @@ not started.
      | Ivan | 499 → 0 | 1,310 → 1,310 | 499 |
      | Riccardo | 727 → 0 | 3,719 → 3,719 | 727 |
      | support | 284 → 0 | 2,500 → 2,500 | 284 |
-     | Mario MrCall | 273 → 0 | 1,731 → 1,731 | 273 |
+     | the MrCall staff mailbox | 273 → 0 | 1,731 → 1,731 | 273 |
      | Café124 | 410 → 0 | 1,964 → 1,964 | 410 |
-     | Mario Gmail | 734 → 0 | 3,898 → 3,898 | 734 |
+     | the personal Gmail profile | 734 → 0 | 3,898 → 3,898 | 734 |
      | production | 280 → 0 | 520 → 520 | 280 |
 
      Every deletion runs as the actual daemon user in `BEGIN IMMEDIATE`,
@@ -695,7 +695,7 @@ not started.
      and DNS log filters pass. Egress configuration digests are unchanged;
      compiled static firewall rules match the installed tables. Dynamic
      DNS set elements make five exact stateless dumps differ; these are
-     not configuration drift. Six unpinned runtimes, including Mario Gmail,
+     not configuration drift. Six unpinned runtimes, including the personal Gmail profile,
      load the checkout's new billing module. Production remains on its
      declared voice release: current argv/script interpreter and PYTHONPATH
      agree with its root-only declaration; declaration and release module
@@ -705,7 +705,7 @@ not started.
      query is bounded to this same run and confirms the seven ready rows.
      No second reconcile is needed.
 
-     Mario Gmail is **ready for the CTO's chat retry** with the new billing
+     The personal Gmail profile is **ready for the CTO's chat retry** with the new billing
      rejection reason. No paid retry or successful chat is claimed here.
      Evidence: `deploy-summary.json` and private bounded journal extracts
      under the repair evidence directory. Deployment integration review
@@ -718,10 +718,10 @@ not started.
      and is not claimed as a second fresh session.
      The repair review closure and parent plan remain active.
 
-   - **Mario Gmail connection timeout — 2026-10-05, VPS; read-only.**
-     The CTO confirms Mario Gmail and reports `Connection timed out (10s).
+   - **Personal Gmail profile connection timeout — 2026-10-05, VPS; read-only.**
+     The CTO confirms the personal Gmail profile and reports `Connection timed out (10s).
      (timeout)`. At 06:28–06:36 UTC all seven daemons and sockets are active,
-     with `NRestarts=0`; Caddy and provisiond are active. Mario Gmail's
+     with `NRestarts=0`; Caddy and provisiond are active. The personal Gmail profile's
      unsigned Unix-socket and local Caddy probes return HTTP 401 promptly.
      On this VPS the hostname resolves through the hosts file to loopback,
      so a hostname curl alone is not an external reachability check. Public
@@ -731,7 +731,7 @@ not started.
      and the host INPUT policy is ACCEPT. These VPS-originated probes do
      not prove reachability from the CTO's desktop network.
 
-     Google's public signing-certificate fetch succeeds as Mario Gmail's
+     Google's public signing-certificate fetch succeeds as the personal Gmail profile's
      actual daemon user inside its namespaces: four certificates, 0.89s.
      Scoped DNS/kernel metadata shows no refusals in the inspected hour.
      The private daemon log records one rejected handshake because the
@@ -746,13 +746,13 @@ not started.
      `/root/r5-mail-owner-repair-20261004/ws-diagnosis-20261005.json`.
      R5 remains active; this diagnostic does not close the signed-app gate.
 
-   - **Mario Gmail relogin returns 403 — 2026-10-05, VPS.**
-     After relogin, the CTO reports the app showing Mario Gmail's identity
-     while refusing the connection as a different remote owner. Mario
-     Gmail's own log records `token uid does not own this profile`, last
+   - **Personal Gmail profile relogin returns 403 — 2026-10-05, VPS.**
+     After relogin, the CTO reports the app showing the personal Gmail profile's identity
+     while refusing the connection as a different remote owner. The personal Gmail
+     profile's own log records `token uid does not own this profile`, last
      at **06:38:48 UTC** (two occurrences). No other tenant log records a
      corresponding forbidden handshake. The flat socket link, active
-     Caddy matcher and UID-derived upstream all select Mario Gmail.
+     Caddy matcher and UID-derived upstream all select the personal Gmail profile.
 
      Its profile has one literal correct `OWNER_ID`, identical inside the
      daemon namespace. The current PID 827152 started at 00:00:29 UTC;
@@ -761,7 +761,7 @@ not started.
      resolves that owner correctly, but this auxiliary check alone is not
      live-process proof. A separate read-only live check at **06:51:25 UTC**
      confirms the process's actual `OWNER_ID` and profile directory match
-     Mario Gmail. It reads only those two selected libc environment
+     the personal Gmail profile. It reads only those two selected libc environment
      values, without pausing/injecting into the process or reading token,
      key, email or voice values. Initial ELF-address attempts fail safely;
      the executable's absolute EXEC symbol resolves the successful check.
@@ -773,13 +773,13 @@ not started.
      backend; which client account supplied it, and why it differs from
      the app's displayed identity, are not yet known. The app caches
      handshake tokens per window in its main process; full app exit clears
-     that cache. The CTO is advised to quit with Cmd-Q and reopen Mario
-     Gmail, then repeat Test connection. Result/current app version are
+     that cache. The CTO is advised to quit with Cmd-Q and reopen the personal
+     Gmail profile, then repeat Test connection. Result/current app version are
      pending. No owner, auth check, profile, unit or daemon is changed;
      no token is extracted. R5 remains active.
 
    - **Desktop auth session recovery — 2026-10-05, R5 follow-up.**
-     The CTO confirms Mario Gmail Test connection succeeds after full Cmd-Q
+     The CTO confirms Test connection on the personal Gmail profile succeeds after full Cmd-Q
      and reopen. This closes the immediate connection incident, not the
      remaining signed-app mail/attachment/document journey. Source inspection
      finds the main token cache survived signout, Remote/Test connection used
@@ -839,7 +839,7 @@ not started.
      unpatched. R5 stays active for its separate acceptance criteria.
 
    - **Signed-app retry: billing business missing — 2026-10-05.**
-     The CTO's Mario Gmail chat retry reports `MrCall billing HTTP 400
+     The CTO's chat retry on the personal Gmail profile reports `MrCall billing HTTP 400
      (business_id_required). Refused before any reservation.` A bounded
      metadata-only journal check finds four matching `POST /quote` refusals
      in the preceding two hours. The profile has no nonempty
@@ -914,7 +914,7 @@ not started.
      Save. Metadata now distinguishes historical chat text from fresh billing
      events. Before Save, the actual `[billing]` events are `POST /quote` 400
      `business_id_required` at 14:51:15.739 and 14:51:24.821 UTC. The active
-     Mario Gmail profile receives `settings.update` at 14:53:01.082 UTC and its
+     personal Gmail profile receives `settings.update` at 14:53:01.082 UTC and its
      file now contains a nonempty numeric billing ID. Host and daemon namespace
      views see the same file inode. Neither the value nor message content is
      recorded. An earlier read during this diagnosis preceded that save and
@@ -1028,7 +1028,7 @@ not started.
      parent R5 remain active.
 
    - **Context admission diagnosis and repair — 2026-10-07, R5 follow-up.**
-     The CTO's real signed-app attempt reached Mario Gmail. Production billing
+     The CTO's real signed-app attempt reached the personal Gmail profile. Production billing
      admissions at 08:18:21.433 and 08:18:30.110 UTC settled FREE with zero
      credits; the subsequent quote at 08:18:38.716 returned HTTP400
      `bounded_context_limit_exceeded`. Journal prompt estimates grew from
@@ -1086,7 +1086,7 @@ not started.
 
    - **Attachment folder lookup repair — 2026-10-07, R5 follow-up.**
      The CTO confirmed the same requested mail has an attachment. The local
-     row reports one attachment. A read-only IMAP probe as Mario Gmail's own
+     row reports one attachment. A read-only IMAP probe as the personal Gmail profile's own
      daemon user, inside its mount namespace, confirmed the matching Message-ID
      and one `audio/mpeg` attachment, 58,449 decoded bytes. INBOX, All Mail and
      Sent returned no match; searching the server's selectable folders found
@@ -1112,7 +1112,7 @@ not started.
      its bytes match the IMAP MIME payload by checksum. No LLM or credits were
      involved. An earlier probe omitted hosted mode and was not accepted as a
      confinement proof; the corrected hosted-mode run passed.
-     Delivery: only Mario Gmail was restarted with a read-only source release
+     Delivery: only the personal Gmail profile was restarted with a read-only source release
      `/home/mrcalld/releases/r5-attachments-ed0c8c9/engine`, selected by its
      `90-attachment-source.conf` PYTHONPATH override. The running checkout was
      not modified. The daemon is active as its own Unix user, `NRestarts=0`.
@@ -1124,8 +1124,8 @@ not started.
      The signed-app attachment retry remains pending; R5 is still active.
 
    - **Attachment retry without execution — 2026-10-07, R5 follow-up.**
-     The signed-app retry still claimed no attachments. Metadata from Mario
-     Gmail's daemon shows the 16:12:51 UTC request restored 12 history messages,
+     The signed-app retry still claimed no attachments. Metadata from the personal Gmail
+     profile's daemon shows the 16:12:51 UTC request restored 12 history messages,
      completed at 16:12:58 UTC, and executed no tools. The process still uses
      the reviewed attachment release and has `NRestarts=0`. The assistant's
      claim that it had retried was false: it repeated the earlier failed lookup
@@ -1149,7 +1149,7 @@ not started.
      harness replayed raw provider blocks. Both failure artifacts are retained;
      replay through the installed decoder corrected the harness without changing
      billing or product code. Two independent reviewers APPROVED the source
-     and successful real-provider evidence. Delivery: Mario Gmail alone was
+     and successful real-provider evidence. Delivery: the personal Gmail profile alone was
      restarted onto read-only release `r5-attachments-86bf2f1`, retaining the
      earlier IMAP fix. Its daemon is active under its own user, `NRestarts=0`.
      The live process pin and all three relevant source hashes match the reviewed
@@ -1159,7 +1159,7 @@ not started.
      Evidence: `attachment-chat-delivery.json` and `attachment-installed.json`.
      The signed-app retry remains pending; R5 remains active.
 
-   - **CTO signed-app acceptance — reported 2026-10-08, Mario Gmail.**
+   - **CTO signed-app acceptance — reported 2026-10-08, the personal Gmail profile.**
      The CTO reports successful mail lookup/read, actual attachment download,
      and a fresh document lookup by basename through `read_document` on the
      same Remote profile. The audio download is 58,449 bytes; a separate PDF
@@ -1177,8 +1177,8 @@ not started.
      The lead's intervening full-text-search request was outside the existing
      document tool contract. `read_document` searches by filename; a folder-wide
      content index is not exposed, and hosted `run_python` remains refused.
-     The signed-app mail/attachment/document sequence is accepted for Mario
-     Gmail. R5 remains active pending the representative scratch offboarding
+     The signed-app mail/attachment/document sequence is accepted for the personal
+     Gmail profile. R5 remains active pending the representative scratch offboarding
      lifecycle, consistent A/B isolation evidence for the accepted app profile,
      and both independent final reviews. No live profile is deleted.
 
@@ -1210,7 +1210,7 @@ not started.
           keep the fact and the other holder's rules.
         - Deleting the last holder must remove the store and the group.
         - No file, user or key of either uid may remain.
-     3. Re-check criteria 1, 2, 5 and 6 with A = Mario Gmail (the accepted
+     3. Re-check criteria 1, 2, 5 and 6 with A = the personal Gmail profile (the accepted
         signed-app profile) and B = a profile of another company
         (support@), so that one A carries the whole evidence set.
      4. Two independent final reviews, then `status: completed`.
@@ -1242,7 +1242,7 @@ not started.
      comparison is identical (`cmp -s` exit 0; SHA-256
      `b5e95bf5f361723dc0429436c1b0be47983d763e37bd8d06ff5d3fbe09b90f10`).
      Wrapper success does **not** establish successful reapplication: Ivan,
-     Riccardo, support, Mario MrCall, Café124 and production each returned
+     Riccardo, support, the MrCall staff mailbox, Café124 and production each returned
      helper exit 2, `applied drop-in sorts after tenant.conf`, because their
      `zz-assignment-release.conf` sorts after the generated drop-in.
      Those six units and their release pins were left untouched. A later
@@ -1274,7 +1274,7 @@ not started.
      Missing-key actual scratch `serve` refused startup with exit 3.
 
      Fresh criteria 1, 2, 5 and 6 at 16:00:07–16:00:43 UTC use the accepted
-     app profile A = Mario Gmail and B = support, with distinct company
+     app profile A = the personal Gmail profile and B = support, with distinct company
      stores, actual daemon namespaces and owning Unix identities:
      - Absolute cross-profile reads, environment globs and OS reads fail;
        B cannot find A's synthetic document or open/list A's company store.
@@ -1304,9 +1304,9 @@ not started.
      | Ivan | 0 | 0 |
      | Riccardo | 0 | 0 |
      | support | 0 | 10 |
-     | Mario MrCall | 0 | 0 |
+     | the MrCall staff mailbox | 0 | 0 |
      | Café124 | 0 | 0 |
-     | Mario Gmail | 0 | 4 |
+     | the personal Gmail profile | 0 | 4 |
      | production | 0 | 0 |
 
      Root-only evidence: `/root/r5-final-20261008/` contains
@@ -1334,7 +1334,7 @@ not started.
      the live-store ownership failure, correct dual-identity row removal and
      final fixture cleanup. Review B also confirms the six helper refusals.
      Their reports are retained in the local review folder
-     `/home/mal/.cache/mrcall-review/r5-final-20261008/` as `final-a.txt` and
+     `~/.cache/mrcall-review/r5-final-20261008/` as `final-a.txt` and
      `final-b.txt`. At those reviews the completion checker also reported
      `critic: missing`; a documentation review cannot override the runtime
      acceptance failures.
@@ -1447,7 +1447,7 @@ not started.
      |---|---|---|---|---|---|---|
      | support | `b48d2776af6c4d24c069b30d56a366b8949d7c665d4593624d7bb77f2f019178` | `08f869128cdc3e4422b380e58633e1d182f4f32a4f26327537fa1938a947d9b5` | `3c6a6627c53f919ed365ae22f98dcd1c585d4d0bcc0952027c2ebf4957f81b2a` | `02dae179e16841345a4e5cb7996e022ea6f45aeb4cbfa4811a76934328c2d24e` | `6124dfbefef4a7fdbb7b44f3ce36d9664ed7c951e111542f2383a8c89935466e` | `ad138c3145c65ba02478e6d9b72082d55945ccaedb83beebb03d300ea825a4a7` |
      | Café124 | `31e720f1cb338a731e0bbcf6800519ae6e8c161131a32239950f054f1058c078` | `5020354555416dda5198ad850a3f58a9c4e4f98396f1913d833fd648525115c5` | `a9312059c94c9eda40efd3af3b0764f8ac4ae9463eaf7f849d39e7cd3303d1cf` | `02dae179e16841345a4e5cb7996e022ea6f45aeb4cbfa4811a76934328c2d24e` | `3e200e1b36fd927453d8c2732fcde4a3ccca82dd9a077608d852d5fb5d806144` | `d084519f66d553d67f3a9ee8ddadc4274d4f33204d3d46003971746eb4de35e9` |
-     | Mario MrCall | `fec57ebbcf9978deebff51e796190263b820cdbd258c6ff867d865c145927589` | `f0a4dc4f5b8096eb44327c6b6281c00f7bd686b50379b35f6eef88040a8d2c37` | `3612e92ce72bf5643ab1a777b216d772d9939f1543614f376754559334781046` | `02dae179e16841345a4e5cb7996e022ea6f45aeb4cbfa4811a76934328c2d24e` | `5bfe7e565c9b7c957d533348ce92f622555bee2069ddffa3d1cdee7a663f7e5d` | `9a5d1bd25606cdda6d14ec61bd83c98c9a944f2859fddc820245f9e8e8577ad8` |
+     | the MrCall staff mailbox | `fec57ebbcf9978deebff51e796190263b820cdbd258c6ff867d865c145927589` | `f0a4dc4f5b8096eb44327c6b6281c00f7bd686b50379b35f6eef88040a8d2c37` | `3612e92ce72bf5643ab1a777b216d772d9939f1543614f376754559334781046` | `02dae179e16841345a4e5cb7996e022ea6f45aeb4cbfa4811a76934328c2d24e` | `5bfe7e565c9b7c957d533348ce92f622555bee2069ddffa3d1cdee7a663f7e5d` | `9a5d1bd25606cdda6d14ec61bd83c98c9a944f2859fddc820245f9e8e8577ad8` |
      | production | `dc59ed6430a3cbe568c6a873bd4a88b4cd9b496be31c29fbdaecb81e0c02d0a5` | `a9e8757f32f5f9ca2fa96365ca553355d3e477e445dddf5a2a1b5aeaf4aa6d57` | `f9dacf54fb642ecf30bb4f880146532d0fc4e69551788ec7d8acbbef0364e6fa` | `02dae179e16841345a4e5cb7996e022ea6f45aeb4cbfa4811a76934328c2d24e` | `43e2ecc3b8e083f8f76c0a9883bcf953b47abc260000f9392bf54aa211c3f932` | `d7effd8380f430c1bfd24c9c0560d4487f9e2d42377fb242dce614cb1d2713d9` |
      | Ivan | `2bcc9c8c942a0e518ace26f8ead2316bb75a7767a0ac00df164d7c8a28a65e9e` | `ef9fa834035d8b25e9639bbd67e6ebf0ea2ba460f414c358c1e01e14692bbc4a` | `88a402313a2868bd2ff212ece1adf496f5b5d3a8c94050e58217d1afbb664b36` | `02dae179e16841345a4e5cb7996e022ea6f45aeb4cbfa4811a76934328c2d24e` | `fd0aead599e04779152a7943a91ae9af1f305a75165a2b134932e638047d402d` | `b839cbb97f4ec86f8665b9a7c833a09379ff780c50de7bf5c11182cdb27e690c` |
      | Riccardo | `e456c1636ed17334239f187f347323688bfdad460ebf8beb0e0dec67a8b9d98c` | `a05230837e3ed6de70d4695c2086d4abd79ecc74cda7714edf1edd0949751894` | `754036e1e6512d7c586a7a16baaa815bb517cd9374759aaea06bbee86f99183d` | `02dae179e16841345a4e5cb7996e022ea6f45aeb4cbfa4811a76934328c2d24e` | `f6f550c91c80affcdd16495460e66fddcc6e87c6220937045073b4fbd61fad14` | `1806abf0fbac3a68ce6d200a1e74e3c33ee4ee4aa10c453f1ef01c15d52964f8` |
@@ -1520,7 +1520,7 @@ not started.
      required resolution of the immediate-before/after hash change and
      application of the rollback condition. The rollback is now applied;
      its cause and the remaining acceptance gates are unresolved. Actual
-     reports: `/home/mal/.cache/mrcall-review/r5-vps-20261011/final-a.txt`
+     reports: `~/.cache/mrcall-review/r5-vps-20261011/final-a.txt`
      and `final-b.txt` in that directory. Root-only receipts (`0600`, parent `0700`):
      `/root/r5-final-20261011/pins.json`,
      `/root/r5-final-20261011/reconcile-corrected.json`,
@@ -1699,7 +1699,7 @@ not started.
      with exit `3`.
 
      **Fresh host acceptance**, command exit `0`, 10:36:46–10:37:13 UTC,
-     uses A = Mario Gmail and B = support in their actual daemon namespaces
+     uses A = the personal Gmail profile and B = support in their actual daemon namespaces
      and owning Unix identities, with current interpreter/module digests.
      Settings overrides are auxiliary process memory only; no saved settings
      update or new GUI journey is claimed.
@@ -1716,7 +1716,7 @@ not started.
      | 8 | Current AGENTS, host guide, cross-cutting contracts and per-tree context describe the deployed boundary; owning plan and living snapshot carry this acceptance and its limits. |
 
      The accepted signed-app mail → attachment → document lookup/read journey
-     on Mario Gmail remains the CTO-reported evidence dated above. Fresh host
+     on the personal Gmail profile remains the CTO-reported evidence dated above. Fresh host
      probes bind its A identity to B = support; they do not relabel synthetic
      MIME checks as real IMAP downloads or filename lookup as full-text search.
      No mail send, provider/bank/voice call or paid inference was added.
@@ -1728,7 +1728,7 @@ not started.
      and retained executable probe sources. Protected originals are in
      `pin-repair-backups/`. Actual pre-execution plan and milestone reports,
      plus the immutable approved amendment, are retained in
-     `/home/mal/.cache/mrcall-review/r5-preflight-20261013/`.
+     `~/.cache/mrcall-review/r5-preflight-20261013/`.
      Final closure uses task `r5-close-20261013-stable` for this authorized
      repair and current workflow versions; the earlier failed preflight and
      its actual REVISE report remain retained, not reset or relabeled.
@@ -1739,7 +1739,7 @@ not started.
      current 49-property hashes, seven live identities/source bindings,
      protected executable evidence, scratch cleanup and checker readiness.
      Actual reports are retained as `final-a.txt` and `final-b.txt` under
-     `/home/mal/.cache/mrcall-review/r5-close-20261013/`; the initial approved
+     `~/.cache/mrcall-review/r5-close-20261013/`; the initial approved
      versions remain retained separately. Nonblocking limits remain explicit:
      GUI acceptance is dated CTO-reported evidence, concurrency is retained
      actual October 4 evidence, and historical lock acquisition is not
@@ -3202,9 +3202,9 @@ and backups remain open.
 | Ordinary profile | Accepted UTC | Daemon identity | Rekey verification |
 |---|---|---|---|
 | support@, `9nXeYF8OXPetUFsSP4zDC3F2i673` | 14:29:35 | `mc-16d5836d57be` | 2 rows, zero failures, twice |
-| Mario Café124, `C06xHKoRcfdz94FaLPKuJuo0xVo1` | 14:34:06 | `mc-b75843f3770f` | 1 row, zero failures, twice |
-| Mario Gmail, `HxiZhWEBoRUarPzqX8eRWP21FuJ3` | 14:42:34 | `mc-0c008879b605` | 2 rows, zero failures, twice |
-| Mario MrCall, `x59G6SnymAN2lkFny0JDGJgdFz33` | 14:45:31 | `mc-fd58d04802f1` | 1 row, zero failures, twice |
+| the Café 124 operator mailbox, `C06xHKoRcfdz94FaLPKuJuo0xVo1` | 14:34:06 | `mc-b75843f3770f` | 1 row, zero failures, twice |
+| the personal Gmail profile, `HxiZhWEBoRUarPzqX8eRWP21FuJ3` | 14:42:34 | `mc-0c008879b605` | 2 rows, zero failures, twice |
+| the MrCall staff mailbox, `x59G6SnymAN2lkFny0JDGJgdFz33` | 14:45:31 | `mc-fd58d04802f1` | 1 row, zero failures, twice |
 
 For these acceptances the actual authenticated app transport opened twice
 with a forced reconnect; both mail and memory RPCs succeeded. Each tenant
@@ -3891,7 +3891,7 @@ Current CTO authorization accepts production's functional call under
 enforcement; the original telephone's missing OpenAI transcription is a
 separate voice issue, outside R4. Ivan is accepted on daemon evidence.
 The lead applies the already reviewed compiler fixes to Ivan, support,
-Mario MrCall, Mario Gmail and production, then enforces Riccardo and Café124.
+the MrCall staff mailbox, the personal Gmail profile and production, then enforces Riccardo and Café124.
 Every tenant is independently reviewed and published before its step closes.
 
 Each policy is recompiled from its retained manifest, changing upstream to
@@ -3929,7 +3929,7 @@ binary contains that telemetry endpoint; telemetry remains denied, without
 widening the policy. The refused-log CLI reports this explained name and
 the controlled negative probe, with no other refused name.
 
-Mario MrCall had six TCP 443 refusals on one tuple to `160.79.104.10`:
+The MrCall staff mailbox had six TCP 443 refusals on one tuple to `160.79.104.10`:
 five ACK-only packets about 61 seconds apart, then ACK/RST, with no SYN.
 A controlled lookup and CA-verified HTTPS request from its daemon identity
 confirmed `api.anthropic.com` at that address and returned HTTP 404; that
@@ -3943,8 +3943,8 @@ is an inference. No allowance or daemon restart was added for these packets.
 |---|---|---|---|---|---|
 | Ivan | 09:00:12 UTC; updated; daemon PID retained | passed | enabled; DNS 0 / packets 0 | CTO daemon acceptance; available | APPROVED |
 | support | 09:05:14 UTC; updated; daemon PID retained | passed | enabled; DNS 0 / packets 0 | prior accepted sync; available | APPROVED |
-| Mario MrCall | 09:08:17 UTC; updated; daemon PID retained | passed | enabled; DNS 0 / packets 0 | prior accepted sync; available | APPROVED |
-| Mario Gmail | 09:12:11 UTC; updated; daemon PID retained | passed | enabled; DNS 0 / packets 0 | prior accepted sync; available | APPROVED |
+| the MrCall staff mailbox | 09:08:17 UTC; updated; daemon PID retained | passed | enabled; DNS 0 / packets 0 | prior accepted sync; available | APPROVED |
+| the personal Gmail profile | 09:12:11 UTC; updated; daemon PID retained | passed | enabled; DNS 0 / packets 0 | prior accepted sync; available | APPROVED |
 | production | 09:13:44 UTC; updated; daemon PID retained | passed | enabled; DNS 0 / packets 0 | CTO functional acceptance; available | APPROVED |
 | Riccardo | 09:14:42 UTC; new enforcement; dependency update 09:17:34 UTC | passed | enabled; DNS 0 / packets 0 | sync completed; available | APPROVED |
 | Café124 | 09:18:45 UTC; new enforcement | passed | enabled; DNS 0 / packets 0 | sync completed; available | APPROVED |
@@ -3963,7 +3963,7 @@ close their functional gates. R3 can now evaluate its conditional cleanup.
 #### R_4 immediate VPS rollout — 2026-10-03 (stop at 08:45 UTC)
 
 Latest CTO instruction authorizes immediate per-profile enforcement, in order
-Ivan, Riccardo, support, Mario MrCall, Mario Cafe124, Mario Gmail, production.
+Ivan, Riccardo, support, the MrCall staff mailbox, the Café 124 operator mailbox, the personal Gmail profile, production.
 Target is at most ten minutes each; a tenant anomaly rolls back only that
 tenant and rollout proceeds. One reviewer per step runs in parallel with the
 next tenant. Production pauses at **ready for the test call** until the CTO
@@ -4003,9 +4003,9 @@ No customer data was deleted to hide or repair the check trace.
 | Ivan | 07:42:27 | `06bc4a81d8da53b7e0e295e4a597a70e2f947ad960a55bb5ae93c93529b57149` | passed / available | 3659s / 0 | unavailable: no non-voice credential | APPROVED | enforced; runtime checks passed |
 | Riccardo | 07:46:26 | `552186a177478acd73ca971d9cc29f7e54fc7a3991f552b7e671c986f05e9a55` | failed | 1599s / 0 | unavailable: no non-voice credential | APPROVED (rollback) | rolled-back |
 | support | 07:49:39 | `b8c6ece4d00dac7a2fbfcc84e8f67643d0cc890a004b1d28873319ceb2b34d36` | passed / available | 3227s / 0 | passed | APPROVED | enforced; runtime checks passed |
-| Mario MrCall | 07:53:56 | `a2cf2c5f5b7bb8138abad634bdaf423086ac33c01047cc4f6500d7756a427acd` | passed / available | 2970s / 0 | passed | APPROVED | enforced; runtime checks passed |
-| Mario Cafe124 | 07:58:44 | `ed7a019e47eeb4ba8a87ea838117231db4b3da37cc5762721dbe300b69517112` | passed at baseline / available | 201s / 0 | passed | APPROVED (rollback) | rolled-back |
-| Mario Gmail | 08:12:03 | `de669d4b1d211644b92818c468192c52da43046aee0829d09deab40d75b77454` | passed / available | 1883s / 0 | passed | APPROVED | enforced; runtime checks passed |
+| the MrCall staff mailbox | 07:53:56 | `a2cf2c5f5b7bb8138abad634bdaf423086ac33c01047cc4f6500d7756a427acd` | passed / available | 2970s / 0 | passed | APPROVED | enforced; runtime checks passed |
+| the Café 124 operator mailbox | 07:58:44 | `ed7a019e47eeb4ba8a87ea838117231db4b3da37cc5762721dbe300b69517112` | passed at baseline / available | 201s / 0 | passed | APPROVED (rollback) | rolled-back |
+| the personal Gmail profile | 08:12:03 | `de669d4b1d211644b92818c468192c52da43046aee0829d09deab40d75b77454` | passed / available | 1883s / 0 | passed | APPROVED | enforced; runtime checks passed |
 | production | 08:20:46 | `513d32e7767dcf0d83d10b80da00e882a68a1a3df7823b940f71a7d9f76bc8a8` | passed / available | 1360s / 0 | passed | APPROVED (ready; call pending) | enforced; ready for CTO test call |
 <!-- r4-vps-immediate:end -->
 
@@ -4026,7 +4026,7 @@ authenticated and no remote command ran. The reviewer was redirected to local
 read-only checks; the APPROVED verdict is based on those local checks.
 
 **08:45 UTC stop — rollout stopped; R4 remains open.** No further profile
-enforcement or retry was started. Ivan, support, Mario MrCall, Mario Gmail
+enforcement or retry was started. Ivan, support, the MrCall staff mailbox, the personal Gmail profile
 and production remain enforced. Riccardo's corrected UID mail check exceeded
 its 360-second limit; only Riccardo was rolled back at 08:12:53 UTC.
 Café124's earlier legacy-owner check exceeded its 180-second limit; only
@@ -4162,7 +4162,7 @@ retained manifest policies with `engine/scripts/server/egress_policy.py` on
 - `observe.lock` is an extra operational lock file, outside compiler output.
 
 The compared tags are Ivan `3a94d888f0a7`, Riccardo `e00a4971b76c`, support
-`16d5836d57be`, Mario MrCall `fd58d04802f1`, Café124 `b75843f3770f`, Mario Gmail
+`16d5836d57be`, the MrCall staff mailbox `fd58d04802f1`, Café124 `b75843f3770f`, the personal Gmail profile
 `0c008879b605` and production `18f855d535e9`. Riccardo/Café124 files are retained
 rollback evidence, not live enforcement. No allowlist difference was found.
 
@@ -4364,7 +4364,7 @@ code/configuration or a controlled channel operation. No automatic allowlisting.
 
 Inventory interpretation: all seven use Gmail IMAPS 993 and SMTP STARTTLS 587;
 shared StarChat/billing are api.mrcall.ai / zylch.mrcall.ai:443, providers vary
-as recorded in the preserved inventory block. Only Mario Gmail has WhatsApp
+as recorded in the preserved inventory block. Only the personal Gmail profile has WhatsApp
 session metadata; only production has a voice listener. Calendar API,
 embedding redirects, WhatsApp media, Pipedrive/other credential-backed enabled
 states, and voice Vonage/selected routes remain open. Browser-only endpoints
@@ -4591,8 +4591,8 @@ following. Inventory `r4-vps-destinations` below remains unchanged input.
    baseline and sibling invariants. Resume reviewed observe only after its
    artifacts and independent services are restored; begin a new window.
 
-VPS observation status: **NOT STARTED by this session** for support, Mario
-Cafe124, Mario Gmail, Mario MrCall, production, Ivan and Riccardo. Each requires
+VPS observation status: **NOT STARTED by this session** for support, the Café 124
+operator mailbox, the personal Gmail profile, the MrCall staff mailbox, production, Ivan and Riccardo. Each requires
 its own timestamps, policy hash, full-sync evidence, 24h continuity, closure
 rows and review verdicts. Inventory alone and another profile's success do not
 satisfy those gates. No request to access or enforce the VPS is made here.
@@ -4837,9 +4837,9 @@ startup. No connection tests or DNS queries were made; no voice file was read.
    | Profile alias | IMAP host | Port / protocol | SMTP host | Port / protocol |
    |---|---|---|---|---|
    | support | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
-   | Mario Cafe124 | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
-   | Mario Gmail | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
-   | Mario MrCall | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
+   | the Café 124 operator mailbox | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
+   | the personal Gmail profile | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
+   | the MrCall staff mailbox | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
    | production | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
    | Ivan | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
    | Riccardo | imap.gmail.com | 993 IMAPS/TCP/TLS | smtp.gmail.com | 587 SMTP/TCP/STARTTLS |
@@ -4850,9 +4850,9 @@ startup. No connection tests or DNS queries were made; no voice file was read.
    | Profile alias | Selected provider | Daemon API host | Port / protocol |
    |---|---|---|---|
    | support | anthropic | api.anthropic.com | 443 HTTPS/TCP |
-   | Mario Cafe124 | anthropic | api.anthropic.com | 443 HTTPS/TCP |
-   | Mario Gmail | mrcall | zylch.mrcall.ai | 443 HTTPS/TCP |
-   | Mario MrCall | anthropic | api.anthropic.com | 443 HTTPS/TCP |
+   | the Café 124 operator mailbox | anthropic | api.anthropic.com | 443 HTTPS/TCP |
+   | the personal Gmail profile | mrcall | zylch.mrcall.ai | 443 HTTPS/TCP |
+   | the MrCall staff mailbox | anthropic | api.anthropic.com | 443 HTTPS/TCP |
    | production | openrouter | openrouter.ai | 443 HTTPS/TCP |
    | Ivan | anthropic | api.anthropic.com | 443 HTTPS/TCP |
    | Riccardo | anthropic | api.anthropic.com | 443 HTTPS/TCP |
@@ -4866,8 +4866,8 @@ startup. No connection tests or DNS queries were made; no voice file was read.
    routed through an environment-configured HTTP proxy. No proxy endpoint is
    proposed for admission.
 
-4. **WhatsApp:** support, Mario Cafe124, Mario MrCall, production, Ivan and
-   Riccardo: `not configured` (no session-file metadata). Mario Gmail has
+4. **WhatsApp:** support, the Café 124 operator mailbox, the MrCall staff mailbox, production, Ivan and
+   Riccardo: `not configured` (no session-file metadata). The personal Gmail profile has
    session-file metadata; the installed neonize/whatsmeow WebSocket
    destination is `web.whatsapp.com`, 443 WSS/TCP. Current connected state:
    `unknown`. Media destinations: `unknown until receipt`. Session contents
@@ -4907,7 +4907,7 @@ startup. No connection tests or DNS queries were made; no voice file was read.
    states/destinations: `unknown`; no credential or OAuth row values were
    inspected.
 
-8. **Voice:** support, Mario Cafe124, Mario Gmail, Mario MrCall, Ivan and
+8. **Voice:** support, the Café 124 operator mailbox, the personal Gmail profile, the MrCall staff mailbox, Ivan and
    Riccardo: `not configured` as daemon voice listeners. Production has a
    voice listener enabled; code supplies OpenAI destinations `api.openai.com`,
    443 HTTPS/TCP and 443 WSS/TCP. Active integration selection and any route
@@ -4960,7 +4960,7 @@ next scratch pass; no global resolver service was enabled.
 | Successful LLM call | NOT RUN: no configured provider key on scratch. CTO now authorizes Mario’s account and real calls with a USD 10 ceiling (target cents), overriding the brief’s no-paid-verification rule. No paid request made yet. |
 | Valid Firebase token verification | NOT RUN: no signed-in scratch client/token supplied. Certificate-fetch 200 is only network reachability, not authentication acceptance. |
 | Other lifecycle/transport requirements | Cold firewall-load failure and resolver-start failure prevent daemon exec; stop of guard retains rules and stops dependent daemon; both recovery paths PASS (18:16:41–18:16:44 UTC). Actual 300-second synthetic TCP run PASS (18:16:14–18:21:16 UTC). NOT YET PROVED: full five-minute authentic live-channel survival, actual host reboot and foreign-mark coexistence refusal. Two-tenant isolation was proved in the namespace, not with two live daemon services. |
-| VPS / criterion 6 for all migrated tenants | NOT STARTED: scratch live-evidence gate is open. Read-only SSH attempt to the documented mal@desktop.mrcall.ai failed public-key authentication before any remote command; no VPS mutation. |
+| VPS / criterion 6 for all migrated tenants | NOT STARTED: scratch live-evidence gate is open. Read-only SSH attempt using the operator's login on desktop.mrcall.ai failed public-key authentication before any remote command; no VPS mutation. |
 
 The final CNAME probe uses a distinct alias address: absent from the set and
 refused before lookup, then present only in its intended endpoint set and
@@ -4987,11 +4987,11 @@ the actual 300-second lifetime); the actual-daemon probe takes
 `--execute-scratch <binary>`. The latter intentionally requires this scratch
 fixture and an empty host nft table list, not an arbitrary production host.
 
-**Latest CTO instruction:** use `mario.alemi@gmail.com`; real calls authorized,
+**Latest CTO instruction:** use the staff member’s personal mailbox; real calls authorized,
 maximum USD 10 for this verification, aiming for cents. This supersedes the
 no-paid-verification condition above and in the brief. Profile discovery found
-no matching Mario profile among the four hosted scratch fixtures or the one
-root-local profile. The documented `mal@desktop.mrcall.ai` SSH route refuses
+no matching personal profile among the four hosted scratch fixtures or the one
+root-local profile. The documented SSH route using the operator's login on `desktop.mrcall.ai` refuses
 public-key authentication from this VM. The CTO subsequently prohibited VPS access from R_4 and requested the
 read-only inventory exchange above instead. No paid call has occurred.
 

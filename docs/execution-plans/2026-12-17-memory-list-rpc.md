@@ -17,7 +17,7 @@ kernel's generic `cs rpc` verb.
 ## Dependencies and ownership
 
 - Owner: the lead session of this plan, working in the separate worktree
-  `/home/mal/worktrees/mrcall-desktop-memory-list` on branch
+  `~/worktrees/mrcall-desktop-memory-list` on branch
   `feat/memory-list-20261217`. The primary checkout belongs to the
   [saved-model retirement](2026-12-17-saved-model-retirement.md) session
   and is not touched.
@@ -167,7 +167,7 @@ next_cursor, counts, held_back_rules, mutation_seq}`
    place, because a write through a hardlink would change the running
    release too. A digest of the running release (the rollback target) taken
    before and after the build proves it unchanged.
-3. One unit at a time — Support `9nXe…`, then Mario Café `C06x…`, then
+3. One unit at a time — Support `9nXe…`, then the Café 124 operator mailbox `C06x…`, then
    Production `Gn9I…`: add one new drop-in that sorts after every existing
    one and sets `ExecStart` to the new release with the unit's current
    arguments (Production keeps `--operator-config`), `systemctl
@@ -178,7 +178,7 @@ next_cursor, counts, held_back_rules, mutation_seq}`
    parked (no `--voice-config` in its `ExecStart`), or else after it reports
    `calls_available: true`. The four `dev16` units are not touched.
 4. Final-user verification from the MrCall workspace session
-   (`/home/mal/hb/mrcall-cs`, `.venv/bin/python -m cs rpc …`):
+   (`~/hb/mrcall-cs`, `.venv/bin/python -m cs rpc …`):
    - `system.capabilities` contains `memory_list`;
    - a full reading of the Support memory, following `next_cursor` page by
      page through `cs rpc memory.list`, returns no repeated id, as many
@@ -201,7 +201,7 @@ next_cursor, counts, held_back_rules, mutation_seq}`
      reading shows no change at any call site the reading could own, and any
      change elsewhere is attributed to its call site;
    - Production: `system.capabilities` through the Café 124 workspace;
-     Mario Café: unit state, `ExecStart` and startup journal.
+     The Café 124 operator mailbox: unit state, `ExecStart` and startup journal.
 5. Message the session preparing the outreach with the exact call.
 6. **Rollback**: per unit, remove the drop-in this plan added,
    `daemon-reload` and restart, which returns the unit to the release it ran
@@ -277,7 +277,7 @@ this record keeps only counts and digests.
   release interpreter imports 171 methods including `memory.list`. The
   digest of `dev79`, the rollback target, is the same before and after the
   build (`6e72adba…`); the package digest is `3a3276da…`.
-- Units, one at a time (UTC): Support `9nXe…` 17:45:55, Mario Café `C06x…`
+- Units, one at a time (UTC): Support `9nXe…` 17:45:55, the Café 124 operator mailbox `C06x…`
   17:46:35, Production `Gn9I…` 17:47:04 with `--operator-config` kept and its
   telephone listener parked. Each received one drop-in named after its
   previous last drop-in plus `.memory-list-20261217.conf`, came back
@@ -285,7 +285,7 @@ this record keeps only counts and digests.
   `ExecStart`. Production serves its sockets about 23 seconds after a start.
   The four `dev16` units are untouched.
 - Final-user path, from the MrCall workspace (`cs rpc …` as
-  `support@mrcall.ai`): `system.capabilities` declares `memory_list`, as it
+  `support@`): `system.capabilities` declares `memory_list`, as it
   does for Production through the Café 124 workspace. A full reading with
   `limit` 200 takes 8 pages and returns 1,482 records, each once, in id
   order: 766 person, 701 company, 3 other (2 `CASE ADDENDUM (dated)`, 1
@@ -308,7 +308,7 @@ this record keeps only counts and digests.
   constructed.
 - The [saved-model retirement](2026-12-17-saved-model-retirement.md)
   then released `dev81-5c5ffe7b2ccf` on top of `dev80` (Support 17:53:31,
-  Mario Café 17:55:55, Production 17:56:19 UTC, as systemd records them),
+  the Café 124 operator mailbox 17:55:55, Production 17:56:19 UTC, as systemd records them),
   each unit through one more
   drop-in named after this plan's plus `.saved-model-20261217.conf`. The
   readings recorded at closure ran on `dev81` and return the same 1,482

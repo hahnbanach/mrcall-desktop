@@ -34,6 +34,6 @@ explicitly authorized resolution, commits and publication on October 1.
 
 `recovery/main-before-rebase-20261001` preserves the original local tip.
 Untracked files, hashes, current patches and rebase state are backed up outside
-the repository at `/home/mal/.local/state/desktop-rebase-20261001-xqgwcfdp/`.
+the repository at `~/.local/state/desktop-rebase-20261001-xqgwcfdp/`.
 Existing feature behavior and previous deployment acceptance are outside this
 reconciliation; local tests will not establish live service health.

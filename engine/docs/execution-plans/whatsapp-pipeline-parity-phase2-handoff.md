@@ -7,12 +7,12 @@ prerequisites_done:
   - Phase 1a (`d0baa6b1`): person_identifiers index, additive write.
   - Phase 1b (`315c56d1`): identifier-first match in `_upsert_entity`.
   - Phase 1c (`6ae8a5fa`): identifier-clustered `reconsolidate_now`
-    + cross-reference migration. Live-verified on support / examplebiz.
+    + cross-reference migration. Live-verified on support and a staff member’s work mailbox.
 outcome: |
   Landed end-to-end and live-verified on the gmail profile
   (`HxiZh…`). 106 of 106 WhatsApp 1-on-1 messages processed; 0
   LID-as-phone rows in person_identifiers; first cross-channel
-  blob landed (EXAMPLE SPA, email + WhatsApp). Detailed
+  blob landed for an outside company (email + WhatsApp). Detailed
   outcome lives in `../active-context.md` "WhatsApp pipeline parity
   — Phase 2 a/b/c". Next: Phase 3 (D3 + D5) — task creation from
   WhatsApp.
@@ -121,9 +121,9 @@ parser + normaliser in `engine/zylch/workers/memory.py`. Refactored
 `engine/zylch/memory/llm_merge.py`.
 
 Live impact (CLI sweeps, BYOK):
-- `support@example.com`: 805 → 307 blobs (-62%, 0 identifier dup-keys).
-- `you.work@example.com`: 731 → 315 blobs (-57%, 0 identifier dup-keys).
-- `you.personal@example.com`: pending; Mario clicks Settings → Maintenance
+- Support mailbox: 805 → 307 blobs (-62%, 0 identifier dup-keys).
+- A staff member’s work mailbox: 731 → 315 blobs (-57%, 0 identifier dup-keys).
+- A staff member’s personal mailbox: pending; Mario clicks Settings → Maintenance
   → "Reconsolidate memory" (Firebase session needed).
 
 ### What's broken in production today (relevant to Phase 2)

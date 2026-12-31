@@ -211,7 +211,7 @@ Named here so no reviewer or later session treats their absence as an oversight:
   deferred by the product brief.
 - The `cs-kernel` doc-truth line at `cs/memory_report.py:149-160`. It rides a normal
   kernel release once this ships; it is not this repo's change.
-- The `amministrazione@cafe124.it` dunning loop. It ships on today's mechanisms and
+- The administration mailbox’s dunning loop. It ships on today's mechanisms and
   does not wait for this.
 - The `NewProfileWizard`. It is dead code — three surviving comments, no component
   (`App.tsx:315`, `lib/profileSchema.ts:4`, `components/ProfileFormFields.tsx:5`).
@@ -299,11 +299,11 @@ plan and its reviewer work from one set.
 
    **A host-level key is not an acceptable stand-in, because the vendor host is
    multi-tenant today.** `engine/docs/active-context.md:47` names the profile set on
-   that daemon host — `support@` beside "the proxy/credits profiles (cafe124,
-   cafe124.it, mario.alemi)" — and `:53` reads "all 6 profile daemons (BYOK today:
+   that daemon host: `support@` beside the proxy/credits profiles (`cafe124`,
+   `cafe124.it`, and a private profile). Line `:53` reads "all 6 profile daemons (BYOK today:
    `support@`, `cafe124`)"; the newest entry (`:13`, 2026-09-08) works on
-   `production@cafe124.it`. `support@` is MrCall's own identity; `cafe124*` is Café
-   124, whose `amministrazione@cafe124.it` is the product brief's named first
+   `production@`. `support@` is MrCall's own identity; `cafe124*` is Café
+   124, whose administration mailbox is the product brief's named first
    consumer. One host-wide key would put MrCall's memory and a customer's into one
    store — the exact inverse of "one memory per company".
 

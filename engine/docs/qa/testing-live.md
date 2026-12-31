@@ -115,58 +115,58 @@ Record:
 - **Duplicates**: same action item appearing multiple times
 - **Priority errors**: wrong priority level
 
-## Example (2026-04-10, profile user@example.com)
+## Example (2026-04-10, profile for a staff member’s work mailbox)
 
 ### Ground truth (from Gmail, 3-10 April)
 
 Action required by Mario:
-1. Daniel Lewis — update pitch deck with patent
-2. Omar Farah — reply to white label inquiry
-3. French caller +39 333 0000000 via MrCall — same prospect, no response yet
-4. Acme IP — patent extension text overdue
-5. Beta Media — invoice INV-0000 £100.00 overdue since 24 Mar
-6. Luca Ferrari (Acme Labs) — declined meeting twice, needs follow-up
-7. Victor Hughes — subscription payment failed, claims already paid
+1. Contact A — update pitch deck with patent
+2. Contact B — reply to white label inquiry
+3. French caller with a masked number via MrCall — same prospect, no response yet
+4. The patent service provider — patent extension text overdue
+5. A supplier — invoice for £100.00 overdue since 24 Mar
+6. Contact C (outside business) — declined meeting twice, needs follow-up
+7. Contact D — subscription payment failed, claims already paid
 
 Monitor (Jane handling):
-8. Example SGR — meeting rescheduling (week of 27 Apr proposed)
-9. Acme — contract sent, awaiting signed copy
-10. Gamma — cold brew specs/costs, awaiting payment
-11. DeltaComm/Chris Walker — white label samples ordered
+8. Investment firm E — meeting rescheduling (week of 27 Apr proposed)
+9. Company F — contract sent, awaiting signed copy
+10. Company G — cold brew specs/costs, awaiting payment
+11. Contact H at company H — white label samples ordered
 
 ### Zylch BEFORE fixes (7 tasks, v0.1.19)
 
-1. Bob Brown / ExampleCorp follow-up (HIGH) — true positive
+1. Contact I / company I follow-up (HIGH) — true positive
 2. Google security alert for Zylch app password (HIGH) — FALSE POSITIVE
-3. Jane/Acme contract monitor (MEDIUM) — true positive
-4. Omar Farah white label reply (MEDIUM) — true positive
-5. Jane/ExampleCorp week of 27 Apr (MEDIUM) — DUPLICATE of #1
+3. Jane/company F contract monitor (MEDIUM) — true positive
+4. Contact B white label reply (MEDIUM) — true positive
+5. Jane/company I week of 27 Apr (MEDIUM) — DUPLICATE of #1
 6. MrCall French caller (MEDIUM) — true positive
-7. Daniel Lewis pitch deck (MEDIUM) — true positive
+7. Contact A pitch deck (MEDIUM) — true positive
 
 Score: Precision 71%, Recall 56%. 1 false positive, 1 duplicate, 5 false negatives.
 
 ### Zylch AFTER fixes (14 tasks)
 
 HIGH:
-1. Jane Doe — Acme/Beta slot confirmation
-2. Emma Davis — Patent text for PCT extension (Acme IP)
-3. Bob Brown — Example SGR meeting follow-up
-4. Victor Hughes — Payment status, blend change, missing order
+1. Jane — two companies’ slot confirmation
+2. Contact J — Patent text for PCT extension (the patent service provider)
+3. Contact I — Investment firm E meeting follow-up
+4. Contact D — Payment status, blend change, missing order
 
 MEDIUM:
-5. Credit Control — Beta Media INV-0000 (overdue)
-6. Custom124 — Chris Walker/DeltaComm white label quote
-7. Rita Romano — March payroll documents
-8. Jane Doe — Acme contract monitor
-9. Jane Doe — Gamma deposit follow-up
-10. Alex Doe — da compilare (self-sent reminder)
+5. Credit Control — supplier invoice (overdue)
+6. Custom124 — contact H at company H white label quote
+7. Payroll contact — March payroll documents
+8. Jane — company F contract monitor
+9. Jane — company G deposit follow-up
+10. Operator — form to complete (self-sent reminder)
 11. MrCall — French caller white label inquiry
-12. Daniel Lewis — Pitch deck with patent
-13. Omar Farah — White label inquiry reply
+12. Contact A — Pitch deck with patent
+13. Contact B — White label inquiry reply
 
 LOW:
-14. Luca Ferrari — 3 meeting declines, reschedule
+14. Contact C — 3 meeting declines, reschedule
 
 Score: Precision 100%, Recall 100%. 0 false positives, 0 duplicates, 0 false negatives.
 
@@ -176,8 +176,8 @@ Score: Precision 100%, Recall 100%. 0 false positives, 0 duplicates, 0 false neg
 2. **Notification filter** — no-reply@, notification@, etc. skipped (fixes Google alert false positive)
 3. **Task dedup by title** — SequenceMatcher >50% similarity prevents duplicates across threads
 4. **Post-discuss default = back** — "Let's discuss" no longer auto-closes tasks
-5. **Hard-coded invoice rule** — 2+ reminders from same sender = MEDIUM task (fixes Beta Media)
-6. **Hard-coded decline rule** — 2+ declines from same person = LOW task (fixes Ferrari)
-7. **Case-insensitive DB queries** — from_email comparison uses ilike (fixes Ferrari count=0 bug)
+5. **Hard-coded invoice rule** — 2+ reminders from same sender = MEDIUM task (fixes the supplier invoice case)
+6. **Hard-coded decline rule** — 2+ declines from same person = LOW task (fixes contact C’s case)
+7. **Case-insensitive DB queries** — from_email comparison uses ilike (fixes the contact C count=0 bug)
 8. **Sync default 60 days** — was 7, now catches older emails
 9. **Prompt trainer updated** — no longer blanket-filters invoice reminders or calendar declines

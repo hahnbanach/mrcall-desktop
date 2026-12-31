@@ -96,7 +96,7 @@ Rereview: **APPROVED** before execution.
   forwarding/current-binding guards. No real Firebase or paid request is used.
 - App typecheck and production build pass. Build reports existing nonfatal
   module/Browserslist/chunk warnings.
-- CTO confirms full app quit/reopen repaired Mario Gmail. The historical race
+- CTO confirms full app quit/reopen repaired the personal Gmail profile. The historical race
   is not reconstructed. No hosted service/profile/policy changes are made.
 - Fresh integration gate: `desktop_auth_integration_review`, REVISE. Reviewer
   reproduced an existing restart continuation restoring a logged-out profile.

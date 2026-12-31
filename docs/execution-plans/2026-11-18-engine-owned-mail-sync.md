@@ -325,7 +325,7 @@ plan.
   progress line is a log record for every caller, one changed line, and the
   keyword is gone. The figures below are from after this change.
 - Candidate tree:
-  `/home/mal/.local/share/mrcall-operational-evidence/2026-11-18/engine-mail-sync/candidate-second-account/zylch`,
+  `~/.local/share/mrcall-operational-evidence/2026-11-18/engine-mail-sync/candidate-second-account/zylch`,
   355 files, no bytecode, file modes equal to the installed family's. Digest
   `d13efd60e5a0f6bcfd76d6157a5c14bbe7773d8687dac6bbc8a2d334ddc005c9`, computed
   from the candidate directory with

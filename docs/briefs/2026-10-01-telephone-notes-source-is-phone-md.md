@@ -50,10 +50,10 @@ which is what the converter's prompt excluded anyway.
   `source_reader` must then say `phone.md` through `operator_instructions`.
 - Before restarting `production@` on the new release, run the check in the
   meta-repo plan (`~/hb/docs/execution-plans/2026-09-30-retire-user-notes.md`,
-  "Open item"): from `/home/mal/124/124-cs`, `cs instructions` prints every
+  "Open item"): from `~/124/124-cs`, `cs instructions` prints every
   document `unchanged` and `projects.history` shows revision 1 only. After the
   restart, `cs rpc instructions.preview` from `124-cs` must return
-  `mail/production@cafe124.it.md` + `procedures.md`, and the company-notes
+  the production mailbox document (`mail/<production-mailbox>.md`) + `procedures.md`, and the company-notes
   conversion must run from `phone.md` revision 1. Then lift `CS_PAUSE` on
   `124-cs` and `mario124-cs`.
 - A rule stated to the operator on 124 goes into `company/customer-service-playbook.md`
@@ -99,7 +99,7 @@ Other staff units and the production telephone daemon are outside this amendment
 Acceptance: independently review compatibility and the prepared unit-path delta;
 confirm all six company documents unchanged with only revision 1 before restart;
 verify the actual daemon imports the prepared M1 artifact, remains reachable
-through its existing socket and returns exactly `mail/mario.alemi@cafe124.it.md`
+through its existing socket and returns exactly the staff mailbox document (`mail/<staff-mailbox>.md`)
 and `procedures.md`, revision 1 and matching stored hashes/block. Remove Mario's
 original CS_PAUSE only after those checks and independent integration approval.
 Retain a protected rollback of the current drop-in and pause state; failed

@@ -227,7 +227,7 @@ No new branch/worktree, kernel upgrade, company write or other profile deploymen
   Evidence: `/tmp/mrcall-ai-kit/mario-resume-20261001/`.
 - Guarded activation passed: Mario PID 2636458 imports bbde719 through the
   unchanged executable/UID/socket. Actual clone preview matches the frozen
-  Mario mailbox document and procedures at revision 1, including the assembled
+  staff mailbox document and procedures at revision 1, including the assembled
   block. All six documents remain unchanged with revision 1 only; other staff
   and production fingerprints and Mario's profile environment are unchanged.
   Original pause remains until independent actual-integration approval.
@@ -318,7 +318,7 @@ under the Mario state directory and session scratch area.
 - Brief and plan amendments received separate fresh APPROVED reviews.
 - Applied twelve additive denies in Mario's project-local settings (0600),
   preserving existing keys; private rollback under
-  `/home/mal/.mario124-cs/security-backups/20261001-instruction-write-denial/`.
+  `~/.mario124-cs/security-backups/20261001-instruction-write-denial/`.
 - Installed Claude Code doctor accepted the actual configuration. A synthetic
   invalid project-local settings fixture was detected, confirming that this
   client reads the local source. The actual wrapper ran with a stub agent and

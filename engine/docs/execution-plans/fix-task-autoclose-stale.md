@@ -1,23 +1,23 @@
-# Fix task auto-close stale (ExampleCorp / examplebiz case)
+# Fix task auto-close stale (multi-recipient conversation case)
 
 status: completed (F1 + F2 + F3 + F4 + cleanup, 2026-05-01)
 created: 2026-05-01
-profile observed: you.work@example.com
+profile observed: a staff member’s work mailbox
 
 ## Symptom
 
-User replied in thread `<PAVPR10MB7034484AF4E54E024C85090BE648A@…>`
-on 2026-04-30 18:16:39 UTC (Superhuman). The reply went `to=alice@example.com`,
-`cc=carol@example.com + bob@example.com`. The
-post-reply task run at 18:20:58 closed only the alice task (61af55e3).
+User replied in thread `<thread Message-ID>`
+on 2026-04-30 18:16:39 UTC (Superhuman). The reply went `to=recipient A`,
+`cc=recipients B and C`. The
+post-reply task run at 18:20:58 closed only the task for recipient A.
 Two open tasks on the same thread survived:
 
-- de342a1d (bob@example.com) — created 04-21 17:00, never closed
-- 5c66fa63 (carol@example.com) — created 04-27 12:31, never closed
+- task for recipient C — created 04-21 17:00, never closed
+- task for recipient B — created 04-27 12:31, never closed
 
 Both `suggested_action` fields had been corrupted earlier with the LLM's
-advisory text ("Keep existing task as-is: …", "No action needed — Jane
-is managing Project Alpha…").
+advisory text (advice to keep existing tasks or take no action because someone
+else was managing the project).
 
 Suspected cause from user (timestamping): ruled out — `Date:` parsing was
 fixed in v0.1.24, and the user-reply email's `date_timestamp` is correct.
@@ -35,8 +35,8 @@ returns 2 tasks. Cause not reproduced. Plausible candidates:
 - Re-threading: `Email.thread_id` was different at run time vs. now
   (some `add_source_email` call later updated the linkage).
 - Sources state: at run time, neither task had any `sources.emails`
-  entry whose `Email.thread_id` matched PAVPR (would be surprising —
-  de342a1d should have had bob's emails since 04-21 19:40).
+  entry whose `Email.thread_id` matched the known thread (would be surprising —
+  recipient C’s task should have had that recipient’s emails since 04-21 19:40).
 - Read-side staleness inside the same SQLite connection (less likely
   given WAL + sequential access).
 
@@ -55,10 +55,10 @@ existing task as-is: …"` — which then becomes the literal task body.
 
 **Evidence in this incident:**
 - 04-21 19:40:30 log shows `'task_action': 'none'` and
-  `Forcing update on stale task de342a1d-… for bob`. The
-  resulting `suggested_action` on de342a1d is "Keep existing task
-  as-is: Coordinate with Jane to reply to Alice Green…".
-- 5c66fa63 received `add_source_email` from at least 4 different
+  `Forcing update on stale task … for …`. The
+  resulting `suggested_action` on recipient C’s task asks the operator
+  to keep the task and coordinate a reply through another recipient.
+- The task for recipient B received `add_source_email` from at least 4 different
   thread runs (04-28 10:11, 04-29 16:37, 04-30 10:41, 04-30 12:11×2)
   — frankenization.
 
@@ -67,7 +67,7 @@ existing task as-is: …"` — which then becomes the literal task body.
 `task_creation.py:433-445`. The per-recipient fallback (used when the
 per-thread path produces nothing) splits only `email.get("to_email")`.
 `cc_email` and `bcc_email` are silently ignored. In this incident the
-user replied with Jane and Bob in CC; both their tasks would have
+user replied with recipients B and C in CC; both their tasks would have
 been closed via `get_task_by_contact` had the loop included CC.
 
 This is the smallest, lowest-risk fix and would have rescued this exact
@@ -93,7 +93,7 @@ converts to update only if `existing_tasks_all` is non-empty.
 `get_tasks_by_thread + get_task_by_contact(from_email)`. If thread linkage
 is briefly inconsistent (e.g. first email of a thread, or Message-Id chain
 not yet stitched), a duplicate task on the same thread can be born. This
-is how de342a1d came to exist alongside 61af55e3.
+is how recipient C’s task came to exist alongside recipient A’s task.
 
 We do NOT fix this in this plan. Mitigations:
 - RC-3 + RC-4 compensate at user-reply time and on the periodic sweep.
@@ -146,7 +146,7 @@ Risk:
   call sites and LLM prompts (`agents/trainers/task_email.py`) before
   shipping. If the prompt explicitly tells the LLM to use
   `suggested_action` as a "no-op note", we need to retrain it.
-- Cleanup: the corrupted `suggested_action` on de342a1d/5c66fa63 stays
+- Cleanup: the corrupted `suggested_action` on the tasks for recipients C and B stays
   until explicit user action (`tasks.reanalyze`) or the periodic sweep
   (F4). A one-shot script can reset corrupted fields if the user wants.
 
@@ -264,8 +264,8 @@ Patched the test to re-apply `patch("zylch.storage.database.get_session")`
 inside the test body alongside `build_thread_history`. 14/14 tests
 green now.
 
-**Manual cleanup — DONE.** de342a1d and 5c66fa63 on
-`you.work@example.com` were closed via direct SQL UPDATE on the
+**Manual cleanup — DONE.** The tasks for recipients C and B on
+a staff member’s work mailbox were closed via direct SQL UPDATE on the
 profile DB at 2026-05-01 10:49:32 UTC (Mario had already replied to
 the thread on 04-30, so closing is correct). The corrupted
 `suggested_action` strings remain on the rows but the tasks are no
@@ -275,8 +275,8 @@ update.
 
 ## Manual cleanup (one-shot)
 
-After F2 ships, the corrupted `suggested_action` fields on de342a1d
-and 5c66fa63 remain. Options:
+After F2 ships, the corrupted `suggested_action` fields on the tasks for recipients C
+and B remain. Options:
 
 - Manually `tasks.reanalyze` each from the desktop UI.
 - Manually `tasks.complete` each from the desktop UI (user knows the
@@ -301,6 +301,6 @@ tasks on one profile.
 - F3 produces a debug line on the next "missed close" event.
 - F4 unit + smoke tests pass; observed cost increase per `update` run
   documented.
-- A re-run of the ExampleCorp scenario on a fresh profile (mock or
-  real) closes all three tasks (Green, Bob, Jane) in a single
+- A re-run of the multi-recipient scenario on a fresh profile (mock or
+  real) closes all three tasks (recipients A, B and C) in a single
   user-reply pass.

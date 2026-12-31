@@ -11,7 +11,7 @@ selection; explicit no-auto-selection requirement added, then APPROVED.
 ## Execution
 
 1. Lead implements only picker/search support and focused browser fixtures in
-   isolated worktree `/home/mal/hb/mrcall-r5-business-picker`, based on current
+   isolated worktree `~/hb/mrcall-r5-business-picker`, based on current
    main. Preserve concurrent Qonto changes; do not edit the service checkout.
    - Add a typed search helper with existing exact UUID/email routes and four
      parallel text queries (companyName, nickname, name, surname). Each query

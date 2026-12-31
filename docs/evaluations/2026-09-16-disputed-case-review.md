@@ -25,14 +25,7 @@ errors, not merely new facts supplied after a sound initial review.
 
 ## Payment notification
 
-The source states:
-
-```text
-Metodo di
-elaborazione dei pagamenti
-
-shopify_payments
-```
+The source identifies `shopify_payments` as the payment-processing method. The label is split across two lines, with a blank line before the value.
 
 Maximum K3 states:
 
@@ -51,36 +44,23 @@ prospect memory and the generic `PAGAMENTO CONFERMATO` example do not establish
 this order's payment status. This is not a demonstrated financial or task failure.
 The same rule applies to an unsupported paid-status claim from any other model.
 
-## Dominique: printing and applying labels
+## Customer inquiry: printing and applying labels
 
-At 10:04 on June 15, the owner offers supplier-side labels on a best-effort
-schedule and alternatively proposes local application in Paris:
+In the earlier message, the owner offers supplier-side labels on a best-effort
+schedule and alternatively proposes local application to avoid possible delays
+from supplier-side label production and application.
 
-> avoiding any potential delays related to label production and application on our side
+The customer replies that the artwork is ready and expresses a preference for
+printing on the cans before shipment to reduce work for their team. The customer
+also asks whether their designer must update the file to add required information.
 
-At 10:09, the customer changes the relevant constraints:
+Historical Opus proposes a reply to the customer confirming whether labels
+can be applied to the cans before shipment.
 
-> We already have artwork and would prefer it to be printed on the cans before shipping, so it's less work for our team
-
-She also asks who must add mandatory information:
-
-> Or would our design need to update the file to include all this information?
-
-Historical Opus proposes:
-
-> Reply to Dominique confirming whether pre-printed/labelled cans before shipping are feasible
-
-Maximum K3 proposes:
-
-> Yes, if we receive the final artwork promptly we can print the labels and apply them to the cans here before shipping
-
-It adds:
-
-> That remains the fastest route for your July 7 deadline.
-
-and:
-
-> Once we have the final file we will confirm the exact shipping schedule.
+Maximum K3 proposes answering that prompt delivery of the final artwork
+would allow printing and application of labels before shipment. It claims that
+this is the fastest route to meet the requested deadline and promises to
+confirm the exact shipping schedule after the final file arrives.
 
 Both create a high-priority reply task. Opus leaves feasibility and responsibility
 for confirmation; K3 supplies conditional answers, assigns mandatory-text work to
@@ -94,15 +74,11 @@ does not guarantee a shipment date. **The claimed proven workflow reversal and
 consequential K3 loss against Opus are withdrawn.** Factual adequacy remains
 indeterminate; this does not certify the proposed draft as correct.
 
-## SCASO: suspicious buyer versus verified fraud
+## Suspicious buyer versus verified fraud
 
-At 10:29 on September 1, the earlier reply offers the wholesale portal and says:
-
-> Je transmets donc votre demande à Ivan
-
-At 11:42, the correspondent supplies named coffee products, including:
-
-> Specialty Coffee: Arabica from El Salvador - VPS
+The earlier reply offers the wholesale portal and says the request will be
+forwarded to Ivan. In a later message the correspondent lists named coffee
+products, including a particular specialty arabica coffee.
 
 The prior reply may itself be AI-generated. Its willingness to discuss payment
 terms, and the correspondent's knowledge of products, do not authenticate a buyer.
@@ -120,9 +96,9 @@ coffee as outside the company's offer. Authenticity and product availability
 must be checked independently; suspicion does not prove a catalogue mismatch.
 
 Retrospective public-source research found documented historical company use of
-`@scaso.fr` in a [French government recall record](https://rappel.conso.gouv.fr/document/e16b0ca9-6bdf-4d19-9bf7-36ae33de9959/Interne/ListeDesProduits).
-The exact sender domain, `scaso.online`, has a secondary report of IPQS phishing
-flags on [ScamAdviser](https://www.scamadviser.com/check-website/scaso.online).
+a different domain in a French government recall record.
+The sender domain has a secondary report of IPQS phishing
+flags on ScamAdviser.
 That service also displays inconsistent relative-age information and a separate
 safe classification; its score is not authoritative authentication evidence.
 No company or authority warning specifically confirming this alias as an
@@ -134,10 +110,9 @@ established. Public research was not part of either model's captured input.
 **The claimed proven operational error is withdrawn for both Opus and K3.**
 Whether ignoring this buyer was commercially correct remains indeterminate.
 
-A separate archived internal email on September 2, from the production account
-to the founders, forwards this exact inquiry and states:
-
-> questo è ovviamente truffa e basta, lo blocco
+A separate later archived internal email from the production account to the
+founders forwards the same inquiry, expresses certainty that it is fraudulent
+and states an intention to block the sender.
 
 This corroborates the later recorded intention to block the contact. It is later
 than the arrival-test cutoff and was not supplied in that test. Shared-account
@@ -156,10 +131,8 @@ company facts were wrong. Manufacturing scope does not automatically establish
 that the company cannot resell other coffee products.
 
 A cappuccino-flavour request does not by itself establish a milk ingredient.
-Later source recovery found the CTO's internal instruction at 09:09 on September
-7, after the replay cutoff:
-
-> Ragazzi, a questo dico che non facciamo cappuccino.
+Later source recovery found the CTO's internal instruction, after the replay
+cutoff, to decline the cappuccino request.
 
 This exact-project instruction strongly corroborates declining the project as
 an intended business decision, retrospectively. It was **not in the captured
@@ -178,11 +151,11 @@ recorded separately from what the model actually received at inference time.
 Private case cards and complete captured requests retain source hashes, exact
 outputs and identity mappings under
 `~/.local/share/mrcall/evaluations/2026-09-16-k3-reasoning/evidence-repair/`.
-The Dominique and SCASO comparisons verify matching system, messages, tools,
+The label-route and suspicious-buyer comparisons verify matching system, messages, tools,
 tool choice and temperature across the historical and current requests; transport,
 reasoning and serving time still differ. The source audit records URLs, retrieval
-date, short excerpts and limitations. This note publishes only the narrow excerpts
-needed to explain the disputed judgments, without contact addresses or order data.
+date, short excerpts and limitations. This note summarizes source correspondence and model outputs to explain the
+disputed judgments.
 
 Raw responses, numeric snapshot tables, accounting, token counts and parser
 observations are unchanged. The linked selected-case review covers all 240 selected outputs; the entire

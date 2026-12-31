@@ -15,12 +15,12 @@ real `update.run` against the live DB. Don't be the sixth.
 User has N tasks open. Among them, M tasks all describe the same
 underlying real-world problem but come from different
 contacts / channels. Concrete example seen on profile
-`HxiZhWEBoRUarPzqX8eRWP21FuJ3` (`you.personal@example.com`):
+`<profile_uid>` (a staff member’s personal mailbox):
 
-- email task from `contact@example.com` ("Riscontro Formazione Obbligatoria")
-- email task from `noreply@example.com` (automated platform notification)
-- MrCall missed-call task from `notification@transactional.mrcall.ai` (Apr 14)
-- MrCall missed-call task from `notification@transactional.mrcall.ai` (Apr 20)
+- email task from a correspondent about mandatory training
+- email task from an automated platform notification
+- MrCall missed-call task from the MrCall notification mailbox (Apr 14)
+- MrCall missed-call task from the MrCall notification mailbox (Apr 20)
 
 User clicks `Update`. The 4 tasks remain. User clicks `Update` again.
 Still 4 tasks. User loses trust. User curses the assistant.
@@ -32,9 +32,9 @@ Still 4 tasks. User loses trust. User curses the assistant.
    contacts on the SAME topic also count. Use:
 
    ```
-   /home/mal/hb/mrcall-desktop/engine/venv/bin/python <<'PY'
+   "$HOME"/hb/mrcall-desktop/engine/venv/bin/python <<'PY'
    import sqlite3, json
-   db = "/home/mal/.zylch/profiles/<UID>/zylch.db"
+   db = "/home/<local-user>/.zylch/profiles/<UID>/zylch.db"
    c = sqlite3.connect(db); c.row_factory = sqlite3.Row
    for r in c.execute("""
      SELECT contact_email, COUNT(*) n
@@ -85,9 +85,9 @@ from an older release, the column-add migration runs but the row
 backfill might not.
 
 ```
-/home/mal/hb/mrcall-desktop/engine/venv/bin/python <<'PY'
+"$HOME"/hb/mrcall-desktop/engine/venv/bin/python <<'PY'
 import sqlite3
-c = sqlite3.connect("/home/mal/.zylch/profiles/<UID>/zylch.db")
+c = sqlite3.connect("/home/<local-user>/.zylch/profiles/<UID>/zylch.db")
 for r in c.execute("""
   SELECT channel, COUNT(*) FROM task_items
   WHERE completed_at IS NULL AND action_required=1
@@ -105,9 +105,9 @@ The ONLY test that counts is running the real pipeline against the
 real DB. Unit tests do not count. Use:
 
 ```
-ZYLCH_DB_PATH=/home/mal/.zylch/profiles/<UID>/zylch.db \
+ZYLCH_DB_PATH="$HOME/.zylch/profiles/<UID>/zylch.db" \
 EMAIL_ADDRESS=<email> OWNER_ID=<email> \
-/home/mal/hb/mrcall-desktop/engine/venv/bin/python <<'PY'
+"$HOME"/hb/mrcall-desktop/engine/venv/bin/python <<'PY'
 import asyncio, logging, sys
 logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stdout)
 for n in ('anthropic._base_client','httpx','httpcore'):
@@ -139,7 +139,7 @@ expect:
 
 ```
 HOME=/tmp/zylch-test-home  # so the sidecar binds to a sandbox profile
-/home/mal/hb/mrcall-desktop/engine/venv/bin/zylch -p HxiZh-test rpc
+"/home/<local-user>/hb/mrcall-desktop/engine/venv/bin/zylch" -p HxiZh-test rpc
 ```
 
 Then send `{"jsonrpc":"2.0","id":1,"method":"tasks.list","params":{}}`
@@ -153,10 +153,10 @@ the `subprocess.Popen(...zylch...rpc...)` invocation in commit
 **Covers:**
 - Cross-channel duplication (email + phone notification + automated
   platform notification all about one issue).
-- Cross-contact duplication (Smith person + ExampleOrg company + MrCall
+- Cross-contact duplication (an outside person + an outside company + MrCall
   notification address all about the safety course).
-- Repeated callbacks from the same caller (Frank Moore 5→1 case).
-- Repeated low-balance / quota alerts (Beta Telecom 10→1 case).
+- Repeated callbacks from the same caller (5→1 case).
+- Repeated low-balance / quota alerts (10→1 case).
 
 **Does not cover:**
 - LLM-driven CLOSE of a single task because the user replied. That
@@ -209,10 +209,10 @@ Two commits, both pushed to `origin/main`:
 
 ## What I didn't fix and why
 
-- **Reanalyze (F4) keeps the Smith email task open even though
+- **Reanalyze (F4) keeps the correspondent’s email task open even though
   the user replied to a sibling thread.** The reason is the
   Opus 4.6 model itself: shown a clear thread + sibling thread with
-  the user's "Se lo riattivate vedo di finirlo" reply, the model
+  the user’s reply offering to finish the course if reactivated, the model
   still chose `KEEP` because "compliance obligation" is interpreted
   as "user must complete the course, not just reply". I did not
   change the F4 prompt — F9 closes the duplicates around it, so

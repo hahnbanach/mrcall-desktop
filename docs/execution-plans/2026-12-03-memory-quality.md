@@ -200,7 +200,7 @@ billing and final-review obligations. Neither result closes the other.
   (hardlinked, `18.47 MB` unique delta, byte-identical `engine/zylch` to `bf5fafa1`)
   is active on one canary account (`C06xHKoRcfdz94FaLPKuJuo0xVo1`), with full
   pre-switch SQLite and systemd drop-in backups saved outside Git under
-  `/home/mal/.local/state/codex-evidence/memory-quality-20261215-live/backups/`.
+  `~/.local/state/codex-evidence/memory-quality-20261215-live/backups/`.
   The other two dev78 accounts, four dev16 accounts, and paused R5 remain untouched.
 - **Authenticated live client acceptance (`124-cs`, synthetic marker)**:
   - **Create + same-ID correction + unchanged replay**: committed 1 synthetic
@@ -270,7 +270,7 @@ billing and final-review obligations. Neither result closes the other.
   `.env` holds no hand-written model, and its memory processing and
   consolidation run paid on its balanced table models.
 - **Evidence & rollback backups**: Saved outside Git under
-  `/home/mal/.local/state/codex-evidence/memory-quality-20261215-live/`
+  `~/.local/state/codex-evidence/memory-quality-20261215-live/`
   (pre-switch drop-in backups, Support pre-switch DB copy, cleanup manifest,
   post-cleanup audit, and spend receipts).
 
@@ -2073,7 +2073,7 @@ CHAT results document the earlier label and cannot qualify the corrected
 ranking. The catalogue receipt from run `47853070639` contains the December 7
 models, prices and benchmarks. Refresh metadata without inference when stale.
 
-Continue in `/home/mal/worktrees/mq-dec-protected-refresh` on
+Continue in `~/worktrees/mq-dec-protected-refresh` on
 `memory/protected-refresh-20261204`. The lead delegates one bounded assignment
 at a time and owns diagnosis, spending, independent review and release.
 The old ordinary-preservation merge stays untouched.
@@ -2398,7 +2398,7 @@ The real RPC trace is required before approving an installer for publication.
 **R5 resumption.** GitHub main and the primary checkout both started at
 `4602c722`. The publisher work originated at `4e8f535b` in
 `memory/protected-refresh-20261204`. The old merge at
-`/home/mal/worktrees/mrcall-desktop-m10-ordinary-preservation` retains its
+`~/worktrees/mrcall-desktop-m10-ordinary-preservation` retains its
 `MERGE_HEAD` at `05bf7a20` and its pending changes. The signed release is
 still pending. The Linux milestone independently verified four Settings
 RPCs and two normal packaged sessions using the frozen executable from

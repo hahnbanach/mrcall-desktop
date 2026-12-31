@@ -88,7 +88,7 @@ Ma copre male un altro caso d'uso, oggi servito malamente da
 `USER_NOTES` iniettato nel system prompt:
 
 - preferenze ("Mario vuole risposte terse, niente footer")
-- note operative dell'assistente ("ho già scritto a Salamone due
+- note operative dell'assistente ("ho già scritto a un contatto due
   volte; se arriva un terzo missed call, segnalarlo")
 - stato di un task in corso multi-turn ("sto risolvendo task X, ho
   già provato Y")

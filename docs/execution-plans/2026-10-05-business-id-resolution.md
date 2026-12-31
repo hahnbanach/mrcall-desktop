@@ -7,7 +7,7 @@ status: completed
 Brief: [intent and acceptance](../briefs/2026-10-05-business-id-resolution.md).
 Fresh reviewer `opaque_id_brief`: APPROVED.
 
-1. In isolated worktree `/home/mal/hb/mrcall-r5-business-picker`, the lead adds
+1. In isolated worktree `~/hb/mrcall-r5-business-picker`, the lead adds
    an explicit exact-ID request variant to the existing serialized lookup helper.
    Selected/saved label resolution passes this variant; discovery keeps its
    current UUID/email/name behavior. Update the obsolete UUID-only comment.
@@ -65,7 +65,7 @@ is published, not draft/prerelease. Apple Silicon asset:
 `MrCall.Desktop-0.1.55-arm64.dmg`, 240742300 bytes; GitHub SHA-256 digest
 `0d9c749865d4fef3eca8e75e9f9e51f4d7039a6120cbac9ae909cf1e2df4e21b`.
 Metadata-only evidence is stored at
-`/home/mal/.cache/mrcall-review/opaque-id-release-20261005.json` (0600).
+`~/.cache/mrcall-review/opaque-id-release-20261005.json` (0600).
 The raw logs and signing identities are not recorded. A native Mac signature
 inspection and downloaded-byte digest verification have not been performed.
 

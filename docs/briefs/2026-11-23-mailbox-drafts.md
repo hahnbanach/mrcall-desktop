@@ -2,7 +2,7 @@
 
 The governing cross-repository brief is HB's
 `docs/briefs/2026-11-23-drafts-live-in-the-mailbox.md`, available in this workspace
-at `/home/mal/hb/docs/briefs/2026-11-23-drafts-live-in-the-mailbox.md`.
+at `~/hb/docs/briefs/2026-11-23-drafts-live-in-the-mailbox.md`.
 Its November 23 execution plan governs delivery through installed acceptance.
 This leaf trace records the Desktop-owned implementation boundary. The current
 IMAP transport amendment is HB `docs/briefs/2026-11-24-mailbox-drafts-imap-transport.md`;

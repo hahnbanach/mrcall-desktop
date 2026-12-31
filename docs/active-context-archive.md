@@ -1596,7 +1596,7 @@ headless operator and direct kernel classifier controls; see
 
 # Active Context Archive
 
-Historical snapshots and the previously committed archive are retained with identifying details neutralized.
+Historical snapshots and the previously committed archive are retained with privacy substitutions for outside-party data, staff personal mailbox identifiers and full mailbox addresses. The operator’s company names, role labels, staff first names, technical provider names, deployment identifiers and links are retained.
 This file is cold storage; current state is in active-context.md.
 
 ## 2026-11-24 — Before completed original-target next-step reconciliation
@@ -2337,7 +2337,7 @@ acceptance retain their owning engine and
 
 ## State now
 
-Stripe is available on all seven hosted engines, including support@mrcall.ai.
+Stripe is available on all seven hosted engines, including the support mailbox’s engine.
 Support has authenticated connected/live status and one bounded invoice read.
 Both maintained operators have canonical Stripe/bootstrap routing on all three
 host paths using fixed RPC reads without generic finance chat. Desktop prerelease
@@ -2349,7 +2349,7 @@ own the runtime and installed-surface evidence.
 
 Desktop `v0.1.56` and kernel `v0.51.0` are published. Six hosted company engines have verified
 assignment reads and root-owned trust; both maintained clones install the release. Ordinary/Qonto
-tasks remain private. Café 124 shares one space; MrCall support/Mario share support's company
+tasks remain private. Café 124 shares one space; MrCall's support and staff mailboxes share support's company
 space after the authorized [fenced join](execution-plans/2026-10-08-mrcall-company-memory-sharing.md).
 Both members have authenticated project and complete assignment reads; no real assignment is created. The [assignment
 plan](execution-plans/2026-10-08-explicit-task-assignment.md) owns released local lifecycle
@@ -2475,7 +2475,7 @@ unverified. Runtime contracts belong to [IPC](ipc-contract.md),
 
 ## 2026-10-17 — Stripe state before source publication
 
-Stripe is available on all seven hosted engines, including support@mrcall.ai.
+Stripe is available on all seven hosted engines, including the support mailbox’s engine.
 Six exact V9 sources gained only Stripe files/RPC hooks; Gmail's existing source
 and process were preserved. Owner-authenticated capability/status, company memory,
 private controls and tenant-network checks pass. Canonical and installed service
@@ -2585,7 +2585,7 @@ require separate authority.
 
 Desktop `v0.1.56` and kernel `v0.51.0` are published. Six hosted company engines have verified
 assignment reads and root-owned trust; both maintained clones install the release. Ordinary/Qonto
-tasks remain private. Café 124 shares one space; MrCall support/Mario retain separate spaces and
+tasks remain private. Café 124 shares one space; MrCall's support and staff mailboxes retain separate spaces and
 cannot assign across that boundary. The [assignment
 plan](execution-plans/2026-10-08-explicit-task-assignment.md) owns released local lifecycle
 acceptance; release verification creates no real assignment.
@@ -2616,7 +2616,7 @@ Desktop `v0.1.56` is published with its Mac Apple Silicon installer. Company
 assignment APIs have local signed-lifecycle and three-host workflow acceptance;
 six hosted engines now expose complete assignment reads with root-owned trust.
 Both maintained clones install kernel `v0.51.0`. Ordinary/Qonto tasks remain
-private. Café 124 shares one company space; MrCall support/Mario remain separate,
+private. Café 124 shares one company space; MrCall's support and staff mailboxes remain separate,
 so cross-space assignment is unavailable. No real assignment mutation is part of
 release verification. The [assignment plan](execution-plans/2026-10-08-explicit-task-assignment.md)
 owns local delivery evidence.
@@ -2660,7 +2660,7 @@ automatic work off and paused preparation.
 Historical narrative pruned out of [`active-context.md`](active-context.md).
 That file is a living snapshot and carries only `State now` / `Unresolved` /
 `Next`; anything chronological lands here instead. Newest section first.
-Historical technical details are preserved with identifying details neutralized.
+Historical technical details are preserved with the privacy substitutions described above.
 
 
 ## 2026-10-08 — Assignment verification before final native acceptance

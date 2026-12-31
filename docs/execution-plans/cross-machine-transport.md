@@ -79,7 +79,7 @@ holds 4 profiles. All heavy aarch64/py3.12 wheels resolved cleanly.
 - **Multi-profile / multi-user routing** — ✅ **DONE / live 2026-06-05** (see
   [`multi-profile-routing.md`](multi-profile-routing.md)): `mrcalld` service user
   + per-uid Unix sockets + static Caddy `path_regexp` + `update-daemons.sh`.
-  `<prod-uid>` migrated `mal`→`mrcalld`; multi-profile proven on one URL. (Caddy no
+  `<prod-uid>` migrated from the operator’s Unix account to `mrcalld`; multi-profile proven on one URL. (Caddy no
   longer points `/ws/*` at a single TCP daemon.)
 - Multi-client broadcast + reconnect-resume → Phase 5.
 - App Settings card: the URL field help should read "base URL (wss://host), no path".

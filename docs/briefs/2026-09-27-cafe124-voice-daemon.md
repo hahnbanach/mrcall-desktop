@@ -15,7 +15,7 @@ not the execution plan for this number.
 ## Objective and fixed inputs
 
 Serve incoming calls to **+390250552776** with GPT-Live and the real
-`production@cafe124.it` engine profile. The phone listener belongs to that
+`production@` engine profile. The phone listener belongs to that
 profile's existing `mrcalld` daemon on `desktop.mrcall.ai`. The daemon continues
 to serve Desktop through its per-UID Unix socket and also exposes the provider
 HTTP callbacks on loopback. One process owns the profile and its lock; do not
@@ -34,7 +34,7 @@ to other customers as part of this alpha.
 The existing Cloudflare tunnel runs on the **same host** and forwards its public
 URL to `127.0.0.1:8787`. The production daemon under `mrcalld` now serves that
 port and its Desktop RPC Unix socket from one pinned release. The isolated M4
-process under `mal` remains available for rollback but is stopped during the
+process under the operator’s Unix account remains available for rollback but is stopped during the
 production call test. A Git push or checkout update alone does not change the
 running daemon.
 
@@ -108,7 +108,7 @@ its location on the same host and its target are the relevant facts. Keep the
 current tunnel and public URL during the handoff if the provider callback URLs
 still match. Do not restart the tunnel merely to move port 8787 from the test
 listener to the production listener. The current tunnel is a transient user
-service under `mal`, with its executable in `/tmp`; an unlimited runtime does
+service under the operator’s Unix account, with its executable in `/tmp`; an unlimited runtime does
 not make it restart automatically after a host reboot. Treat this alpha as
 supervised until tunnel persistence and URL recovery are established. Record
 who monitors its availability and restores the provider URLs if they change.

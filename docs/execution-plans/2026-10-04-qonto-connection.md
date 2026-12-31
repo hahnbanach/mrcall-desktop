@@ -24,8 +24,8 @@ Scope: implementation milestones for the native MrCall Desktop Qonto company con
 
 ## Classification and authority
 
-Substantial work: new persisted financial data, authenticated RPC, bank credentials, company isolation and user behavior rule out the direct fast path. M1–M6 were implemented in `feat/qonto-company-connection`, `/home/mal/worktrees/mrcall-desktop-qonto`; M7 integrates that reviewed delta into main. Do not import the additional-mailboxes branch. Its encrypted credential pattern is a reference only.
-The approved brief governs M1–M5. The subsequent operator instruction authorizes updating and testing **support@mrcall.ai's existing remote-engine profile on this machine**, whose profile `.env` already contains `QONTO_API_KEY`; M6 incorporates that narrower live authority. It does not authorize payments, arbitrary company publication, other tenants' changes or changes to preparation/billing settings.
+Substantial work: new persisted financial data, authenticated RPC, bank credentials, company isolation and user behavior rule out the direct fast path. M1–M6 were implemented in `feat/qonto-company-connection`, `~/worktrees/mrcall-desktop-qonto`; M7 integrates that reviewed delta into main. Do not import the additional-mailboxes branch. Its encrypted credential pattern is a reference only.
+The approved brief governs M1–M5. The subsequent operator instruction authorizes updating and testing **support's existing remote-engine profile on this machine**, whose profile `.env` already contains `QONTO_API_KEY`; M6 incorporates that narrower live authority. It does not authorize payments, arbitrary company publication, other tenants' changes or changes to preparation/billing settings.
 The lead owns integration and rollout. Engine and app work belong to this repository. A fresh reviewer approves this plan before execution; every milestone receives a fresh integration review before dependent work starts. Repair and re-review with the same reviewer for that gate. A separate fresh reviewer handles final end-to-end acceptance.
 
 ## Decided architecture
@@ -46,7 +46,7 @@ On `main` credentials arrive only as typed request arguments: `credential_source
 Qonto requires organization login and secret in `Authorization: <login>:<key>`; this is not Base64 Basic authentication. [Official authentication](https://docs.qonto.com/get-started/business-api/authentication/api-key).
 - Preferred bootstrap variables: `QONTO_API_LOGIN` and `QONTO_API_KEY`. Read only on an explicit `qonto.test(credential_source="bootstrap")` or matching connect. No automatic connection/ingestion at boot. A key alone produces `login_required`; do not guess the login from company/email names.
 - Support's existing profile `.env` is an authorized bootstrap source. If its key field contains exactly a valid combined `login:key` header value, split it in memory with strict validation; reject malformed/ambiguous values and conflicting separate login. Report only availability/classification, never values or lengths. A bare key still needs login.
-- Development file is `/home/mal/worktrees/mrcall-desktop-qonto/.env.qonto`, explicitly ignored and selected using `QONTO_BOOTSTRAP_ENV_FILE` at local engine launch. Only the two credential fields are parsed, with dotenv interpolation disabled; never source the file as shell code. This developer override is disabled on hosted engines. Hosted bootstrap reads only that daemon's active profile `.env`.
+- Development file is `~/worktrees/mrcall-desktop-qonto/.env.qonto`, explicitly ignored and selected using `QONTO_BOOTSTRAP_ENV_FILE` at local engine launch. Only the two credential fields are parsed, with dotenv interpolation disabled; never source the file as shell code. This developer override is disabled on hosted engines. Hosted bootstrap reads only that daemon's active profile `.env`.
 - Keep bootstrap/key fields out of all three Settings/onboarding allowlists, `settings.get_secret`, config diagnostics and provisioning. Add explicit deny/redaction guards so future schema edits cannot expose them. `qonto.status` returns bootstrap availability only. Dedicated RPC credential arguments are both treated as secrets; safe exception mapping strips provider bodies, SQL parameters and HTTP headers.
 - Test holds credentials in request memory only and returns company/accounts plus an opaque expiring confirmation challenge bound to the context and credential fingerprint. Connect consumes that challenge, re-probes, checks authority/account confirmation and encrypts both login/key before writing. Editing credentials invalidates the challenge. Save clears renderer secret state.
 - Use direct Fernet, never the locally fail-open `utils/encryption.py` encrypt/decrypt functions. Local key: atomic exclusive creation of a 0600 file in the private profile, persisted/fsynced before ciphertext; serialize first creation and reject symlinks/unsafe permissions. Hosted key: existing tenant-injected `ENCRYPTION_KEY`, never generate/read root secrets as an application fallback. Missing/invalid/wrong key fails closed. Extend hosted rekey enumeration for the new ciphertext column.
@@ -135,7 +135,7 @@ Qonto requires organization login and secret in `Authorization: <login>:<key>`; 
 ## Current support deployment and acceptance
 
 The implementation originated in `feat/qonto-company-connection` at
-`/home/mal/worktrees/mrcall-desktop-qonto`. M7 integrates its reviewed source into
+`~/worktrees/mrcall-desktop-qonto`. M7 integrates its reviewed source into
 the main working checkout on top of `1198a6b` (published app version 0.1.53),
 including the Firebase default correction. The operator's M7 integration
 instruction authorizes a scoped local commit after final review; no push,

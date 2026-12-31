@@ -146,7 +146,7 @@ person_identifiers
   owner_id      str index
   blob_id       fk Blob.id
   kind          str          # 'email' | 'phone' | 'lid' | 'name_norm'
-  value         str          # 'contact@example.com', '+393330000000', '19095575629933@lid', 'john smith'
+  value         str          # 'contact@example.com', '+393330000000', '1234567890123@lid', 'john smith'
   created_at    datetime
   unique (owner_id, kind, value, blob_id)
 ```
@@ -281,8 +281,8 @@ Split into three landings:
   including 3 mock-based end-to-end Phase 1b scenarios (priority,
   fallback on LLM-INSERT, no-match → create).
 - ✅ Live verification 2026-05-08 update on gmail profile: 1 of 8
-  emails captured an identifier match (Examplepharma `5491bb51` +
-  `5b6075e3` — two duplicate company blobs cosine alone would have
+  emails captured an identifier match (an outside company —
+  two duplicate company blobs cosine alone would have
   missed).
 
 **1c — identifier-clustered `reconsolidate_now`** (commit `6ae8a5fa`,
@@ -297,9 +297,9 @@ Split into three landings:
 - ✅ Tests: 13 new tests covering migrate per-table semantics,
   cluster builder edge cases, end-to-end mock-based scenarios.
 - ✅ Live impact:
-   - `support@example.com`: 805 → 307 (-62%, 498 dups merged across 10 cap-50 runs).
-   - `you.work@example.com`: 731 → 315 (-57%, 416 dups merged across 9 runs).
-   - `you.personal@example.com`: pending — Mario clicks Settings → Maintenance → "Reconsolidate memory" (Firebase session needed).
+   - Support mailbox: 805 → 307 (-62%, 498 dups merged across 10 cap-50 runs).
+   - A staff member’s work mailbox: 731 → 315 (-57%, 416 dups merged across 9 runs).
+   - A staff member’s personal mailbox: pending — Mario clicks Settings → Maintenance → "Reconsolidate memory" (Firebase session needed).
 
 **What 1c does NOT do**: pure name-only typos (`Smith` vs `Smith`)
 remain — same as before, no regression. The `groups_examined` counter
@@ -329,7 +329,7 @@ discovered during live verification. Full engine-side description in
 - ✅ Pipeline step [3/5] iterates email AND WhatsApp; `[update.summary]` log line carries `wa_memory=` alongside `memory=`.
 - ✅ Parser hardening (discovered during live test): `_normalise_phone` rejects inputs containing `@`; `_parse_identifiers_block` reroutes `Phone: X@lid` mislabels into kind `lid`.
 - ✅ Tests: 28 new cases across `tests/storage/test_whatsapp_blobs.py` (9), `tests/workers/test_memory_whatsapp.py` (14), `tests/agents/test_memory_message_trainer.py` (9). Plus 1 update to `tests/workers/test_person_identifiers.py` for the new `whatsapp_blobs_migrated` key in `migrate_blob_references`.
-- ✅ Live-verified on gmail profile (`HxiZh…`): 106 of 106 WhatsApp 1-on-1 messages processed cleanly, 0 LID-as-phone in `person_identifiers`, first cross-channel blob landed (`EXAMPLE SPA` n_em=1 + n_wa=1; Jane Doe #HISTORY combining MrCall calls 2024–2026 and WhatsApp 2026-05).
+- ✅ Live-verified on gmail profile (`HxiZh…`): 106 of 106 WhatsApp 1-on-1 messages processed cleanly, 0 LID-as-phone in `person_identifiers`, first cross-channel blob landed (an outside company n_em=1 + n_wa=1; one contact’s #HISTORY combining MrCall calls 2024–2026 and WhatsApp 2026-05).
 
 Discrepancy vs. the original brief: this phase landed as ONE commit rather than the originally-planned 2a/2b/2c sub-commits — the three are functionally indivisible (none of them works without the others) so the unified landing matches the deployment reality.
 

@@ -15,7 +15,7 @@ POST /mrcall/v1/{realm}/atom/{business_id}/outbound
 auth: <current Firebase token>
 Content-Type: application/json
 
-{"toNumber": "390289040671"}
+{"toNumber": "390200000001"}
 ```
 
 Formatting separators and an initial plus are removed; national leading zeros are retained. Malformed input, leading-zero national input and the dashboard's blocked Italian destination prefixes are refused before HTTP. The caller must supply the country code; digit syntax alone cannot distinguish every national number from an international one. The client rejects arbitrary variable, contact and caller ID overrides.

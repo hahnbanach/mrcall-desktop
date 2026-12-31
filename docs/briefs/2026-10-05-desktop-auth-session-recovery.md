@@ -1,6 +1,6 @@
 # Prevent stale desktop authentication after logout, sleep and relogin
 
-The CTO reports Remote Mario Gmail timing out, then refusing its newly logged-in
+The CTO reports the personal Gmail profile timing out in Remote mode, then refusing its newly logged-in
 identity with HTTP 403. The daemon's route, startup owner and read-only live
 owner metadata all match the intended Firebase UID. Full desktop exit/reopen
 restores the connection. This establishes a desktop session-state discrepancy;

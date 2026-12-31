@@ -31,7 +31,7 @@ memory write. SQLite readback confirmed the synthetic entity and its initial
 value. Correction, replay, recognition across distinct sources and fresh-client
 retrieval remain open in the [delivery plan](../execution-plans/2026-12-03-memory-quality.md).
 
-Private evidence: `/home/mal/.local/state/codex-evidence/memory-quality-20261203-8vo8nn7r/`.
+Private evidence: `~/.local/state/codex-evidence/memory-quality-20261203-8vo8nn7r/`.
 Start with `result-summary.json`, `audit-summary.json`,
 `after-create-verification.json`, `create.stdout`, `provider-account-read.json`
 and `regressions/result.json`. Raw company material stays private.

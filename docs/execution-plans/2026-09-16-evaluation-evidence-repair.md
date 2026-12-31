@@ -34,8 +34,8 @@ Brief: [reviewable evidence](../briefs/2026-09-16-evaluation-evidence-repair.md)
 - The preparer reproduces all 180 archived labels, masked outputs and identity
   mappings byte-equivalently as JSON values, adding complete evidence bundles
   in a separate private directory. Original packs are unchanged.
-- Nine targeted version 2 reviews cover all three K3 arms on payment, Dominique
-  and SCASO. Exact source/output quotations and full section coverage validate.
+- Nine targeted version 2 reviews cover all three K3 arms on payment, the label-route inquiry
+  and the suspicious-buyer case. Exact source/output quotations and full section coverage validate.
 - A private 180-output queue links every historical allegation to complete
   captured context and output. It labels allegations as superseded assessments,
   not established errors.

@@ -8,7 +8,7 @@ Date: 2026-03-31
 
 ### Problem
 
-`/email search sorvillo` returns a deprecation message pointing to `/agent email run`,
+`/email search <contact-surname>` returns a deprecation message pointing to `/agent email run`,
 which requires an LLM API key. A simple DB search should not need LLM.
 
 ### Root Cause
@@ -36,7 +36,7 @@ a GIN index (`idx_emails_fts_document`), so PostgreSQL full-text search is ready
 - Return formatted results: date, from, subject, snippet (first 120 chars).
   Include `ts_headline()` for query term highlighting in snippet.
 - Also add ILIKE fallback on `from_email` and `from_name` when query looks like
-  a person name (no spaces, single token) -- covers the "sorvillo" case where
+  a person name (no spaces, single token) -- covers the single-surname case where
   the name may not appear in subject/body.
 - Follow the existing pattern in `handle_email()` for session handling and
   owner_id filtering.
@@ -48,7 +48,7 @@ a GIN index (`idx_emails_fts_document`), so PostgreSQL full-text search is ready
 **Testing:**
 
 - `python -m pytest tests/ -k email` (existing tests still pass)
-- Manual: `/email search sorvillo`, `/email search contratto --days 30`,
+- Manual: `/email search <contact-surname>`, `/email search contratto --days 30`,
   `/email search invoice --from mario --limit 5`
 
 ---
@@ -57,8 +57,8 @@ a GIN index (`idx_emails_fts_document`), so PostgreSQL full-text search is ready
 
 ### Problem
 
-After syncing 307 new emails, task count stays at 11. The "Cancellare abbonamento"
-email from Antonio Sorvillo is in the DB but no task was created.
+After syncing 307 new emails, task count stays at 11. The subscription-cancellation
+email from a customer is in the DB but no task was created.
 
 ### Root Cause
 

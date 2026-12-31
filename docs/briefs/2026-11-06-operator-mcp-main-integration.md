@@ -25,7 +25,7 @@ paid admission remain separate. No user's current connection needs replacement.
   changing shared files or imply those milestones are adopted by this work.
 
 The prior source-integration evidence root is
-`/home/mal/.local/state/codex-evidence/operator-app-connect-20261012/b2-core/source-integration-20261106`.
+`~/.local/state/codex-evidence/operator-app-connect-20261012/b2-core/source-integration-20261106`.
 This work uses sibling `main-integration-20261106`. Reuse exact source hashes,
 reviews, native-client evidence and concluded tests. No historical debugging or
 installed-source export is needed.

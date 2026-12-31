@@ -302,7 +302,7 @@ replaces that runtime path; this record is not a set of implementation steps.
 
 This supersedes earlier requirements for a funded MrCall business and the earlier
 provider-change prohibition. The user explicitly selected the dedicated OpenAI
-key/project at `/home/mal/.config/mrcall/gpt-live-test.env` for the backend too.
+key/project at `~/.config/mrcall/gpt-live-test.env` for the backend too.
 Use the latest verified models: `gpt-live-1` voice and `gpt-6-sol` backend, with
 Responses function calling. Never select obsolete models for implementation
 convenience. Official model and function-calling references are in the brief.
@@ -1214,7 +1214,7 @@ commits unless explicitly requested.
 
 ## Isolated provisioning record — 2026-09-23
 
-- OpenAI credential reference: `/home/mal/.config/mrcall/gpt-live-test.env`
+- OpenAI credential reference: `~/.config/mrcall/gpt-live-test.env`
   (mode 600, outside Git). Read-only models request returned 200 and included
   `gpt-live-1`. [Published GPT-Live price](https://developers.openai.com/api/docs/models/gpt-live-1)
   checked at USD0.05/minute, per-second billing; carrier rates are recorded below.
@@ -1225,7 +1225,7 @@ commits unless explicitly requested.
   AI data improvement off. Linked only that number and verified the resulting
   mapping. The existing shared test and production applications were not edited.
 - Dedicated app private-key reference:
-  `/home/mal/.config/mrcall/gpt-live-vonage.key` (mode 600, outside Git).
+  `~/.config/mrcall/gpt-live-vonage.key` (mode 600, outside Git).
 - The operator supplied `VONAGE_SIGNATURE_SECRET` in the same private test env
   file; presence and mode 600 were verified without printing the value. Local
   synthetic signature/tampering checks with that configured secret pass; this
@@ -1238,7 +1238,7 @@ commits unless explicitly requested.
   succeeded; cryptographic ID-token verification matched the chosen UID, and
   read-only MrCall bounded capabilities returned 200 with the expected protocol.
   No ID or refresh token was persisted, and no inference/debit was requested.
-- Private operational note: `/home/mal/.config/mrcall/gpt-live-m1/PREFLIGHT.md`.
+- Private operational note: `~/.config/mrcall/gpt-live-m1/PREFLIGHT.md`.
   The UID-keyed configuration is under that directory's `profiles/`,
   outside the normal profile root, with no customer DB/mail/memory or copied
   tokens. Engine billing is explicitly MrCall, engine daily budget zero,

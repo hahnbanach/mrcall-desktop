@@ -1,6 +1,6 @@
 # R5: correct the acceptance sync owner and remove its invisible mail rows
 
-The CTO authorizes a native engine sync for Mario Gmail, cleanup of only
+The CTO authorizes a native engine sync for the personal Gmail profile, cleanup of only
 mail rows written under the Firebase UID by the R4/R5 acceptance script,
 correction of that script to use `get_owner_id()`, and deployment of
 `d30e5680` through the installed reconcile service.
@@ -12,7 +12,7 @@ mailbox without changing engine identity contracts.
 
 Acceptance:
 
-- Report native Mario Gmail sync success and new-message count from the
+- Report native sync success and new-message count for the personal Gmail profile from the
   engine's real CLI, under its daemon user/runtime and hosted constraints.
 - Inventory every profile on which the erroneous script ran; expose only
   UID-owner and email-owner mail counts, never addresses or message data.

@@ -14,9 +14,9 @@ The [brief](../briefs/2026-09-10-desktop-to-operator-onboarding.md) and the
 kernel slice brief passed independent review after clarifying that descriptor
 secrets are excluded from templates, but non-secret identity metadata is allowed.
 
-- Desktop worktree: `/home/mal/worktrees/mrcall-desktop-operator-setup`, branch
+- Desktop worktree: `~/worktrees/mrcall-desktop-operator-setup`, branch
   `feat/operator-setup-ux`, baseline `9ea3dae`.
-- Kernel worktree: `/home/mal/worktrees/cs-kernel-operator-setup`, same branch
+- Kernel worktree: `~/worktrees/cs-kernel-operator-setup`, same branch
   name in its repository, baseline `7d8d3f0`.
 - Desktop typecheck baseline passes after the standard postinstall helper
   creates the ignored empty OAuth-secret example (no real secret copied).

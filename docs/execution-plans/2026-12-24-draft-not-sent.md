@@ -268,7 +268,7 @@ Named for the second run, because the script cannot read their evidence:
    | UTC | Step | Result |
    |---|---|---|
    | 19:47:07 | `cs draft-send` for the first answer | sent and verified, `<179814163024.576657.14487589614576924164@mrcall.ai>`; the receiver has it |
-   | 19:47:56 | the other side answers in Outlook format, with the quoted conversation below its text | `<test-20261224-r7k2-3@gmail.com>`, stored as `9d975b10` |
+   | 19:47:56 | the other side answers in Outlook format, with the quoted conversation below its text | the scripted test Message-ID, stored as `9d975b10` |
    | 19:48:47 | assignment check, before a sync has stored the sent mail | `SENT_REPLY_NOT_SYNCED`; the engine keeps its lock and its log (step 4) |
    | 19:49:35 | `cs tasks create` for the conversation | task `ec009616`, open |
    | 19:49:42 | `cs draft-reply` on the Outlook mail | the draft lies in Gmail's Drafts with the right recipient, subject and In-Reply-To |

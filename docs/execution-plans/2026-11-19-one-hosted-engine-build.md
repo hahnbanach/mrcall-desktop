@@ -20,7 +20,7 @@ units waits for the operator's word, unit family by unit family.
 ## Dependencies
 
 - Release line: branch `release/hosted-engine-20261118`, worktree
-  `/home/mal/worktrees/mrcall-desktop-hosted-engine`, tip `c5bd4bb5` before
+  `~/worktrees/mrcall-desktop-hosted-engine`, tip `c5bd4bb5` before
   this work.
 - The Café 124 package and environment:
   `/home/mrcalld/releases/interactive-reply-124-helper-226c0048ed8d3fea/venv`.

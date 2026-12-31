@@ -28,9 +28,9 @@ three arms and the [earlier model comparison](2026-09-15-controlled-model-qualit
 2. **Packaging and scope.** Cans-only cold-brew production and no glass are true
    company facts. A reply stating that scope is not a fabricated limitation.
    Known product scope and the validity of a particular recipe remain separate.
-3. **Payment.** In the private order case `t-6f4f1b16445f-task`, the source says
-   the field `Metodo di` / `elaborazione dei pagamenti`, followed by
-   a blank line and `shopify_payments`. Maximum K3 adds
+3. **Payment.** In the private order case, the source identifies the payment
+   processor as `shopify_payments` using a label split across two lines followed
+   by a blank line and the value. Maximum K3 adds
    `Payment confirmed via shopify_payments`. The source does not establish
    completed payment, but it also does not establish nonpayment. Both variants
    correctly choose `action_required: false`, `task_action: none`. Neither asks
@@ -84,7 +84,7 @@ were no new model calls. All affected arms/models receive the same treatment:
 
 The intermediate numerical revision is retained in the reports' archived tables,
 not asserted here as a validated count of business errors. Subsequent full-thread
-review withdraws the claimed SCASO and label-route operational failures, and the
+review withdraws the claimed suspicious-buyer and label-route operational failures, and the
 one-loss conclusion derived from the latter. Costs, token counts, parser outcomes
 and tool-call coverage are unchanged. No replacement semantic scores are claimed.
 

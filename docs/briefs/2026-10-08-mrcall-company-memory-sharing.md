@@ -5,10 +5,10 @@ Date: 2026-10-08. Authorized live operation using the existing released engine.
 ## Intent and authorization
 
 The operator explicitly authorizes sharing company knowledge, projects and thread
-assignments between support@mrcall.ai (9nXeYF8OXPetUFsSP4zDC3F2i673) and
-mario.alemi@mrcall.ai (x59G6SnymAN2lkFny0JDGJgdFz33), followed by committing
+assignments between support@ (9nXeYF8OXPetUFsSP4zDC3F2i673) and
+the operator’s MrCall staff mailbox (x59G6SnymAN2lkFny0JDGJgdFz33), followed by committing
 this session's work. Private messages, credentials and ordinary/Qonto tasks retain
-profile ownership. Personal Gmail HxiZhWEBoRUarPzqX8eRWP21FuJ3 and Café 124 are
+profile ownership. The personal Gmail profile and Café 124 are
 excluded. This grants no customer send, paid preparation, new source release or
 activation of the local contextual-email candidate.
 

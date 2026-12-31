@@ -32,7 +32,7 @@ Signed/notarized artifact production passed. The user reports frozen initial
 Settings controls; the [startup recovery plan](2026-10-16-stripe-startup-recovery.md)
 owns the replacement. Successful installed Electron and real restricted-key
 Stripe reads remain unverified. Hosted activation was separately authorized
-and verified for Mario Gmail only in HB
+and verified for the personal Gmail profile only in HB
 `docs/execution-plans/2026-10-16-stripe-remote-test.md`.
 No release tag or hosted activation is implied. Discard this isolated
 candidate branch to roll back source; Stripe Disconnect removes a saved key,

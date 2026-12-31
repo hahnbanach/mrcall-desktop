@@ -253,7 +253,7 @@ authorization after verified local completion.
 
 ## Local delivery evidence and gate disposition
 
-Evidence root: `/home/mal/.local/state/codex-evidence/fanout-recovery-20261008/generic-chat-assignment/`.
+Evidence root: `~/.local/state/codex-evidence/fanout-recovery-20261008/generic-chat-assignment/`.
 The approved brief and plan copies, original rejected reports and actual command
 outputs remain there; they are not reconstructed from the final prose.
 

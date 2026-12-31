@@ -33,10 +33,10 @@ brief: ../briefs/2026-12-17-saved-model-retirement.md
 | Profile | Engine | Provider (unchanged) | Preset before → after | Model lines removed | Roles that cannot run, before → after |
 |---|---|---|---|---|---|
 | Support `9nXe…` | dev79 | anthropic | unset custom → balanced | six `MODEL_*` and `ANTHROPIC_MODEL` = `claude-sonnet-4-5`; `DEFAULT_MODEL`, `OPENROUTER_MODEL`, `MRCALL_CREDITS_MODEL` | all 16 → none |
-| Mario Café `C06x…` | dev79 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` (`claude-opus-5`) | NARRATION → NARRATION (pre-existing table gap) |
+| the Café 124 operator mailbox `C06x…` | dev79 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` (`claude-opus-5`) | NARRATION → NARRATION (pre-existing table gap) |
 | Production `Gn9I…` | dev79 | openrouter | custom → economy | six `MODEL_*`, `OPENROUTER_MODEL`, `MRCALL_CREDITS_MODEL` (`moonshotai/kimi-k3`, still priced); `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | none → none |
-| Mario gmail `HxiZ…` | dev16 | mrcall | unset custom → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
-| Mario mrcall.ai `x59G…` | dev16 | anthropic | unset custom → balanced | `MODEL_MEMORY_EXTRACT` (`claude-sonnet-5`, still priced), `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
+| the personal Gmail profile `HxiZ…` | dev16 | mrcall | unset custom → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
+| the MrCall staff mailbox `x59G…` | dev16 | anthropic | unset custom → balanced | `MODEL_MEMORY_EXTRACT` (`claude-sonnet-5`, still priced), `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
 | Riccardo `YZNI…` | dev16 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
 | Ivan `ZwpL…` | dev16 | anthropic | economy → economy | `ANTHROPIC_MODEL`, `DEFAULT_MODEL` | not cleaned here (dev16) |
 
@@ -51,14 +51,14 @@ model for NARRATION.
 ### M1 — clean the three dev79 profiles (unblocks Support now)
 
 1. Back up each `.env` byte for byte to the evidence directory (mode 700).
-2. Apply the script with the explicit ids of Support, Mario Café and
+2. Apply the script with the explicit ids of Support, the Café 124 operator mailbox and
    Production: drop the model
    lines, write `LLM_PROVIDER` and `LLM_MODEL_PRESET`, keep owner, group and
    mode, write through a temporary file and `os.replace`. The script refuses a
    profile whose evaluation shows a regression.
 3. Verify: re-read each file (key names, provider and preset only); compare
    uid, gid and mode with the values the record took before the rewrite; re-run the evaluation and require zero
-   roles that cannot run, except NARRATION on Mario Café.
+   roles that cannot run, except NARRATION on the Café 124 operator mailbox.
 4. Support acceptance through its running daemon: trigger the daemon's own
    update cycle (or wait for its next tick), then require new memory
    processing and merge-gate requests that settle as paid usage, and no new
@@ -93,7 +93,7 @@ model for NARRATION.
 2. Build the immutable release under `/home/mrcalld/releases/` the way
    `dev79` was built (hardlinked copy of the previous release, `engine/zylch`
    replaced from `git archive` of the tag, byte comparison recorded).
-3. Point the Support, Production and Mario Café drop-ins at it, keeping
+3. Point the Support, Production and the Café 124 operator mailbox drop-ins at it, keeping
    Production's `--operator-config`; daemon reload; restart; confirm
    `active (running)` and the startup log.
 4. Final-user checks: one real chat turn on Support runs the CHAT role's
@@ -126,7 +126,7 @@ Evidence directory (outside Git, mode 700):
   `anthropic`/`balanced`, 12 roles on `claude-sonnet-5-5` and 4 on
   `claude-opus-5-5`, none paused. Production `openrouter`/`economy`, every role
   on its economy table pick, chat `anthropic/claude-sonnet-5.5`, none paused.
-  Mario Café `anthropic`/`economy`, chat `claude-sonnet-5-5`, NARRATION paused
+  the Café 124 operator mailbox `anthropic`/`economy`, chat `claude-sonnet-5-5`, NARRATION paused
   as before.
 - Support has automatic processing off, so one explicit bounded run
   (`preparation.resume`, 25 items) went through its daemon
@@ -172,7 +172,7 @@ Evidence directory (outside Git, mode 700):
 - Each unit has one new drop-in,
   `<dev80 memory-list drop-in>.saved-model-20261217.conf`, which sorts last;
   removing it returns the unit to dev80. Restarts (UTC): Support 17:53:31,
-  Mario Café 17:55:54, Production 17:56:18 (with `--operator-config`). All
+  the Café 124 operator mailbox 17:55:54, Production 17:56:18 (with `--operator-config`). All
   three are `active (running)` and answer `usage.today` with the policies
   recorded under M1.
 - Final-user check: a real Support chat turn through the `mrcall-cs` client

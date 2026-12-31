@@ -239,7 +239,7 @@ not an assumption that the current transport already supports it.
   existing caller-disclosure rules and private ledger/archive. Any later
   grounding-specific instruction/config change must be named in the reviewed
   plan; this brief changes no running voice configuration.
-- No StarChat transcript upload; no personal profile of mal; no secret,
+- No StarChat transcript upload; no operator personal profile; no secret,
   company capability or unselected facts in logs, repository or model input.
   Firebase ID tokens stay in memory. Company/profile binding is enforced before
   both initial context and later tool results leave the engine.

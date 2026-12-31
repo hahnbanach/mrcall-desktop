@@ -14,7 +14,7 @@ runtime and carrier cutover still need a current plan.
 
 <!-- doc-scope:start -->
 Scope: historical implementation plan and operator procedure for the original
-GPT-Live pilot proposed for production@cafe124.it on +390289047081. Its number
+GPT-Live pilot proposed for production@ on +390289047081. Its number
 and business-creation steps are superseded; the paired UX brief remains the
 product intent.
 <!-- doc-scope:end -->
@@ -44,7 +44,7 @@ the service-number inventory inconsistent.
 
 ## Implementation scope
 
-The target is the existing `production@cafe124.it` account, not a rollout to
+The target is the existing `production@` account, not a rollout to
 all hosted engines. Start with one explicitly bound business, number and
 UID-keyed profile in a dedicated voice process. Do not switch process-global
 profile settings between customers. Desktop checkout, Electron preview and
@@ -173,7 +173,7 @@ telephone behavior.
 
 ## Historical procedure and stop conditions
 
-1. **Read-only identity and inventory.** Resolve `production@cafe124.it` to
+1. **Read-only identity and inventory.** Resolve `production@` to
    its immutable Firebase UID. Read its existing StarChat businesses,
    subscription and credit state, and the number's test and production
    service-number rows. Confirm that no business owns the number. Record the

@@ -3,7 +3,7 @@
 <!-- doc-scope:start -->
 Scope: current engine capabilities, verified deployment and unresolved work.
 Durable references are routed by [README.md](README.md); historical snapshots
-are preserved verbatim in [active-context-archive.md](active-context-archive.md).
+are preserved with privacy edits in [active-context-archive.md](active-context-archive.md).
 <!-- doc-scope:end -->
 
 ## State now

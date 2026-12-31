@@ -2,7 +2,7 @@
 
 **Data**: 2026-03-31
 **Tester**: Claude (QA Engineer)
-**Account test**: support@example.com (Firebase UID: REDACTED-FIREBASE-UID)
+**Account test**: casella support (Firebase UID: REDACTED-FIREBASE-UID)
 **Ambiente**: Docker locale → Railway DB di produzione
 **Email analizzate**: 193 (DB) + 5014 totali (IMAP), 148 non-notification negli ultimi 30 giorni
 
@@ -48,36 +48,36 @@ Due migration con ID `0002` (`add_business_id_to_background_jobs` e `add_error_l
 
 ### Valutazione complessiva: **ECCELLENTE**
 
-Cross-reference con le email reali (IMAP) di support@example.com:
+Cross-reference con le email reali (IMAP) della casella support:
 
 | Contatto | Task Zylch | Priorità | Accuratezza |
 |----------|-----------|----------|-------------|
-| Mark Wilson (Acme Dental) | 3 issue: email mancanti, WhatsApp, iPhone 17 | MEDIUM | ✅ Corretto, draft dettagliato |
-| Paul Jones | Hallucination AI, necessità istruzioni config | MEDIUM | ✅ Corretto, riconosce thread di 2 mesi |
-| David Miller (Gamma Srl) | Cambio comportamento AI, domanda voci custom | MEDIUM | ✅ Corretto |
-| Frank Harris (Beta Dental) | 3 issue tecniche, draft pronto | MEDIUM | ✅ Corretto |
-| Delta Srl | Consulenza da schedulare | MEDIUM | ✅ Corretto |
-| Peter Clark | Richiesta prefisso 081 | MEDIUM | ✅ Corretto, riconosce trial customer |
-| Acme Corp (Laura) | 5+ richieste dettagliate, conversione in corso | MEDIUM | ✅ **Eccellente** — riconosce momento conversione |
-| Nancy Adams | Config rotta senza preavviso, furiosa | MEDIUM | ✅ Corretto |
-| Kevin Scott | Internship, da inoltrare | LOW | ✅ Corretto, non è support |
-| Steve Young (Zeta Show) | Pacchetto custom €500 | LOW | ✅ Corretto |
-| George Hall | Riattivazione con domande piano | LOW | ✅ Corretto |
+| Contatto A (studio dentistico) | 3 issue: email mancanti, WhatsApp, iPhone 17 | MEDIUM | ✅ Corretto, draft dettagliato |
+| Contatto B | Hallucination AI, necessità istruzioni config | MEDIUM | ✅ Corretto, riconosce thread di 2 mesi |
+| Contatto C (azienda cliente) | Cambio comportamento AI, domanda voci custom | MEDIUM | ✅ Corretto |
+| Contatto D (studio dentistico) | 3 issue tecniche, draft pronto | MEDIUM | ✅ Corretto |
+| Azienda E | Consulenza da schedulare | MEDIUM | ✅ Corretto |
+| Contatto F | Richiesta prefisso 081 | MEDIUM | ✅ Corretto, riconosce trial customer |
+| Azienda G (referente) | 5+ richieste dettagliate, conversione in corso | MEDIUM | ✅ **Eccellente** — riconosce momento conversione |
+| Contatto H | Config rotta senza preavviso, furiosa | MEDIUM | ✅ Corretto |
+| Candidato I | Internship, da inoltrare | LOW | ✅ Corretto, non è support |
+| Contatto J (azienda cliente) | Pacchetto custom €500 | LOW | ✅ Corretto |
+| Contatto K | Riattivazione con domande piano | LOW | ✅ Corretto |
 
 **False Positive**: 0
-**False Negative**: Henry King (cancellazione abbonamento) — ma email del 30-31 marzo, fuori finestra sync (fino al 27)
+**False Negative**: Contatto L (cancellazione abbonamento) — ma email del 30-31 marzo, fuori finestra sync (fino al 27)
 
 **Draft email**: Presenti per 6/11 task. Qualità media-alta, tono corretto (professionale, empatico), ma a volte troppo lunghi.
 
 ### Punti di forza:
 - **Aggregazione thread**: più email dello stesso contatto → 1 task. Funziona benissimo.
-- **Contesto storico**: riconosce thread lunghi (Paul Jones ~2 mesi), promesse passate (sconto €15 Hall)
+- **Contesto storico**: riconosce thread lunghi (Contatto B ~2 mesi), promesse passate (sconto €15 al contatto K)
 - **Prioritizzazione**: coerente, anche se tendenzialmente troppo "MEDIUM" (nessun HIGH)
 - **Draft automatici**: pronti all'uso, risparmiano tempo significativo
 
 ### Punti deboli:
-- **Tutte le priorità MEDIUM**: manca granularità. Adams (furiosa) e Delta Srl (nuova consulenza) non dovrebbero avere la stessa priorità
-- **Nessun task HIGH**: per un support team, Adams e Wright (errore pagamento) dovrebbero essere HIGH
+- **Tutte le priorità MEDIUM**: manca granularità. Il contatto H (furioso) e Azienda E (nuova consulenza) non dovrebbero avere la stessa priorità
+- **Nessun task HIGH**: per un support team, il contatto H e un altro cliente (errore pagamento) dovrebbero essere HIGH
 
 ## 4. Qualità Memoria
 
@@ -85,8 +85,8 @@ Cross-reference con le email reali (IMAP) di support@example.com:
 
 La memoria contiene 49 blob, ma sono quasi tutti **template di risposta** (pattern di email support), non informazioni sulle persone/entità.
 
-- `/memory search "Nancy Adams"` → restituisce template generici, score 0.20
-- Non ci sono blob tipo "Nancy Adams è dermatologa a [città], cliente dal [data], usa il numero 333..."
+- `/memory search "Contatto H"` → restituisce template generici, score 0.20
+- Non ci sono blob tipo "Contatto H esercita una professione in [città], cliente dal [data], usa [numero telefonico]"
 - La memoria funziona come **knowledge base di template email**, non come **relationship intelligence**
 
 Questo è un problema architetturale: il memory processing (`/agent memory run email`) sta estraendo pattern di risposta invece di fatti sulle persone.
@@ -112,7 +112,7 @@ La sync mostra "10%" e poi nulla per minuti. Dovrebbe mostrare conteggio email s
 Tutti MEDIUM. Un utente con 11 task non sa da dove cominciare. Servono HIGH/CRITICAL per i casi urgenti.
 
 ### UX-005: Memoria non utile per lookup persone
-`/memory search` dovrebbe restituire info sulla persona, non template di email. L'utente chiede "chi è Nancy Adams?" e riceve un template generico.
+`/memory search` dovrebbe restituire info sulla persona, non template di email. L'utente chiede "chi è Contatto H?" e riceve un template generico.
 
 ### UX-006: Token Firebase scade in 1 ora
 Per test automatici e CLI long-running, il token scade troppo presto. Il refresh token esiste ma non c'è auto-refresh nel client.
@@ -142,16 +142,16 @@ Un utente che deploya Zylch fresh non può connettersi a nulla. Manca seed autom
 
 ## Appendice: Ground Truth (IMAP)
 
-Email analizzate via IMAP diretto a support@example.com:
+Email analizzate via IMAP diretto alla casella support:
 - 5014 email totali in INBOX
 - 409 negli ultimi 30 giorni
 - 148 non-notification (escluse MrCall transactional)
 - 71 nell'ultima settimana
 
 Top mittenti (ultimi 30 giorni):
-- Steve Young (Epsilon Group/Zeta Show): 9 email
-- Theta Immobiliare: 5 email
-- Acme Corp: 5 email
-- George Hall: 5 email
-- Paul Jones: 4 email
-- Iota Srl: 4 email
+- Contatto J (gruppo cliente): 9 email
+- Azienda del settore immobiliare: 5 email
+- Azienda G: 5 email
+- Contatto K: 5 email
+- Contatto B: 4 email
+- Altra azienda: 4 email

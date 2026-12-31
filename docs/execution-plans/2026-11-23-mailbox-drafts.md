@@ -8,13 +8,13 @@ owners: [lead, engine, desktop]
 # Desktop mailbox draft implementation
 
 The governing plan is HB's November 23 mailbox draft plan at
-`/home/mal/hb/docs/execution-plans/2026-11-23-drafts-live-in-the-mailbox.md`.
+`~/hb/docs/execution-plans/2026-11-23-drafts-live-in-the-mailbox.md`.
 Its reviewed intent and installed acceptance remain binding. The reviewed HB
 November 24 IMAP amendment supersedes the API transport and OAuth dependency.
 
 ## Current candidate
 
-The delivery worktree is `/home/mal/worktrees/mrcall-desktop-mailbox-drafts`, on
+The delivery worktree is `~/worktrees/mrcall-desktop-mailbox-drafts`, on
 `feat/mailbox-drafts-20261123`, based on hosted source `e703c808`. Existing dirty
 base-checkout changes are preserved. The managed instruction refresh is a
 separate commit `b399a564`.
@@ -144,7 +144,7 @@ Native Mac execution and independent Mac signature validation are unverified.
 
 ## Gmail client terminal acceptance — 2026-11-25
 
-Evidence is under `/home/mal/.local/share/mrcall-operational-evidence/2026-11-24/`.
+Evidence is under `~/.local/share/mrcall-operational-evidence/2026-11-24/`.
 The three cases use their own bound identities; none substitutes for the retired
 original M4 draft, ordinary dev16 recipient readback or the failed controlled 518
 case. Browser actions are operator-reported and independently read through the
@@ -317,7 +317,7 @@ Signing is observed. Apple's actual account-agreement refusal leaves it
 unnotarized. The public installer remains v0.1.56. This proves neither native
 Mac execution nor a new public release.
 
-Evidence is under `/home/mal/.local/share/mrcall-operational-evidence/2026-11-24/`:
+Evidence is under `~/.local/share/mrcall-operational-evidence/2026-11-24/`:
 `mailbox-upgrade-dev14/run-20261125T033835231071Z/running-proof.json`,
 `mrcall-ordinary-dev14-20261125/`, `scheduled-hold-controls-20261125/`,
 `normal-full-read-matrix/` and `desktop-stable-dev14-release-assets/`.

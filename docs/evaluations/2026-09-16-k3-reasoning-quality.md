@@ -153,12 +153,12 @@ The archived whole-response and `Usable` counts depend on disputed semantic
 labels. Parser outcomes remain separately reproducible, but combining them with
 those labels does not yield a validated decision-accuracy measure.
 
-The Dominique label-route case does not prove a wrong operational decision:
+The customer label-route case does not prove a wrong operational decision:
 both models create a high-priority reply task, and the customer's latest message
-changes the relevant constraints. The SCASO sender's authenticity is unresolved;
+changes the relevant constraints. The suspicious buyer's authenticity is unresolved;
 both models choose no action, and a prior AI reply does not prove a legitimate
-lead. Neither case establishes the previously asserted maximum-K3 loss. Exact
-source and output excerpts are in the [case review](2026-09-16-disputed-case-review.md).
+lead. Neither case establishes the previously asserted maximum-K3 loss.
+Descriptions of the source and output are in the [case review](2026-09-16-disputed-case-review.md).
 
 This withdraws those conclusions, not every possible output error. Full review
 must apply the same business-truth, source-grounding and action criteria to all

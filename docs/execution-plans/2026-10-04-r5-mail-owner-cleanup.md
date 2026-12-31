@@ -23,9 +23,9 @@ cleanup sources and synthetic guard tests; the lead runs live operations.
    its recorded pre-second-run baseline and independent backup evidence.
    A fresh milestone reviewer must approve this inventory/provenance
    evidence before native sync or cleanup proceeds.
-2. **Native sync on Mario Gmail.** Capture its initial unit environment
+2. **Native sync on the personal Gmail profile.** Capture its initial unit environment
    privately. Under the
-   existing reconcile lock, briefly stop only Mario Gmail so native CLI
+   existing reconcile lock, briefly stop only the personal Gmail profile so native CLI
    can acquire its profile lock. Run the exact installed CLI dispatch
    `-p <uid> sync` as its Unix user and groups in a fresh private mount
    namespace; bind only its dedicated resolver configuration read-only.
@@ -139,7 +139,7 @@ execution results are recorded below after their respective gates.
 
 - Deployment integration: `r5_owner_deploy_review`, **APPROVED**.
   CTO chat retry is pending. Corrected counter smoke test executes as
-  Mario Gmail's daemon user and reports 3,898 email-owner rows.
+  the personal Gmail profile's daemon user and reports 3,898 email-owner rows.
 - Fresh final review: `r5_owner_repair_final_a`, **APPROVED**. The platform
   rejects a
   second fresh reviewer with `agent thread limit reached`. Following the

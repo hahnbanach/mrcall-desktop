@@ -46,16 +46,14 @@ If all are false → NO TASK (thread closed)
 
 **Esempio:**
 ```
-Da: Anna Bianchi <contact@example.com>
-Subject: Your company at TradeShow 2026
+Da: <business developer>
+Subject: <trade show solicitation>
 
-Hi User,
-I hope you're doing well.
+[Generic personalized greeting, followed by a trade-show pitch]
 
-Reaching out from a curation platform where we are organizing...
-• Clean, functional beverages backed by clear science
-• Active ingredients with proven claims
-• Lifestyle formats that scale quickly into retail & D2C
+• [Polished marketing bullet about beverages]
+• [Polished marketing bullet about ingredients]
+• [Polished marketing bullet about retail formats]
 ```
 
 → **NO TASK** (Email 100% AI-generated da business developer che vuole vendere stand)

@@ -1,6 +1,6 @@
 # Recover billing-business selection during sandbox acceptance
 
-R5 is blocked in the signed app: Mario Gmail's paid chat is refused at quote
+R5 is blocked in the signed app: the personal Gmail profile's paid chat is refused at quote
 with `business_id_required`, and the business picker waits on Searching then
 shows no result. The intended business is the CTO's choice, never an operator
 guess. Current host metadata proves missing billing selection and successful

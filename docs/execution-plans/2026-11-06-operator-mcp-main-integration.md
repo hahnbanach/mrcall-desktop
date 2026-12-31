@@ -14,7 +14,7 @@ requires all dependent checks, reviews and coordinated source-only authority. Th
 `plan-file-matrix.json` under the evidence root below. Shared P5 sources and
 installed services remain untouched.
 
-Evidence root: `/home/mal/.local/state/codex-evidence/operator-app-connect-20261012/b2-core/main-integration-20261106`.
+Evidence root: `~/.local/state/codex-evidence/operator-app-connect-20261012/b2-core/main-integration-20261106`.
 Matrix SHA256: `9883028d290f4b14119c0b7710432f01159bedd64580c7d1d7ba702f9bd7c915`.
 The missing task_source_roots baseline probe is not an unconditional inclusion
 requirement: only a selected execution-path dependency would justify adding it.
