@@ -85,6 +85,13 @@ def _error(req_id: Optional[Any], code: int, message: str) -> Dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
 
 
+def _unique_object(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("Duplicate RPC JSON key")
+    return value
+
+
 # Secrets MUST never reach the DEBUG "method=X params=Y" line below —
 # stderr is captured by the renderer's narration pipeline and forwarded to
 # the LLM proxy for summarisation, so anything here ends up in Anthropic's
@@ -226,8 +233,8 @@ async def _dispatch_raw(raw: str, notify: NotifyFn) -> Optional[Dict[str, Any]]:
 
     # Parse
     try:
-        req = json.loads(line)
-    except json.JSONDecodeError as e:
+        req = json.loads(line, object_pairs_hook=_unique_object)
+    except ValueError as e:
         logger.debug(f"[rpc] parse error: {e}")
         return _error(None, PARSE_ERROR, f"Parse error: {e}")
 
@@ -447,7 +454,7 @@ async def dispatch_raw(raw: str, notify: NotifyFn) -> Optional[Dict[str, Any]]:
     from zylch.observability_context import context
 
     try:
-        request = json.loads(raw)
+        request = json.loads(raw, object_pairs_hook=_unique_object)
     except (ValueError, TypeError):
         request = None
     metadata = request.get("diagnostics") if isinstance(request, dict) else None

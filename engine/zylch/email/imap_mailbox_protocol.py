@@ -56,13 +56,14 @@ def _responses(parts) -> list[tuple[bytes, list[bytes]]]:
     return found
 
 
-def _fetch_attributes(metadata: bytes, literals: Sequence[bytes] = ()) -> dict[bytes, Any]:
+def _fetch_attributes(metadata: bytes, literals: Sequence[bytes | tuple[int, bytes]] = (), *, syntax=None) -> dict[bytes, Any]:
     """Parse the bounded text of one imaplib FETCH response, never a literal's content.
 
     imaplib separates literal bytes from the surrounding text. Each {size}
     marker takes the next literal, which is complete only when its length is the
     announced one. Quoted strings decode only IMAP's two quoted escapes;
-    parentheses inside a string remain ordinary data.
+    parentheses inside a string remain ordinary data. The absence recognizer
+    supplies exact wire boundaries and receives the syntax of each attribute.
     """
     pending = iter(literals)
     try:
@@ -79,6 +80,8 @@ def _fetch_attributes(metadata: bytes, literals: Sequence[bytes] = ()) -> dict[b
             start = position
             while position < len(metadata) and metadata[position] == 32:
                 position += 1
+            if syntax is not None and position - start > 1:
+                raise ValueError
             return position != start
 
         def atom():
@@ -106,6 +109,8 @@ def _fetch_attributes(metadata: bytes, literals: Sequence[bytes] = ()) -> dict[b
                 while True:
                     result.append(value(depth + 1))
                     separated = spaces()
+                    if syntax is not None and separated and metadata[position:position + 1] == b")":
+                        raise ValueError
                     if position >= len(metadata):
                         raise ValueError
                     if metadata[position] == 41:
@@ -138,7 +143,12 @@ def _fetch_attributes(metadata: bytes, literals: Sequence[bytes] = ()) -> dict[b
                     raise ValueError
                 size = metadata[start + 1:position]
                 position += 1
-                item = next(pending, None)
+                if syntax is not None:
+                    boundary, item = next(pending, (None, None))
+                    if boundary != position:
+                        raise ValueError
+                else:
+                    item = next(pending, None)
                 if not size.isdigit() or item is None or len(item) != int(size):
                     raise ValueError
                 return item
@@ -150,17 +160,22 @@ def _fetch_attributes(metadata: bytes, literals: Sequence[bytes] = ()) -> dict[b
             if name in attributes or not spaces():
                 raise ValueError
             absent = re.match(rb"NIL(?=[ )])", metadata[position:position + 4], re.I)
+            start = position
             attributes[name] = value()
+            if syntax is not None:
+                syntax[name] = metadata[start:position]
             if absent:
                 attributes[name] = None
             separated = spaces()
+            if syntax is not None and separated and metadata[position:position + 1] == b")":
+                raise ValueError
             if position < len(metadata) and metadata[position] != 41 and not separated:
                 raise ValueError
         if position >= len(metadata) or metadata[position] != 41:
             raise ValueError
         position += 1
         spaces()
-        if position != len(metadata):
+        if position != len(metadata) or syntax is not None and next(pending, None) is not None:
             raise ValueError
         return attributes
     except (ValueError, TypeError, IndexError):

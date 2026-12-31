@@ -10,11 +10,13 @@ import re
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
 from sqlalchemy import Column, Float, MetaData, String, Table, Text, UniqueConstraint, select, update
+
+from zylch.email.mailbox_errors import IncompleteProviderObservation
 
 
 class ReplyRefusal(ValueError):
@@ -344,7 +346,8 @@ def link_reservation(conn, reservation, request_kwargs):
 
 
 class ReplyOperations:
-    def __init__(self, *, revalidate, context_reader, generator=None, locked_instruction_reader=None, conflicts=None, mode="draft"):
+    def __init__(self, *, revalidate, context_reader, generator=None, locked_instruction_reader=None, conflicts=None,
+                 mode="draft", missing_source_hold_version=None):
         if not callable(revalidate) or not callable(context_reader):
             raise TypeError("trusted revalidation and context reader required")
         if conflicts is not None and not callable(conflicts):
@@ -352,6 +355,8 @@ class ReplyOperations:
         if mode not in {"draft", "send"}:
             raise ValueError("Reply mode must be draft or send")
         self.mode = mode
+        self.missing_source_hold_version = missing_source_hold_version
+        self.missing_source_observation = None
         self.revalidate, self.context_reader = revalidate, context_reader
         self.generator = generator
         self.locked_instruction_reader = locked_instruction_reader or _published_locked
@@ -396,7 +401,7 @@ class ReplyOperations:
             raise ReplyRefusal("generation_context_too_large")
         return json.loads(_json(value))
 
-    def admitted_request(self, actor, request_key):
+    def admitted_request(self, actor, request_key, target_reader=None):
         """Read immutable request input before consulting mutable mailbox/context state."""
         self._check(actor)
         if not isinstance(request_key, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{16,128}", request_key):
@@ -405,7 +410,100 @@ class ReplyOperations:
         with _transaction() as conn:
             row = conn.execute(select(_operations.c.id, _operations.c.payload).where(
                 *_where(actor), _operations.c.request_key == request_key)).mappings().one_or_none()
+            if row is None and self.missing_source_observation is not None:
+                self._check_no_effect(conn, request_key, fresh=True)
+            elif row is None and target_reader is not None:
+                self._check_no_effect(conn, request_key, target=target_reader(conn))
         return {"id": row["id"], "payload": json.loads(row["payload"])} if row else None
+
+    def _check_no_effect(self, conn, request_key, operation=None, *, fresh=False, target=None, verified_receipt=None):
+        from zylch.email.mailbox_errors import MailboxProviderError
+        from zylch.storage.mailbox_operations import MailboxOperations
+
+        prior = select(_operations.c.id).where(_operations.c.request_key == request_key)
+        if operation is not None:
+            prior = prior.where(_operations.c.id != operation)
+        if conn.execute(prior.limit(1)).first() is not None:
+            raise ReplyRefusal("request_key_payload_conflict")
+        if fresh:
+            target, check = self.missing_source_observation
+            check(conn)
+        if not MailboxOperations.absence_safe(conn, request_key, operation, target, verified_receipt):
+            raise MailboxProviderError("imap_source_inventory_incomplete")
+
+    def _prove_retained_no_effect(self, conn, row, actor, state, result, expected):
+        from zylch.storage.mailbox_operations import RECEIPTS
+        from zylch.storage.models import LlmReservation
+        from zylch.utils.msgid import is_message_id, plain_thread_id
+        from .task_assignment_types import thread
+
+        payload = json.loads(row["payload"])
+        exact, original = payload["source"], payload["context"]["source"]
+        mid, reservations = thread(original.get("message_id_header")), json.loads(row["reservation_ids"])
+        thread(exact["thread_key"])
+        attribution = asdict(actor)
+        retained_attribution = json.loads(row["attribution"])
+        if isinstance(retained_attribution, dict) and "observation_reason" in retained_attribution:
+            reason = retained_attribution["observation_reason"]
+            if (not IncompleteProviderObservation.recognizes(reason) or state != "failed_before_dispatch"
+                    or result != {"cause": _PRE_DISPATCH_STAGES["context"], "stage": "context",
+                                  "effect_certainty": "not-dispatched"}):
+                raise ReplyRefusal("current_source_provenance_changed")
+            attribution["observation_reason"] = reason
+        if (expected != (row["request_key"], payload) or row["payload"] != _json(payload)
+                or row["payload_hash"] != _hash(payload) or payload.get("mode") != "draft"
+                or row["attribution"] != _json(attribution)
+                or payload.get("profile") != actor.profile_uid or payload.get("company") != actor.company_space_id
+                or payload.get("mailbox") != actor.mailbox_id or payload.get("mailbox_address") != actor.mailbox_address
+                or set(exact) != {"thread_key", "source_email_id"} or original.get("id") != exact["source_email_id"]
+                or original.get("mailbox_id") != actor.mailbox_id or original.get("owner_id") != actor.mailbox_address
+                or original.get("original_message_id") or original.get("pec_markers")
+                or not isinstance(original.get("thread_id"), str) or not is_message_id(plain_thread_id(original["thread_id"]))
+                or str(UUID(row["id"])) != row["id"] or str(UUID(exact["source_email_id"])) != exact["source_email_id"]
+                or not is_message_id(exact["thread_key"])
+                or not is_message_id(mid)
+                or not isinstance(reservations, list) or len(reservations) > 1
+                or any(not isinstance(value, str) or str(UUID(value)) != value for value in reservations)
+                or reservations and set(conn.execute(select(LlmReservation.id).where(
+                    LlmReservation.id.in_(reservations), LlmReservation.owner_id == actor.profile_uid)).scalars()) != set(reservations)):
+            raise ReplyRefusal("current_source_provenance_changed")
+        verified_receipt = None
+        if state == "needs_review":
+            ReviewRequired(**result)
+        else:
+            cause = result["cause"]
+            common = {"cause": cause, "effect_certainty": "not-dispatched"}
+            stage = result.get("stage")
+            receipt_id = result.get("mailbox_operation_id")
+            if result == {**common, "stage": stage}:
+                valid_state = (cause.removeprefix("scheduled_") if stage == "context"
+                               and cause in {"scheduled_answered", "scheduled_draft_exists"} else "failed_before_dispatch")
+                if (state != valid_state or stage not in _PRE_DISPATCH_STAGES
+                        or not (cause in _PRE_DISPATCH_REFUSALS or cause == _PRE_DISPATCH_STAGES[stage]
+                                or cause == "reply_operation_cancelled" or stage == "context"
+                                and cause == "mailbox_source_missing")):
+                    raise ReplyRefusal("current_source_provenance_changed")
+            elif (result == {**common, "mailbox_operation_id": receipt_id}
+                  and (state, cause) in {("answered", "scheduled_answered"), ("failed_before_dispatch", "colleague_roster_mismatch")}):
+                key = "prepare:" + row["id"]
+                receipt = conn.execute(select(RECEIPTS).where(RECEIPTS.c.id == receipt_id)).mappings().one_or_none()
+                if (receipt is None or str(UUID(receipt_id)) != receipt_id or receipt["request_key"] != key
+                        or receipt["owner"] != actor.mailbox_address or receipt["kind"] != "create"
+                        or receipt["target"] != original["thread_id"] or receipt["source"] != mid
+                        or receipt["stage"] != "not_dispatched" or receipt["draft_id"] is not None
+                        or not re.fullmatch(r"[0-9a-f]{64}", receipt["payload_digest"])
+                        or not is_message_id(receipt["message_id"])
+                        or receipt["result"] != json.dumps({"ok": False, "state": "not_dispatched", "operation_id": receipt_id,
+                            "request_key": key, "draft_id": original["thread_id"], "message_id": receipt["message_id"],
+                            "source_id": exact["source_email_id"], **common}, sort_keys=True, allow_nan=False)):
+                    raise ReplyRefusal("current_source_provenance_changed")
+                verified_receipt = receipt_id
+            else:
+                raise ReplyRefusal("current_source_provenance_changed")
+        self._check_no_effect(conn, row["request_key"], row["id"], target=mid, verified_receipt=verified_receipt)
+        if state == "failed_before_dispatch" and result["cause"] == "mailbox_source_missing":
+            return {"_missing_source_identity": {**exact, "source_message_id": mid}}
+        return {}
 
     async def prepare(self, request_key, exact_source, instruction_versions, request_text, actor_binding):
         actor = actor_binding
@@ -424,7 +522,7 @@ class ReplyOperations:
             if (admitted["source"] != exact_source or admitted["instructions"] != instruction_versions
                     or admitted["request"] != request_text or admitted.get("mode", "draft") != self.mode):
                 raise ReplyRefusal("request_key_payload_conflict")
-            return await self.recover(operation_id=known["id"], actor_binding=actor)
+            return await self.recover(operation_id=known["id"], actor_binding=actor, expected=(request_key, admitted))
         context = await self._context(exact_source, instruction_versions, actor)
         payload = {"source": exact_source, "instructions": instruction_versions, "request": request_text,
                    "profile": actor.profile_uid, "company": actor.company_space_id, "mailbox": actor.mailbox_id,
@@ -456,7 +554,7 @@ class ReplyOperations:
             claimed = conn.execute(update(_operations).where(_operations.c.id == operation,
                 _operations.c.state == "admitted").values(state="running", executor=_process(), updated_at=time.time())).rowcount
         if not claimed:
-            return await self.recover(operation_id=operation, actor_binding=actor)
+            return await self.recover(operation_id=operation, actor_binding=actor, expected=(request_key, payload))
         token = _active.set((self, actor, operation, [False], context["source"], context["instructions"], context.get("correspondence")))
         stage = "context"
         try:
@@ -491,33 +589,56 @@ class ReplyOperations:
                     outcome = error.details.get("outcome")
                     if not _terminal_without_dispatch(outcome):
                         raise
-                await asyncio.to_thread(self._finish_mailbox, actor, operation, outcome, body)
+                await asyncio.to_thread(self._finish_mailbox, actor, operation, outcome, body, expected=(request_key, payload))
             if not _active.get()[3][0]:
                 raise ReplyRefusal("native_draft_receipt_missing")
         except BaseException as error:
             state, result = "uncertain", None
+            missing = (stage == "context" and self.missing_source_hold_version == 1
+                       and self.missing_source_observation is not None
+                       and isinstance(error, ReplyRefusal) and str(error) == "mailbox_source_missing")
+            diagnostic = (error.reason if stage == "context" and self.missing_source_hold_version == 1
+                          and isinstance(error, IncompleteProviderObservation) else None)
             if stage in _PRE_DISPATCH_STAGES:
                 state = "failed_before_dispatch"
                 cause = _PRE_DISPATCH_STAGES[stage]
-                if isinstance(error, ReplyRefusal) and str(error) in _PRE_DISPATCH_REFUSALS:
+                if missing:
+                    cause = "mailbox_source_missing"
+                elif isinstance(error, ReplyRefusal) and str(error) in _PRE_DISPATCH_REFUSALS:
                     cause = str(error)
                 elif isinstance(error, asyncio.CancelledError):
                     cause = "reply_operation_cancelled"
                 if stage == "context" and cause in {"scheduled_answered", "scheduled_draft_exists"}:
                     state = cause.removeprefix("scheduled_")
                 result = _json({"cause": cause, "stage": stage, "effect_certainty": "not-dispatched"})
+            proof_error = None
             with _transaction() as conn:
-                conn.execute(update(_operations).where(
+                if self.missing_source_hold_version == 1 and stage in _PRE_DISPATCH_STAGES:
+                    try:
+                        self._check_no_effect(conn, request_key, operation, fresh=missing, target=context["source"]["message_id_header"])
+                    except Exception as rejected:
+                        proof_error = rejected
+                        state, result = "uncertain", None
+                write = update(_operations).where(
                     _operations.c.id == operation, *_where(actor), _operations.c.state.in_(("running", "uncertain")),
                     _operations.c.executor == _process(), _operations.c.result.is_(None),
-                ).values(state=state, result=result, updated_at=time.time()))
+                )
+                if state == "failed_before_dispatch" and diagnostic:
+                    # Preserve the installed result schema for strict recovery readers.
+                    write = write.where(_operations.c.attribution == _json(asdict(actor))).values(
+                        attribution=_json({**asdict(actor), "observation_reason": diagnostic}))
+                changed = conn.execute(write.values(state=state, result=result, updated_at=time.time())).rowcount
+                if (missing or diagnostic) and changed != 1:
+                    raise ReplyRefusal("operation_not_claimed_or_already_completed") from error
+            if proof_error is not None:
+                raise proof_error from error
             if state == "uncertain" or not isinstance(error, Exception):
                 raise
         finally:
             _active.reset(token)
-        return await self.recover(operation_id=operation, actor_binding=actor)
+        return await self.recover(operation_id=operation, actor_binding=actor, expected=(request_key, payload))
 
-    def _finish_mailbox(self, actor, operation, outcome, body=None):
+    def _finish_mailbox(self, actor, operation, outcome, body=None, *, expected=None):
         """Record only immutable mailbox identity and hashes, never another draft body."""
         self._check(actor)
         if not isinstance(outcome, dict):
@@ -539,6 +660,9 @@ class ReplyOperations:
         if body is not None and state == "completed":
             result["body_sha256"] = hashlib.sha256(body.encode()).hexdigest()
         with _transaction() as conn:
+            if self.missing_source_hold_version == 1 and _terminal_without_dispatch(outcome):
+                row = conn.execute(select(_operations).where(_operations.c.id == operation, *_where(actor))).mappings().one()
+                self._prove_retained_no_effect(conn, row, actor, state, result, expected)
             changed = conn.execute(update(_operations).where(
                 _operations.c.id == operation, *_where(actor),
                 _operations.c.state.in_(("running", "uncertain")), _operations.c.result.is_(None),
@@ -590,7 +714,7 @@ class ReplyOperations:
                 session.flush()
                 _active.get()[3][0] = True
 
-    async def recover(self, *, actor_binding, operation_id=None, request_key=None):
+    async def recover(self, *, actor_binding, operation_id=None, request_key=None, expected=None):
         actor = actor_binding
         await self._acheck(actor)
         if bool(operation_id) == bool(request_key):
@@ -619,6 +743,15 @@ class ReplyOperations:
             raise ReplyRefusal("current_instruction_provenance_changed")
         instruction_changed = _instruction_identity(published) != _instruction_identity(historical["instructions"])
         result = json.loads(row["result"]) if row["result"] else None
+        negotiated = self.missing_source_hold_version == 1
+        definite = negotiated and row["state"] in {"failed_before_dispatch", "answered", "draft_exists", "needs_review"}
+        if negotiated and not definite:
+            if row["state"] == "completed":
+                if (not isinstance(result, dict) or not result.get("draft_id")
+                        or result.keys() - {"draft_id", "created", "mailbox_operation", "body_sha256", "snapshot", "snapshot_hash"}):
+                    raise ReplyRefusal("current_source_provenance_changed")
+            elif row["state"] not in {"admitted", "running", "uncertain"} or result is not None:
+                raise ReplyRefusal("current_source_provenance_changed")
         review = result if row["state"] == "needs_review" else None
         if review is not None:
             ReviewRequired(**review)
@@ -626,7 +759,7 @@ class ReplyOperations:
         from zylch.services.mailbox_drafts import MailboxDrafts
         mailbox = MailboxDrafts(actor.mailbox_address)
         current = None
-        if result is None and row["state"] == "running":
+        if result is None and (row["state"] == "running" or negotiated and row["state"] == "admitted"):
             result = {"cause": "reply_operation_in_progress", "effect_certainty": "unknown"}
         if result is None and row["state"] == "uncertain":
             mailbox_key = "prepare:" + row["id"]
@@ -641,19 +774,32 @@ class ReplyOperations:
                 if recovered.get("ok") or _terminal_without_dispatch(recovered):
                     self.mode = payload.get("mode", "draft")
                     outcome = recovered.get("draft") or recovered.get("result") or recovered
-                    await asyncio.to_thread(self._finish_mailbox, actor, row["id"], outcome)
-                    return await self.recover(actor_binding=actor, operation_id=row["id"])
+                    await asyncio.to_thread(self._finish_mailbox, actor, row["id"], outcome, expected=expected)
+                    return await self.recover(actor_binding=actor, operation_id=row["id"], expected=expected)
                 result = {key: recovered[key] for key in ("cause", "effect_certainty", "message_id") if key in recovered}
                 result["mailbox_operation_id"] = receipt["id"]
-        if result is not None and result.get("draft_id"):
+        if not definite and result is not None and result.get("draft_id"):
             current_row = await asyncio.to_thread(mailbox.get, result["draft_id"])
             current = {"exists": current_row is not None}
-        elif result is not None and result.get("mailbox_operation"):
+        elif not definite and result is not None and result.get("mailbox_operation"):
             recovered = await asyncio.to_thread(mailbox.recover, result["mailbox_operation"])
             if isinstance(recovered, dict):
                 result = {**result, **{key: recovered[key] for key in
                     ("ok", "state", "message_id", "effect_certainty", "cause") if key in recovered}}
         await self._acheck(actor)
+        missing_source_identity = {}
+        if definite:
+            with _transaction() as conn:
+                current_row = conn.execute(select(_operations).where(
+                    *_where(actor), _operations.c.id == row["id"])).mappings().one_or_none()
+                if current_row is None or dict(current_row) != row:
+                    raise ReplyRefusal("operation_not_claimed_or_already_completed")
+                retained = review if row["state"] == "needs_review" else result
+                if row["result"] != _json(retained):
+                    raise ReplyRefusal("current_source_provenance_changed")
+                missing_source_identity = self._prove_retained_no_effect(conn, row, actor, row["state"], retained, expected)
+        elif negotiated and result is not None and result.get("effect_certainty") == "not-dispatched":
+            result["effect_certainty"] = "unknown"
         return {"operation_id": row["id"], "request_key": row["request_key"], "state": row["state"],
                 "source": {key: historical["source"].get(key) for key in
                            ("id", "thread_id", "from_email", "subject")},
@@ -662,7 +808,7 @@ class ReplyOperations:
                 "context_changed": source_changed or instruction_changed is not False,
                 "context_status": {"source_changed": source_changed, "source_exists": selected is not None,
                                    "instructions_changed": instruction_changed},
-                "reservation_ids": json.loads(row["reservation_ids"])}
+                "reservation_ids": json.loads(row["reservation_ids"]), **missing_source_identity}
 
     def list_recoverable(self, actor_binding):
         actor = actor_binding

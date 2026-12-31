@@ -52,7 +52,8 @@ class Wire:
     def select(self, folder, readonly=False):
         self.folder = folder.strip('"')
         self.untagged_responses["UIDVALIDITY"] = [self.validity[self.folder].encode()]
-        return "OK", []
+        self.untagged_responses["EXISTS"] = [str(len(self.rows[self.folder])).encode()]
+        return "OK", self.untagged_responses["EXISTS"]
 
     def uid(self, command, *args):
         rows = self.rows[self.folder]
@@ -110,7 +111,8 @@ class Wire:
                   "X-GM-MSGID": value["gid"], "X-GM-THRID": value["thread"],
                   "X-GM-LABELS": "(" + " ".join("\\" + label for label in value["labels"]) + ")"}
         text = " ".join(f"{name} {shown}" for name, shown in values.items() if name in items)
-        return [(f"1 ({text} BODY{section} {{{len(sent) + self.missing}}}".encode(), sent), b")"]
+        sequence = sorted(self.rows[self.folder], key=int).index(uid) + 1
+        return [(f"{sequence} ({text} BODY{section} {{{len(sent) + self.missing}}}".encode(), sent), b")"]
 
     def append(self, folder, flags, date, raw):
         self.appends += 1
@@ -121,11 +123,11 @@ class Wire:
         return "OK", [f'[APPENDUID {self.validity[name]} {uid}] appended'.encode()]
 
 
-def provider(wire, owner=OWNER, host="imap.example.test"):
-    client = SimpleNamespace(email_addr=owner, imap_host=host, imap_port=993,
+def provider(wire, owner=OWNER, host="imap.example.test", *, port=993, mailbox_id="primary"):
+    client = SimpleNamespace(email_addr=owner, imap_host=host, imap_port=port,
         smtp_host="smtp.example.test", smtp_port=587, password="fixture-only",
         _ensure_connected=lambda: wire, disconnect=lambda: None)
-    return IMAPMailbox(owner, client=client, mailbox_id="primary")
+    return IMAPMailbox(owner, client=client, mailbox_id=mailbox_id)
 
 
 def test_unflagged_multipart_draft_is_current_and_trashes_recoverably():
@@ -301,6 +303,107 @@ def test_non_gmail_conversation_matches_exact_ancestry(escaped):
         wire.add(msg.as_bytes(policy=policy.SMTP), "All")
     rows = provider(wire).conversation(root)
     assert {row["identity"]["rfc_message_id"] for row in rows} == {root, "<reply@example.test>"}
+
+
+@pytest.mark.parametrize("gmail", [False, True])
+def test_conversation_proven_missing_source_only_after_stable_inventory(gmail, monkeypatch):
+    class CandidateWire(Wire):
+        def uid(self, command, *args):
+            if command == "SEARCH" and (args[1] == "HEADER" or str(args[1]).startswith("(OR")):
+                return "OK", [" ".join(self.rows[self.folder]).encode()]
+            return super().uid(command, *args)
+
+    def observe():
+        return provider(wire).conversation(root)
+
+    def refused(cause):
+        with pytest.raises(MailboxProviderError, match=cause) as failure:
+            observe()
+        assert not hasattr(failure.value, "source_message_id")
+
+    root = "<selected@example.test>"
+    wire = CandidateWire()
+    if not gmail:
+        wire.capabilities = (b"UIDPLUS", b"MOVE")
+    uid = wire.add(mime(root), "All")
+    other = wire.add(mime("<not-selected@example.test>"), "All")
+    assert len(observe()) >= 1
+    del wire.rows["All"][uid]
+    with pytest.raises(MailboxProviderError, match="imap_source_inventory_incomplete") as missing:
+        observe()
+    assert missing.value.source_message_id == root and missing.value.exact_count == 0
+    assert not missing.value.non_dispatch
+
+    first = wire.add(mime(root), "All")
+    second = wire.add(mime(root), "All")
+    refused("imap_source_inventory_incomplete")
+    del wire.rows["All"][first]
+    del wire.rows["All"][second]
+    original = wire.rows["All"][other]["raw"]
+    for malformed in (original.replace(b"<not-selected@example.test>", b"<>"),
+                      original.replace(b"<not-selected@example.test>", b"<[id]@example.test>"),
+                      b"Message-ID: <another@example.test>\r\n" + original):
+        wire.rows["All"][other]["raw"] = malformed
+        refused("imap_source_inventory_incomplete")
+    wire.rows["All"][other]["raw"] = original
+    wire.withheld = other
+    refused("imap_inventory_incomplete")
+    wire.withheld = None
+
+    select = wire.select
+    count = 0
+
+    def changed_validity(*args, **kwargs):
+        nonlocal count
+        count += 1
+        if count == 2:
+            wire.validity["All"] = "999"
+        return select(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(wire, "select", changed_validity)
+        refused("imap_inventory_changed")
+
+    search = wire.uid
+    count = 0
+
+    def changed_search(command, *args):
+        nonlocal count
+        if command == "SEARCH":
+            count += 1
+            if count == 2:
+                wire.add(mime("<new@example.test>"), "All")
+        return search(command, *args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(wire, "uid", changed_search)
+        refused("imap_inventory_changed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(wire, "list", lambda: ("OK", []))
+        refused("imap_all_folder_unavailable")
+    expired = provider(wire)
+    expired._deadline = 0
+    with pytest.raises(MailboxProviderError, match="imap_observation_timeout") as failure:
+        expired.conversation(root)
+    assert not hasattr(failure.value, "source_message_id")
+    for target in ("<invalid@id@example.test>", "<invalid\x07@example.test>"):
+        with pytest.raises(MailboxProviderError, match="imap_source_inventory_incomplete") as failure:
+            provider(wire).conversation(target)
+        assert not hasattr(failure.value, "source_message_id")
+
+    if gmail:
+        uid = wire.add(mime(root), "All")
+
+        def source_disappears(command, *args):
+            if command == "SEARCH" and args[1] == "X-GM-THRID":
+                wire.rows["All"].pop(uid, None)
+            return search(command, *args)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(wire, "uid", source_disappears)
+            refused("imap_source_inventory_incomplete")
+    assert wire.moves == wire.appends == 0
 
 
 def test_default_factory_uses_existing_password_and_dedicated_locked_clients(monkeypatch):

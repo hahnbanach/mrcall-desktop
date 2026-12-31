@@ -120,6 +120,31 @@ class MailboxOperations:
             row = self._lookup(conn, owner, request_key)
         return _public(row)
 
+    @staticmethod
+    def absence_safe(conn, request_key, operation=None, source=None, verified_receipt=None):
+        from zylch.utils.msgid import is_message_id
+
+        keys = (request_key, "prepare:" + operation) if operation else (request_key,)
+        if (conn.execute(select(REQUEST_ALIASES.c.request_key).where(REQUEST_ALIASES.c.request_key.in_(keys)).limit(1)).first()
+                or conn.execute(select(RECEIPTS.c.request_key).where(RECEIPTS.c.request_key.in_(keys),
+                                                                  RECEIPTS.c.id != verified_receipt).limit(1)).first()):
+            return False
+        if source is not None:
+            if not isinstance(source, str) or not is_message_id(source):
+                return False
+            pending = conn.execute(select(RECEIPTS.c.source, RECEIPTS.c.kind, RECEIPTS.c.request_key, RECEIPTS.c.stage).where(
+                RECEIPTS.c.stage.not_in(("completed", "not_dispatched")),
+            ))
+            for value, kind, key, stage in pending:
+                if (kind not in {"create", "update", "send", "send_message", "trash"}
+                        or stage not in {"reserved", "dispatch_possible", "unconfirmed"}):
+                    return False
+                if value and (not is_message_id(value.strip()) or value.strip() == source):
+                    return False
+                if not value and (kind != "trash" or key.startswith("legacy-send:")):
+                    return False
+        return True
+
     def for_draft(self, owner, draft_id, kind="send", *, active_only=False):
         with self.engine.connect() as conn:
             query = select(RECEIPTS).where(

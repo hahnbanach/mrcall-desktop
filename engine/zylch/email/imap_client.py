@@ -29,6 +29,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Iterato
 from datetime import datetime
 
 from . import provider_diagnostics
+from .imap_absence import recording_factory
+from .mailbox_errors import IncompleteProviderObservation
 from zylch.utils.msgid import clean_message_id, clean_references, first_identifier, header_ids, threading_policy
 from zylch.utils.safe_paths import (
     PathRefused,
@@ -1174,7 +1176,7 @@ class IMAPClient:
                         raise last_error or IMAPError("IMAP provider connection failed")
 
                 factory = BoundedIMAP
-            conn = factory(
+            conn = recording_factory(factory)(
                 self.imap_host,
                 self.imap_port,
                 timeout=self._remaining_timeout(IMAP_CONNECT_TIMEOUT_SECONDS),
@@ -1233,15 +1235,37 @@ class IMAPClient:
                     pass
 
     @_imap_serialized
-    def disconnect(self) -> None:
+    def disconnect(self, *, strict=False) -> None:
         """Disconnect from IMAP server."""
-        if self._conn:
+        if strict:
+            conn = self._conn
+            if conn is None:
+                raise IncompleteProviderObservation("logout")
+            try:
+                # imaplib.logout returns on BYE, before the tagged response.
+                conn.state = "LOGOUT"
+                tag = conn._command("LOGOUT")
+                while conn.tagged_commands[tag] is None:
+                    conn._get_response()
+                # The record includes all trailing bytes and the peer's EOF.
+                while True:
+                    self._deadline_check()
+                    if not conn.readline():
+                        break
+                self._deadline_check()
+                conn.shutdown()
+            except Exception:
+                self._discard_connection(conn)
+                raise IncompleteProviderObservation("logout") from None
+            finally:
+                self._conn = self._deadline_connection = None
+        elif self._conn:
             try:
                 self._conn.logout()
             except Exception:
                 self._discard_connection(self._conn)
             self._conn = None
-            logger.debug("[IMAP] Disconnected")
+        logger.debug("[IMAP] Disconnected")
 
     @_imap_serialized
     @contextmanager

@@ -11,13 +11,18 @@ import re
 import time
 from typing import Any
 
-from zylch.utils.msgid import imap_or, imap_thread_terms, read_identifiers, read_threading
+from zylch.utils.msgid import imap_or, imap_thread_terms, is_message_id, read_identifiers, read_threading
 from zylch.services.exact_draft_delivery import EvidenceRefusal
 from zylch.services.exact_draft_retirement_imap import RetirementMailbox
 
 from .imap_mailbox_protocol import IMAPProtocol, _quote, _rfc_id
-from .mailbox_errors import MailboxProviderError
+from .mailbox_errors import IncompleteProviderObservation, MailboxProviderError, MailboxSourceMissing
 from .imap_client import IMAPLoginRefused, temporary_imap_response
+
+
+def provider_binding(owner: str, mailbox_id: str, host: str, port: int) -> str:
+    material = [owner.strip().lower(), mailbox_id, str(host).lower(), int(port)]
+    return hashlib.sha256(json.dumps(material, separators=(",", ":")).encode()).hexdigest()
 
 
 def _mime_signature(raw: bytes, *, sending: bool = False):
@@ -41,6 +46,8 @@ class IMAPMailbox(IMAPProtocol):
         self.client = None
         self.folder = None
         self._closed = False
+        self._require_clean_close = False
+        self._absence = None
         self._deadline = deadline if deadline is not None else time.monotonic() + 120
         self._bounded_read = deadline is not None
         self._scope = None
@@ -56,8 +63,7 @@ class IMAPMailbox(IMAPProtocol):
             if (str(client.email_addr).strip().lower() != self.owner or not mailbox_id):
                 raise MailboxProviderError("mailbox_owner_mismatch", non_dispatch=True)
             self.client = client
-            material = [self.owner, mailbox_id, str(client.imap_host).lower(), int(client.imap_port)]
-            self.binding = hashlib.sha256(json.dumps(material, separators=(",", ":")).encode()).hexdigest()
+            self.binding = provider_binding(self.owner, mailbox_id, client.imap_host, client.imap_port)
             self._scope = client.provider_deadline(self._deadline) if hasattr(client, "provider_deadline") else nullcontext()
             self._scope.__enter__()
             self.conn = client._ensure_connected()
@@ -106,24 +112,44 @@ class IMAPMailbox(IMAPProtocol):
             raise MailboxProviderError("imap_capability_incomplete", non_dispatch=True)
         return capabilities
 
+    def require_clean_close(self) -> None:
+        self._require_clean_close = True
+
     def close(self) -> None:
         if self._closed:
+            if self._require_clean_close:
+                raise IncompleteProviderObservation("logout")
             return
         self._closed = True
+        strict = self._require_clean_close
+        record = getattr(self.conn, "absence_record", None) if strict else None
         try:
-            if self._bounded_read and self.client is not None and hasattr(self.client, "_abort_provider"):
+            if strict:
+                self._check()
+                if (record is None or self._absence is None
+                        or getattr(self.client, "_conn", None) is not self.conn):
+                    raise IncompleteProviderObservation("sequence")
+                # Keep the existing provider deadline active through LOGOUT.
+                self.client.disconnect(strict=True)
+            elif self._bounded_read and self.client is not None and hasattr(self.client, "_abort_provider"):
                 self.client._abort_provider()
-            if self._scope is not None:
-                scope, self._scope = self._scope, None
-                try:
-                    # The client's final deadline check still uses its socket.
-                    # Complete that scope before logout closes the descriptor.
-                    scope.__exit__(None, None, None)
-                except Exception:
-                    raise MailboxProviderError("imap_observation_unavailable") from None
         finally:
-            if self.client is not None:
-                self.client.disconnect()
+            try:
+                if self._scope is not None:
+                    scope, self._scope = self._scope, None
+                    scope.__exit__(None, None, None)
+            except Exception:
+                raise MailboxProviderError("imap_observation_unavailable") from None
+            finally:
+                if self.client is not None and (not strict or getattr(self.client, "_conn", self.conn) is not None):
+                    self.client.disconnect()
+        if strict:
+            try:
+                self._check()
+                record.validate(self.gmail_extensions, *self._absence)
+                self._check()
+            finally:
+                self.conn.absence_record = self._absence = None
 
     def __enter__(self):
         return self
@@ -165,12 +191,61 @@ class IMAPMailbox(IMAPProtocol):
         # container parameter. Source authority is checked by the service.
         return None
 
+    def _missing_source(self, rows, wanted):
+        from zylch.services.task_assignment_mail import Ancestry
+
+        if not is_message_id(wanted):
+            raise MailboxProviderError("imap_source_inventory_incomplete")
+        try:
+            candidates = []
+            for row in rows:
+                mid = row["identity"]["rfc_message_id"]
+                if not is_message_id(mid):
+                    raise ValueError
+                candidate = {"message_id_header": mid}
+                raw = row["raw"]
+                boundary = re.search(rb"\r?\n\r?\n", raw)
+                header_block = raw[:boundary.end()] if boundary else raw
+                header_block.decode("utf-8")
+                if (not header_block.endswith(b"\n")
+                        or re.search(rb"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\r(?!\n)", header_block)
+                        or b"\r\n" in header_block and re.search(rb"(?<!\r)\n", header_block)):
+                    raise ValueError
+                message = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
+                if message.defects or any(getattr(header, "defects", ()) for header in message.values()):
+                    raise ValueError
+                seen = set()
+                for name, value in message.raw_items():
+                    name = name.lower()
+                    threading = name in {"in-reply-to", "references"}
+                    if name in seen and (threading or policy.default.header_max_count(name) == 1):
+                        raise ValueError
+                    seen.add(name)
+                    if threading:
+                        identifiers = re.split(r"[ \t\r\n]+|(?<=>)(?=<)", value.strip(" \t\r\n"))
+                        if not all(is_message_id(item) for item in identifiers):
+                            raise ValueError
+                        candidate[name.replace("-", "_")] = " ".join(identifiers)
+                candidates.append(candidate)
+            ancestry = Ancestry(wanted, candidates, deadline=self._deadline)
+            for candidate in candidates:
+                ancestry.lineage(candidate)
+        except Exception:
+            raise MailboxProviderError("imap_source_inventory_incomplete") from None
+        self._absence = wanted, rows
+        raise MailboxSourceMissing(wanted, self.binding)
+
     def conversation(self, message_id: str) -> list[dict[str, Any]]:
         wanted = _rfc_id(message_id)
         quote = _quote(wanted)
         if self.gmail_extensions:
-            source = [row for row in self._inventory("All", "HEADER", "Message-ID", quote)
+            candidates = self._inventory("All", "HEADER", "Message-ID", quote)
+            source = [row for row in candidates
                       if self._header(row["raw"], "Message-ID") == wanted]
+            if not source:
+                self._missing_source(candidates, wanted)
+            if getattr(self.conn, "absence_record", None) is not None:
+                self.conn.absence_record = None
             if len(source) != 1:
                 raise MailboxProviderError("imap_source_inventory_incomplete")
             rows = self._inventory("All", "X-GM-THRID", source[0]["thread_id"])
@@ -186,7 +261,12 @@ class IMAPMailbox(IMAPProtocol):
             refs = read_identifiers(message.get("References")) + read_identifiers(message.get("In-Reply-To"))
             if self._header(row["raw"], "Message-ID") == wanted or wanted in refs:
                 selected.append(row)
-        if sum(self._header(row["raw"], "Message-ID") == wanted for row in selected) != 1:
+        count = sum(self._header(row["raw"], "Message-ID") == wanted for row in selected)
+        if count == 0:
+            self._missing_source(rows, wanted)
+        if getattr(self.conn, "absence_record", None) is not None:
+            self.conn.absence_record = None
+        if count != 1:
             raise MailboxProviderError("imap_source_inventory_incomplete")
         return selected
 

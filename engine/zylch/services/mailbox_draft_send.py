@@ -1,6 +1,5 @@
 """Single SMTP dispatch, exact Sent reconciliation and recoverable draft retirement."""
 
-from contextlib import nullcontext
 from datetime import timezone
 from email.utils import getaddresses, parsedate_to_datetime
 
@@ -189,12 +188,29 @@ def answered(service, source, *, client=None):
     assignment projection, which owns trusted member identity and coverage.
     """
     from .operator_reply_origin import checked_colleague_roster
+    from zylch.email.mailbox_errors import MailboxProviderError, MailboxSourceMissing
+    from zylch.email.imap_absence import observe_absence
     checked_colleague_roster()
     target = source.get("message_id_header") or source.get("in_reply_to")
     if not target:
         raise MailboxDraftError("exact_source_headers_required")
-    with nullcontext(client) if client is not None else service.provider() as client:
-        values = client.conversation(target)
+    if client is not None:
+        try:
+            values = client.conversation(target)
+        except MailboxSourceMissing as error:
+            raise MailboxProviderError(error.reason) from None
+    else:
+        missing = None
+        with observe_absence(service.missing_source_hold), service.provider() as client:
+            try:
+                values = client.conversation(target)
+            except MailboxSourceMissing as error:
+                if not service.missing_source_hold:
+                    raise MailboxProviderError(error.reason) from None
+                client.require_clean_close()
+                missing = error
+        if missing is not None:
+            raise missing
     colleagues = checked_colleague_roster()
     messages = [(value, parse(value["raw"])) for value in values]
     selected = []

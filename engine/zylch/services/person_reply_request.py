@@ -40,6 +40,13 @@ def validate_types(params) -> None:
             raise invalid(f"{name} is required")
     if params.get("mode", "draft") not in ("draft", "send"):
         raise invalid("mode must be draft or send")
+    if "missing_source_hold_version" in params:
+        version = params["missing_source_hold_version"]
+        if (type(version) is not int or version != 1
+                or params.get("mode", "draft") != "draft"
+                or params.get("operator_origin") != "scheduled_operator"
+                or type(params.get("operator_origin_version")) is not int or params["operator_origin_version"] != 1):
+            raise invalid("missing_source_hold_version requires scheduled draft version 1")
     if "colleague_roster_sha256" in params:
         value = params["colleague_roster_sha256"]
         if params.get("operator_origin") != "scheduled_operator":

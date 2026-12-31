@@ -213,6 +213,7 @@
         "check",
         "colleague_roster_sha256",
         "instruction_versions",
+        "missing_source_hold_version",
         "mode",
         "operator_origin",
         "operator_origin_version",
@@ -4145,7 +4146,7 @@
     },
     {
       "file": "cs/interactive_draft.py",
-      "line": 242,
+      "line": 71,
       "callee": "rpc.call_sync",
       "method": "system.capabilities",
       "method_expression": "'system.capabilities'",
@@ -4155,7 +4156,7 @@
     },
     {
       "file": "cs/interactive_draft.py",
-      "line": 295,
+      "line": 247,
       "callee": "rpc.call_sync",
       "method": null,
       "method_expression": "'drafts.' + action",
@@ -4165,7 +4166,7 @@
     },
     {
       "file": "cs/interactive_draft.py",
-      "line": 359,
+      "line": 330,
       "callee": "rpc.call_sync",
       "method": "drafts.compose_reply",
       "method_expression": "'drafts.compose_reply'",
@@ -4330,7 +4331,7 @@
     },
     {
       "file": "cs/rpc.py",
-      "line": 290,
+      "line": 327,
       "callee": "c.call",
       "method": null,
       "method_expression": "method",
@@ -4340,7 +4341,7 @@
     },
     {
       "file": "cs/rpc.py",
-      "line": 408,
+      "line": 445,
       "callee": "client.call",
       "method": "chat.approve",
       "method_expression": "'chat.approve'",
@@ -4353,7 +4354,7 @@
     },
     {
       "file": "cs/rpc.py",
-      "line": 414,
+      "line": 451,
       "callee": "c.call",
       "method": "system.capabilities",
       "method_expression": "'system.capabilities'",
@@ -4363,7 +4364,7 @@
     },
     {
       "file": "cs/rpc.py",
-      "line": 429,
+      "line": 466,
       "callee": "c.call",
       "method": "chat.send",
       "method_expression": "'chat.send'",
@@ -4373,7 +4374,7 @@
     },
     {
       "file": "cs/rpc.py",
-      "line": 446,
+      "line": 483,
       "callee": "client.call",
       "method": "system.capabilities",
       "method_expression": "'system.capabilities'",
@@ -4383,7 +4384,7 @@
     },
     {
       "file": "cs/rpc.py",
-      "line": 452,
+      "line": 489,
       "callee": "client.call",
       "method": "chat.send",
       "method_expression": "'chat.send'",

@@ -148,6 +148,8 @@ signatures with the verification procedure below before changing a caller.
 
 ## Parameter contract — what the dispatcher refuses
 
+Repeated JSON object keys cause a parse error (`-32700`) before dispatch.
+
 Since 2026-08-03 the dispatch boundary validates parameters *before* the
 handler runs (`engine/zylch/rpc/dispatch.py`, rules in
 `engine/zylch/rpc/param_spec.py`). Two refusals, both JSON-RPC
@@ -822,7 +824,8 @@ by breaking.
 ### Mailbox draft methods
 
 `system.capabilities` exposes `mailbox_drafts: 1`, `mailbox_reply: 1` and
-`person_reply: 1`.
+`person_reply: 1`. It advertises `scheduled_missing_source_hold: 1` for the
+optional scheduled-draft missing-source receipt.
 The [mailbox contract](mailbox-drafts.md) owns identity, MIME limits and certainty.
 All draft identifiers are opaque handles bound to the primary IMAP mailbox. These methods
 use current mailbox state and never insert an editable engine draft row.
@@ -837,7 +840,7 @@ use current mailbox state and never insert an editable engine draft row.
 | `drafts.send` | `draft_id, request_key` | Sent-confirmed delivery or unconfirmed/refused outcome. Current native MIME and recipients are used. |
 | `drafts.trash` | `draft_id, request_key` | Confirmed recoverable Trash outcome or named uncertainty/refusal. |
 | `drafts.discard` | `draft_id, request_key?` | Compatibility alias for native Trash, including `discarded`. It never deletes a private row. |
-| `drafts.compose_reply` | `thread_key, request_key, source_email_id?, mode?, request_text?, instruction_versions?, operator_origin?, operator_origin_version?, colleague_roster_sha256?, recover_only?, body?, cc?, replace_draft_id?, check?, own_addresses?` | A person's request returns the one result of [a person's reply](#a-persons-reply). With a scheduled origin: durable reply operation outcome; `mode=draft` prepares a native draft, `mode=send` sends directly without creating one. |
+| `drafts.compose_reply` | `thread_key, request_key, source_email_id?, mode?, request_text?, instruction_versions?, operator_origin?, operator_origin_version?, colleague_roster_sha256?, missing_source_hold_version?, recover_only?, body?, cc?, replace_draft_id?, check?, own_addresses?` | A person's request returns the one result of [a person's reply](#a-persons-reply). With a scheduled origin: durable reply operation outcome; `mode=draft` prepares a native draft or reports a disposition, `mode=send` sends directly without creating one. |
 
 Get and mutation handlers return a safe refusal or receipt result for mailbox
 service failures. The [send and replay contract](mailbox-drafts.md#sending-and-replay)
@@ -855,6 +858,15 @@ conversation and Sent, preserve existing drafts in both modes and retain assignm
 and launcher restrictions. Replays resolve the original operation before generation.
 `recover_only=true` refuses a missing engine admission before generation or any
 provider mutation; a local pre-dispatch record grants no new effect.
+A scheduled draft caller may opt in with `missing_source_hold_version` (exact
+integer 1). Proven absence from the eligible source inventory then returns
+`ok: true`, `state` and `cause` both `mailbox_source_missing`,
+`missing_source_hold_version: 1`, `effect_certainty: not-dispatched`,
+`mode: draft`, `request_key`, `thread_key`, `source_email_id`,
+`source_message_id` and a review reason. An admitted operation retains its real
+operation identity and original persisted failure. A pre-admission hold has no
+operation ID. Recovery uses the same optional parameter. Unmarked calls and
+uncertain provider effects retain their existing refusal and recovery contracts.
 A named draft sent or deleted externally is never recreated by send/recovery.
 An uncertain dispatch only checks Sent, including after process restart. Empty or
 failed reads never authorize another transmission. Attachments are visible and

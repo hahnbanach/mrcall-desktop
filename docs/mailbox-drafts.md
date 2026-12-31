@@ -149,8 +149,58 @@ A digest mismatch or a changed pinned roster refuses with `colleague_roster_mism
 Both causes preserve a not-dispatched effect outcome. Recovery of an already
 admitted operation retains its receipt and does not require the current roster to match.
 Full-MIME source matching normalizes surrounding header whitespace and requires
-one nondefective Message-ID header on exactly one source message. Missing or
-ambiguous source identity refuses before generation.
+one nondefective Message-ID header on exactly one source message. Ambiguous or
+incomplete source identity refuses before generation. A complete, stable Gmail
+or IMAP inventory with zero exact source matches can establish absence from the
+eligible source inventory. Every candidate must have a valid header block,
+exact Message-ID and byte count consistent with its literal length. Gmail's
+reported `RFC822.SIZE` can differ as in the ordinary full-message reader.
+Other providers require size agreement. Gmail native message identities must be
+distinct. Both selections require a unique selectable folder, fresh valid
+UIDVALIDITY, a stable message count and valid UID lists.
+For a negotiated absence observation, the reader retains every provider line
+and literal from the greeting through peer closure after LOGOUT. One
+recognizer qualifies the record after closure. It requires the authenticated
+capability observations, both LIST and read-only EXAMINE observations, both
+SEARCH results and every requested FETCH to agree, with recognized responses
+and successful tagged completions throughout. Both searches must name the
+requested source, and each returned candidate must match a searched header
+substring. UIDNEXT exceeds the observed UIDs and message count. Each requested
+UID requires one complete FETCH with
+unambiguous literal boundaries, sequence identity, valid flags and bare decimal
+numeric metadata. Candidate ancestry must pass the existing RFC ancestry checker.
+LOGOUT requires BYE followed by tagged OK and peer EOF within the deadline.
+Any unrecognized, contradictory or incomplete response refuses through a finite,
+content-free observation cause
+in the existing failure path. For an admitted context failure, the stored
+result keeps `reply_context_check_failed`; private operation attribution retains
+the finite `observation_reason` alongside the original actor binding. The path
+with an exact source present discards the record without replaying it.
+
+A scheduled draft caller that negotiates `scheduled_missing_source_hold: 1`
+and supplies `missing_source_hold_version: 1` can receive `mailbox_source_missing`
+with `effect_certainty: not-dispatched`. Before admission, the hold reports the
+exact request, root, source UUID and RFC Message-ID, without an operation ID.
+The final database observation binds the current owner, provider endpoint,
+unique archived source and component, checks outstanding mailbox receipts, and
+resolves admission under the original key. The same final key and pending-source
+check applies to other negotiated pre-admission no-effect dispositions. A
+matching admitted operation is recovered instead.
+A later fresh attempt requires fresh source evidence. If the source disappears
+during pre-dispatch revalidation of an admitted operation, the same receipt and
+binding checks accompany its stored `failed_before_dispatch` state with
+stage `context` and cause `mailbox_source_missing`; the opted-in response adds
+the bound hold and retains the original operation and reservation identities.
+The final admitted no-effect observation checks the original bound payload,
+operation and paid identities, actual mailbox receipt and all applicable pending
+source receipts under the same writer lock. The authoritative source Message-ID
+and requested root obey the admission limit of 998 UTF-8 bytes. The stored
+thread alias retains its existing Message-ID validation, including historical
+aliases longer than the admission limit.
+Contradictory or incomplete proof prevents presentation of a definite no-effect
+outcome on recovery.
+Without opt-in, callers receive the existing RPC refusal or admitted failure
+shape. Possible mailbox writes retain their original reconciliation boundary.
 
 A person's reply goes to every usable external address in the source's
 `Reply-To`, or to the sender when no usable external address is present. Unquoted display

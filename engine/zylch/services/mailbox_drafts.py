@@ -20,10 +20,11 @@ logger = logging.getLogger(__name__)
 
 
 class MailboxDrafts:
-    def __init__(self, owner, *, provider_factory=None, operations=None, mailbox_id=None):
+    def __init__(self, owner, *, provider_factory=None, operations=None, mailbox_id=None, missing_source_hold=False):
         self.owner = owner.strip().lower()
         self.operations = operations or MailboxOperations()
         self.provider_factory = provider_factory
+        self.missing_source_hold = missing_source_hold
         if mailbox_id is None:
             from zylch.email import mailboxes
             primary = mailboxes.primary(self.owner)
